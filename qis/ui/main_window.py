@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from typing import Callable
 
 from PySide6.QtCore import Qt
@@ -43,14 +45,16 @@ class Placeholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store, writer=None, readonly_reason: str = ""):
-        """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__)."""
+    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None):
+        """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__).
+        data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더."""
         super().__init__()
         self.store = store
         self.writer = writer
         self.readonly_reason = readonly_reason
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
         self.db = Db.from_store(store, lock=writer is not None)
+        self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
         h = QHBoxLayout(root)

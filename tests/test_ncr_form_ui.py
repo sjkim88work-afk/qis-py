@@ -328,3 +328,30 @@ def test_eval_delete_asks_and_readonly(env):
     assert "start" not in z2.evalbox.w
     ro = UF.NcrDialog(db, None, "z1", readonly_reason="시험", mode="reply")
     assert not ro.evalbox.w["start"].isEnabled()
+
+
+def test_print_notice_and_8d_to_pdf(env, tmp_path, monkeypatch):
+    """3단계-다3: '저장 후 통보서 출력' · '8D 출력' — 저장 뒤 v6 과 같은 HTML 을 PDF 파일로 (저장할 곳은 물음, 기본 이름은 v6 과 같게)."""
+    from qis.ui.pages import ncr_print as UP
+    from qis.ui.report_pdf import pdf_info
+    asked = []
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or str(tmp_path / default.name.replace(".pdf", "")))
+    monkeypatch.setattr(UP, "ask_open", lambda parent, path: asked.append("열기?") and False)
+    db, data = env["db"], env["data"]
+    db.data_dir = data
+    dlg = UF.NcrDialog(db, env["writer"], "z1", mode="issue")
+    assert dlg.b_notice.isVisibleTo(dlg) and dlg.b_notice.text() == "저장 후 통보서 출력" and not dlg.b_8d.isVisibleTo(dlg)
+    dlg.set("title", "출력 전 고친 제목")
+    p = dlg.print_notice()
+    assert asked[:2] == ["NCR_QNCN-2026-101.pdf", "열기?"] and p.endswith(".pdf")
+    assert _rec(data, "ncrs", "z1")["title"] == "출력 전 고친 제목"                        # 먼저 저장
+    i = pdf_info(p)
+    assert i["pages"] == 1 and "출력 전 고친 제목" in i["text"]
+    v = UF.NcrDialog(db, env["writer"], "z3")
+    assert v.f.mode == "verify" and v.b_8d.isVisibleTo(v) and not v.b_notice.isVisibleTo(v)
+    p2 = v.print_8d()
+    assert asked[-2] == "8D_QNCN-2026-103.pdf" and "8D Report — QNCN-2026-103" in pdf_info(p2)["text"]
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: "")                    # 저장할 곳을 고르지 않으면 아무것도 안 함
+    assert UF.NcrDialog(db, env["writer"], "z3").print_8d() == ""
+    ro = UF.NcrDialog(db, None, "z1", readonly_reason="시험", mode="issue")
+    assert ro.b_notice.text() == "통보서 출력" and ro.b_notice.isVisibleTo(ro)

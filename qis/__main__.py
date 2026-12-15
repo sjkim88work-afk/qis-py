@@ -24,11 +24,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shot", metavar="DIR")
     a = ap.parse_args(argv)
 
+    from PySide6.QtCore import QCoreApplication, Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from .ui.main_window import MENU, MainWindow
     from .ui.theme import QSS, app_font
 
+    if QApplication.instance() is None:
+        QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # PDF 출력(QtWebEngine)이 쓰려면 앱을 만들기 전에
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("QIS")
     app.setFont(app_font())
@@ -57,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     except WriteError as e:
         ro_reason = str(e)
     try:
-        win = MainWindow(store, writer, ro_reason)
+        win = MainWindow(store, writer, ro_reason, data_dir=data)
         win.resize(1440, 880)
         if a.selftest or a.shot:
             win.show()
@@ -72,8 +75,10 @@ def main(argv: list[str] | None = None) -> int:
             result.update(ok=True, schema=store.schema, counts=store.counts(), pages=keys, writable=writer is not None,
                           readonly_reason=ro_reason)
             if a.selftest:
+                result["pdf"] = pdf_check(win.db)               # 출력(QtWebEngine → PDF)이 묶음 안에서 도는지
+                result["ok"] = result["pdf"]["ok"]
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-            return 0
+            return 0 if result["ok"] else 1
         win.show()
         return app.exec()
     finally:
@@ -81,6 +86,25 @@ def main(argv: list[str] | None = None) -> int:
             writer.close()
         store.close()
         lock.release()
+
+
+def pdf_check(db) -> dict:
+    """첫 NCR 의 통보서(없으면 짧은 견본)를 임시 폴더에 PDF 로 그려 쪽수 · 글자를 봄."""
+    import tempfile
+    import time
+    from .domain import ncr_print as P
+    from .files import Files
+    from .ui.report_pdf import html_to_pdf, pdf_info
+    t0 = time.time()
+    n = next(iter(db.c.get("ncrs") or []), None)
+    r = P.notice_html(db, n["id"], Files(db.data_dir or Path(".")).get_many) if n else None
+    html = r["html"] if r else "<!doctype html><html><head><meta charset='utf-8'></head><body>Non-conformance Report 점검</body></html>"
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "selftest.pdf"
+        ok, err = html_to_pdf(html, out, P.NOTICE_MARGIN_MM, timeout_ms=90000)
+        info = pdf_info(out) if ok else {"pages": 0, "text": ""}
+    good = ok and info["pages"] >= 1 and "Non-conformance Report" in info["text"]
+    return {"ok": good, "error": err, "pages": info["pages"], "ncr": n.get("no") if n else "", "sec": round(time.time() - t0, 2)}
 
 
 if __name__ == "__main__":

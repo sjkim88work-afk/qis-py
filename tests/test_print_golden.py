@@ -1,0 +1,76 @@
+"""통보서 · 8D 보고서 출력 골든 — v6.1 printNotice · print8D 가 만든 HTML 과 이 프로그램(qis/domain/ncr_print.py)의 HTML 이 글자 그대로 같은지.
+
+첨부(사진 · 통보서 · 대책서 파일)는 v6 첨부 저장소 모양(data/files/<앞 2글자>/<id>.json)으로 두고 qis/files.py 로 읽는다.
+"""
+from __future__ import annotations
+
+import difflib
+import json
+from pathlib import Path
+
+import pytest
+
+from print_cases import CASES
+from qis.domain import Db
+from qis.domain import ncr_print as P
+from qis.files import Files
+
+G = json.loads((Path(__file__).parent / "golden" / "print_v61.json").read_text(encoding="utf-8"))
+BY = {c["name"]: c for c in G["cases"]}
+
+
+@pytest.fixture(scope="module")
+def files(tmp_path_factory):
+    d = tmp_path_factory.mktemp("data")
+    for f in G["files"]:
+        p = d / "files" / f["id"][:2] / f"{f['id']}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    return Files(d)
+
+
+def _diff(a: str, b: str) -> str:
+    return "\n".join(list(difflib.unified_diff(a.split("\n"), b.split("\n"), "v6", "py", lineterm="", n=1))[:40])
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_print_same_as_v6(case, files):
+    want = BY[case["name"]]
+    db = Db.from_records(G["base"], today=G["today"], now=G["now"])
+    if case.get("settings"):
+        db.settings.update(json.loads(json.dumps(case["settings"])))
+    k, nid = case["op"]
+    r = (P.notice_html if k == "notice" else P.eightd_html)(db, nid, files.get_many)
+    assert r["fname"] == want["fname"]
+    assert ([r["toast"]] if r["toast"] else []) == want["toasts"]
+    assert r["html"] == want["html"], _diff(want["html"], r["html"])
+
+
+def test_golden_covers():
+    hs = [c["html"] for c in G["cases"]]
+    assert sum("<figure>" in h for h in hs) >= 3 and any("대책서 평가 3차" in h for h in hs) and any('class="nop"' in h for h in hs)
+
+
+def test_pdf_render(qapp, tmp_path):
+    """같은 HTML 을 QtWebEngine 으로 PDF 로 — 통보서는 A4 한 쪽, 8D 는 여러 쪽. 글자가 들어 있는지."""
+    from qis.ui.report_pdf import html_to_pdf, pdf_info
+    n = BY[CASES[0]["name"]]
+    ok, err = html_to_pdf(n["html"], tmp_path / "n.pdf", P.NOTICE_MARGIN_MM)
+    assert ok, err
+    i = pdf_info(tmp_path / "n.pdf")
+    assert i["pages"] == 1 and "Non-conformance Report (External)" in i["text"] and "QNCN-2026-210" in i["text"] and "인쇄 미리보기" not in i["text"]
+    e = BY[next(c["name"] for c in CASES if c["op"] == ["8d", "p10"])]
+    ok, err = html_to_pdf(e["html"], tmp_path / "e.pdf", P.REPORT_MARGIN_MM)
+    assert ok, err
+    i = pdf_info(tmp_path / "e.pdf")
+    assert i["pages"] >= 2 and "8D Report — QNCN-2026-210" in i["text"] and "조사 · 진행 경과" in i["text"]
+    # A4 · 여백 (v6 인쇄 CSS 의 @page: 통보서 8mm, 8D 11mm + 본문 여백 24px) — 첫 글자의 위치로 봄
+    from PySide6.QtPdf import QPdfDocument
+    for f, lo, hi in (("n.pdf", 24, 34), ("e.pdf", 45, 53)):
+        d = QPdfDocument()
+        d.load(str(tmp_path / f))
+        sz, r = d.pagePointSize(0), d.getAllText(0).boundingRectangle()
+        assert abs(sz.width() - 595) < 2 and abs(sz.height() - 842) < 2 and lo < r.x() < hi, (f, r.x())
+        d.close()
+    ok, err = html_to_pdf(e["html"], tmp_path / "없는 폴더" / "x.pdf", 11)
+    assert not ok and err

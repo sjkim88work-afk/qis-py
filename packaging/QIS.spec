@@ -13,11 +13,15 @@ a = Analysis(
     [str(ROOT / "packaging" / "qis_app.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "LICENSE"), "."), (str(ROOT / "NOTICE"), ".")],
-    hiddenimports=["qis.ui.pages.dashboard", "qis.ui.pages.defects"],
-    excludes=["tkinter", "pytest", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
+    hiddenimports=["qis.ui.pages.dashboard", "qis.ui.pages.defects", "PySide6.QtWebEngineCore", "PySide6.QtPdf"],
+    # QtWebEngineCore 는 넣음 — 통보서 · 8D 보고서를 PDF 로 그림 (qis/ui/report_pdf.py). 화면용 QtWebEngineWidgets 는 쓰지 않음
+    excludes=["tkinter", "pytest", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
               "PySide6.QtMultimedia", "PySide6.QtQuick", "PySide6.QtQml"],
     noarchive=False,
 )
+# QtWebEngine 의 화면 글자 번역(약 44MB)은 한국어 · 영어만 남김 — PDF 출력에는 쓰지 않음
+_KEEP = ("ko.pak", "en-US.pak")
+a.datas = [d for d in a.datas if "qtwebengine_locales" not in d[0].replace("\\", "/") or d[0].replace("\\", "/").endswith(_KEEP)]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="QIS", console=False, upx=False,
           target_arch="arm64" if MAC else None)

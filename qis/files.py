@@ -1,0 +1,38 @@
+"""v6 첨부 저장소 읽기 (사진 · 통보서 · 대책서 파일) — 읽기만 함.
+
+v6.1 qis/files.py 와 같은 자리: 데이터 폴더의 files/<id 앞 2글자>/<id>.json (첨부 한 건 = id · name · mime · data(data URL) · caption · defectId …).
+v6 photoGetMany 와 같이 id 순서대로 돌려주고, 없거나 읽을 수 없는 것은 뺀다. 붙이기 · 지우기는 아직 없음.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
+
+
+class Files:
+    def __init__(self, data_dir: Path):
+        self.root = Path(data_dir) / "files"
+        self._cache: dict[str, dict] = {}
+
+    def path(self, fid: str) -> Path:
+        return self.root / fid[:2] / f"{fid}.json"
+
+    def get(self, fid) -> dict | None:
+        if not isinstance(fid, str) or not FILE_ID_RE.match(fid):
+            return None
+        if fid not in self._cache:
+            p = self.path(fid)
+            try:
+                rec = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+            except Exception:
+                rec = None
+            if not isinstance(rec, dict):
+                return None
+            self._cache[fid] = rec
+        return self._cache[fid]
+
+    def get_many(self, ids) -> list[dict]:
+        return [r for r in (self.get(i) for i in (ids or [])) if r is not None]

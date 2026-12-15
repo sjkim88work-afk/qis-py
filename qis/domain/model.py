@@ -200,6 +200,8 @@ class Db:
     today: 규칙이 쓰는 '오늘' (시험에서 고정하려고 따로 둠).
     """
 
+    data_dir = None                   # 데이터 폴더 (첨부 저장소 files/ — 출력의 사진 · 첨부 파일 이름). 화면(MainWindow)이 넣음
+
     def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None):
         self.c = colls
         self.settings = settings
