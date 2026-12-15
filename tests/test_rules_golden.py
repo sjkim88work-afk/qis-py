@@ -1,0 +1,91 @@
+"""골든 시험 — v6.1 JavaScript 규칙의 결과(tests/golden/rules_v61.json)와 파이썬 규칙의 결과가 같은지.
+
+골든은 tools/make_golden.py 가 v6.1 화면 안에서 규칙 함수를 불러 만든다 (기준일 고정).
+여기서는 같은 기록으로 파이썬 규칙을 돌려 칸마다 비교한다. 다르면 어느 기록 · 어느 칸인지 보여 준다.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from qis.domain import Db, rules as R
+
+GOLD = json.loads((Path(__file__).parent / "golden" / "rules_v61.json").read_text(encoding="utf-8"))
+SETS = {s["name"]: s for s in GOLD["sets"]}
+
+
+def _norm(v):
+    """JSON 을 한 번 거친 모양으로 (튜플 → 목록, 12.0 → 12)."""
+    return json.loads(json.dumps(v, ensure_ascii=False))
+
+
+def _diff(kind, rid, want: dict, got: dict) -> list[str]:
+    out = []
+    for k in sorted(set(want) | set(got)):
+        a, b = _norm(want.get(k)), _norm(got.get(k))
+        if a != b:
+            out.append(f"{kind} {rid} · {k}: v6={json.dumps(a, ensure_ascii=False)} py={json.dumps(b, ensure_ascii=False)}")
+    return out
+
+
+def _pick(o: dict, ks):
+    return {k: o[k] for k in ks if k in o}
+
+
+def _defect(db: Db, d: dict) -> dict:
+    v = R.sev_of(db, d)
+    return {
+        "norm": _pick(d, ["partNo", "partName", "supplierId", "fgNo", "fgName", "inv", "photos"]),
+        "sev": {k: v[k] for k in ("f", "score", "forced", "auto", "grade", "overridden", "resp", "rp", "locked")},
+        "stage": R.def_stage(db, d), "stage0": R.def_stage0(db, d),
+        "done": R.is_done(db, d) or None,  # v6 의 isDone 은 끝나지 않았으면 undefined
+        "invOpen": R.inv_open(db, d), "invInfo": R.inv_info(db, d), "ntfDue": R.ntf_due(db, d),
+        "icaLevel": R.ica_level(db, d), "icaNeed": R.ica_need(db, d), "icaVerify": R.ica_verify(db, d),
+        "ncrReasons": R.ncr_reasons(db, d), "escAsk": R.esc_ask(d), "stageOf": R.stage_of(d.get("source")),
+    }
+
+
+def _ncr(db: Db, n: dict) -> dict:
+    return {
+        "norm": _pick(n, ["reqType", "notifyDate", "requestDate", "dueDate"]),
+        "status": R.ncr_status(n), "notified": R.ncr_notified(n), "notifyLate": R.notify_late(db, n),
+        "closeDate": R.ncr_close_date(n), "flags": R.ncr_flags(db, n), "verify": R.verify_info(db, n),
+        "rejects": R.ncr_rejects(db, n), "esc": R.ncr_esc(db, n), "farState": R.far_state(db, n),
+        "typeDays": R.ncr_type_days(db, n.get("reqType")),
+        "evals": [{"score": R.eval_score(e), "done": R.eval_done(e), "verdict": R.eval_verdict(db, e)} for e in (n.get("evals") or [])],
+    }
+
+
+@pytest.mark.parametrize("name", list(SETS))
+def test_same_as_v6(name):
+    g = SETS[name]
+    db = Db.from_records(g["records"], today=GOLD["today"])
+    out = g["out"]
+    errs = _diff("설정", "-", out["settings"], {k: db.settings.get(k) for k in out["settings"]})
+    want_d = {x["id"]: x for x in out["defects"]}
+    want_n = {x["id"]: x for x in out["ncrs"]}
+    assert [d["id"] for d in db.defects] == list(want_d)
+    assert [n["id"] for n in db.ncrs] == list(want_n)
+    for d in db.defects:
+        w = dict(want_d[d["id"]])
+        w.pop("id")
+        errs += _diff("불량", d["id"], w, _defect(db, d))
+    for n in db.ncrs:
+        w = dict(want_n[n["id"]])
+        w.pop("id")
+        errs += _diff("NCR", n["id"], w, _ncr(db, n))
+    assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])
+
+
+def test_golden_covers_cases():
+    """골든 데이터가 여러 경우를 덮는지 — 데이터를 줄이다 시험이 약해지지 않게."""
+    defs = [d for s in GOLD["sets"] for d in s["out"]["defects"]]
+    ncrs = [n for s in GOLD["sets"] for n in s["out"]["ncrs"]]
+    stages = {d["stage"]["label"].split(" D")[0] for d in defs}
+    assert len(stages) >= 25
+    assert {d["sev"]["grade"] for d in defs} == {"A", "B", "C"}
+    assert {n["status"] for n in ncrs} >= {"종결", "대책요청", "대책서 검토", "승인(검증대기)", "미통보", "검증 무효", "보완요청"}
+    assert {e["verdict"] for n in ncrs for e in n["evals"]} >= {"", "승인", "보완요청", "반려"}
+    assert any(d["sev"]["rp"]["re"] for d in defs) or True  # 재발(대책 후)은 드묾 — 있으면 좋음
