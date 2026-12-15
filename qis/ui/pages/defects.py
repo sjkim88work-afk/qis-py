@@ -301,8 +301,15 @@ class DefectsPage(QWidget):
         hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setStretchLastSection(True)
         self.table.doubleClicked.connect(self._open)
+        self.table.clicked.connect(self._clicked)
         pv.addWidget(self.table, 1)
-        v.addWidget(box, 1)
+        from PySide6.QtWidgets import QStackedWidget
+        from .inv import InvView
+        self.stack = QStackedWidget()
+        self.stack.addWidget(box)
+        self.inv_view = InvView(db, self.open_inv, self.open_form)
+        self.stack.addWidget(self.inv_view)
+        v.addWidget(self.stack, 1)
         self.refresh()
 
     # ---- 거르기 ----
@@ -312,9 +319,9 @@ class DefectsPage(QWidget):
                               sev=self.sev.currentData() or "", q=self.q.text())
 
     def _view_changed(self):
-        want = "inv" if self.v_inv.isChecked() else ""
-        if (self.status.currentData() or "") != want:
-            self.status.setCurrentIndex(self.status.findData(want))
+        """보기: 전체(불량 목록) · 귀책 조사 중(v6 의 FAR 목록)."""
+        self.stack.setCurrentIndex(1 if self.v_inv.isChecked() else 0)
+        self.refresh()
 
     def refresh(self) -> None:
         db = self.db
@@ -339,14 +346,53 @@ class DefectsPage(QWidget):
         late = L.inv_late_n(db)
         self.v_all.setText(f"전체 {len(db.defects):,}")
         self.v_inv.setText(f"귀책 조사 중 {inv_open:,}" + (f" · 지연 {late}" if late else ""))
-        self.v_inv.setChecked((self.status.currentData() or "") == "inv")
-        self.v_all.setChecked((self.status.currentData() or "") != "inv")
+        if self.stack.currentIndex() == 1:
+            self.inv_view.refresh()
 
     # ---- 등록 · 수정 창 ----
     def _open(self, index: QModelIndex):
         did = index.data(ID_ROLE)
         if self.db.by_id("defects", did):
             self.open_form(did)
+
+    def _clicked(self, index: QModelIndex):
+        """'진행 · 다음 할 일' 칸을 누르면 그 칸의 링크 · 할 일 차림표 (v6 의 칸 안 링크 · 단추)."""
+        if index.column() != C_ACT:
+            return
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QMenu
+        did = index.data(ID_ROLE)
+        d = self.db.by_id("defects", did)
+        if not d:
+            return
+        c = L.act_cell(self.db, d)
+        m = QMenu(self)
+        for x in c.lines:
+            a = m.addAction(f"{x.key} · {x.text}")
+            self._bind(a, x.target)
+        for i, t_ in enumerate(c.todos):
+            a = m.addAction(("▶ " if i == 0 else "   ") + t_.label + (f" — {t_.title}" if t_.title else ""))
+            self._bind(a, t_.action)
+        m.addSeparator()
+        m.addAction("불량 상세").triggered.connect(lambda: self.open_form(did))
+        m.exec(QCursor.pos())
+
+    def _bind(self, act, target):
+        kind, rid = target
+        if kind == "far":
+            act.triggered.connect(lambda: self.open_inv(rid, ""))
+        else:
+            act.setEnabled(False)
+            act.setText(act.text() + "  (준비 중 — v6.1 에서)")
+
+    def open_inv(self, did: str, stage: str = ""):
+        from .inv import InvDialog
+        dlg = InvDialog(self.db, self.writer, did, stage=stage, parent=self, notify=self.status_msg.setText,
+                        readonly_reason=self.readonly_reason)
+        if dlg.exec():
+            self.refresh()
+            self.inv_view.refresh()
+        return dlg
 
     def open_form(self, rid: str | None):
         from .defect_form import DefectForm

@@ -43,12 +43,13 @@ def test_defect_list(qapp, data_dir):
     assert px.rowCount() == 1 and "<b>1</b>건" in p.sumbar.text()
     p.sup.setCurrentIndex(0)
     p.q.setText("")
-    p.v_inv.click()                                                  # 귀책 조사 중 = 단계 'inv'
-    assert p.status.currentData() == "inv"
+    p.status.setCurrentIndex(p.status.findData("inv"))              # 단계 거르기 '귀책 조사 중'
     ids = {px.index(i, 0).data(P.ID_ROLE) for i in range(px.rowCount())}
     assert ids == {"d5"}                                             # 귀책 미정 · 고객 클레임
     html = px.index(0, P.C_RESP).data(P.HTML_ROLE)
     assert "미정" in html
+    p.v_inv.click()                                                  # 둘째 보기: 귀책 조사 중 목록 (v6 FAR 목록)
+    assert p.stack.currentIndex() == 1 and p.inv_view.model.rowCount() == 1
     from qis.ui.pages.defect_form import DefectForm
     dlg = DefectForm(db, None, "d5", readonly_reason="보기 시험")   # 저장할 수 없으면 보기 전용
     assert dlg.windowTitle() == "불량 상세" and not dlg.save_btn.isVisible()

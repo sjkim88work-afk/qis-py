@@ -71,9 +71,33 @@ def _migrate_ncr(n: dict, S: dict) -> None:
             n["dueDate"] = add_days(n["issueDate"], type_days(n.get("reqType"), S))
 
 
+LEGACY_COST = [("c_sort", "선별"), ("c_rework", "재작업"), ("c_scrap", "폐기"), ("c_logistics", "물류/운송"), ("c_claim", "고객클레임"),
+               ("c_other", "기타")]
+
+
+def _migrate_costs(x: dict) -> None:
+    """v6 migrateCosts — 예전 비용 칸(c_sort …) → costs 목록, 예전 회수액(recovered) → claim."""
+    if not isinstance(x.get("costs"), list):
+        x["costs"] = []
+        for k, cat in LEGACY_COST:
+            v = num(x.get(k))
+            if v > 0:
+                from .defect_form import uid
+                basis = f"{x['hours']}h × 인건비" if k in ("c_sort", "c_rework") and num(x.get("hours")) else ""
+                x["costs"].append({"id": uid(), "date": or_(x.get("date"), ""), "cat": cat, "amt": v, "basis": basis, "memo": "이전 입력분"})
+    for k, _ in LEGACY_COST:
+        x.pop(k, None)
+    if not truthy(x.get("claim")) and num(x.get("recovered")) > 0:
+        r = num(x["recovered"])
+        x["claim"] = {"reqDate": or_(x.get("date"), ""), "reqAmt": r, "recvDate": or_(x.get("date"), ""), "recvAmt": r,
+                      "method": "입금", "memo": "이전 입력분"}
+    x.pop("recovered", None)
+
+
 def _migrate_defect(x: dict) -> None:
     if not isinstance(x.get("photos"), list):
         x["photos"] = []
+    _migrate_costs(x)
     # 이전 통합본(원인 부품 칸 · 불량 FAR · 귀책 확정 기록) → 발견 품목 + 원인 품번 · 귀책 조사 구조
     if truthy(x.get("causePartNo")):
         if not truthy(x.get("fgNo")) and not truthy(x.get("fgName")):

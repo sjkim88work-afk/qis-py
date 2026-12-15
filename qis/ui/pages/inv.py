@@ -1,0 +1,389 @@
+"""귀책 조사(FAR) — '귀책 조사 중' 목록(불량 관리의 둘째 보기)과 요청 · 회신 · 판정 창.
+
+규칙(목록 · 칸 · 자동 채움 · 저장)은 qis/domain/inv.py 에 있다. 저장은 불량 창과 같은 save_changes(Writer → Db).
+FAR 요청서 출력은 아직 없음 (출력 · PDF 는 뒤 단계에서 한꺼번에).
+"""
+from __future__ import annotations
+
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableView, QVBoxLayout, QWidget)
+
+from ...domain import Db, rules as R
+from ...domain import inv as V
+from ...domain.js import locale_num, num, or_
+from ...domain.progress import sup_name
+from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..widgets import panel, toolbar
+from .defect_form import DateField, save_changes
+
+HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
+ID_ROLE = Qt.UserRole + 2
+NEXT_ROLE = Qt.UserRole + 3
+STATUS = [("open", "조사 중", "open"), ("late", "기한 경과", "chipLate"), ("done", "판정 완료", "chipDone"), ("all", "전체", "all")]
+
+
+class InvModel(QAbstractTableModel):
+    def __init__(self, db: Db):
+        super().__init__()
+        self.db = db
+        self.rows: list[dict] = []
+
+    def set_rows(self, ds: list[dict]) -> None:
+        self.beginResetModel()
+        self.rows = [{"id": d.get("id"), **V.inv_cells(self.db, d)} for d in ds]
+        self.endResetModel()
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(HEAD)
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        return HEAD[section] if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        r, c = self.rows[index.row()], index.column()
+        if role == ID_ROLE:
+            return r["id"]
+        if role == NEXT_ROLE:
+            return r["next"]
+        if role == Qt.DisplayRole and c in (0, 2, 3, 6):          # 한 줄 칸은 보통 글 (줄바꿈 없이)
+            return r["cells"][c]
+        if role == HTML_ROLE and c not in (0, 2, 3, 6):
+            txt = r["cells"][c]
+            lines = txt.split("\n")
+            if c == 4:
+                return badge(txt, r["cls"])
+            if c == 1:
+                head, sub = (lines + [""])[:2]
+                return f"<b>{escape(head)}</b><br>{muted(sub)}"
+            return f"<span style='white-space:nowrap'>{escape(lines[0])}</span>" + "".join("<br>" + muted(x) for x in lines[1:])
+        if role == Qt.TextAlignmentRole:
+            return int((Qt.AlignRight if c == 3 else Qt.AlignLeft) | Qt.AlignTop)
+        return None
+
+
+class InvView(QWidget):
+    """'귀책 조사 중' 보기 (v6 renderInv)."""
+
+    def __init__(self, db: Db, open_inv: Callable[[str, str], None], open_defect: Callable[[str], None]):
+        super().__init__()
+        self.db, self.open_inv, self.open_defect = db, open_inv, open_defect
+        self.status = "open"
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.kpi = QLabel()
+        self.kpi.setTextFormat(Qt.RichText)
+        v.addWidget(self.kpi)
+        box, pv = panel()
+        bar, bh = toolbar()
+        self.chips: dict[str, QPushButton] = {}
+        for k, lab, _ in STATUS:
+            b = QPushButton(lab, checkable=True, autoExclusive=True)
+            b.clicked.connect(lambda _=False, k=k: self.set_status(k))
+            self.chips[k] = b
+            bh.addWidget(b)
+        self.q = QLineEdit(placeholderText="검색 (부품·품명·유형·협력사·판정)")
+        self.q.setMinimumWidth(240)
+        self._deb = QTimer(self, singleShot=True, interval=200)
+        self._deb.timeout.connect(self.refresh)
+        self.q.textChanged.connect(lambda _: self._deb.start())
+        bh.addWidget(self.q)
+        bh.addStretch(1)
+        bh.addWidget(QLabel("두 번 누르면 다음 단계 창 · 오른쪽 단추로 요청 · 회신 · 판정 · 불량", objectName="muted"))
+        pv.addWidget(bar)
+        self.model = InvModel(db)
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setItemDelegate(HtmlDelegate(self.table))
+        self.table.verticalHeader().hide()
+        self.table.setShowGrid(False)
+        self.table.setSelectionBehavior(QTableView.SelectRows)
+        self.table.setEditTriggers(QTableView.NoEditTriggers)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.doubleClicked.connect(self._double)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._menu)
+        pv.addWidget(self.table, 1)
+        self.empty = QLabel(objectName="muted")
+        pv.addWidget(self.empty)
+        v.addWidget(box, 1)
+        self.chips["open"].setChecked(True)
+        self.refresh()
+
+    def set_status(self, k: str) -> None:
+        self.status = k
+        self.chips[k].setChecked(True)
+        self.refresh()
+
+    def refresh(self) -> None:
+        db = self.db
+        k = V.inv_kpis(db)
+        far_days = num(db.settings.get("farDays")) or 5
+        ntf_days = num(db.settings.get("ntfDays")) or 30
+
+        def kp(lab, n, sub, cls=""):
+            col = {"bad": "#B42318", "warn": "#9A5B00"}.get(cls if n else "", "#1D2433")
+            return (f"<td style='padding:6px 18px 6px 0'><span style='color:#5B6577;font-size:12px'>{lab}</span><br>"
+                    f"<b style='font-size:18px;color:{col}'>{n}</b> <span style='color:#5B6577;font-size:11px'>{sub}</span></td>")
+        self.kpi.setText("<table><tr>" + kp("조사 중", k["open"], "귀책 미정 · 판정 전", "warn")
+                         + kp("FAR 요청 전", k["pre"], "협력사 분석 요청 필요", "warn")
+                         + kp("FAR 회신 지연", k["late"], f"요청 + {far_days}영업일 기준", "bad")
+                         + kp("판정 대기", k["judge"], "FAR 회신 접수됨")
+                         + kp("원인 불명 검토 기한 경과", k["ntf"], f"등록 + {ntf_days}일", "bad")
+                         + kp("이번 달 판정", k["doneM"], db.today[:7]) + "</tr></table>")
+        for key, lab, kk in STATUS:
+            self.chips[key].setText(f"{lab} {k[kk]}")
+        rows = V.inv_rows(db, self.status, self.q.text())
+        self.model.set_rows(rows)
+        self.table.resizeColumnsToContents()
+        self.table.resizeRowsToContents()
+        self.empty.setText("" if rows else ("진행 중인 귀책 조사가 없습니다. 불량 등록에서 귀책을 ‘미정’으로 두면 여기에 나타납니다."
+                                            if self.status == "open" else "조건에 맞는 건이 없습니다."))
+
+    def _double(self, index: QModelIndex):
+        did = index.data(ID_ROLE)
+        self.open_inv(did, index.data(NEXT_ROLE) or "")
+
+    def _menu(self, pos):
+        index = self.table.indexAt(pos)
+        if not index.isValid():
+            return
+        did, nx = index.data(ID_ROLE), index.data(NEXT_ROLE)
+        m = QMenu(self)
+        for k, lab in (("req", "요청"), ("reply", "회신"), ("judge", "판정")):
+            a = m.addAction(lab + (" (다음 단계)" if k == nx else ""))
+            a.triggered.connect(lambda _=False, k=k: self.open_inv(did, k))
+        m.addSeparator()
+        m.addAction("불량").triggered.connect(lambda: self.open_defect(did))
+        m.exec(self.table.viewport().mapToGlobal(pos))
+
+
+class InvDialog(QDialog):
+    """FAR 요청 · 회신 · 판정 창 (v6 editInv). 고른 단계의 칸만 보이고, 저장은 모든 칸을 한 번에."""
+
+    def __init__(self, db: Db, writer, did: str, stage: str = "", focus: str = "", parent=None,
+                 notify: Callable[[str], None] | None = None, readonly_reason: str = ""):
+        super().__init__(parent)
+        self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
+        self.f = V.open_inv(db, did, focus=focus, stage=stage)
+        d = db.by_id("defects", did)
+        self.ro = writer is None
+        self.setWindowTitle(f"{V.INV_STG[self.f.stage]} — {or_(d.get('date'), '')} {or_(d.get('partName'), d.get('partNo'), d.get('fgName'), d.get('fgNo'), '')}")
+        self.resize(860, 720)
+        outer = QVBoxLayout(self)
+        if self.ro:
+            outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
+        steps = V.inv_steps(db, d)
+        cells = []
+        for x in steps:
+            col = "#B42318" if x["late"] else "#007A78" if x["state"] == "cur" else "#1D2433" if x["state"] == "past" else "#8A94A3"
+            body = x["text"][len(x["l"]):]
+            cells.append(f"<td style='padding:4px 14px 4px 0;color:{col}'>{escape(x['l'])}<br><b>{escape(body)}</b></td>")
+        top = QLabel("<table><tr>" + "".join(cells) + "</tr></table>" + ("<span style='color:#157A4B'><b>판정 완료</b></span>"
+                                                                         if (d.get("inv") or {}).get("verdict") else ""))
+        outer.addWidget(top)
+        sv = R.sev_of(db, d)
+        outer.addWidget(QLabel(f"<b>{escape(str(or_(d.get('partNo'), d.get('fgNo'), '')))} {escape(str(or_(d.get('partName'), d.get('fgName'), '')))}</b> "
+                               f"{badge(sv['grade'] + ' ' + str(sv['score']), 'sv' + sv['grade'])}<br>"
+                               f"<span style='color:#5B6577'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
+                               f"{escape(str(d.get('type') or ''))} · {locale_num(num(d.get('qty')))}EA · "
+                               f"{escape(sup_name(db, d.get('supplierId')) or '협력사 미지정')}</span>"))
+        sc = QScrollArea(widgetResizable=True)
+        body = QWidget()
+        self.v = QVBoxLayout(body)
+        sc.setWidget(body)
+        outer.addWidget(sc, 1)
+        self.w: dict[str, QWidget] = {}
+        self._build(d)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        c = QPushButton("닫기" if self.ro else "취소")
+        c.clicked.connect(self.reject)
+        bar.addWidget(c)
+        self.save_btn = QPushButton("저장")
+        self.save_btn.setVisible(not self.ro)
+        self.save_btn.clicked.connect(self.save)
+        bar.addWidget(self.save_btn)
+        outer.addLayout(bar)
+        if self.ro:
+            for x in self.w.values():
+                x.setEnabled(False)
+
+    # ---- 칸 ----
+    def _line(self, k, ph=""):
+        e = QLineEdit(self.f.values.get(k, ""), placeholderText=ph)
+        e.textEdited.connect(lambda t, k=k: self._set(k, t))
+        self.w[k] = e
+        return e
+
+    def _text(self, k, ph=""):
+        e = QPlainTextEdit(self.f.values.get(k, ""))
+        e.setPlaceholderText(ph)
+        e.setFixedHeight(64)
+        self.w[k] = e
+        return e
+
+    def _date(self, k):
+        e = DateField(self.f.values.get(k, ""))
+        e.dateChanged.connect(lambda _, k=k, e=e: self._set(k, e.iso()))
+        self.w[k] = e
+        return e
+
+    def _combo(self, k, labels=None):
+        c = QComboBox()
+        for x in self.f.lists[k]:
+            c.addItem((labels or {}).get(x, x), x)
+        cur = self.f.values.get(k, "") if k != "cause_sup" else self.f.cause_sup
+        c.setCurrentIndex(max(0, c.findData(cur)))
+        c.activated.connect(lambda _, k=k, c=c: self._set(k, c.currentData()))
+        self.w[k] = c
+        return c
+
+    def _sec(self, title, note, key) -> QGridLayout:
+        g = QGroupBox(f"{title}  —  {note}")
+        g.setVisible(self.f.stage == key)
+        lay = QGridLayout(g)
+        self.v.addWidget(g)
+        return lay
+
+    def _build(self, d: dict) -> None:
+        db, f = self.db, self.f
+        iv = d.get("inv") or {}
+        S = db.settings
+        # 요청
+        g = self._sec("FAR 요청", "협력사에 원인 분석을 요청합니다. 귀책 인정 요구가 아닙니다", "req")
+        g.addWidget(QLabel("FAR 요청일"), 0, 0)
+        g.addWidget(self._date("farReq"), 1, 0)
+        g.addWidget(QLabel(f"FAR 회신 기한 (요청 + {num(S.get('farDays')) or 5}영업일)"), 0, 1)
+        g.addWidget(self._date("farDue"), 1, 1)
+        g.addWidget(QLabel("요청 목적"), 0, 2)
+        g.addWidget(self._combo("farPurpose"), 1, 2)
+        g.addWidget(QLabel("요청 분석 항목"), 2, 0, 1, 3)
+        items = QHBoxLayout()
+        self.item_boxes = []
+        for x in V.FAR_ITEMS:
+            cb = QCheckBox(x, checked=x in f.items)
+            cb.toggled.connect(self._items)
+            self.item_boxes.append(cb)
+            self.w["item_" + x] = cb
+            items.addWidget(cb)
+        iw = QWidget()
+        iw.setLayout(items)
+        g.addWidget(iw, 3, 0, 1, 3)
+        g.addWidget(QLabel("시료 (수량 · 송부 방법)"), 4, 0)
+        g.addWidget(self._line("sample", "예: 3EA 택배 송부"), 5, 0)
+        g.addWidget(QLabel("시료 발송일"), 4, 1)
+        g.addWidget(self._date("farShipDate"), 5, 1)
+        g.addWidget(QLabel("송장 · 반출증 번호"), 4, 2)
+        g.addWidget(self._line("farShipRef"), 5, 2)
+        self.cost = QCheckBox("비용 청구 가능성 통보 — FAR 요청서에 ‘귀사 부품 원인으로 확인되면 비용을 청구할 수 있다’는 문구를 넣습니다",
+                              checked=f.cost_notice)
+        self.cost.toggled.connect(lambda on: setattr(self.f, "cost_notice", on))
+        self.w["costNotice"] = self.cost
+        g.addWidget(self.cost, 6, 0, 1, 3)
+        g.addWidget(QLabel("FAR 요청서 출력 · 사진 고르기는 뒤 단계에서 넣습니다 (지금은 v6.1 에서 출력).", objectName="muted"), 7, 0, 1, 3)
+        # 회신
+        g = self._sec("FAR 회신", "협력사 분석 결과와 당사 검토", "reply")
+        if not iv.get("farReq"):
+            g.addWidget(QLabel("FAR 요청일이 없습니다. ‘요청’에서 FAR 요청을 먼저 입력하세요.", objectName="muted"), 0, 0, 1, 3)
+        g.addWidget(QLabel("FAR 회신일"), 1, 0)
+        g.addWidget(self._date("farRecv"), 2, 0)
+        g.addWidget(QLabel("협력사 분석 판정"), 1, 1)
+        g.addWidget(self._combo("farVerdict"), 2, 1)
+        g.addWidget(QLabel("당사 검토"), 1, 2)
+        g.addWidget(self._combo("farReview"), 2, 2)
+        g.addWidget(QLabel("FAR 회신 요약 (협력사 분석 결과)"), 3, 0, 1, 3)
+        g.addWidget(self._text("farResult", "예: 파단면 관찰 결과 피로 파괴, 열처리 경도 HRC 38 (규격 42~48) 미달"), 4, 0, 1, 3)
+        g.addWidget(QLabel("검토 의견 · 비고"), 5, 0, 1, 3)
+        g.addWidget(self._line("farNote", "예: 경도 측정 성적서 원본 추가 요청"), 6, 0, 1, 3)
+        # 판정
+        g = self._sec("귀책 판정", f"원인 불명 검토 기한 {R.ntf_due(db, d) if d.get('date') else '-'}", "judge")
+        r = 0
+        if d.get("resp") != "미정" and not iv.get("verdict"):
+            g.addWidget(QLabel(f"이 불량의 귀책은 현재 <b>{escape(str(d.get('resp') or '협력사'))}</b>입니다. 판정을 입력하면 판정 결과로 바뀝니다."), r, 0, 1, 3)
+            r += 1
+        cs = R.def_case(db, d)
+        g.addWidget(QLabel("사내 분석 메모" + (f" — RCA {cs.get('CaseNo')} · {cs.get('Stage') or ''} 에서 관리" if cs else "")), r, 0, 1, 3)
+        g.addWidget(self._text("rca", "예: 동일 LOT 재현시험 3/3 재현, 조립 토크 정상 범위 확인"), r + 1, 0, 1, 3)
+        g.addWidget(QLabel("귀책 판정"), r + 2, 0)
+        g.addWidget(self._combo("verdict"), r + 3, 0)
+        g.addWidget(QLabel("판정일"), r + 2, 1)
+        g.addWidget(self._date("verdictDate"), r + 3, 1)
+        g.addWidget(QLabel("원인 품번 (협력사 귀책이면 필요)"), r + 4, 0)
+        cp = QLineEdit(f.cause_part, placeholderText="품번 · 품명으로 검색")
+        cp.editingFinished.connect(lambda: self._set("cause_part", cp.text()))
+        self.w["cause_part"] = cp
+        g.addWidget(cp, r + 5, 0)
+        g.addWidget(QLabel("원인 협력사"), r + 4, 1)
+        labels = {str(x.get("id")): str(x.get("name") or "") for x in db.c["suppliers"]}
+        labels[""] = "협력사 미지정"
+        g.addWidget(self._combo("cause_sup", labels), r + 5, 1)
+        self.share_lbl = QLabel("협력사 부담 비율 (%)")
+        g.addWidget(self.share_lbl, r + 4, 2)
+        g.addWidget(self._line("share", "합의 비율"), r + 5, 2)
+        g.addWidget(QLabel("판정 근거 · 비용 처리 (FAR·RCA 결론 요약, 원인 불명: 사내 부담 / 협의 비율 등)"), r + 6, 0, 1, 3)
+        g.addWidget(self._line("basis"), r + 7, 0, 1, 3)
+        g.addWidget(QLabel("판정하면 불량의 귀책이 바뀝니다 — 협력사: 원인 부품 지정 후 NCR 발행 · 사내: 사내 대책·RCA · "
+                           "공동: 분담 비율로 구상 · 원인 불명: 완료 처리 (재발 시 재조사).", objectName="muted"), r + 8, 0, 1, 3)
+        self._share_vis()
+        self.v.addStretch(1)
+
+    def _share_vis(self):
+        on = self.f.values.get("verdict") == "공동"
+        self.share_lbl.setVisible(on)
+        self.w["share"].setVisible(on)
+
+    def _items(self):
+        self.f.items = [cb.text() for cb in self.item_boxes if cb.isChecked()]
+
+    def _set(self, k, v):
+        before = dict(self.f.values), self.f.cause_sup
+        hint = V.set_value(self.db, self.f, k, v if v is not None else "")
+        for kk, vv in self.f.values.items():
+            if kk != k and before[0].get(kk) != vv:
+                w = self.w.get(kk)
+                if isinstance(w, DateField):
+                    w.blockSignals(True)
+                    w.set_iso(vv)
+                    w.blockSignals(False)
+                elif isinstance(w, QLineEdit):
+                    w.setText(vv)
+        if self.f.cause_sup != before[1]:
+            c = self.w["cause_sup"]
+            c.setCurrentIndex(max(0, c.findData(self.f.cause_sup)))
+        if k == "verdict":
+            self._share_vis()
+        if hint:
+            self.notify(hint)
+
+    def save(self) -> bool:
+        if self.ro:
+            return False
+        for k in ("farResult", "rca"):
+            self.f.values[k] = self.w[k].toPlainText()
+        self.f.cause_part = self.w["cause_part"].text()
+        prev = ((self.db.by_id("defects", self.f.did) or {}).get("inv") or {}).get("verdict") or ""
+        b = V.save_inv(self.db, self.f)
+        if b.error:
+            QMessageBox.warning(self, "저장 전 확인", b.error)
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, b.changes)
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        d = self.db.by_id("defects", self.f.did)
+        offer = V.ncr_after_verdict(self.db, d, prev) if d else ""
+        self.notify(" · ".join(x for x in (b.message, offer, *warns) if x))
+        if warns:
+            QMessageBox.information(self, "규칙 확인 알림", "\n".join(warns))
+        self.accept()
+        return True
