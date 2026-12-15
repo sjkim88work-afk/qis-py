@@ -248,3 +248,13 @@ def test_db_put_keeps_memory_in_step(tmp_path):
     assert db.by_id("defects", "dz9") is None and R.sev_of(db, db.by_id("defects", "d4"))["score"] == before
     db.put("doc", {"company": "시험"}, "settings")
     assert db.settings["company"] == "시험" and db.settings["sevA"] == 12
+
+
+@pytest.mark.parametrize("text,msg", [(json.dumps({"db_url": "D:/share/qis.db"}), "db_url 형식"),
+                                      (json.dumps({"db_url": "postgres://x"}), "PostgreSQL"),
+                                      ("{ 깨진", "형식이 올바르지 않습니다")])
+def test_writer_bad_config_stops(tmp_path, text, msg):
+    p = base_db(tmp_path / "d")
+    (p.parent / "qis.json").write_text(text, encoding="utf-8")
+    with pytest.raises(WriteError, match=msg):
+        Writer(p.parent)

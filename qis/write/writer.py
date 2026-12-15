@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import checks, docno
 from .relational import REL_VERSION, Relational
-from ..paths import db_path as _db_path
+from ..paths import ConfigError, db_path as _db_path, read_qis_json
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
 DOCS = ("settings", "bom")
@@ -168,14 +168,9 @@ KEEP_SAFETY = 10        # 저장 전 사본 보관 개수 (이 프로그램이 �
 def load_cfg(data_dir: Path) -> dict:
     """v6 config.load_config 와 같은 순서: 기본값 → 데이터 폴더의 qis.json → 환경변수 QIS_<항목 대문자>."""
     cfg = dict(CFG_DEFAULTS)
-    f = Path(data_dir) / "qis.json"
-    if f.exists():
-        try:
-            for k, v in json.loads(f.read_text(encoding="utf-8")).items():
-                if k in cfg:
-                    cfg[k] = v
-        except (OSError, ValueError):
-            pass
+    for k, v in read_qis_json(data_dir).items():      # 읽을 수 없거나 형식이 틀리면 ConfigError (v6 과 같이 멈춤)
+        if k in cfg:
+            cfg[k] = v
     for k, dv in CFG_DEFAULTS.items():
         env = os.environ.get("QIS_" + k.upper())
         if env is not None:
@@ -196,11 +191,11 @@ class Writer:
         """data_dir: 데이터 폴더 (qis.json 이 있는 곳). DB 파일은 v6 과 같은 규칙으로 정함 (qis.json · QIS_DB_URL 의 db_url).
         rules_mode 를 주지 않으면 qis.json · QIS_RULES_MODE 의 값 (기본 warn)."""
         self.data_dir = Path(data_dir).resolve()
-        self.cfg = load_cfg(self.data_dir)
-        url = str(self.cfg.get("db_url") or "").strip()
-        if url.startswith(("postgresql://", "postgres://")):
-            raise WriteError("PostgreSQL 은 지원하지 않습니다 — qis.json 의 db_url 을 비우면 SQLite(qis.db)를 씁니다")
-        self.db_path = _db_path(self.data_dir)
+        try:
+            self.cfg = load_cfg(self.data_dir)
+            self.db_path = _db_path(self.data_dir)
+        except ConfigError as e:
+            raise WriteError(str(e)) from e
         if not self.db_path.exists():
             raise WriteError(f"DB 파일이 없습니다: {self.db_path}")
         if rules_mode is not None:
