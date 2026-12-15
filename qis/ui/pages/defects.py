@@ -211,6 +211,10 @@ class DateBox(QDateEdit):
     def iso(self) -> str:
         return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
+    def set_iso(self, v: str) -> None:
+        d = QDate.fromString(v or "", "yyyy-MM-dd")
+        self.setDate(d if d.isValid() else self.EMPTY)
+
 
 class DefectsPage(QWidget):
     def __init__(self, db: Db, writer=None, readonly_reason: str = ""):
@@ -316,6 +320,20 @@ class DefectsPage(QWidget):
         return L.DefectFilter(frm=self.d_from.iso(), to=self.d_to.iso(), sup=self.sup.currentData() or "",
                               status=self.status.currentData() or "", type=self.typ.currentData() or "",
                               sev=self.sev.currentData() or "", q=self.q.text())
+
+    def apply_filter(self, f: dict) -> None:
+        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 거르기를 모두 풀고 받은 것만 건 채로 불량 목록 (보기: 전체)."""
+        for wdg in (self.sup, self.typ, self.sev, self.status, self.d_from, self.d_to, self.q):
+            wdg.blockSignals(True)
+        self.d_from.set_iso(f.get("from", ""))
+        self.d_to.set_iso(f.get("to", ""))
+        for wdg, k in ((self.sup, "sup"), (self.typ, "type"), (self.sev, "sev"), (self.status, "status")):
+            wdg.setCurrentIndex(max(0, wdg.findData(f.get(k, ""))))
+        self.q.setText("")
+        for wdg in (self.sup, self.typ, self.sev, self.status, self.d_from, self.d_to, self.q):
+            wdg.blockSignals(False)
+        self.v_all.setChecked(True)
+        self._view_changed()
 
     def _view_changed(self):
         """보기: 전체(불량 목록) · 귀책 조사 중(v6 의 FAR 목록)."""

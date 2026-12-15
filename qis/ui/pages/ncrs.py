@@ -178,6 +178,20 @@ class NcrPage(QWidget):
                                offer=self.offer, on_start=self.hide_offer)
         self.refresh()
 
+    def apply_filter(self, f: dict) -> None:
+        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 협력사 · 유형 · 기간 · 검색을 풀고 상태만 건 NCR 목록."""
+        for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
+            wdg.blockSignals(True)
+        self.status.setCurrentIndex(max(0, self.status.findData(f.get("status", ""))))
+        self.sup.setCurrentIndex(0)
+        self.typ.setCurrentIndex(0)
+        self.d_from.set_iso("")
+        self.d_to.set_iso("")
+        self.q.setText("")
+        for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
+            wdg.blockSignals(False)
+        self.refresh()
+
     def current_filter(self) -> N.NcrFilter:
         return N.NcrFilter(status=self.status.currentData() or "", q=self.q.text(), sup=self.sup.currentData() or "",
                            type=self.typ.currentData() or "", frm=self.d_from.iso(), to=self.d_to.iso())

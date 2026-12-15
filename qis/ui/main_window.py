@@ -2,6 +2,7 @@
 
 메뉴 순서 = 업무 흐름: 현황 → 이슈 → 불량 → NCR → RCA → 진행 현황 → 정기검사 → 분석 → 관리.
 아직 만들지 않은 화면은 '준비 중' 안내를 보인다 (단계별로 채움 — docs/재작성_계획.md).
+메뉴 옆 빨간 숫자 (v6.1 과 같은 규칙 — qis/domain/dash.py nav_counts) 는 화면을 옮길 때마다 다시 센다.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QPushBu
 from .. import __version__
 from ..db import Store
 from ..domain import Db
+from ..domain import dash as D
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 from .pages.issues import IssuePage
@@ -32,7 +34,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
-    "dash": lambda s, w: DashboardPage(s, w.go),
+    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
@@ -74,12 +76,21 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.index: dict[str, int] = {}
         self.buttons: dict[str, QPushButton] = {}
+        self.badges: dict[str, QLabel] = {}
         for group, items in MENU:
             nv.addWidget(QLabel(group, objectName="navGroup"))
             for key, label in items:
                 b = QPushButton(label, objectName="navItem", checkable=True, autoExclusive=True)
                 b.setCursor(Qt.PointingHandCursor)
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
+                bl = QHBoxLayout(b)                    # 메뉴 옆 빨간 숫자 (v6 renderInner)
+                bl.setContentsMargins(0, 0, 8, 0)
+                bl.addStretch(1)
+                n = QLabel(objectName="navBadge")
+                n.setStyleSheet("QLabel#navBadge{background:#B42318;color:#fff;border-radius:8px;padding:0 6px;font-size:11px;font-weight:600}")
+                n.hide()
+                bl.addWidget(n)
+                self.badges[key] = n
                 nv.addWidget(b)
                 self.buttons[key] = b
                 page = PAGES[key](store, self) if key in PAGES else Placeholder(label)
@@ -98,11 +109,27 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         self.go("dash")
 
-    def go(self, key: str) -> None:
+    def go(self, key: str, filt: dict | None = None) -> None:
+        """메뉴 이동 (v6 go). filt: 대시보드에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
+        if key == "home":                   # 예전 '메인' 은 대시보드에 합쳐짐 (v6.1)
+            key = "dash"
         if key not in self.index:
             key = "dash"
         self.buttons[key].setChecked(True)
         self.stack.setCurrentIndex(self.index[key])
+        page = self.stack.currentWidget()
+        if filt and hasattr(page, "apply_filter"):
+            page.apply_filter(filt)
+        elif hasattr(page, "refresh"):
+            page.refresh()
+        self.refresh_badges()
+
+    def refresh_badges(self) -> None:
+        for k, n in D.nav_counts(self.db).items():
+            lab = self.badges.get(k)
+            if lab is not None:
+                lab.setText(str(n))
+                lab.setVisible(bool(n))
 
     @property
     def current(self) -> str:
