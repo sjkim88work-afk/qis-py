@@ -262,6 +262,29 @@ class NcrPage(QWidget):
         dlg = open_ncr_window(self, self.db, self.writer, nid, mode, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
         if dlg.changed:
             self.refresh()
+        if dlg.follow:                                   # 종결 뒤 — 끝나지 않은 불량 열기 · 이슈 종결 (v6 ncrAfterClose 의 offerAction)
+            kind, rid, label = dlg.follow
+            self.offer(label, (lambda: self.open_defect(rid)) if kind == "defect" else (lambda: self.open_issue(rid)))
+        return dlg
+
+    def open_defect(self, did: str):
+        from .defect_form import DefectForm
+        self.hide_offer()
+        if not self.db.by_id("defects", did):
+            return None
+        dlg = DefectForm(self.db, self.writer, did, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        if dlg.saved_id:
+            self.refresh()
+        return dlg
+
+    def open_issue(self, iid: str):
+        """이슈 상세 창 — 후속 건이 다 끝났으니 '종결'이 먼저 보임 (v6 issOpen)."""
+        from .issue_form import open_issue
+        self.hide_offer()
+        dlg = open_issue(self, self.db, self.writer, iid, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self.refresh()
         return dlg
 
     def open_log(self, nid: str):

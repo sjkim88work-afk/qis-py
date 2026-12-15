@@ -2,7 +2,7 @@
 
 칸의 글 · 색 · 늦은 줄 · 상태는 qis/domain/issue.py 가 만든다 (v6.1 과 같은 결과 — tests/test_issue_list_golden.py).
 윗줄 네 칸을 누르면 v6 과 같이 거르기가 바뀐다 (열린 이슈 · 분류 대기 · 긴급 · 특별특성 켜고 끄기 · 이번 달 종결).
-아직 없는 것: 이슈 등록 · 상세 창(기록 · 처리 방향 · 종결) — 4단계-나.
+'+ 이슈 등록' · 줄을 두 번 누르면 상세 창 (기록 · 처리 방향 · 종결 · 다시 열기 · 삭제) — qis/ui/pages/issue_form.py.
 """
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QTableView, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+                               QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import issue as I
@@ -125,7 +125,14 @@ class IssuePage(QWidget):
         top.addStretch(1)
         self.count = QLabel(objectName="muted")
         top.addWidget(self.count)
+        self.add_btn = QPushButton("+ 이슈 등록", objectName="primary")
+        self.add_btn.setEnabled(writer is not None)
+        self.add_btn.clicked.connect(self.new_issue)
+        top.addWidget(self.add_btn)
         v.addLayout(top)
+        self.status_msg = QLabel(objectName="muted")
+        self.status_msg.setWordWrap(True)
+        v.addWidget(self.status_msg)
         kr = QHBoxLayout()
         self.kpis = [Kpi(lambda n=n: self.kpi_go(n)) for n in range(4)]
         for k in self.kpis:
@@ -171,6 +178,7 @@ class IssuePage(QWidget):
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setStretchLastSection(True)
+        self.table.doubleClicked.connect(lambda ix: self.open_issue(ix.data(ID_ROLE)))
         pv.addWidget(self.table, 1)
         self.empty = QLabel(I.EMPTY, objectName="muted", alignment=Qt.AlignCenter)
         pv.addWidget(self.empty)
@@ -207,3 +215,26 @@ class IssuePage(QWidget):
         self.table.resizeRowsToContents()
         self.empty.setVisible(not rows)
         self.count.setText(f"{len(rows)}/{len(self.db.c['issues'])}건")
+
+    # ---- 창 ----
+    def new_issue(self):
+        """이슈 등록 (v6 editIssue()) — '저장하고 기록 · 분류로'면 저장 뒤 상세 창을 엶."""
+        from .issue_form import IssueFormDialog
+        if self.writer is None:
+            return None
+        dlg = IssueFormDialog(self.db, self.writer, None, parent=self, notify=self.status_msg.setText)
+        dlg.exec()
+        if dlg.saved_id:
+            self.refresh()
+            if dlg.open_after:
+                self.open_issue(dlg.saved_id)
+        return dlg
+
+    def open_issue(self, iid: str | None):
+        from .issue_form import open_issue
+        if not iid:
+            return None
+        dlg = open_issue(self, self.db, self.writer, iid, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self.refresh()
+        return dlg
