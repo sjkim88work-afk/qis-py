@@ -205,10 +205,9 @@ class Db:
                 _migrate_ncr(x, self.settings)
             elif coll == "defects":
                 _migrate_defect(x)
-            if i is None:
-                lst.append(x)
-            else:
-                lst[i] = x
+            if i is not None:
+                lst.pop(i)
+            lst.append(x)   # 저장하면 seq 가 가장 커짐 → 다시 열 때(ORDER BY seq)와 같은 순서가 되도록 맨 뒤로
         self.changed()
 
     def remove(self, coll: str, rid: str) -> None:

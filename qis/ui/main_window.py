@@ -28,7 +28,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "dash": lambda s, w: DashboardPage(s, w.go),
-    "defect": lambda s, w: DefectsPage(w.db),
+    "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
 }
 
 
@@ -41,9 +41,12 @@ class Placeholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store):
+    def __init__(self, store: Store, writer=None, readonly_reason: str = ""):
+        """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__)."""
         super().__init__()
         self.store = store
+        self.writer = writer
+        self.readonly_reason = readonly_reason
         self.db = Db.from_store(store)  # 규칙이 읽는 기록 묶음 (v6 과 같은 정리를 한 뒤)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
