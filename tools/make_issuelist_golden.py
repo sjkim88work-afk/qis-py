@@ -187,7 +187,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "issuelist_v61.json"
-    dst.write_text(json.dumps({"today": golden_data.TODAY, "now": NOW, "source": f"qis-server {rev}", "sets": out}, ensure_ascii=False),
+    dst.write_text(json.dumps({"today": golden_data.TODAY, "now": NOW, "source": f"qis-server {rev}", "sets": out}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     print(f"썼습니다: {dst} ({dst.stat().st_size:,} 바이트) — " + ", ".join(f"{s['name']}: 이슈 {len(s['out']['rows'])}" for s in out))
     return 0

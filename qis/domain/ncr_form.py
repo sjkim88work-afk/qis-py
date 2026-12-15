@@ -155,15 +155,20 @@ def _fmt_no(f: str, date: str) -> str:
             .replace("{DD}", date[8:10]))
 
 
-def _doc_fmt(db: Db) -> str:
-    f = js_trim(js_str(or_(db.settings.get("ncrFormat"), "NCR-{YY}{MM}-{SEQ3}")))
+DOCNO = {"ncr": ("ncrFormat", "ncrReset", "NCR-{YY}{MM}-{SEQ3}"), "iss": ("issFormat", "issReset", "ISS-{YY}{MM}-{SEQ3}"),
+         "qrqc": ("qrqcFormat", "qrqcReset", "QRQC-{YY}-{MM}-{SEQ2}")}
+
+
+def _doc_fmt(db: Db, k: str = "ncr") -> str:
+    key, _, dflt = DOCNO[k]
+    f = js_trim(js_str(or_(db.settings.get(key), dflt)))
     if not re.search(r"\{SEQ\d\}", f):
         f += "-{SEQ3}"
     return f
 
 
-def _doc_reset(db: Db, f: str) -> str:
-    r = or_(db.settings.get("ncrReset"), "auto")
+def _doc_reset(db: Db, f: str, k: str = "ncr") -> str:
+    r = or_(db.settings.get(DOCNO[k][1]), "auto")
     if r == "auto":
         r = "day" if "{DD}" in f else "month" if "{MM}" in f else "year" if re.search(r"\{Y{2,4}\}", f) else "none"
     return r
@@ -187,13 +192,12 @@ def _doc_regex(f: str):
     return re.compile("^" + src + re.escape(f[i:]) + "$")
 
 
-def gen_ncr_no(db: Db, date: str, ncrs: list[dict] | None = None) -> str:
-    """v6 genDocNo('ncr') — 같은 기간(형식의 초기화 기준)의 가장 큰 일련번호 + 1, 이미 쓴 번호는 건너뜀."""
+def gen_doc_no(db: Db, k: str, date: str, recs: list[tuple]) -> str:
+    """v6 genDocNo(k) — 같은 기간(형식의 초기화 기준)의 가장 큰 일련번호 + 1, 이미 쓴 번호는 건너뜀. recs: [(번호, 날짜)]."""
     date = date or db.today
-    f = _doc_fmt(db)
-    r, rx = _doc_reset(db, f), _doc_regex(f)
+    f = _doc_fmt(db, k)
+    r, rx = _doc_reset(db, f, k), _doc_regex(f)
     pk, w = _doc_per(date, r), int(re.search(r"\{SEQ(\d)\}", f).group(1))
-    recs = [(n.get("no"), n.get("issueDate")) for n in (ncrs if ncrs is not None else db.ncrs)]
     mx = 0
     for no, d in recs:
         m = rx.match(js_str(no) if no else "")
@@ -205,6 +209,10 @@ def gen_ncr_no(db: Db, date: str, ncrs: list[dict] | None = None) -> str:
         no = re.sub(r"\{SEQ\d\}", str(mx).zfill(w), _fmt_no(f, date))
         if no not in used:
             return no
+
+
+def gen_ncr_no(db: Db, date: str, ncrs: list[dict] | None = None) -> str:
+    return gen_doc_no(db, "ncr", date, [(n.get("no"), n.get("issueDate")) for n in (ncrs if ncrs is not None else db.ncrs)])
 
 
 # ---- 창 ----
@@ -611,6 +619,7 @@ class Saved(Built):
     tab: str = ""                     # 확인에 걸린 칸이 있는 탭
     notes: list = field(default_factory=list)     # 저장 뒤 따로 뜨는 안내 (v6 의 늦은 toast · offerAction)
     nid: str = ""
+    follow: tuple | None = None       # 안내의 단추 (v6 offerAction): ('defect' · 'issue', id, 단추 글)
 
 
 def _err(msg: str, tab: str) -> Saved:
@@ -766,11 +775,12 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
     _after_save(db, colls, today, now)
     n = next(x for x in colls["ncrs"] if x.get("id") == n["id"])
     msg = f"{n['no']} 저장됨 (상태: {R.ncr_status(n)})"
+    follow = None
     if not was_closed and R.ncr_status(n) == "종결":
-        a = _after_close(db, colls, n)
+        a, follow = _after_close(db, colls, n)
         if a:
             notes.append(a)
-    return Saved(changes=_changed(db, colls), record=n, message=msg, notes=notes, nid=n["id"])
+    return Saved(changes=_changed(db, colls), record=n, message=msg, notes=notes, nid=n["id"], follow=follow)
 
 
 def _cz_sync_ncr(colls: dict, n: dict, touch) -> None:
@@ -788,11 +798,16 @@ def _cz_sync_ncr(colls: dict, n: dict, touch) -> None:
         touch(c)
 
 
-def _after_close(db: Db, colls: dict, n: dict) -> str:
-    """v6 ncrAfterClose — 연결 불량이 아직 안 끝났으면 그것을 안내. (이슈 종결 안내는 이슈 화면을 만든 뒤에)"""
+def _after_close(db: Db, colls: dict, n: dict) -> tuple[str, tuple | None]:
+    """v6 ncrAfterClose — 연결 불량이 아직 안 끝났으면 그것을 ('불량 열기'), 다 끝났고 그 불량이 나온 이슈의 후속 건이 모두 끝났으면
+    이슈 종결을 안내 ('이슈 종결')."""
     ds = [d for d in colls["defects"] if d.get("ncrId") == n["id"] or d.get("id") in (n.get("defectIds") or [])]
     view = _Scratch(db, colls=colls)
     od = next((d for d in ds if not R.is_done(view, d)), None)
     if od:
-        return f"{n['no']} 종결 · 불량 {def_label(od)} 은 아직 ‘{R.def_stage(view, od)['label']}’"
-    return ""
+        return f"{n['no']} 종결 · 불량 {def_label(od)} 은 아직 ‘{R.def_stage(view, od)['label']}’", ("defect", od.get("id"), "불량 열기")
+    from .issue_form import issue_after_close
+    a = issue_after_close(db, colls, n)
+    if a:
+        return a["message"], ("issue", a["iid"], a["label"])
+    return "", None

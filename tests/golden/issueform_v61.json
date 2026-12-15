@@ -1,0 +1,5513 @@
+{
+ "source": "qis-server 9dc1bfc",
+ "today": "2026-12-15",
+ "now": "2026-12-15T09:00:00.000Z",
+ "nowMin": "2026-12-15T09:00",
+ "base": [
+  {
+   "coll": "suppliers",
+   "id": "s1",
+   "data": {
+    "id": "s1",
+    "name": "한빛정밀",
+    "code": "E1",
+    "items": "힌지"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s2",
+   "data": {
+    "id": "s2",
+    "name": "Nordwind Automotive GmbH",
+    "code": "AH",
+    "items": "힌지 어셈블리"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s3",
+   "data": {
+    "id": "s3",
+    "name": "대성스프링",
+    "code": "SG",
+    "items": "스프링"
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "p1",
+   "data": {
+    "id": "p1",
+    "partNo": "QP-10299",
+    "name": "SPRING CLIP",
+    "supplierId": "s3",
+    "model": "C/O"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d1",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d1",
+    "date": "2026-10-21",
+    "source": "수입검사",
+    "partNo": "QP-20305",
+    "partName": "HINGE ASSY-RR DR LWR LH",
+    "model": "RX",
+    "supplierId": "s1",
+    "type": "외관(스크래치)",
+    "qty": 10,
+    "disposition": "선별",
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d2",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d2",
+    "date": "2026-10-20",
+    "source": "수입검사",
+    "type": "치수",
+    "qty": 0,
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d5",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d5",
+    "date": "2026-10-12",
+    "source": "고객(클레임)",
+    "partNo": "P-77",
+    "partName": "도어 체커",
+    "supplierId": "s3",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정"
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs1",
+   "data": {
+    "id": "rs1",
+    "supplierId": "s1",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs2",
+   "data": {
+    "id": "rs2",
+    "supplierId": "s2",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs3",
+   "data": {
+    "id": "rs3",
+    "supplierId": "s3",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "ue4",
+   "data": {
+    "id": "ue4",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 5,
+    "resp": "미정",
+    "issueId": "u4",
+    "caseId": "uc4",
+    "photos": [],
+    "owner": "홍길동",
+    "logs": [
+     {
+      "id": "dl1",
+      "date": "2026-12-02",
+      "time": "",
+      "band": "",
+      "kind": "조사",
+      "party": "",
+      "method": "",
+      "text": "토크 측정 — 규격 하한",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-02T01:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "un5",
+   "data": {
+    "id": "un5",
+    "no": "QNCN-2026-305",
+    "issueDate": "2026-10-08",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "ue5"
+    ],
+    "notifyDate": "2026-10-08",
+    "requestDate": "2026-10-08",
+    "dueDate": "2026-10-15",
+    "replyDate": "2026-10-14",
+    "validity": "적정",
+    "approvedDate": "2026-10-15",
+    "verifyDue": "2026-12-20",
+    "_vdAuto": "2026-12-20",
+    "vlots": [
+     {
+      "lot": "B1",
+      "date": "2026-11-20",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B2",
+      "date": "2026-11-25",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B3",
+      "date": "2026-12-01",
+      "insp": "500",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u1",
+   "data": {
+    "photos": [],
+    "caseIds": [],
+    "defectIds": [],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "id": "u1",
+    "no": "ISS-2612-002",
+    "title": "도어 래치 스프링 미조립 의심",
+    "at": "2026-12-10T08:30",
+    "source": "공정",
+    "loc": "조립 2라인",
+    "owner": "김현장",
+    "desc": "조립 후 검사에서 스프링 없음 3개",
+    "partNo": "QP-10299",
+    "qty": 120,
+    "urg": "긴급",
+    "special": true,
+    "contain": false,
+    "containText": "",
+    "logs": [
+     {
+      "id": "a1",
+      "date": "2026-12-10",
+      "time": "08:30",
+      "band": "",
+      "kind": "발견",
+      "party": "",
+      "method": "",
+      "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-10T01:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u2",
+   "data": {
+    "photos": [],
+    "caseIds": [
+     "uc2"
+    ],
+    "defectIds": [
+     "ue1"
+    ],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "id": "u2",
+    "no": "ISS-2610-001",
+    "title": "치수 이상 의심",
+    "at": "2026-10-05",
+    "band": "오후",
+    "source": "공정",
+    "urg": "보통",
+    "contain": true,
+    "containText": "재공 보류",
+    "logs": [
+     {
+      "id": "b1",
+      "date": "2026-10-05",
+      "time": "",
+      "band": "오후",
+      "kind": "분류",
+      "party": "",
+      "method": "",
+      "text": "불량 등록 — QP-10299 3EA · 귀책 사내",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-10-05T01:00:00.000Z",
+      "sys": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u3",
+   "data": {
+    "photos": [],
+    "caseIds": [],
+    "defectIds": [],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "id": "u3",
+    "no": "ISS-2611-001",
+    "title": "외관 얼룩",
+    "at": "2026-11-20",
+    "source": "출하검사",
+    "urg": "높음",
+    "closedAt": "2026-11-25",
+    "closeReason": "한도견본 이내",
+    "logs": [
+     {
+      "id": "c1",
+      "date": "2026-11-20",
+      "time": "",
+      "band": "",
+      "kind": "발견",
+      "party": "",
+      "method": "",
+      "text": "외관 얼룩",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-20T01:00:00.000Z"
+     },
+     {
+      "id": "c2",
+      "date": "2026-11-25",
+      "time": "10:00",
+      "band": "",
+      "kind": "종결",
+      "party": "",
+      "method": "",
+      "text": "한도견본 이내",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-25T01:00:00.000Z",
+      "sys": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u4",
+   "data": {
+    "photos": [
+     "ph0"
+    ],
+    "caseIds": [],
+    "defectIds": [
+     "ue4"
+    ],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "id": "u4",
+    "no": "ISS-2612-001",
+    "title": "라인 정지 — 토크 이상",
+    "at": "2026-12-01T14:00",
+    "source": "공정",
+    "urg": "높음",
+    "owner": "홍길동",
+    "logs": [
+     {
+      "id": "d1",
+      "date": "2026-12-01",
+      "time": "14:00",
+      "band": "",
+      "kind": "발견",
+      "party": "",
+      "method": "",
+      "text": "라인 정지",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-01T01:00:00.000Z"
+     },
+     {
+      "id": "d2",
+      "date": "2026-12-01",
+      "time": "15:00",
+      "band": "",
+      "kind": "인터뷰",
+      "party": "생산팀",
+      "method": "",
+      "text": "작업자 인터뷰 — 체결 순서 바뀜",
+      "result": "",
+      "photos": [
+       "ph1"
+      ],
+      "by": "홍길동",
+      "at": "2026-12-01T01:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u5",
+   "data": {
+    "photos": [],
+    "caseIds": [],
+    "defectIds": [
+     "ue5"
+    ],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "id": "u5",
+    "no": "ISS-2610-002",
+    "title": "수입 치수",
+    "at": "2026-10-08",
+    "source": "수입검사",
+    "urg": "보통",
+    "logs": []
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "un6",
+   "data": {
+    "id": "un6",
+    "no": "QNCN-2026-306",
+    "issueDate": "2026-10-08",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "ue6"
+    ],
+    "notifyDate": "2026-10-08",
+    "requestDate": "2026-10-08",
+    "dueDate": "2026-10-15",
+    "replyDate": "2026-10-14",
+    "validity": "적정",
+    "approvedDate": "2026-10-15",
+    "verifyDue": "2026-12-20",
+    "_vdAuto": "2026-12-20",
+    "vlots": [
+     {
+      "lot": "B1",
+      "date": "2026-11-20",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B2",
+      "date": "2026-11-25",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B3",
+      "date": "2026-12-01",
+      "insp": "500",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "un7",
+   "data": {
+    "id": "un7",
+    "no": "QNCN-2026-307",
+    "issueDate": "2026-10-08",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "ue7"
+    ],
+    "notifyDate": "2026-10-08",
+    "requestDate": "2026-10-08",
+    "dueDate": "2026-10-15",
+    "replyDate": "2026-10-14",
+    "validity": "적정",
+    "approvedDate": "2026-10-15",
+    "verifyDue": "2026-12-20",
+    "_vdAuto": "2026-12-20",
+    "vlots": [
+     {
+      "lot": "B1",
+      "date": "2026-11-20",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B2",
+      "date": "2026-11-25",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "B3",
+      "date": "2026-12-01",
+      "insp": "500",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d3",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d3",
+    "date": "2026-10-15",
+    "source": "출하검사",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "fgNo": "QF-55017",
+    "model": "MX1",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 0,
+    "disposition": "선별",
+    "resp": "협력사",
+    "ncrId": "n1",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 6,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d4",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d4",
+    "date": "2026-10-02",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "fgNo": "QF-55020",
+    "model": "C/O",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 12,
+    "disposition": "반품",
+    "resp": "협력사",
+    "ncrId": "n2",
+    "costs": [
+     {
+      "id": "c1",
+      "date": "2026-10-03",
+      "cat": "선별",
+      "amt": 610000
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-10-05",
+     "reqAmt": 610000,
+     "recvDate": "2026-10-20",
+     "recvAmt": 610000
+    },
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 3,
+      "repeat": 1
+     },
+     "score": 9,
+     "forced": [],
+     "auto": "B",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "ue1",
+   "data": {
+    "id": "ue1",
+    "date": "2026-10-05",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 3,
+    "resp": "사내",
+    "disposition": "폐기",
+    "doneDate": "2026-10-06",
+    "issueId": "u2",
+    "photos": [],
+    "owner": "홍길동",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 9,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "ue5",
+   "data": {
+    "id": "ue5",
+    "date": "2026-10-08",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 10,
+    "resp": "협력사",
+    "disposition": "반품",
+    "ncrId": "un5",
+    "issueId": "u5",
+    "photos": [],
+    "owner": "홍길동",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 3
+     },
+     "score": 9,
+     "forced": [],
+     "auto": "B",
+     "rn": 4,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "ue6",
+   "data": {
+    "id": "ue6",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 5,
+    "resp": "협력사",
+    "photos": [],
+    "owner": "홍길동",
+    "logs": [],
+    "ncrId": "un6",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 4
+     },
+     "score": 11,
+     "forced": [
+      "대책 후 재발"
+     ],
+     "auto": "A",
+     "rn": 6,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "ue7",
+   "data": {
+    "id": "ue7",
+    "date": "2026-10-08",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 10,
+    "resp": "협력사",
+    "disposition": "반품",
+    "ncrId": "un7",
+    "issueId": "u4",
+    "photos": [],
+    "owner": "홍길동",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 3
+     },
+     "score": 9,
+     "forced": [],
+     "auto": "B",
+     "rn": 4,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n1",
+   "data": {
+    "id": "n1",
+    "no": "QNCN-2026-002",
+    "issueDate": "2026-10-15",
+    "supplierId": "s2",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "title": "외관 스크래치",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "verifyDue": "2026-11-15",
+    "defectIds": [
+     "d3"
+    ],
+    "notifyDate": "2026-10-15"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n2",
+   "data": {
+    "id": "n2",
+    "no": "QNCN-2026-001",
+    "issueDate": "2026-10-02",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수 불량",
+    "reqType": "8D 보고서",
+    "requestDate": "2026-10-02",
+    "dueDate": "2026-10-09",
+    "d3Due": "2026-10-03",
+    "owner": "홍길동",
+    "verifyDue": "2026-10-23",
+    "defectIds": [
+     "d4"
+    ],
+    "notifyDate": "2026-10-02"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "uc2",
+   "data": {
+    "id": "uc2",
+    "CaseNo": "RCA-2026-202",
+    "Title": "닫힌 RCA",
+    "Status": "종결",
+    "Stage": "종결",
+    "DefectIds": [],
+    "Created": "2026-10-06",
+    "RcaScope": "발생",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "uc4",
+   "data": {
+    "id": "uc4",
+    "CaseNo": "RCA-2026-204",
+    "Title": "토크 이상 원인",
+    "Status": "진행중",
+    "Stage": "원인분석",
+    "IssueId": "u4",
+    "DefectIds": [
+     "ue4"
+    ],
+    "Created": "2026-12-02",
+    "Owner": "홍길동",
+    "DefectQty": "5",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "u6",
+   "data": {
+    "id": "u6",
+    "no": "ISS-2612-003",
+    "title": "라인 정지",
+    "defectIds": [],
+    "logs": [
+     {
+      "id": "q1",
+      "kind": "인터뷰",
+      "text": "라인 확인",
+      "by": "홍길동",
+      "date": "2026-12-01",
+      "time": "10:30",
+      "band": "",
+      "party": "생산팀",
+      "method": "",
+      "result": "",
+      "photos": [],
+      "at": "2026-12-01T02:00:00.000Z",
+      "hist": [
+       {
+        "at": "2026-12-01T03:00:00.000Z",
+        "by": "홍길동",
+        "reason": "정정",
+        "date": "2026-12-01",
+        "time": "",
+        "band": "오전",
+        "kind": "인터뷰",
+        "party": "x",
+        "method": "",
+        "text": "이전 글",
+        "result": "",
+        "photos": []
+       }
+      ]
+     },
+     {
+      "id": "q2",
+      "band": "오후",
+      "kind": "분류",
+      "text": "불량으로 분류",
+      "by": "홍길동",
+      "date": "2026-12-01",
+      "time": "",
+      "party": "",
+      "method": "",
+      "result": "",
+      "photos": [],
+      "at": "",
+      "sys": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "qrqcs",
+   "id": "uq4",
+   "data": {
+    "id": "uq4",
+    "no": "QRQC-26-12-01",
+    "issueId": "u4",
+    "date": "2026-12-02",
+    "crit": {
+     "cont": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "rca": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "act": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ep": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "lpa": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ver": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "pfmea": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "sw": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ll": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     }
+    },
+    "issue": "라인 정지\n재발",
+    "logs": []
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "settings",
+   "data": {
+    "defectTypes": [
+     "치수",
+     "외관(스크래치)",
+     "외관(찍힘/변형)",
+     "이물",
+     "녹/부식",
+     "기능불량",
+     "소음/NVH",
+     "오삽/혼입",
+     "누락/결품",
+     "포장불량",
+     "기타"
+    ],
+    "sources": [
+     "수입검사",
+     "공정",
+     "출하검사",
+     "고객(클레임)"
+    ],
+    "inspCycles": {},
+    "dispositions": [
+     "반품",
+     "선별",
+     "재작업",
+     "특채",
+     "폐기"
+    ],
+    "owners": [
+     "홍길동"
+    ],
+    "ncrRepeat": 3,
+    "ncrQty": 50,
+    "repeatWindow": 90,
+    "requestDays": 2,
+    "replyDays": 7,
+    "verifyDays": 21,
+    "approveDays": 3,
+    "rcaT3": 45,
+    "rcaT2": 30,
+    "rcaT1": 20,
+    "rcaT0": 10,
+    "verifyLots": 3,
+    "shareNoMaster": 1,
+    "farDays": 5,
+    "ntfDays": 30,
+    "laborRate": 30000,
+    "fx": {
+     "USD": 1400,
+     "EUR": 1610,
+     "CNY": 195,
+     "JPY": 9.3,
+     "MXN": 75,
+     "INR": 16.5,
+     "VND": 0.055
+    },
+    "fxDate": "",
+    "gradeA": 100,
+    "gradeB": 500,
+    "gradeC": 1000,
+    "photoMax": 1600,
+    "photoQ": 80,
+    "ppmJoint": 1,
+    "photoOrig": 0,
+    "company": "",
+    "dept": "",
+    "logo": "",
+    "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+    "issuerPhone": "",
+    "issuerEmail": "",
+    "approver": "",
+    "signs": {},
+    "evalPass": 80,
+    "evalCond": 60,
+    "sevA": 12,
+    "sevB": 8,
+    "reply8D": 7,
+    "replySimple": 5,
+    "d3Days": 1,
+    "escCount": 2,
+    "ppmScar": 1000,
+    "ppmScarMonths": 3,
+    "kpi": {},
+    "impactMap": {
+     "치수": 3,
+     "외관(스크래치)": 1,
+     "외관(찍힘/변형)": 2,
+     "이물": 2,
+     "녹/부식": 2,
+     "기능불량": 3,
+     "소음/NVH": 3,
+     "오삽/혼입": 3,
+     "누락/결품": 3,
+     "포장불량": 1,
+     "기타": 2
+    }
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "bom",
+   "data": {
+    "updatedAt": "",
+    "rows": [],
+    "fg": {}
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "새 이슈 — 기본값 · 모두 채움 · 저장하고 기록 · 분류로",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-004",
+      "높음",
+      "접수",
+      "도어 소음"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-15 09:00",
+       "공정 · 조립 1라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "1,200 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "했음",
+       "재공 40EA 보류"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "주행 중 소음3대",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "발견",
+       "src": "",
+       "text": "주행 중 소음3대 · 1,200EA",
+       "acts": true
+      },
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "격리",
+       "src": "",
+       "text": "재공 40EA 보류",
+       "acts": true
+      },
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "공유",
+       "src": "",
+       "text": "도어 소음 — 현상 · 사진 · 즉시 조치 공유",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "mxoh0o00z9shzqp",
+     "data": {
+      "id": "mxoh0o00z9shzqp",
+      "no": "ISS-2612-004",
+      "title": "도어 소음",
+      "source": "공정",
+      "loc": "조립 1라인",
+      "at": "2026-12-15T09:00",
+      "band": "",
+      "owner": "홍길동",
+      "desc": "주행 중 소음\n3대",
+      "partNo": "QP-10299",
+      "qty": 1200,
+      "urg": "높음",
+      "special": false,
+      "contain": true,
+      "containText": "재공 40EA 보류",
+      "photos": [],
+      "logs": [
+       {
+        "id": "mxoh0o007h9kf1i",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "주행 중 소음\n3대 · 1,200EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o00qca350h",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "격리",
+        "party": "",
+        "method": "",
+        "text": "재공 40EA 보류",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o00w9zjfo0",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "공유",
+        "party": "생산팀장, 품질팀",
+        "method": "",
+        "text": "도어 소음 — 현상 · 사진 · 즉시 조치 공유",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "defectIds": [],
+      "caseIds": [],
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "새 이슈 — 격리 했음 · 내용 없음 (격리 · 보류함)",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "ISS-2612-004 등록 — 처리 방향은 이슈 화면에서 정합니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "mxoh0o008nt3eyn",
+     "data": {
+      "id": "mxoh0o008nt3eyn",
+      "no": "ISS-2612-004",
+      "title": "x",
+      "source": "공정",
+      "loc": "",
+      "at": "2026-12-15T09:00",
+      "band": "",
+      "owner": "홍길동",
+      "desc": "",
+      "partNo": "",
+      "qty": "",
+      "urg": "보통",
+      "special": false,
+      "contain": true,
+      "containText": "",
+      "photos": [],
+      "logs": [
+       {
+        "id": "mxoh0o00dwq5fnx",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "x",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o007d1jrgo",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "격리",
+        "party": "",
+        "method": "",
+        "text": "격리 · 보류함",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "defectIds": [],
+      "caseIds": [],
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "새 이슈 — 긴급 · 격리 없음 → 물음에서 취소",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "즉시 조치(격리) 없이 저장할까요?",
+     "msg": "긴급 · 특별특성 건입니다. 재고 · 재공 · 이송 중 물량을 막았는지 확인하세요 (IATF 8.7.1).",
+     "items": [],
+     "note": "",
+     "ph": "",
+     "label": "",
+     "ok": "그래도 저장"
+    }
+   ],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "새 이슈 — 특별특성 · 격리 없음 → 그래도 저장 · 새 담당 · 야간",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "즉시 조치(격리) 없이 저장할까요?",
+     "msg": "긴급 · 특별특성 건입니다. 재고 · 재공 · 이송 중 물량을 막았는지 확인하세요 (IATF 8.7.1).",
+     "items": [],
+     "note": "",
+     "ph": "",
+     "label": "",
+     "ok": "그래도 저장"
+    }
+   ],
+   "toasts": [
+    "ISS-2612-004 등록 — 처리 방향은 이슈 화면에서 정합니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "mxoh0o00r2oxqow",
+     "data": {
+      "id": "mxoh0o00r2oxqow",
+      "no": "ISS-2612-004",
+      "title": "특별특성 건",
+      "source": "공정",
+      "loc": "",
+      "at": "2026-12-15",
+      "band": "야간",
+      "owner": "박신규",
+      "desc": "",
+      "partNo": "",
+      "qty": 0,
+      "urg": "높음",
+      "special": true,
+      "contain": false,
+      "containText": "",
+      "photos": [],
+      "logs": [
+       {
+        "id": "mxoh0o00eo582py",
+        "date": "2026-12-15",
+        "time": "",
+        "band": "야간",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "특별특성 건",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "defectIds": [],
+      "caseIds": [],
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "doc",
+     "id": "settings",
+     "data": {
+      "defectTypes": [
+       "치수",
+       "외관(스크래치)",
+       "외관(찍힘/변형)",
+       "이물",
+       "녹/부식",
+       "기능불량",
+       "소음/NVH",
+       "오삽/혼입",
+       "누락/결품",
+       "포장불량",
+       "기타"
+      ],
+      "sources": [
+       "수입검사",
+       "공정",
+       "출하검사",
+       "고객(클레임)"
+      ],
+      "inspCycles": {},
+      "dispositions": [
+       "반품",
+       "선별",
+       "재작업",
+       "특채",
+       "폐기"
+      ],
+      "owners": [
+       "홍길동",
+       "박신규"
+      ],
+      "ncrRepeat": 3,
+      "ncrQty": 50,
+      "repeatWindow": 90,
+      "requestDays": 2,
+      "replyDays": 7,
+      "verifyDays": 21,
+      "approveDays": 3,
+      "rcaT3": 45,
+      "rcaT2": 30,
+      "rcaT1": 20,
+      "rcaT0": 10,
+      "verifyLots": 3,
+      "shareNoMaster": 1,
+      "farDays": 5,
+      "ntfDays": 30,
+      "laborRate": 30000,
+      "fx": {
+       "USD": 1400,
+       "EUR": 1610,
+       "CNY": 195,
+       "JPY": 9.3,
+       "MXN": 75,
+       "INR": 16.5,
+       "VND": 0.055
+      },
+      "fxDate": "",
+      "gradeA": 100,
+      "gradeB": 500,
+      "gradeC": 1000,
+      "photoMax": 1600,
+      "photoQ": 80,
+      "ppmJoint": 1,
+      "photoOrig": 0,
+      "company": "",
+      "dept": "",
+      "logo": "",
+      "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+      "issuerPhone": "",
+      "issuerEmail": "",
+      "approver": "",
+      "signs": {},
+      "evalPass": 80,
+      "evalCond": 60,
+      "sevA": 12,
+      "sevB": 8,
+      "reply8D": 7,
+      "replySimple": 5,
+      "d3Days": 1,
+      "escCount": 2,
+      "ppmScar": 1000,
+      "ppmScarMonths": 3,
+      "kpi": {},
+      "impactMap": {
+       "치수": 3,
+       "외관(스크래치)": 1,
+       "외관(찍힘/변형)": 2,
+       "이물": 2,
+       "녹/부식": 2,
+       "기능불량": 3,
+       "소음/NVH": 3,
+       "오삽/혼입": 3,
+       "누락/결품": 3,
+       "포장불량": 1,
+       "기타": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "새 이슈 — 날짜만 · 시간 모름 · 수입검사",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "ISS-2612-004 등록 — 처리 방향은 이슈 화면에서 정합니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "mxoh0o006mvoz6a",
+     "data": {
+      "id": "mxoh0o006mvoz6a",
+      "no": "ISS-2612-004",
+      "title": "수입 건",
+      "source": "수입검사",
+      "loc": "",
+      "at": "2026-12-01",
+      "band": "",
+      "owner": "홍길동",
+      "desc": "",
+      "partNo": "",
+      "qty": 2.5,
+      "urg": "높음",
+      "special": false,
+      "contain": false,
+      "containText": "",
+      "photos": [],
+      "logs": [
+       {
+        "id": "mxoh0o00gse9v7a",
+        "date": "2026-12-01",
+        "time": "",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "수입 건 · 2.5EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "defectIds": [],
+      "caseIds": [],
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "새 이슈 — 제목 없음",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "무엇이 (제목)을 입력하세요"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "새 이슈 — 날짜 없음",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "언제(날짜)를 입력하세요"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "새 이슈 — 날짜가 내일",
+   "forms": [
+    {
+     "title": "",
+     "source": "공정",
+     "loc": "",
+     "owner": "홍길동",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": "",
+     "special": false,
+     "contain": false,
+     "date": "2026-12-15",
+     "band": "",
+     "time": "09:00",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "취소",
+      "저장 (분류는 나중에)",
+      "저장하고 기록 · 분류로"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "발견 날짜는 오늘 이후일 수 없습니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "수정 — u1 (제목 · 보통 · 수량 비움 · 격리 했음)",
+   "forms": [
+    {
+     "title": "도어 래치 스프링 미조립 의심",
+     "source": "공정",
+     "loc": "조립 2라인",
+     "owner": "김현장",
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "partNo": "QP-10299",
+     "qty": "120",
+     "urg": "긴급",
+     "containText": "",
+     "shareTo": null,
+     "special": true,
+     "contain": false,
+     "date": "2026-12-10",
+     "band": "",
+     "time": "08:30",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "삭제",
+      "취소",
+      "저장"
+     ]
+    }
+   ],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "보통",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "했음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u1",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u1",
+      "no": "ISS-2612-002",
+      "title": "도어 래치 스프링 미조립",
+      "at": "2026-12-10T08:30",
+      "source": "공정",
+      "loc": "조립 2라인",
+      "owner": "김현장",
+      "desc": "조립 후 검사에서 스프링 없음 3개",
+      "partNo": "QP-10299",
+      "qty": "",
+      "urg": "보통",
+      "special": true,
+      "contain": true,
+      "containText": "",
+      "logs": [
+       {
+        "id": "a1",
+        "date": "2026-12-10",
+        "time": "08:30",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-10T01:00:00.000Z"
+       }
+      ],
+      "band": "",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "doc",
+     "id": "settings",
+     "data": {
+      "defectTypes": [
+       "치수",
+       "외관(스크래치)",
+       "외관(찍힘/변형)",
+       "이물",
+       "녹/부식",
+       "기능불량",
+       "소음/NVH",
+       "오삽/혼입",
+       "누락/결품",
+       "포장불량",
+       "기타"
+      ],
+      "sources": [
+       "수입검사",
+       "공정",
+       "출하검사",
+       "고객(클레임)"
+      ],
+      "inspCycles": {},
+      "dispositions": [
+       "반품",
+       "선별",
+       "재작업",
+       "특채",
+       "폐기"
+      ],
+      "owners": [
+       "홍길동",
+       "김현장"
+      ],
+      "ncrRepeat": 3,
+      "ncrQty": 50,
+      "repeatWindow": 90,
+      "requestDays": 2,
+      "replyDays": 7,
+      "verifyDays": 21,
+      "approveDays": 3,
+      "rcaT3": 45,
+      "rcaT2": 30,
+      "rcaT1": 20,
+      "rcaT0": 10,
+      "verifyLots": 3,
+      "shareNoMaster": 1,
+      "farDays": 5,
+      "ntfDays": 30,
+      "laborRate": 30000,
+      "fx": {
+       "USD": 1400,
+       "EUR": 1610,
+       "CNY": 195,
+       "JPY": 9.3,
+       "MXN": 75,
+       "INR": 16.5,
+       "VND": 0.055
+      },
+      "fxDate": "",
+      "gradeA": 100,
+      "gradeB": 500,
+      "gradeC": 1000,
+      "photoMax": 1600,
+      "photoQ": 80,
+      "ppmJoint": 1,
+      "photoOrig": 0,
+      "company": "",
+      "dept": "",
+      "logo": "",
+      "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+      "issuerPhone": "",
+      "issuerEmail": "",
+      "approver": "",
+      "signs": {},
+      "evalPass": 80,
+      "evalCond": 60,
+      "sevA": 12,
+      "sevB": 8,
+      "reply8D": 7,
+      "replySimple": 5,
+      "d3Days": 1,
+      "escCount": 2,
+      "ppmScar": 1000,
+      "ppmScarMonths": 3,
+      "kpi": {},
+      "impactMap": {
+       "치수": 3,
+       "외관(스크래치)": 1,
+       "외관(찍힘/변형)": 2,
+       "이물": 2,
+       "녹/부식": 2,
+       "기능불량": 3,
+       "소음/NVH": 3,
+       "오삽/혼입": 3,
+       "누락/결품": 3,
+       "포장불량": 1,
+       "기타": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "수정 — u3 종결된 이슈 (시각 → 오전)",
+   "forms": [
+    {
+     "title": "외관 얼룩",
+     "source": "출하검사",
+     "loc": "",
+     "owner": "",
+     "desc": "",
+     "partNo": "",
+     "qty": "",
+     "urg": "높음",
+     "containText": "",
+     "shareTo": null,
+     "special": false,
+     "contain": false,
+     "date": "2026-11-20",
+     "band": "?",
+     "time": "",
+     "sources": [
+      "수입검사",
+      "공정",
+      "출하검사",
+      "고객(클레임)"
+     ],
+     "urgs": [
+      "긴급",
+      "높음",
+      "보통"
+     ],
+     "foot": [
+      "삭제",
+      "취소",
+      "저장"
+     ]
+    }
+   ],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u3",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u3",
+      "no": "ISS-2611-001",
+      "title": "외관 얼룩",
+      "at": "2026-11-20",
+      "source": "출하검사",
+      "urg": "높음",
+      "closedAt": "2026-11-25",
+      "closeReason": "한도견본 이내",
+      "logs": [
+       {
+        "id": "c1",
+        "date": "2026-11-20",
+        "time": "",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "외관 얼룩",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-11-20T01:00:00.000Z"
+       },
+       {
+        "id": "c2",
+        "date": "2026-11-25",
+        "time": "10:00",
+        "band": "",
+        "kind": "종결",
+        "party": "",
+        "method": "",
+        "text": "한도견본 이내",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-11-25T01:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "loc": "",
+      "band": "오전",
+      "owner": "",
+      "desc": "",
+      "partNo": "",
+      "qty": "",
+      "special": false,
+      "contain": false,
+      "containText": "",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "상세 — u1 (긴급 · 격리 기록 없음 · 후속 건 없음)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "상세 — u2 종결 대기 → 종결",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2610-001",
+      "보통",
+      "분류 완료",
+      "치수 이상 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-10-05 오후",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "했음",
+       "재공 보류"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-10-05 공정 · QP-10299 3EA",
+       "B 9",
+       "사내 간이 대책 필요"
+      ],
+      [
+       "RCA",
+       "RCA-2026-202 · 닫힌 RCA",
+       "종결"
+      ]
+     ],
+     "note": "진행 중 1건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-10-06",
+       "kind": "자동",
+       "src": "2026-10-05 SPRING CLIP",
+       "text": "처리 완료",
+       "acts": false
+      },
+      {
+       "when": "2026-10-05 오후",
+       "kind": "분류",
+       "src": "",
+       "text": "불량 등록 — QP-10299 3EA · 귀책 사내",
+       "acts": false
+      },
+      {
+       "when": "2026-10-05",
+       "kind": "자동",
+       "src": "2026-10-05 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 3개 · 심각도 B",
+       "acts": false
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2610-001",
+      "보통",
+      "종결",
+      "치수 이상 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-10-05 오후",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "했음",
+       "재공 보류"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "close",
+     "routes": [],
+     "prev": [],
+     "warn": "",
+     "cta": "",
+     "follow": [
+      [
+       "불량",
+       "2026-10-05 공정 · QP-10299 3EA",
+       "B 9",
+       "사내 간이 대책 필요"
+      ],
+      [
+       "RCA",
+       "RCA-2026-202 · 닫힌 RCA",
+       "종결"
+      ]
+     ],
+     "note": "종결 2026-12-15 — 후속 건 모두 끝",
+     "foot": [
+      "삭제",
+      "다시 열기",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "종결",
+       "src": "",
+       "text": "후속 건 모두 끝",
+       "acts": false
+      },
+      {
+       "when": "2026-10-06",
+       "kind": "자동",
+       "src": "2026-10-05 SPRING CLIP",
+       "text": "처리 완료",
+       "acts": false
+      },
+      {
+       "when": "2026-10-05 오후",
+       "kind": "분류",
+       "src": "",
+       "text": "불량 등록 — QP-10299 3EA · 귀책 사내",
+       "acts": false
+      },
+      {
+       "when": "2026-10-05",
+       "kind": "자동",
+       "src": "2026-10-05 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 3개 · 심각도 B",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2610-001 이슈를 종결할까요?",
+     "msg": "진행 중인 후속 건이 있습니다 — 후속 건은 각자 화면에서 계속 진행됩니다.",
+     "items": [
+      "불량 2026-10-05 SPRING CLIP — 사내 간이 대책 필요"
+     ],
+     "note": "",
+     "ph": "예: 후속 건으로 이관 완료",
+     "label": "종결 사유",
+     "ok": "종결"
+    }
+   ],
+   "toasts": [
+    "ISS-2610-001 종결"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u2",
+     "data": {
+      "photos": [],
+      "caseIds": [
+       "uc2"
+      ],
+      "defectIds": [
+       "ue1"
+      ],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u2",
+      "no": "ISS-2610-001",
+      "title": "치수 이상 의심",
+      "at": "2026-10-05",
+      "band": "오후",
+      "source": "공정",
+      "urg": "보통",
+      "contain": true,
+      "containText": "재공 보류",
+      "logs": [
+       {
+        "id": "b1",
+        "date": "2026-10-05",
+        "time": "",
+        "band": "오후",
+        "kind": "분류",
+        "party": "",
+        "method": "",
+        "text": "불량 등록 — QP-10299 3EA · 귀책 사내",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-10-05T01:00:00.000Z",
+        "sys": true
+       },
+       {
+        "id": "mxoh0o007d9oopr",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "종결",
+        "party": "",
+        "method": "",
+        "text": "후속 건 모두 끝",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "closedAt": "2026-12-15",
+      "closeReason": "후속 건 모두 끝",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "상세 — u1 종결 (후속 건 없음 · 사유 물음)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "종결",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "close",
+     "routes": [],
+     "prev": [],
+     "warn": "",
+     "cta": "",
+     "follow": [],
+     "note": "종결 2026-12-15 — 한도견본 이내",
+     "foot": [
+      "삭제",
+      "다시 열기",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "종결",
+       "src": "",
+       "text": "한도견본 이내",
+       "acts": false
+      },
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2612-002 이슈를 종결할까요?",
+     "msg": "",
+     "items": [],
+     "note": "",
+     "ph": "예: 한도견본 이내 · 재발 시 재조사",
+     "label": "종결 사유",
+     "ok": "종결"
+    }
+   ],
+   "toasts": [
+    "ISS-2612-002 종결"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u1",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u1",
+      "no": "ISS-2612-002",
+      "title": "도어 래치 스프링 미조립 의심",
+      "at": "2026-12-10T08:30",
+      "source": "공정",
+      "loc": "조립 2라인",
+      "owner": "김현장",
+      "desc": "조립 후 검사에서 스프링 없음 3개",
+      "partNo": "QP-10299",
+      "qty": 120,
+      "urg": "긴급",
+      "special": true,
+      "contain": false,
+      "containText": "",
+      "logs": [
+       {
+        "id": "a1",
+        "date": "2026-12-10",
+        "time": "08:30",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-10T01:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o00ddmlkrt",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "종결",
+        "party": "",
+        "method": "",
+        "text": "한도견본 이내",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "closedAt": "2026-12-15",
+      "closeReason": "한도견본 이내",
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "상세 — u4 종결 (진행 중인 후속 건 · 취소)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-001",
+      "높음",
+      "분류 완료",
+      "라인 정지 — 토크 이상"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-01 14:00",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-01 공정 · QP-10299 5EA",
+       "A 11",
+       "처리 대기"
+      ],
+      [
+       "RCA",
+       "RCA-2026-204 · 토크 이상 원인",
+       "원인분석"
+      ],
+      [
+       "신속대응",
+       "QRQC-26-12-01 · 라인 정지 / 재발",
+       "R"
+      ]
+     ],
+     "note": "진행 중 3건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-02",
+       "kind": "조사",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "토크 측정 — 규격 하한",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 15:00",
+       "kind": "인터뷰",
+       "src": "",
+       "text": "작업자 인터뷰 — 체결 순서 바뀜",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01 14:00",
+       "kind": "발견",
+       "src": "",
+       "text": "라인 정지",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01",
+       "kind": "자동",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 5개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2612-001 이슈를 종결할까요?",
+     "msg": "진행 중인 후속 건이 있습니다 — 후속 건은 각자 화면에서 계속 진행됩니다.",
+     "items": [
+      "불량 2026-12-01 SPRING CLIP — 처리 대기",
+      "RCA-2026-204 — 원인분석",
+      "QRQC-26-12-01 — 신속대응 진행 중"
+     ],
+     "note": "",
+     "ph": "예: 후속 건으로 이관 완료",
+     "label": "종결 사유",
+     "ok": "종결"
+    }
+   ],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "상세 — u3 종결된 이슈 → 다시 열기",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2611-001",
+      "높음",
+      "종결",
+      "외관 얼룩"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-11-20",
+       "출하검사"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [],
+     "prev": [],
+     "warn": "",
+     "cta": "",
+     "follow": [],
+     "note": "종결 2026-11-25 — 한도견본 이내",
+     "foot": [
+      "삭제",
+      "다시 열기",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-11-25 10:00",
+       "kind": "종결",
+       "src": "",
+       "text": "한도견본 이내",
+       "acts": false
+      },
+      {
+       "when": "2026-11-20",
+       "kind": "발견",
+       "src": "",
+       "text": "외관 얼룩",
+       "acts": false
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2611-001",
+      "높음",
+      "접수",
+      "외관 얼룩"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-11-20",
+       "출하검사"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "다시 열기",
+       "src": "",
+       "text": "동일 현상 재발 (종결 2026-11-25 취소)",
+       "acts": false
+      },
+      {
+       "when": "2026-11-25 10:00",
+       "kind": "종결",
+       "src": "",
+       "text": "한도견본 이내",
+       "acts": false
+      },
+      {
+       "when": "2026-11-20",
+       "kind": "발견",
+       "src": "",
+       "text": "외관 얼룩",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2611-001 이슈를 다시 열까요?",
+     "msg": "",
+     "items": [],
+     "note": "",
+     "ph": "예: 동일 현상 재발",
+     "label": "다시 여는 사유",
+     "ok": "다시 열기"
+    }
+   ],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u3",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u3",
+      "no": "ISS-2611-001",
+      "title": "외관 얼룩",
+      "at": "2026-11-20",
+      "source": "출하검사",
+      "urg": "높음",
+      "closedAt": "",
+      "closeReason": "",
+      "logs": [
+       {
+        "id": "c1",
+        "date": "2026-11-20",
+        "time": "",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "외관 얼룩",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-11-20T01:00:00.000Z"
+       },
+       {
+        "id": "c2",
+        "date": "2026-11-25",
+        "time": "10:00",
+        "band": "",
+        "kind": "종결",
+        "party": "",
+        "method": "",
+        "text": "한도견본 이내",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-11-25T01:00:00.000Z",
+        "sys": true
+       },
+       {
+        "id": "mxoh0o00g13hjbw",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "다시 열기",
+        "party": "",
+        "method": "",
+        "text": "동일 현상 재발 (종결 2026-11-25 취소)",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "상세 — u4 (불량 · RCA · 신속대응 · 기록) → 삭제",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-001",
+      "높음",
+      "분류 완료",
+      "라인 정지 — 토크 이상"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-01 14:00",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-01 공정 · QP-10299 5EA",
+       "A 11",
+       "처리 대기"
+      ],
+      [
+       "RCA",
+       "RCA-2026-204 · 토크 이상 원인",
+       "원인분석"
+      ],
+      [
+       "신속대응",
+       "QRQC-26-12-01 · 라인 정지 / 재발",
+       "R"
+      ]
+     ],
+     "note": "진행 중 3건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-02",
+       "kind": "조사",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "토크 측정 — 규격 하한",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 15:00",
+       "kind": "인터뷰",
+       "src": "",
+       "text": "작업자 인터뷰 — 체결 순서 바뀜",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01 14:00",
+       "kind": "발견",
+       "src": "",
+       "text": "라인 정지",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01",
+       "kind": "자동",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 5개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2612-001을(를) 삭제할까요?",
+     "msg": "",
+     "items": [
+      "라인 정지 — 토크 이상",
+      "기록 2건 · 사진 2장 함께 삭제"
+     ],
+     "note": "이 이슈에서 만든 후속 건 3건(불량 · NCR · RCA)은 지우지 않습니다 — 이슈 연결만 끊깁니다.",
+     "ph": "",
+     "label": "",
+     "ok": ""
+    }
+   ],
+   "toasts": [],
+   "offers": [
+    "ISS-2612-001을(를) 삭제했습니다"
+   ],
+   "offerLabels": [
+    "되돌리기"
+   ],
+   "changes": [
+    {
+     "coll": "defects",
+     "id": "ue4",
+     "data": {
+      "id": "ue4",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "supplierId": "s3",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "caseId": "uc4",
+      "photos": [],
+      "owner": "홍길동",
+      "logs": [
+       {
+        "id": "dl1",
+        "date": "2026-12-02",
+        "time": "",
+        "band": "",
+        "kind": "조사",
+        "party": "",
+        "method": "",
+        "text": "토크 측정 — 규격 하한",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-02T01:00:00.000Z"
+       }
+      ],
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "ue7",
+     "data": {
+      "id": "ue7",
+      "date": "2026-10-08",
+      "source": "수입검사",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "supplierId": "s3",
+      "type": "치수",
+      "qty": 10,
+      "resp": "협력사",
+      "disposition": "반품",
+      "ncrId": "un7",
+      "photos": [],
+      "owner": "홍길동",
+      "costs": [],
+      "sevLock": {
+       "f": {
+        "impact": 3,
+        "stage": 1,
+        "scope": 2,
+        "repeat": 3
+       },
+       "score": 9,
+       "forced": [],
+       "auto": "B",
+       "rn": 4,
+       "at": "2026-12-15"
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "uc4",
+     "data": {
+      "id": "uc4",
+      "CaseNo": "RCA-2026-204",
+      "Title": "토크 이상 원인",
+      "Status": "진행중",
+      "Stage": "원인분석",
+      "IssueId": "",
+      "DefectIds": [
+       "ue4"
+      ],
+      "Created": "2026-12-02",
+      "Owner": "홍길동",
+      "DefectQty": "5",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "qrqcs",
+     "id": "uq4",
+     "data": {
+      "id": "uq4",
+      "no": "QRQC-26-12-01",
+      "issueId": "",
+      "date": "2026-12-02",
+      "crit": {
+       "cont": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "rca": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "act": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "ep": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "lpa": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "ver": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "pfmea": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "sw": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       },
+       "ll": {
+        "s": "R",
+        "done": "",
+        "checker": "",
+        "note": "",
+        "photos": []
+       }
+      },
+      "issue": "라인 정지\n재발",
+      "logs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "issues",
+     "id": "u4",
+     "data": null
+    }
+   ]
+  },
+  {
+   "name": "상세 — u4 삭제 물음에서 취소",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-001",
+      "높음",
+      "분류 완료",
+      "라인 정지 — 토크 이상"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-01 14:00",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-01 공정 · QP-10299 5EA",
+       "A 11",
+       "처리 대기"
+      ],
+      [
+       "RCA",
+       "RCA-2026-204 · 토크 이상 원인",
+       "원인분석"
+      ],
+      [
+       "신속대응",
+       "QRQC-26-12-01 · 라인 정지 / 재발",
+       "R"
+      ]
+     ],
+     "note": "진행 중 3건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-02",
+       "kind": "조사",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "토크 측정 — 규격 하한",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 15:00",
+       "kind": "인터뷰",
+       "src": "",
+       "text": "작업자 인터뷰 — 체결 순서 바뀜",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01 14:00",
+       "kind": "발견",
+       "src": "",
+       "text": "라인 정지",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01",
+       "kind": "자동",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 5개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [
+    {
+     "title": "ISS-2612-001을(를) 삭제할까요?",
+     "msg": "",
+     "items": [
+      "라인 정지 — 토크 이상",
+      "기록 2건 · 사진 2장 함께 삭제"
+     ],
+     "note": "이 이슈에서 만든 후속 건 3건(불량 · NCR · RCA)은 지우지 않습니다 — 이슈 연결만 끊깁니다.",
+     "ph": "",
+     "label": "",
+     "ok": ""
+    }
+   ],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "상세 — u6 예전 모양 기록 (at · who · edits)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-003",
+      "보통",
+      "조사 중",
+      "라인 정지"
+     ],
+     "kv": [
+      [
+       "발견",
+       ""
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-01 오후",
+       "kind": "분류",
+       "src": "",
+       "text": "불량으로 분류",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 10:30",
+       "kind": "인터뷰",
+       "src": "수정 1회 · 이력",
+       "text": "라인 확인",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [],
+   "toasts": [],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "기록 — u1 남기기 (지금 · 인터뷰)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "조사 중",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "인터뷰",
+       "src": "",
+       "text": "라인 확인 재고 없음",
+       "acts": true
+      },
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "logDraft": {
+    "date": "2026-12-15",
+    "band": "",
+    "time": "09:00",
+    "kind": "인터뷰",
+    "kinds": [
+     "발견",
+     "격리",
+     "공유",
+     "인터뷰",
+     "회의",
+     "조사 · 측정",
+     "기타"
+    ]
+   },
+   "asked": [],
+   "toasts": [
+    "기록을 저장했습니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u1",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u1",
+      "no": "ISS-2612-002",
+      "title": "도어 래치 스프링 미조립 의심",
+      "at": "2026-12-10T08:30",
+      "source": "공정",
+      "loc": "조립 2라인",
+      "owner": "김현장",
+      "desc": "조립 후 검사에서 스프링 없음 3개",
+      "partNo": "QP-10299",
+      "qty": 120,
+      "urg": "긴급",
+      "special": true,
+      "contain": false,
+      "containText": "",
+      "logs": [
+       {
+        "id": "a1",
+        "date": "2026-12-10",
+        "time": "08:30",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-10T01:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o0079vmugr",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "인터뷰",
+        "party": "생산팀",
+        "method": "",
+        "text": "라인 확인 \n 재고 없음",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "기록 — u1 남기기 (내용 없음)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "logDraft": {
+    "date": "2026-12-15",
+    "band": "",
+    "time": "09:00",
+    "kind": "인터뷰",
+    "kinds": [
+     "발견",
+     "격리",
+     "공유",
+     "인터뷰",
+     "회의",
+     "조사 · 측정",
+     "기타"
+    ]
+   },
+   "asked": [],
+   "toasts": [
+    "내용을 입력하세요"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": []
+  },
+  {
+   "name": "기록 — u4 수정 (사유 없이)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-001",
+      "높음",
+      "분류 완료",
+      "라인 정지 — 토크 이상"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-01 14:00",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-01 공정 · QP-10299 5EA",
+       "A 11",
+       "처리 대기"
+      ],
+      [
+       "RCA",
+       "RCA-2026-204 · 토크 이상 원인",
+       "원인분석"
+      ],
+      [
+       "신속대응",
+       "QRQC-26-12-01 · 라인 정지 / 재발",
+       "R"
+      ]
+     ],
+     "note": "진행 중 3건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-02",
+       "kind": "조사",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "토크 측정 — 규격 하한",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 15:00",
+       "kind": "인터뷰",
+       "src": "",
+       "text": "작업자 인터뷰 — 체결 순서 바뀜",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01 14:00",
+       "kind": "발견",
+       "src": "",
+       "text": "라인 정지",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01",
+       "kind": "자동",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 5개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2612-001",
+      "높음",
+      "분류 완료",
+      "라인 정지 — 토크 이상"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-01 14:00",
+       "공정"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "홍길동"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-01 공정 · QP-10299 5EA",
+       "A 11",
+       "처리 대기"
+      ],
+      [
+       "RCA",
+       "RCA-2026-204 · 토크 이상 원인",
+       "원인분석"
+      ],
+      [
+       "신속대응",
+       "QRQC-26-12-01 · 라인 정지 / 재발",
+       "R"
+      ]
+     ],
+     "note": "진행 중 3건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-02",
+       "kind": "조사",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "토크 측정 — 규격 하한",
+       "acts": false
+      },
+      {
+       "when": "2026-12-01 15:00",
+       "kind": "인터뷰",
+       "src": "수정 1회 · 이력",
+       "text": "작업자 인터뷰 — 체결 순서 바뀜 (2명)",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01 14:00",
+       "kind": "발견",
+       "src": "",
+       "text": "라인 정지",
+       "acts": true
+      },
+      {
+       "when": "2026-12-01",
+       "kind": "자동",
+       "src": "2026-12-01 SPRING CLIP",
+       "text": "불량 등록 — 공정 치수 5개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "기록을 수정했습니다"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "issues",
+     "id": "u4",
+     "data": {
+      "photos": [
+       "ph0"
+      ],
+      "caseIds": [],
+      "defectIds": [
+       "ue4"
+      ],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u4",
+      "no": "ISS-2612-001",
+      "title": "라인 정지 — 토크 이상",
+      "at": "2026-12-01T14:00",
+      "source": "공정",
+      "urg": "높음",
+      "owner": "홍길동",
+      "logs": [
+       {
+        "id": "d1",
+        "date": "2026-12-01",
+        "time": "14:00",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "라인 정지",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-01T01:00:00.000Z"
+       },
+       {
+        "id": "d2",
+        "date": "2026-12-01",
+        "time": "15:00",
+        "band": "",
+        "kind": "인터뷰",
+        "party": "생산팀",
+        "method": "",
+        "text": "작업자 인터뷰 — 체결 순서 바뀜 (2명)",
+        "result": "",
+        "photos": [
+         "ph1"
+        ],
+        "by": "홍길동",
+        "at": "2026-12-01T01:00:00.000Z",
+        "hist": [
+         {
+          "at": "2026-12-15T09:00:00.000Z",
+          "by": "홍길동",
+          "reason": "",
+          "date": "2026-12-01",
+          "time": "15:00",
+          "band": "",
+          "kind": "인터뷰",
+          "party": "생산팀",
+          "method": "",
+          "text": "작업자 인터뷰 — 체결 순서 바뀜",
+          "result": "",
+          "photos": [
+           "ph1"
+          ]
+         }
+        ],
+        "editedAt": "2026-12-15T09:00:00.000Z"
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "처리 방향 불량 — u1 (귀책 미정 → FAR 요청 안내)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "접수",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [],
+     "note": "아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      }
+     ],
+     "composer": false
+    },
+    {
+     "head": [
+      "ISS-2612-002",
+      "긴급",
+      "CC/SC 특별특성",
+      "분류 완료",
+      "도어 래치 스프링 미조립 의심"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-12-10 08:30",
+       "공정 · 조립 2라인"
+      ],
+      [
+       "품목 (추정)",
+       "QP-10299",
+       "SPRING CLIP · 대성스프링"
+      ],
+      [
+       "수량",
+       "120 EA"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "기록 없음"
+      ],
+      [
+       "담당",
+       "김현장"
+      ]
+     ],
+     "desc": "조립 후 검사에서 스프링 없음 3개",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-12-10 공정 · QP-10299 120EA",
+       "A 9",
+       "처리 대기"
+      ]
+     ],
+     "note": "진행 중 1건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-12-15 09:00",
+       "kind": "분류",
+       "src": "",
+       "text": "불량 등록 — QP-10299 120EA · 귀책 미정",
+       "acts": false
+      },
+      {
+       "when": "2026-12-10 08:30",
+       "kind": "발견",
+       "src": "",
+       "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+       "acts": true
+      },
+      {
+       "when": "2026-12-10",
+       "kind": "자동",
+       "src": "2026-12-10 SPRING CLIP",
+       "text": "불량 등록 — 공정 누락/결품 120개 · 심각도 A",
+       "acts": false
+      }
+     ],
+     "composer": false
+    }
+   ],
+   "dforms": [
+    {
+     "date": "2026-12-10",
+     "source": "공정",
+     "partNo": "QP-10299",
+     "partName": "SPRING CLIP",
+     "supplierId": "s3",
+     "model": "C/O",
+     "qty": "120",
+     "desc": "도어 래치 스프링 미조립 의심 — 위치 조립 2라인 — 조립 후 검사에서 스프링 없음 3개",
+     "containment": "",
+     "owner": "김현장",
+     "resp": "미정",
+     "type": "치수",
+     "special": true,
+     "banner": "이슈 ISS-2612-002 도어 래치 스프링 미조립 의심 — 이슈 내용 · 사진을 채웠습니다. 불량 유형 · 처리를 확인하고 저장하세요"
+    }
+   ],
+   "asked": [],
+   "toasts": [
+    "심각도 A (9점) → 처리 대기"
+   ],
+   "offers": [
+    "ISS-2612-002 → 불량 등록 완료 · 귀책 미정 — 다음 단계: FAR 요청"
+   ],
+   "offerLabels": [
+    "FAR 요청"
+   ],
+   "changes": [
+    {
+     "coll": "defects",
+     "id": "mxoh0o00ai1rdx9",
+     "data": {
+      "id": "mxoh0o00ai1rdx9",
+      "date": "2026-12-10",
+      "source": "공정",
+      "model": "C/O",
+      "owner": "김현장",
+      "fgNo": "",
+      "fgName": "",
+      "fgQty": "",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "supplierId": "s3",
+      "delivDate": "",
+      "rcvId": "",
+      "type": "누락/결품",
+      "qty": 120,
+      "inspQty": "",
+      "spec": "",
+      "actual": "",
+      "desc": "도어 래치 스프링 미조립 의심 — 위치 조립 2라인 — 조립 후 검사에서 스프링 없음 3개",
+      "containment": "",
+      "disposition": "",
+      "resp": "미정",
+      "escJudge": "",
+      "doneDate": "",
+      "inv": {
+       "costNotice": false,
+       "verdictDate": ""
+      },
+      "contain": [],
+      "sev": {
+       "special": true
+      },
+      "costs": [],
+      "ncrId": "",
+      "photos": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "issueId": "u1"
+     }
+    },
+    {
+     "coll": "issues",
+     "id": "u1",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [
+       "mxoh0o00ai1rdx9"
+      ],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u1",
+      "no": "ISS-2612-002",
+      "title": "도어 래치 스프링 미조립 의심",
+      "at": "2026-12-10T08:30",
+      "source": "공정",
+      "loc": "조립 2라인",
+      "owner": "김현장",
+      "desc": "조립 후 검사에서 스프링 없음 3개",
+      "partNo": "QP-10299",
+      "qty": 120,
+      "urg": "긴급",
+      "special": true,
+      "contain": false,
+      "containText": "",
+      "logs": [
+       {
+        "id": "a1",
+        "date": "2026-12-10",
+        "time": "08:30",
+        "band": "",
+        "kind": "발견",
+        "party": "",
+        "method": "",
+        "text": "조립 후 검사에서 스프링 없음 3개 · 120EA",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-10T01:00:00.000Z"
+       },
+       {
+        "id": "mxoh0o009bsf31e",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "분류",
+        "party": "",
+        "method": "",
+        "text": "불량 등록 — QP-10299 120EA · 귀책 미정",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "doc",
+     "id": "settings",
+     "data": {
+      "defectTypes": [
+       "치수",
+       "외관(스크래치)",
+       "외관(찍힘/변형)",
+       "이물",
+       "녹/부식",
+       "기능불량",
+       "소음/NVH",
+       "오삽/혼입",
+       "누락/결품",
+       "포장불량",
+       "기타"
+      ],
+      "sources": [
+       "수입검사",
+       "공정",
+       "출하검사",
+       "고객(클레임)"
+      ],
+      "inspCycles": {},
+      "dispositions": [
+       "반품",
+       "선별",
+       "재작업",
+       "특채",
+       "폐기"
+      ],
+      "owners": [
+       "홍길동",
+       "김현장"
+      ],
+      "ncrRepeat": 3,
+      "ncrQty": 50,
+      "repeatWindow": 90,
+      "requestDays": 2,
+      "replyDays": 7,
+      "verifyDays": 21,
+      "approveDays": 3,
+      "rcaT3": 45,
+      "rcaT2": 30,
+      "rcaT1": 20,
+      "rcaT0": 10,
+      "verifyLots": 3,
+      "shareNoMaster": 1,
+      "farDays": 5,
+      "ntfDays": 30,
+      "laborRate": 30000,
+      "fx": {
+       "USD": 1400,
+       "EUR": 1610,
+       "CNY": 195,
+       "JPY": 9.3,
+       "MXN": 75,
+       "INR": 16.5,
+       "VND": 0.055
+      },
+      "fxDate": "",
+      "gradeA": 100,
+      "gradeB": 500,
+      "gradeC": 1000,
+      "photoMax": 1600,
+      "photoQ": 80,
+      "ppmJoint": 1,
+      "photoOrig": 0,
+      "company": "",
+      "dept": "",
+      "logo": "",
+      "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+      "issuerPhone": "",
+      "issuerEmail": "",
+      "approver": "",
+      "signs": {},
+      "evalPass": 80,
+      "evalCond": 60,
+      "sevA": 12,
+      "sevB": 8,
+      "reply8D": 7,
+      "replySimple": 5,
+      "d3Days": 1,
+      "escCount": 2,
+      "ppmScar": 1000,
+      "ppmScarMonths": 3,
+      "kpi": {},
+      "impactMap": {
+       "치수": 3,
+       "외관(스크래치)": 1,
+       "외관(찍힘/변형)": 2,
+       "이물": 2,
+       "녹/부식": 2,
+       "기능불량": 3,
+       "소음/NVH": 3,
+       "오삽/혼입": 3,
+       "누락/결품": 3,
+       "포장불량": 1,
+       "기타": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "처리 방향 불량 — u5 수입검사 (협력사)",
+   "forms": [],
+   "views": [
+    {
+     "head": [
+      "ISS-2610-002",
+      "보통",
+      "분류 완료",
+      "수입 치수"
+     ],
+     "kv": [
+      [
+       "발견",
+       "2026-10-08",
+       "수입검사"
+      ],
+      [
+       "품목 (추정)",
+       "미정"
+      ],
+      [
+       "수량",
+       "미정"
+      ],
+      [
+       "즉시 조치 (격리)",
+       "—"
+      ],
+      [
+       "담당",
+       "-"
+      ]
+     ],
+     "desc": "",
+     "route": "defect",
+     "routes": [
+      [
+       "불량 등록",
+       "불량으로 확인됐을 때",
+       true
+      ],
+      [
+       "신속대응",
+       "공정 문제를 봉쇄 → 교훈 반영까지 추적할 때",
+       false
+      ],
+      [
+       "RCA 요청",
+       "사내 원인이거나 큰 건일 때",
+       false
+      ],
+      [
+       "종결",
+       "이상 없음 · 관찰만 필요할 때",
+       false
+      ]
+     ],
+     "prev": [
+      "불량 등록 창 — 이슈의 품목 · 수량 · 현상 · 사진 · 격리 내용이 채워짐 (불량 유형 · 귀책 · 처리는 직접)",
+      "저장하면 이 이슈의 후속 건으로 연결",
+      "FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)"
+     ],
+     "warn": "",
+     "cta": "불량 등록 창 열기",
+     "follow": [
+      [
+       "불량",
+       "2026-10-08 수입검사 · QP-10299 10EA",
+       "B 9",
+       "대책 승인(검증 대기)"
+      ],
+      [
+       "NCR",
+       "QNCN-2026-305 · 8D 보고서",
+       "승인(검증대기)"
+      ]
+     ],
+     "note": "진행 중 1건 — 모두 끝나면 이슈를 종결하세요",
+     "foot": [
+      "삭제",
+      "수정",
+      "닫기",
+      "저장"
+     ],
+     "logs": [
+      {
+       "when": "2026-10-15",
+       "kind": "자동",
+       "src": "NCR",
+       "text": "대책서 승인 — 연결 불량 완료 처리 · 유효성 검증 기한 2026-12-20",
+       "acts": false
+      },
+      {
+       "when": "2026-10-14",
+       "kind": "자동",
+       "src": "NCR",
+       "text": "대책서 회신 접수",
+       "acts": false
+      },
+      {
+       "when": "2026-10-08",
+       "kind": "자동",
+       "src": "2026-10-08 SPRING CLIP",
+       "text": "불량 등록 — 수입검사 치수 10개 · 심각도 B",
+       "acts": false
+      },
+      {
+       "when": "2026-10-08",
+       "kind": "자동",
+       "src": "NCR",
+       "text": "QNCN-2026-305 발행 — 8D 보고서",
+       "acts": false
+      },
+      {
+       "when": "2026-10-08",
+       "kind": "자동",
+       "src": "NCR",
+       "text": "협력사 통보",
+       "acts": false
+      },
+      {
+       "when": "2026-10-08",
+       "kind": "자동",
+       "src": "NCR",
+       "text": "대책 요청 — 회신 기한 2026-10-15",
+       "acts": false
+      }
+     ],
+     "composer": true
+    }
+   ],
+   "dforms": [
+    {
+     "date": "2026-10-08",
+     "source": "수입검사",
+     "partNo": "",
+     "partName": "",
+     "supplierId": "",
+     "model": "",
+     "qty": "",
+     "desc": "수입 치수",
+     "containment": "",
+     "owner": "홍길동",
+     "resp": "협력사",
+     "type": "치수",
+     "special": false,
+     "banner": "이슈 ISS-2610-002 수입 치수 — 이슈 내용 · 사진을 채웠습니다. 불량 유형 · 처리를 확인하고 저장하세요"
+    }
+   ],
+   "asked": [],
+   "toasts": [
+    "심각도 C (6점) → 처리 대기"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "defects",
+     "id": "mxoh0o00n2xz2gf",
+     "data": {
+      "id": "mxoh0o00n2xz2gf",
+      "date": "2026-10-08",
+      "source": "수입검사",
+      "model": "",
+      "owner": "홍길동",
+      "fgNo": "",
+      "fgName": "",
+      "fgQty": "",
+      "partNo": "",
+      "partName": "",
+      "supplierId": "",
+      "delivDate": "",
+      "rcvId": "",
+      "type": "치수",
+      "qty": "",
+      "inspQty": "",
+      "spec": "",
+      "actual": "",
+      "desc": "수입 치수",
+      "containment": "",
+      "disposition": "",
+      "resp": "협력사",
+      "escJudge": "",
+      "doneDate": "",
+      "contain": [],
+      "sev": {
+       "special": false
+      },
+      "costs": [],
+      "ncrId": "",
+      "photos": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "issueId": "u5"
+     }
+    },
+    {
+     "coll": "issues",
+     "id": "u5",
+     "data": {
+      "photos": [],
+      "caseIds": [],
+      "defectIds": [
+       "ue5",
+       "mxoh0o00n2xz2gf"
+      ],
+      "createdAt": "2026-10-01T00:00:00.000Z",
+      "id": "u5",
+      "no": "ISS-2610-002",
+      "title": "수입 치수",
+      "at": "2026-10-08",
+      "source": "수입검사",
+      "urg": "보통",
+      "logs": [
+       {
+        "id": "mxoh0o00mzpdhi2",
+        "date": "2026-12-15",
+        "time": "09:00",
+        "band": "",
+        "kind": "분류",
+        "party": "",
+        "method": "",
+        "text": "불량 등록 — 품번 미정 0EA · 귀책 협력사",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "sys": true
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "NCR 종결 — un5 → 이슈 종결 안내",
+   "forms": [],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "QNCN-2026-305 저장됨 (상태: 종결)"
+   ],
+   "offers": [
+    "QNCN-2026-305 종결 · ISS-2610-002 이슈의 후속 건이 모두 끝남"
+   ],
+   "offerLabels": [
+    "이슈 종결"
+   ],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "un5",
+     "data": {
+      "id": "un5",
+      "no": "QNCN-2026-305",
+      "issueDate": "2026-10-08",
+      "supplierId": "s3",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "title": "치수",
+      "reqType": "8D 보고서",
+      "owner": "홍길동",
+      "defectIds": [
+       "ue5"
+      ],
+      "notifyDate": "2026-10-08",
+      "requestDate": "2026-10-08",
+      "dueDate": "2026-10-15",
+      "replyDate": "2026-10-14",
+      "validity": "적정",
+      "approvedDate": "2026-10-15",
+      "verifyDue": "2026-11-05",
+      "_vdAuto": "2026-11-05",
+      "vlots": [
+       {
+        "lot": "B1",
+        "date": "2026-11-20",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B2",
+        "date": "2026-11-25",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B3",
+        "date": "2026-12-01",
+        "insp": "500",
+        "ng": "0"
+       }
+      ],
+      "repeatOf": "",
+      "auditDate": "",
+      "auditType": "",
+      "auditRef": "",
+      "finding": "",
+      "ppmFrom": "",
+      "ppmTo": "",
+      "ppmVal": "",
+      "ppmTarget": "",
+      "ppmDetail": "",
+      "supAttn": "",
+      "supDept": "Quality",
+      "project": "",
+      "recvDate": "",
+      "lotNo": "",
+      "lotQty": "",
+      "defectQtyText": "",
+      "spec": "",
+      "actual": "",
+      "defectDesc": "",
+      "supplySit": "",
+      "requirements": "",
+      "notifyMethod": "",
+      "siteAudit": "없음",
+      "d1": "",
+      "d2": "",
+      "d3": "",
+      "d4": "",
+      "d5": "",
+      "d6": "",
+      "d7": "",
+      "d8": "",
+      "d3Due": "",
+      "d3Date": "",
+      "cleanPoint": "",
+      "cleanMark": "",
+      "verifyDate": "2026-12-15",
+      "verifyResult": "유효",
+      "concession": "없음",
+      "penalty": "",
+      "far": null,
+      "logs": [],
+      "stock": [
+       {
+        "loc": "Customer",
+        "stocked": "",
+        "ng": ""
+       },
+       {
+        "loc": "W/H",
+        "stocked": "",
+        "ng": ""
+       }
+      ],
+      "contain": [],
+      "photoExcl": [],
+      "evals": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "NCR 종결 — un6 검출 판정 안 한 불량 → 불량 열기 안내",
+   "forms": [],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "QNCN-2026-306 저장됨 (상태: 종결)"
+   ],
+   "offers": [
+    "QNCN-2026-306 종결 · 불량 2026-12-01 SPRING CLIP 은 아직 ‘수입검사 검출 판정 필요’"
+   ],
+   "offerLabels": [
+    "불량 열기"
+   ],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "un6",
+     "data": {
+      "id": "un6",
+      "no": "QNCN-2026-306",
+      "issueDate": "2026-10-08",
+      "supplierId": "s3",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "title": "치수",
+      "reqType": "8D 보고서",
+      "owner": "홍길동",
+      "defectIds": [
+       "ue6"
+      ],
+      "notifyDate": "2026-10-08",
+      "requestDate": "2026-10-08",
+      "dueDate": "2026-10-15",
+      "replyDate": "2026-10-14",
+      "validity": "적정",
+      "approvedDate": "2026-10-15",
+      "verifyDue": "2026-11-05",
+      "_vdAuto": "2026-11-05",
+      "vlots": [
+       {
+        "lot": "B1",
+        "date": "2026-11-20",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B2",
+        "date": "2026-11-25",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B3",
+        "date": "2026-12-01",
+        "insp": "500",
+        "ng": "0"
+       }
+      ],
+      "repeatOf": "",
+      "auditDate": "",
+      "auditType": "",
+      "auditRef": "",
+      "finding": "",
+      "ppmFrom": "",
+      "ppmTo": "",
+      "ppmVal": "",
+      "ppmTarget": "",
+      "ppmDetail": "",
+      "supAttn": "",
+      "supDept": "Quality",
+      "project": "",
+      "recvDate": "",
+      "lotNo": "",
+      "lotQty": "",
+      "defectQtyText": "",
+      "spec": "",
+      "actual": "",
+      "defectDesc": "",
+      "supplySit": "",
+      "requirements": "",
+      "notifyMethod": "",
+      "siteAudit": "없음",
+      "d1": "",
+      "d2": "",
+      "d3": "",
+      "d4": "",
+      "d5": "",
+      "d6": "",
+      "d7": "",
+      "d8": "",
+      "d3Due": "",
+      "d3Date": "",
+      "cleanPoint": "",
+      "cleanMark": "",
+      "verifyDate": "2026-12-15",
+      "verifyResult": "유효",
+      "concession": "없음",
+      "penalty": "",
+      "far": null,
+      "logs": [],
+      "stock": [
+       {
+        "loc": "Customer",
+        "stocked": "",
+        "ng": ""
+       },
+       {
+        "loc": "W/H",
+        "stocked": "",
+        "ng": ""
+       }
+      ],
+      "contain": [],
+      "photoExcl": [],
+      "evals": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "NCR 종결 — un7 이슈에 진행 중인 후속 건 → 안내 없음",
+   "forms": [],
+   "views": [],
+   "dforms": [],
+   "asked": [],
+   "toasts": [
+    "QNCN-2026-307 저장됨 (상태: 종결)"
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "un7",
+     "data": {
+      "id": "un7",
+      "no": "QNCN-2026-307",
+      "issueDate": "2026-10-08",
+      "supplierId": "s3",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "title": "치수",
+      "reqType": "8D 보고서",
+      "owner": "홍길동",
+      "defectIds": [
+       "ue7"
+      ],
+      "notifyDate": "2026-10-08",
+      "requestDate": "2026-10-08",
+      "dueDate": "2026-10-15",
+      "replyDate": "2026-10-14",
+      "validity": "적정",
+      "approvedDate": "2026-10-15",
+      "verifyDue": "2026-11-05",
+      "_vdAuto": "2026-11-05",
+      "vlots": [
+       {
+        "lot": "B1",
+        "date": "2026-11-20",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B2",
+        "date": "2026-11-25",
+        "insp": "500",
+        "ng": "0"
+       },
+       {
+        "lot": "B3",
+        "date": "2026-12-01",
+        "insp": "500",
+        "ng": "0"
+       }
+      ],
+      "repeatOf": "",
+      "auditDate": "",
+      "auditType": "",
+      "auditRef": "",
+      "finding": "",
+      "ppmFrom": "",
+      "ppmTo": "",
+      "ppmVal": "",
+      "ppmTarget": "",
+      "ppmDetail": "",
+      "supAttn": "",
+      "supDept": "Quality",
+      "project": "",
+      "recvDate": "",
+      "lotNo": "",
+      "lotQty": "",
+      "defectQtyText": "",
+      "spec": "",
+      "actual": "",
+      "defectDesc": "",
+      "supplySit": "",
+      "requirements": "",
+      "notifyMethod": "",
+      "siteAudit": "없음",
+      "d1": "",
+      "d2": "",
+      "d3": "",
+      "d4": "",
+      "d5": "",
+      "d6": "",
+      "d7": "",
+      "d8": "",
+      "d3Due": "",
+      "d3Date": "",
+      "cleanPoint": "",
+      "cleanMark": "",
+      "verifyDate": "2026-12-15",
+      "verifyResult": "유효",
+      "concession": "없음",
+      "penalty": "",
+      "far": null,
+      "logs": [],
+      "stock": [
+       {
+        "loc": "Customer",
+        "stocked": "",
+        "ng": ""
+       },
+       {
+        "loc": "W/H",
+        "stocked": "",
+        "ng": ""
+       }
+      ],
+      "contain": [],
+      "photoExcl": [],
+      "evals": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  }
+ ]
+}

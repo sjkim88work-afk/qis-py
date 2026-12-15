@@ -42,6 +42,7 @@ class NcrDialog(QDialog):
         self.nid = self.f.nid
         self.saved_id: str | None = None
         self.reopen = ""                     # 닫은 뒤 다시 열 화면 (재대책 요청 → 회신)
+        self.follow: tuple | None = None     # 종결 뒤 안내 단추 ('defect' · 'issue', id, 단추 글) — 목록이 띄움 (v6 ncrAfterClose)
         self.changed = False                 # 무엇이든 저장했는지 (닫은 뒤 목록을 다시 그리려고)
         self._ready = False
         self.w: dict[str, QWidget] = {}
@@ -625,7 +626,7 @@ class NcrDialog(QDialog):
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
-        self.saved_id, self.changed = r.nid, True
+        self.saved_id, self.changed, self.follow = r.nid, True, r.follow
         msg = r.message
         saved = self.db.by_id("ncrs", r.nid) or {}
         if r.record and saved.get("no") and saved["no"] != r.record.get("no"):      # 저장 규칙이 번호를 다시 매김 — 저장된 번호로 알림

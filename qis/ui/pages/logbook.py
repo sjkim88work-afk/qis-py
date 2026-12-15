@@ -29,22 +29,24 @@ _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 class LogDialog(QDialog):
     def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
-                 kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None):
-        """kind: 'defect'(불량) · 'ncr'(NCR). did = 그 기록의 번호(id).
+                 kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None, ro: bool = False):
+        """kind: 'defect'(불량) · 'ncr'(NCR) · 'issue'(이슈 — 상세 창 안에 넣어 씀). did = 그 기록의 번호(id).
+        ro: 보기만 (종결한 이슈 — v6 tlInit opt.ro: 쓰는 칸 · 수정 단추를 내지 않음).
         book: 아직 저장하지 않은 새 건의 기록 (G.new_book) — 이때는 바로 저장하지 않고 창(새 NCR)을 저장할 때 함께 저장한다.
         on_deferred: 그런 기록을 바꿨을 때 부를 함수 (창에 '저장하지 않은 값' 표시)."""
         super().__init__(parent)
         self.db, self.writer, self.notify, self.did, self.kind = db, writer, notify or (lambda m: None), did, kind
-        self.coll = "defects" if kind == "defect" else "ncrs"
+        self.coll = G.COLL[kind]
         self.book = book if book is not None else G.open_book(db, kind, did)
         self.deferred = book is not None and book.obj is not None
         self.on_deferred = on_deferred or (lambda: None)
-        self.ro = (writer is None and not self.deferred) or self.book is None
+        self.ro = (writer is None and not self.deferred) or self.book is None or ro
         self.changed = False              # 하나라도 저장했는지 (닫을 때 목록을 다시 그리려고)
         self.mode: tuple | None = None    # ("add",) · ("edit", i) · ("void", i)
         d = (self.book.obj if self.deferred else db.by_id(self.coll, did)) or {}
         who = sup_name(db, d.get('supplierId')) or '-'
-        self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
+        self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"이슈 기록 — {d.get('no') or ''}" if kind == "issue"
+                            else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
         self.resize(980, 800)
         v = QVBoxLayout(self)
         if writer is None:
@@ -60,7 +62,7 @@ class LogDialog(QDialog):
         self.hide_auto.toggled.connect(self._hide)
         bar.addWidget(self.hide_auto)
         self.btn = {}
-        for key, lab in (("add", "+ 실행 기록 남기기"), ("edit", "수정"), ("void", "취소 처리"), ("del", "삭제"), ("up", "▲"), ("down", "▼")):
+        for key, lab in (("add", "+ 기록 남기기" if kind == "issue" else "+ 실행 기록 남기기"), ("edit", "수정"), ("void", "취소 처리"), ("del", "삭제"), ("up", "▲"), ("down", "▼")):
             b = QPushButton(lab)
             b.clicked.connect(lambda _=False, k=key: self._act(k))
             b.setVisible(not self.ro)
@@ -95,7 +97,8 @@ class LogDialog(QDialog):
         for x in [""] + G.LOG_METHODS:
             self.e_method.addItem(x, x)
         self.e_text = QPlainTextEdit()
-        self.e_text.setPlaceholderText("무엇을 했는가 — 예: 출하 대기 재고 300개 전수 선별, 협력사에 불량 시료 5개 전달")
+        self.e_text.setPlaceholderText("확인한 사실 · 원인 추정 · 결정 사항" if kind == "issue"
+                                       else "무엇을 했는가 — 예: 출하 대기 재고 300개 전수 선별, 협력사에 불량 시료 5개 전달")
         self.e_result = QPlainTextEdit()
         self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
         for e in (self.e_text, self.e_result):
@@ -111,7 +114,7 @@ class LogDialog(QDialog):
             fg.addWidget(wdg, 1, col)
         fg.addWidget(QLabel("상대방 · 참석"), 2, 0)
         fg.addWidget(self.e_party, 2, 1, 1, 4)
-        fg.addWidget(QLabel("실행 내용 *"), 3, 0, 1, 3)
+        fg.addWidget(QLabel(G.text_label(kind) + " *"), 3, 0, 1, 3)
         fg.addWidget(QLabel("결과 · 합의 사항"), 3, 3, 1, 2)
         fg.addWidget(self.e_text, 4, 0, 1, 3)
         fg.addWidget(self.e_result, 4, 3, 1, 2)
@@ -152,6 +155,8 @@ class LogDialog(QDialog):
                 f"{escape(str(n.get('partNo') or '-'))} {escape(str(n.get('partName') or ''))}<br>" + " &nbsp;".join(bits))
 
     def _head(self) -> str:
+        if self.kind == "issue":                  # 이슈 상세 창이 위에 내용을 보임
+            return ""
         if self.kind == "ncr":
             return self._head_ncr()
         db, d = self.db, self.db.by_id("defects", self.did) or {}
@@ -176,6 +181,7 @@ class LogDialog(QDialog):
         if self.book is None:
             return
         self.head.setText(self._head())
+        self.head.setVisible(bool(self.head.text()))
         self.book.hide_auto = self.hide_auto.isChecked()
         self.rows = G.entries(self.db, self.book)
         t = self.table
@@ -193,7 +199,8 @@ class LogDialog(QDialog):
                 t.setItem(r, c, it)
         t.resizeRowsToContents()
         n_auto = sum(1 for x in self.rows if x.get("auto"))
-        self.count.setText(f"조사 · 진행 기록 — 직접 기록 {len(self.rows) - n_auto}" + (f" · 자동 {n_auto}" if n_auto else ""))
+        self.count.setText(("기록" if self.kind == "issue" else "조사 · 진행 기록") + f" — 직접 기록 {len(self.rows) - n_auto}"
+                           + (f" · 자동 {n_auto}" if n_auto else ""))
         self._sel()
 
     def _hide(self) -> None:
@@ -252,14 +259,16 @@ class LogDialog(QDialog):
         self.l_reason.setVisible(kind != "add")
         self.e_reason.setVisible(kind != "add")
         if kind == "add":
-            self.form.setTitle("실행 기록 남기기  —  실제로 한 일과 결과만 적습니다. 저장한 기록을 고치면 수정 이력이 남습니다")
-            self._fill(G.draft_defaults(self.db), G.LOG_KINDS)
+            self.form.setTitle(("기록 남기기  —  확인한 사실과 결정 사항을 적습니다." if self.kind == "issue" else
+                                "실행 기록 남기기  —  실제로 한 일과 결과만 적습니다.") + " 저장한 기록을 고치면 수정 이력이 남습니다")
+            self._fill(G.draft_defaults(self.db, self.kind), G.kinds_of(self.kind))
         elif kind == "edit":
             x = self.book.own[m[1]]
             self.form.setTitle("기록 수정  —  원문은 이력으로 보존됩니다")
-            ks = G.LOG_KINDS if x.get("kind") in G.LOG_KINDS else [str(x.get("kind") or "")] + G.LOG_KINDS
+            K = G.kinds_of(self.kind)
+            ks = K if x.get("kind") in K else [str(x.get("kind") or "")] + K
             self._fill(G.edit_defaults(x), ks)
-            self.l_reason.setText("수정 사유 *")
+            self.l_reason.setText("수정 사유 (선택)" if self.kind == "issue" else "수정 사유 *")
             self.e_reason.setPlaceholderText("예: 협력사 회신 메일 확인 후 수량 정정")
         else:
             self.form.setTitle("기록 취소 처리  —  기록은 지우지 않고 취소 표시로 남습니다")

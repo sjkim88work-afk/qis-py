@@ -27,6 +27,24 @@ LOG_CLS = {"조사": "inf", "협력사 연락": "warn", "현장 확인": "inf", 
 from .model import TBANDS  # noqa: E402
 TBAND_T = {"오전": "09:00", "오후": "15:00", "야간": "22:00"}
 TEXT_LABEL = "실행 내용"
+ISS_KINDS = ["발견", "격리", "공유", "인터뷰", "회의", "조사 · 측정", "기타"]
+ISS_KCLS = {"발견": "bad", "격리": "ok", "공유": "mut", "인터뷰": "warn", "회의": "inf", "조사 · 측정": "inf", "분류": "inf", "종결": "ok",
+            "다시 열기": "warn", "기타": "mut"}
+COLL = {"defect": "defects", "ncr": "ncrs", "issue": "issues"}
+
+
+def kinds_of(kind: str) -> list[str]:
+    """기록 구분 목록 (v6 LOGCFG.kinds)."""
+    return ISS_KINDS if kind == "issue" else LOG_KINDS
+
+
+def text_label(kind: str) -> str:
+    return "내용" if kind == "issue" else TEXT_LABEL
+
+
+def kind_cls(k) -> str:
+    """v6 lgKindCls."""
+    return LOG_CLS.get(k) or ISS_KCLS.get(k) or "mut"
 
 
 def _t(v) -> str:
@@ -170,6 +188,15 @@ def tl_readonly(db: Db, kind: str, obj: dict) -> list[dict]:
     """기록 창에 보이는 읽기 전용 기록 = case_readonly + 이 건이 나온 이슈의 기록."""
     if kind == "qrqc":
         return []
+    if kind == "issue":                      # 이슈 창: 이 이슈에서 만든 불량 · NCR 의 자동 기록과 실행 기록
+        from .issue import links
+        L = links(db, obj)
+        out = []
+        for d in L["ds"]:
+            out += auto_events(db, d, None, def_label(d)) + [{**l, "src": def_label(d), "ro": True} for l in _logs(d)]
+        for n in L["ns"]:
+            out += auto_events(db, None, n) + [{**l, "src": js_str(n.get("no")), "ro": True} for l in _logs(n)]
+        return out
     ds = [obj] if kind == "defect" else [d for d in (db.by_id("defects", i) for i in (obj.get("defectIds") or [])) if d]
     seen, iss = [], []
     for d in ds:
@@ -203,7 +230,7 @@ def last_log(d: dict) -> dict | None:
 # ---- 기록 창 ----
 @dataclass
 class LogBook:
-    kind: str                 # defect · ncr
+    kind: str                 # defect · ncr · issue
     oid: str
     own: list                 # 이 건의 기록 (고칠 수 있는 사본)
     hide_auto: bool = False
@@ -212,7 +239,7 @@ class LogBook:
 
 
 def open_book(db: Db, kind: str, oid: str) -> LogBook | None:
-    o = db.by_id("defects" if kind == "defect" else "ncrs", oid)
+    o = db.by_id(COLL[kind], oid)
     if not o:
         return None
     owners = db.settings.get("owners") or []
@@ -228,7 +255,7 @@ def new_book(db: Db, kind: str, obj: dict) -> LogBook:
 def _obj(db: Db, b: LogBook):
     if b.obj is not None:
         return b.obj
-    return db.by_id("defects" if b.kind == "defect" else "ncrs", b.oid)
+    return db.by_id(COLL[b.kind], b.oid)
 
 
 def entries(db: Db, b: LogBook) -> list[dict]:
@@ -259,7 +286,7 @@ def _persist(db: Db, b: LogBook, now: str, msg: str) -> Built:
     아직 저장하지 않은 새 건이면 묶음 없이 돌려줌 — 기록은 b.own 에 남아 창을 저장할 때 함께 저장 (v6 도 같음)."""
     if b.obj is not None:
         return Built(record=b.obj, message="")
-    coll = "defects" if b.kind == "defect" else "ncrs"
+    coll = COLL[b.kind]
     o = copy.deepcopy(_obj(db, b))
     o["logs"] = [{k: v for k, v in x.items() if k not in ("_new", "_dirty")} for x in b.own]
     o["updatedAt"] = now
@@ -287,7 +314,7 @@ def draft_entry(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, 
     """쓰는 칸의 값 → 새 기록 (v6 tlPushDraft). 돌려줌: (기록, '') 또는 (None, 확인 문구)."""
     t = js_trim(text)
     if not t:
-        return None, f"{TEXT_LABEL}을 입력하세요"
+        return None, f"{text_label(b.kind)}을 입력하세요"
     at, bnd = dtp(date, band, time)
     d = at[:10] or db.today
     if d > db.today:
@@ -303,7 +330,7 @@ def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: 
     x = b.own[i]
     t = js_trim(text)
     if not t:
-        return Built(error=f"{TEXT_LABEL}을 입력하세요")
+        return Built(error=f"{text_label(b.kind)}을 입력하세요")
     at, bnd = dtp(date, band, time)
     d = at[:10] or x.get("date")
     if s(d) > db.today:
@@ -314,7 +341,7 @@ def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: 
     if same:
         return Built()
     r = js_trim(reason)
-    if not r:
+    if not r and b.kind != "issue":          # 이슈 기록은 수정 사유가 선택 (v6 LOGCFG.issue.reason = false)
         return Built(error="수정 사유를 입력하세요")
     x["hist"] = list(x.get("hist") or []) + [{
         "at": now, "by": b.me, "reason": r, "date": x.get("date"), "time": or_(x.get("time"), ""), "band": or_(x.get("band"), ""),
@@ -373,9 +400,18 @@ def is_late(x: dict) -> bool:
         return False
 
 
-def draft_defaults(db: Db) -> dict:
-    """새 기록 칸의 처음 값 (v6: 날짜 = 오늘, 시각은 '시간 모름')."""
+def draft_defaults(db: Db, kind: str = "defect", now_min: str | None = None) -> dict:
+    """새 기록 칸의 처음 값 (v6: 날짜 = 오늘, 시각은 '시간 모름'. 이슈는 지금 시각 · 구분 '인터뷰')."""
+    if kind == "issue":
+        nm = now_min or now_local_min()
+        return {"date": nm[:10], "band": "", "time": nm[11:16], "kind": "인터뷰", "party": "", "method": "", "text": "", "result": ""}
     return {"date": db.today, "band": "?", "time": "", "kind": LOG_KINDS[0], "party": "", "method": "", "text": "", "result": ""}
+
+
+def now_local_min() -> str:
+    """v6 nowMin — 이 PC 의 지금 'YYYY-MM-DDTHH:MM'."""
+    from datetime import datetime
+    return datetime.now().strftime("%Y-%m-%dT%H:%M")
 
 
 def edit_defaults(x: dict) -> dict:

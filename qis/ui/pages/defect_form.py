@@ -95,12 +95,15 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
-                 readonly_reason: str = ""):
+                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None):
+        """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
-        self.form = F.open_form(db, rid)
+        self.form = F.open_form(db, rid, preset if not rid else None)
+        self.issue_id = issue_id if not rid else None
         self.ro = writer is None
         self.saved_id: str | None = None
+        self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
         self.setWindowTitle("불량 상세" if rid else "불량 등록")
         self.resize(900, 820)
         outer = QVBoxLayout(self)
@@ -108,6 +111,12 @@ class DefectForm(QDialog):
             msg = QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted")
             msg.setWordWrap(True)
             outer.addWidget(msg)
+        i = db.by_id("issues", self.issue_id) if self.issue_id else None
+        if i:
+            self.banner = QLabel(f"이슈 {i.get('no') or ''} {i.get('title') or ''} — 이슈 내용 · 사진을 채웠습니다. 불량 유형 · 처리를 확인하고 저장하세요",
+                                 objectName="banner")
+            self.banner.setWordWrap(True)
+            outer.addWidget(self.banner)
         sc = QScrollArea(widgetResizable=True)
         body = QWidget()
         self.v = QVBoxLayout(body)
@@ -474,6 +483,9 @@ class DefectForm(QDialog):
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
+        if self.issue_id:
+            from ...domain import issue_form as IF
+            b = IF.link_defect(self.db, b, self.issue_id)
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", b.record["id"]))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
@@ -482,6 +494,8 @@ class DefectForm(QDialog):
         msg = b.message
         d = self.db.by_id("defects", self.saved_id)
         offer = F.ncr_offer(self.db, d) if d else ""
+        if self.issue_id and b.action:
+            offer, self.offer = "", (b.offer, b.action)
         self.notify(" · ".join(x for x in (msg, offer, *warns) if x))
         if warns:
             QMessageBox.information(self, "저장 알림", "\n".join(warns))
