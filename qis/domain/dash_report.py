@@ -353,8 +353,10 @@ def _head(db: Db) -> str:
 SIGN = '<table class="sign"><tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr></table></div>'
 
 
-def week_report(db: Db) -> dict:
-    """v6 weekReport — 오늘까지 최근 7일. 돌려줌: {html, fname, margin_mm}."""
+def week_report(db: Db, memo: dict | None = None) -> dict:
+    """v6 weekReport — 오늘까지 최근 7일. 돌려줌: {html, fname, margin_mm}.
+    memo: 점선 칸에 넣을 글 {memo: 이번 주 특이사항, plan: 다음 주 계획} (v6 은 인쇄 직전에 그 칸에 바로 씀 — 저장하지 않음). 비우면 빈 칸."""
+    memo = memo or {}
     S, to = db.settings, db.today
     frm, nx7 = add_days(to, -6), add_days(to, 7)
 
@@ -412,8 +414,8 @@ def week_report(db: Db) -> dict:
             f'    <div class="{"r" if late else ""}"><span>지연 중인 건 ({to})</span><b>{len(late)}</b><span>다음 7일 기한 {len(nxt)}건</span></div></div>\n'
             '  <div class="sec"><h2>1. 이번 주 특이사항</h2>\n'
             '    <div class="scr" style="color:#007A78;margin-bottom:4px">✎ 점선 칸은 인쇄 직전에 바로 쓸 수 있습니다 (저장되지 않음)</div><table class="memo">\n'
-            '    <tr><th style="width:17%">특이사항</th><td class="ed" contenteditable></td>\n'
-            '      </tr><tr><th>다음 주 계획</th><td class="ed" contenteditable></td></tr></table></div>\n'
+            f'    <tr><th style="width:17%">특이사항</th><td class="ed" contenteditable>{nl(memo.get("memo") or "")}</td>\n'
+            f'      </tr><tr><th>다음 주 계획</th><td class="ed" contenteditable>{nl(memo.get("plan") or "")}</td></tr></table></div>\n'
             f'  <div class="sec"><h2>2. 신규 불량 ({len(ds)}건)</h2>{sec2}</div>\n'
             f'  <div class="sec"><h2>3. NCR 진행</h2>{sec3}</div>\n'
             f'  <div class="sec"><h2>4. RCA 진행</h2>{sec4}</div>\n'

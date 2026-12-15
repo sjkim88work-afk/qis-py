@@ -340,10 +340,10 @@ class Db:
         self._by_id.clear()
         self._memo.clear()
 
-    def saved(self) -> None:
-        """기록이 저장된 뒤 (save_changes) — 등록된 함수를 부름. 메뉴 숫자 · 대시보드가 저장과 어긋나지 않게."""
+    def saved(self, colls: set | None = None) -> None:
+        """기록이 저장된 뒤 (save_changes) — 등록된 함수를 저장된 묶음 이름들 (colls) 과 함께 부름. 메뉴 숫자 · 대시보드가 저장과 어긋나지 않게."""
         for f in list(self.listeners):
-            f()
+            f(set(colls or ()))
 
     def setting_num(self, k: str):
         return num(self.settings.get(k))

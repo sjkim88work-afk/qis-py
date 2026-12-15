@@ -90,7 +90,9 @@ def test_review_readonly_and_refused(env):
     p.writer = No()
     p.rev_issues.setPlainText("거부될 글")
     assert not p.rev_flush() and "권한 없음" in p.status_msg.text() and DR.get_review(db, "2026-12") is None
-    assert p._rev_pending == {"issues": "거부될 글"}       # 남겨 두고 다음에 다시
+    assert p._rev_pending == {"2026-12": {"issues": "거부될 글"}}       # 남겨 두고 다음에 다시
+    p.refresh()                                                          # 다시 그려도 쓰던 글이 칸에 남음
+    assert p.rev_issues.toPlainText() == "거부될 글" and "저장하지 못한" in p.rev_saved.text()
     p.writer = env["writer"]
     assert p.rev_flush() and DR.get_review(db, "2026-12")["issues"] == "거부될 글"
 
@@ -101,10 +103,13 @@ def test_reports_saved_as_pdf(env, monkeypatch, tmp_path):
     asked = []
     monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or str(tmp_path / default.name))
     monkeypatch.setattr(UP, "ask_open", lambda parent, path: asked.append("열기?") and False)
+    from qis.ui.pages import dashboard as UD
+    monkeypatch.setattr(UD, "WEEK_MEMO", lambda parent: {"memo": "이번 주 <특이> 사항\n둘째 줄", "plan": "다음 주 감사"})
     w = p.week_report()
     assert asked[:2] == [f"주간품질보고_{TODAY}.pdf", "열기?"] and w.endswith(".pdf")
     i = pdf_info(w)
     assert i["pages"] >= 1 and "주간 품질 현황 보고" in i["text"] and "인쇄 미리보기" not in i["text"]
+    assert "이번 주 <특이> 사항" in i["text"] and "다음 주 감사" in i["text"]
     p.rev_tog.click()
     p.rev_issues.setPlainText("보고서에 들어갈 특이사항")      # 저장 전이어도 월간 보고에는 들어감 (먼저 저장)
     m = p.month_report()
@@ -113,3 +118,101 @@ def test_reports_saved_as_pdf(env, monkeypatch, tmp_path):
     assert i["pages"] >= 2 and "월간 품질 현황 보고 (2026년 12월)" in i["text"] and "보고서에 들어갈 특이사항" in i["text"]
     monkeypatch.setattr(UP, "ask_path", lambda parent, default: "")       # 취소
     assert p.week_report() == ""
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or "")
+    n = len(asked)
+    monkeypatch.setattr(UD, "WEEK_MEMO", lambda parent: None)            # 점선 칸 창에서 취소 — 저장할 곳도 묻지 않음
+    assert p.week_report() == "" and len(asked) == n
+
+
+def test_week_memo_in_html(env):
+    """점선 칸에 쓴 글은 v6 에서 그 칸에 바로 쓴 것과 같은 자리에 (줄바꿈 · 특수 글자)."""
+    h0 = DR.week_report(env["db"])["html"]
+    h1 = DR.week_report(env["db"], {"memo": "a<b>\nc", "plan": ""})["html"]
+    assert h0 == DR.week_report(env["db"], {"memo": "", "plan": ""})["html"]
+    assert h1 == h0.replace('<td class="ed" contenteditable></td>', '<td class="ed" contenteditable>a&lt;b&gt;<br>c</td>', 1)
+
+
+def test_review_pending_per_month(env, monkeypatch):
+    """거부된 글은 그 달 것으로 남음 — 다른 달로 옮겨 쓴 글이 앞 달 글을 덮거나, 앞 달 글이 다른 달에 저장되지 않음 (검토 지적)."""
+    from qis.ui.pages import dashboard as UD
+    db = env["db"]
+    p = _page(env)
+
+    class No:
+        def sync(self, ch):
+            return {"results": [{"ok": False, "message": "권한 없음"} for _ in ch]}
+    good = p.writer
+    p.writer = No()
+    asked = []
+    p.rev_issues.setPlainText("12월 특이사항")
+    monkeypatch.setattr(UD, "REV_ASK", lambda parent, m: asked.append(m) or False)        # 계속 고치기 → 달을 되돌림
+    p.month.setDate(p.month.date().addMonths(-1))
+    assert asked == ["2026-12"] and p.m() == "2026-12" and p.rev_issues.toPlainText() == "12월 특이사항"
+    p.writer = good
+    monkeypatch.setattr(UD, "REV_ASK", lambda parent, m: asked.append(m) or True)
+    p.month.setDate(p.month.date().addMonths(-1))         # 이제는 저장되고 옮겨 감 (묻지 않음)
+    assert len(asked) == 1 and p.m() == "2026-11" and DR.get_review(db, "2026-12")["issues"] == "12월 특이사항"
+    p.writer = No()
+    p.rev_issues.setPlainText("11월 글")
+    p.month.setDate(p.month.date().addMonths(1))          # 버리고 옮기기
+    assert asked[-1] == "2026-11" and p.m() == "2026-12" and p.rev_issues.toPlainText() == "12월 특이사항" and not p.rev_unsaved()
+    p.rev_opinion.setPlainText("12월 의견")                # 다른 달 글이 섞이지 않음
+    assert p._rev_pending == {"2026-12": {"opinion": "12월 의견"}}
+    p.writer = good
+    assert p.rev_flush() and DR.get_review(db, "2026-11") is None
+    r = DR.get_review(db, "2026-12")
+    assert r["issues"] == "12월 특이사항" and r["opinion"] == "12월 의견"
+
+
+def test_month_report_warns_when_review_refused(env, monkeypatch, tmp_path):
+    p = _page(env)
+
+    class No:
+        def sync(self, ch):
+            return {"results": [{"ok": False, "message": "권한 없음"} for _ in ch]}
+    p.writer = No()
+    p.rev_issues.setPlainText("못 저장한 글")
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: "")
+    p.month_report()
+    assert env["boxes"][-1][0] == "warning" and "마지막으로 저장된 내용" in env["boxes"][-1][2]
+    assert p.rev_unsaved()
+
+
+def test_close_window_flushes_or_asks(env, monkeypatch):
+    from PySide6.QtGui import QCloseEvent
+    from qis.ui import main_window as MW
+    win = MW.MainWindow(env["store"], env["writer"])
+    dash = win.stack.widget(win.index["dash"])
+    dash.rev_issues.setPlainText("닫기 전에 쓴 글")       # 0.5초가 지나기 전에 닫음 → 저장하고 닫힘
+    asked = []
+    monkeypatch.setattr(MW, "CLOSE_ASK", lambda parent: asked.append(1) or False)
+    e = QCloseEvent()
+    win.closeEvent(e)
+    assert e.isAccepted() and not asked and DR.get_review(win.db, "2026-12")["issues"] == "닫기 전에 쓴 글"
+
+    class No:
+        def sync(self, ch):
+            return {"results": [{"ok": False, "message": "권한 없음"} for _ in ch]}
+    dash.writer = No()
+    dash.rev_issues.setPlainText("저장 못 할 글")
+    e = QCloseEvent()
+    win.closeEvent(e)                                   # 묻고 '아니오' → 닫지 않음
+    assert asked == [1] and not e.isAccepted() and dash.rev_unsaved()
+    monkeypatch.setattr(MW, "CLOSE_ASK", lambda parent: asked.append(2) or True)
+    e = QCloseEvent()
+    win.closeEvent(e)
+    assert asked == [1, 2] and e.isAccepted()
+
+
+def test_review_save_skips_menu_counts(env, monkeypatch):
+    """검토 의견만 저장하면 메뉴 숫자를 다시 세지 않음 (입력 중 멈칫하지 않게). 다른 저장은 다시 셈."""
+    from qis.ui import main_window as MW
+    win = MW.MainWindow(env["store"], env["writer"])
+    dash = win.stack.widget(win.index["dash"])
+    n = []
+    monkeypatch.setattr(win, "refresh_badges", lambda: n.append(1))
+    dash.rev_issues.setPlainText("글")
+    assert dash.rev_flush() and n == []
+    win._saved({"reviews", "ncrs"})
+    win._saved(set())
+    assert n == [1, 1]
