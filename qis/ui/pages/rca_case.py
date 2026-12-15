@@ -256,6 +256,8 @@ class CaseDialog(ActRunner, QDialog):
         self._drawing = False
         self._old: list[QWidget] = []
         self.later = Later(self.refresh, self)
+        self.v_checks: dict[str, QCheckBox] = {}     # 귀책 판정 상자 (원인분석 탭)
+        self.v_share: QLineEdit | None = None
         self.resize(1080, 820)
         v = self.outer = QVBoxLayout(self)
         self.headbox = QWidget()
@@ -792,7 +794,7 @@ class CaseDialog(ActRunner, QDialog):
                 self.l_ncr_sel = cb
                 r.addWidget(cb, 1)
                 b = QPushButton("연결")
-                b.clicked.connect(lambda: self.link_ncr(cb.currentData()))
+                b.clicked.connect(lambda _=False, cb=cb: self.link_ncr(cb.currentData()))
                 r.addWidget(b)
             if o["issue"] and not ro:
                 b = QPushButton("연결 불량으로 NCR 발행", objectName="primary")
@@ -857,7 +859,7 @@ class CaseDialog(ActRunner, QDialog):
             self.l_def_sel = cb
             r2.addWidget(cb, 1)
             b = QPushButton("추가")
-            b.clicked.connect(lambda: self.link_def(cb.currentData()))
+            b.clicked.connect(lambda _=False, cb=cb: self.link_def(cb.currentData()))
             r2.addWidget(b)
             lv.addLayout(r2)
         v.addWidget(box)
