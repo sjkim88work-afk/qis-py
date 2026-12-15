@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QStackedWidget,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from .. import __version__
@@ -32,6 +32,16 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("분석", [("sup", "협력사 품질"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
+NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
+
+
+def _close_ask(parent) -> bool:
+    return QMessageBox.question(parent, "닫기", "저장하지 못한 검토 의견이 있습니다 — 닫을까요?\n\n닫으면 쓰던 내용은 사라집니다.",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+
+CLOSE_ASK = _close_ask            # 시험에서 바꿔 끼움
+
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go),
@@ -107,6 +117,7 @@ class MainWindow(QMainWindow):
         h.addWidget(scroll)
         h.addWidget(self.stack, 1)
         self.setCentralWidget(root)
+        self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.go("dash")
 
     def go(self, key: str, filt: dict | None = None) -> None:
@@ -123,6 +134,22 @@ class MainWindow(QMainWindow):
         elif hasattr(page, "refresh"):
             page.refresh()
         self.refresh_badges()
+
+    def _saved(self, colls: set) -> None:
+        """저장 뒤: 메뉴 숫자를 다시 셈. 월간 검토 의견 (reviews) 만 저장했으면 숫자와 상관없으니 건너뜀 (입력 중 0.5초마다 저장 — 큰 DB 에서 멈칫하지 않게)."""
+        if colls and colls <= NO_BADGE_COLLS:
+            return
+        self.refresh_badges()
+
+    def closeEvent(self, e) -> None:
+        """닫기 전에 대시보드에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""
+        dash = self.stack.widget(self.index["dash"]) if "dash" in self.index else None
+        if dash is not None and hasattr(dash, "rev_flush"):
+            ok = dash.rev_flush()
+            if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):
+                e.ignore()
+                return
+        super().closeEvent(e)
 
     def refresh_badges(self) -> None:
         for k, n in D.nav_counts(self.db).items():

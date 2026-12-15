@@ -281,3 +281,48 @@ def test_main_window_badges_and_filters(env):
     win.badges["defect"].setText("999")
     win.go("issue")
     assert win.badges["defect"].text() == str(n0)
+
+
+def test_edit_ncr_mode_like_v6(env):
+    """v6 editNcr(id, null, 'issue' | 'verify') — 세 번째 인자는 NCR 창의 화면 (발행 · 통보 / 검증 · 종결). 없으면 창이 고름."""
+    p = _page(env)
+    default = p.run(("editNcr", "hn1")).f.mode
+    assert p.run(("editNcr", "hn1", None, "issue")).f.mode == "issue"
+    assert p.run(("editNcr", "hn1", None, "verify")).f.mode == "verify"
+    assert p.run(("editNcr", "hn1", None)).f.mode == default
+    want = [act(r["who"]["go"]) for r in SETS["기본"]["out"]["todo"]["rows"] if r["who"] and r["who"]["go"].startswith("editNcr")]
+    assert ("editNcr", "n14", None, "issue") in want          # 골든의 '미통보' 줄은 발행 · 통보 화면으로 엶
+    from qis.ui.pages import ncr_actions as NA                # 빠른 처리 뒤 창을 열 때도 화면을 넘김 ('지금 평가하기' → 회신 화면)
+    seen = []
+    monkeypatch_open = NA.Actions.__init__
+
+    def spy(self, *a, **k):
+        monkeypatch_open(self, *a, **k)
+        seen.append(self.open_form)
+    NA.Actions.__init__ = spy
+    try:
+        p.run(("ncrNudge", "없음"))
+    finally:
+        NA.Actions.__init__ = monkeypatch_open
+    assert seen[0]("hn1", "reply").f.mode == "reply" and seen[0]("hn1", "verify").f.mode == "verify"
+
+
+@pytest.mark.parametrize("env", ["적음"], indirect=True)
+def test_badges_refresh_after_any_save(env, monkeypatch):
+    """메뉴 옆 숫자는 화면을 옮길 때만이 아니라 저장할 때마다 다시 셈 (save_changes → Db.saved → 주 창)."""
+    win = MainWindow(env["store"], env["writer"])
+    for lab in win.badges.values():
+        lab.setText("999")
+        lab.show()
+    dash = win.stack.widget(win.index["dash"])
+    monkeypatch.setattr(UNA, "ask_box", lambda parent, title, body, ok, alt="": True)
+    assert dash.run(("ncrQuickNotify", "n1"))
+    assert win.current == "dash"                              # 옮기지 않았는데도
+    for k, n in D.nav_counts(win.db).items():
+        assert win.badges[k].text() == str(n) and win.badges[k].isVisibleTo(win) == bool(n)
+    for lab in win.badges.values():
+        lab.setText("999")
+    from qis.ui.pages.defect_form import save_changes         # 저장이 거부되면 (아무것도 저장 안 됨) 다시 세지 않음
+    ok, *_ = save_changes(win.db, type("W", (), {"sync": lambda self, p: {"results": [{"ok": False, "message": "x"}]}})(),
+                          [("defects", "zz", {"id": "zz"})])
+    assert not ok and all(lab.text() == "999" for lab in win.badges.values())

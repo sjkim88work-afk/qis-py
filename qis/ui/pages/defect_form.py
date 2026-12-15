@@ -66,7 +66,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
     payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
     res = writer.sync(payload)
-    main_err, side = [], []
+    main_err, side, saved = [], [], set()
     for ch, r in zip(changes, res["results"]):
         coll, rid, data = ch
         if not r.get("ok"):
@@ -76,6 +76,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
             else:
                 side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
             continue
+        saved.add(coll)
         if data is None:
             db.remove(coll, rid)
             continue
@@ -89,6 +90,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
             db.put(coll, data, rid)
         else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
             db.mark_saved(coll, rid, data)
+    if saved:
+        db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
     notes = list(res.get("warnings") or [])
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
