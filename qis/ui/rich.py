@@ -1,0 +1,77 @@
+"""표 칸 안의 표시 — v6 목록의 '현장 도구 모양' 배지 (27-plain.css) 를 표 칸에서 그린다.
+
+목록 안의 배지는 색 상자가 아니라 글자색으로만 구분한다:
+  ok · mut · C 등급 → 회색 / inf → 검정 / B 등급 → 검정 굵게 / warn → 갈색 굵게 + ■ / bad · A 등급 → 빨강 굵게 + ■
+칸의 내용은 작은 HTML 조각(HTML_ROLE)으로 주고, HtmlDelegate 가 그린다.
+"""
+from __future__ import annotations
+
+from html import escape
+
+from PySide6.QtCore import QModelIndex, QSize, Qt
+from PySide6.QtGui import QAbstractTextDocumentLayout, QPalette, QTextDocument
+from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+
+from .theme import MONO, T
+
+HTML_ROLE = Qt.UserRole + 10
+_RED = "#B42318"
+_STY = {
+    "ok": f"color:{T['sub']}", "mut": f"color:{T['sub']}", "svC": f"color:{T['sub']}",
+    "inf": f"color:{T['ink']}", "svB": f"color:{T['ink']};font-weight:600",
+    "warn": f"color:{T['warn']};font-weight:600", "bad": f"color:{_RED};font-weight:600", "svA": f"color:{_RED};font-weight:600",
+    "link": f"color:{T['pri']};font-family:{MONO};font-size:12px",
+}
+_DOT = {"warn", "bad", "svA"}
+
+
+def badge(text: str, cls: str) -> str:
+    dot = "<span style='font-size:9px'>■</span>&nbsp;" if cls in _DOT else ""
+    return f"<span style=\"{_STY.get(cls, '')};white-space:nowrap\">{dot}{escape(text)}</span>"
+
+
+def muted(text: str, size: int = 12) -> str:
+    return f"<span style='color:{T['sub']};font-size:{size}px'>{escape(text)}</span>"
+
+
+class HtmlDelegate(QStyledItemDelegate):
+    """HTML_ROLE 이 있는 칸은 HTML 로 그림 (없으면 보통 글)."""
+
+    PAD = 6
+
+    def _doc(self, option: QStyleOptionViewItem, html: str, width: int | None = None) -> QTextDocument:
+        doc = QTextDocument()
+        doc.setDefaultFont(option.font)
+        doc.setDocumentMargin(0)
+        doc.setDefaultStyleSheet(f"body{{color:{T['ink']}}}")
+        doc.setHtml(html)
+        if width:
+            doc.setTextWidth(width)
+        return doc
+
+    def paint(self, painter, option, index: QModelIndex):
+        html = index.data(HTML_ROLE)
+        if html is None:
+            return super().paint(painter, option, index)
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        style.drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        r = opt.rect.adjusted(self.PAD, 4, -self.PAD, -4)
+        doc = self._doc(opt, html, r.width())
+        painter.save()
+        painter.translate(r.topLeft())
+        painter.setClipRect(r.translated(-r.topLeft()))
+        ctx = QAbstractTextDocumentLayout.PaintContext()
+        ctx.palette.setColor(QPalette.Text, opt.palette.color(QPalette.Text))
+        doc.documentLayout().draw(painter, ctx)
+        painter.restore()
+
+    def sizeHint(self, option, index: QModelIndex) -> QSize:
+        html = index.data(HTML_ROLE)
+        if html is None:
+            return super().sizeHint(option, index)
+        doc = self._doc(option, html)
+        doc.setTextWidth(min(doc.idealWidth(), 420))
+        return QSize(int(doc.idealWidth()) + 2 * self.PAD, int(doc.size().height()) + 8)

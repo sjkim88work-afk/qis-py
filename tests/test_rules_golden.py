@@ -163,3 +163,33 @@ def test_contain_ppm_same_as_v6(name):
                    "lastMonths": [M.last_months("2026-01", 3), M.last_months("2026-12", 1)],
                    "nextMonth": [M.next_month(m) for m in ("2026-12", "2026-01")]})
     assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])
+
+
+@pytest.mark.parametrize("name", list(SETS))
+def test_defect_list_same_as_v6(name):
+    """불량 목록: 거르기 29가지 · '진행 · 다음 할 일' 칸 · 상태 칸 · 비용 · 구상."""
+    from qis.domain import defect_list as L
+    g = SETS[name]
+    db = Db.from_records(g["records"], today=GOLD["today"])
+    out, errs = g["out"], []
+    for w in out["filt"]:
+        f = w["f"]
+        flt = L.DefectFilter(frm=f.get("from", ""), to=f.get("to", ""), sup=f.get("sup", ""), status=f.get("status", ""),
+                             type=f.get("type", ""), sev=f.get("sev", ""), q=f.get("q", ""))
+        got = [d["id"] for d in L.filter_defects(db, flt)]
+        if got != w["ids"]:
+            errs.append(f"거르기 {f}: v6 {len(w['ids'])}건 py {len(got)}건 (앞 다른 곳 {next((i for i, (a, b) in enumerate(zip(got, w['ids'])) if a != b), '-')})")
+    for w in out["dl"]:
+        d = db.by_id("defects", w["id"])
+        c = L.act_cell(db, d)
+        st, v, vd = L.stage_badges(db, d)
+        got = {"cell": {"lines": [[x.key, x.text, x.cls] for x in c.lines], "todos": [[t.label, t.title] for t in c.todos],
+                        "note": c.note},
+               "stage": st, "verify": v, "vd": vd, "cost": L.cost_total(d), "needCost": L.need_cost(db, d),
+               "claim": L.claim_status(d), "needClaim": L.need_claim(d), "won": L.won(L.cost_total(d))}
+        want = {k: v_ for k, v_ in w.items() if k != "id"}
+        want["needCost"] = bool(want["needCost"])  # v6 은 끝나지 않은 불량에서 undefined
+        errs += _diff("불량 목록", w["id"], want, got)
+    if L.inv_late_n(db) != out["invLate"]:
+        errs.append(f"귀책 조사 지연 수: v6 {out['invLate']} py {L.inv_late_n(db)}")
+    assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])

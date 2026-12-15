@@ -42,6 +42,7 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
     add("doc", "settings", {"owners": ["홍길동"], "inspCycles": {"A1": 6, "B2": 12, "C3": "x"}, **(settings or {})})
     _masters(rnd, add, sups)
     _receipts(rnd, add, sups)
+    add("issues", "i1", {"id": "i1", "no": "ISS-001", "title": "라인 정지"})
 
     cases = []
     for i in range(n_case):
@@ -197,14 +198,25 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
                 d["closed"] = {"date": _d(dd or TODAY, rnd, 0, 10), "reason": "수동"}
         if isinstance(d.get("ica"), dict) and rnd.random() < 0.5:
             d["ica"]["due"] = _d(TODAY, rnd, -15, 15)
-        if rnd.random() < 0.06:
-            d["claim"] = {"reqDate": _d(TODAY, rnd, -30, 0), "agreeDate": pick(["", _d(TODAY, rnd, -20, 0)]),
+        if rnd.random() < 0.3:
+            d["costs"] = [{"amt": pick([10000, "25000", 0, "", 1234.5]), "cat": "선별", "date": dd} for _ in range(rnd.randint(1, 3))]
+        elif rnd.random() < 0.1:
+            d["noCost"] = True
+        if rnd.random() < 0.12:
+            d["claim"] = {"reqAmt": pick([0, 50000, ""]), "agreeAmt": pick([0, 40000]), "recvAmt": pick([0, 0, 20000, 40000, 60000]),
+                          "waive": rnd.random() < 0.1, "dispute": rnd.random() < 0.2,
+                          "reqDate": _d(TODAY, rnd, -30, 0), "agreeDate": pick(["", _d(TODAY, rnd, -20, 0)]),
                           **({"recvs": [{"date": _d(TODAY, rnd, -10, 0), "amt": 100}]} if rnd.random() < 0.5
                              else {"recvDate": _d(TODAY, rnd, -10, 0)})}
         if rnd.random() < 0.08:
             d["issueId"] = "i1"
         if rnd.random() < 0.3:
             d["contain"] = _ct_rows(rnd)
+        if rnd.random() < 0.3:
+            d["desc"] = pick(["표면 스크래치 발생", "치수 OUT", "Burr 과다"])
+        if rnd.random() < 0.2:
+            d["model"] = pick(["A1", "B2"])
+        d["createdAt"] = f"2026-{rnd.randint(1, 12):02d}-{rnd.randint(1, 28):02d}T0{rnd.randint(0, 9)}:00:00Z"
         if rnd.random() < 0.2:
             d["containment"] = pick(["창고 격리", ""])
         if isinstance(d.get("ica"), dict) and rnd.random() < 0.6:
