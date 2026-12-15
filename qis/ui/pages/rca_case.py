@@ -12,13 +12,18 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
-                               QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor, QDoubleValidator
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import contain as K
 from ...domain import rca_case as C
+from ...domain import rca_link as L
+from ...domain.defect_list import stage_badges
 from ...domain.js import locale_num
+from ..acts import ActRunner
 from ..rich import badge
 from ..tables import RowTable
 from ..theme import T
@@ -96,6 +101,14 @@ def _date(val: str, on: Callable[[str], None], ro: bool) -> DateField:
     return d
 
 
+HIST_BADGE = {"t0": "mut", "t1": "inf", "t2": "warn", "t3": "bad", "st-done": "ok"}
+
+
+def _ask_body(q: dict) -> str:
+    """물음 글 (v6 askConfirm 의 msg · items · note)."""
+    return "\n".join(x for x in (q.get("msg", ""), "\n".join("· " + i for i in q.get("items", [])), q.get("note", "")) if x)
+
+
 class _CtTable(RowTable):
     """봉쇄 표 (v6 ctEditHTML 'case') — 칸 · 줄 추가 · 줄 지우기마다 그 한 가지만 바로 저장 (다른 줄의 값은 손대지 않음)."""
     COLS = [("loc", "위치", "text"), ("target", "대상 (EA)", "text"), ("sorted", "선별 (EA)", "text"), ("ng", "불량 (EA)", "text"),
@@ -135,7 +148,7 @@ def _ct_foot(rows: list) -> str:
     return f"합계 {locale_num(o['T'])} · {locale_num(o['S'])} · {locale_num(o['N'])}" + (f"   남음 {locale_num(o['left'])} EA" if o["T"] else "")
 
 
-class CaseDialog(QDialog):
+class CaseDialog(ActRunner, QDialog):
     def __init__(self, db: Db, writer, cid: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
                  tab: str = "basic"):
         super().__init__(parent)
@@ -302,6 +315,61 @@ class CaseDialog(QDialog):
         self.notify("저장했습니다")
         self.accept()
 
+    # ---- 연결 불량 · NCR · 귀책 판정 (6단계-가2b) ----
+    def _done(self, changed: bool) -> None:
+        """다른 창 (NCR · 불량 진행 · NCR 발행) 을 닫은 뒤 — 저장했으면 이 창도 다시 그림 (부른 화면도 다시 그리게 changed)."""
+        if changed:
+            self.changed = True
+            self.refresh()
+
+    def link_def(self, did: str) -> bool:
+        return bool(did) and self.apply(L.link_def(self.db, self.cid, did))
+
+    def unlink_def(self, did: str) -> bool:
+        return self.apply(L.unlink_def(self.db, self.cid, did))
+
+    def link_ncr(self, nid: str) -> bool:
+        return bool(nid) and self.apply(L.link_ncr(self.db, self.cid, nid))
+
+    def unlink_ncr(self) -> bool:
+        return self.apply(L.unlink_ncr(self.db, self.cid))
+
+    def issue_ncr(self):
+        """'연결 불량으로 NCR 발행' — NCR 이 없는 첫 연결 불량으로 불량에서 NCR 발행 (v6 ncrFromDefect)."""
+        if self.ro:
+            return None
+        d = L.issue_target(self.db, self.cid)
+        if not d.ret:
+            if d.toast:
+                self.note(d.toast)
+            return None
+        return self.run(("ncrFromDefect", d.ret))
+
+    def verdict(self, v: str, ids: list[str] | None = None, share: str | None = None) -> bool:
+        """귀책 판정 (v6 czApplyVerdict) — 고른 불량 · 공동이면 협력사 부담 %, 묻고 저장, 협력사 · 공동이면 이어서 NCR 발행을 물음."""
+        if self.ro:
+            return False
+        if ids is None:
+            ids = [k for k, cb in self.v_checks.items() if cb.isChecked()]
+        if share is None:
+            share = self.v_share.text() if getattr(self, "v_share", None) is not None else ""
+        q = L.verdict_ask(self.db, self.cid, ids, v, share)
+        if "error" in q:
+            if q["error"]:
+                self.note(q["error"])
+            return False
+        if not _confirm(self, q["title"], _ask_body(q), q["ok"]):
+            return False
+        d = L.apply_verdict(self.db, self.cid, ids, v, share)
+        if not self.apply(d):
+            return False
+        off = L.ncr_offer(self.db, *d.ret)
+        if off and _confirm(self, off["title"], _ask_body(off), off["ok"]):
+            from .ncr_form import issue_from_defect
+            dlg = issue_from_defect(self, self.db, self.writer, off["first"], off["extra"], notify=self.notify, readonly_reason=self.readonly_reason)
+            self._done(dlg is not None and dlg.changed)
+        return True
+
     def open_prog(self) -> bool:
         from .. import nav
         return nav.leave_and_open(self, "rca", self.cid, False, self.close_flush)
@@ -426,8 +494,6 @@ class CaseDialog(QDialog):
         self.tabbar.setContentsMargins(0, 0, 0, 0)
         self.tab_btns: dict[str, QPushButton] = {}
         for t in h["tabs"]:
-            if t["id"] == "hist":
-                continue                  # 이력 탭은 6단계-가2b (지금은 진행 현황의 전체 이력)
             b = QPushButton(t["t"] + (" ●" if t["dot"] else ""), checkable=True)
             b.setChecked(t["on"])
             if t["dot"]:
@@ -441,7 +507,13 @@ class CaseDialog(QDialog):
         c = self.c
         box = QWidget()
         v = QVBoxLayout(box)
+        if self.tab == "hist":
+            self._hist(v)
+            self._put_body(box, v)
+            return
         b = C.body(self.db, c, self.tab, self.show_gate)
+        if self.tab == "basic":
+            self._link(v)
         for n in b["notes"]:
             lab = QLabel(n, wordWrap=True)
             lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
@@ -451,10 +523,12 @@ class CaseDialog(QDialog):
         if self.tab == "actions":
             self._acts(v, b)
         else:
-            if self.tab == "basic" and (c.get("NcrId") or c.get("DefectIds")):
-                v.addWidget(QLabel("연결된 불량 · NCR 을 고치는 칸은 다음 단계 (6단계-가2b) 에 들어옵니다. 지금은 위 요약과 v6.1 에서 보세요.", objectName="muted",
-                                   wordWrap=True))
+            if self.tab == "cause":
+                self._verdict(v)
             self._grid(v, b["fields"])
+        self._put_body(box, v)
+
+    def _put_body(self, box: QWidget, v: QVBoxLayout) -> None:
         v.addStretch(1)
         self.body_box = box
         old = self.scroll.takeWidget()       # setWidget 은 옛것을 바로 지우므로 — 지금 신호를 보내고 있는 칸일 수 있음
@@ -552,6 +626,212 @@ class CaseDialog(QDialog):
         if f.get("hint"):
             lay.addWidget(QLabel(f["hint"], objectName="muted", wordWrap=True))
         return w
+
+    def _link(self, v: QVBoxLayout) -> None:
+        """연결된 불량 · NCR (v6 czLinkHTML)."""
+        c, ro = self.c, self.ro
+        o = L.link_box(self.db, c)
+        box = QFrame(objectName="lkbox")
+        box.setStyleSheet("QFrame#lkbox{border:1px solid #D0D5DD;border-radius:4px}")
+        lv = QVBoxLayout(box)
+        lv.addWidget(QLabel(f"<b>연결된 불량 · NCR</b> <span style='color:{T['sub']}'>비용·구상은 불량 기록에서, 대책서 회신·평가는 NCR에서 관리합니다</span>",
+                            textFormat=Qt.RichText, wordWrap=True))
+        r = QHBoxLayout()
+        r.addWidget(QLabel("<b>NCR</b>", textFormat=Qt.RichText))
+        self.l_ncr = self.l_ncr_sel = self.l_issue = self.l_def_sel = None
+        n = o.get("ncr")
+        if n:
+            a = QLabel(f"<a href='#'>{escape(n['no'])}</a>", textFormat=Qt.RichText)
+            a.linkActivated.connect(lambda _=None, nid=n["id"]: self.run(("editNcr", nid)))
+            self.l_ncr = a
+            r.addWidget(a)
+            r.addWidget(QLabel(badge(n["st"], n["stCls"].split()[-1]), textFormat=Qt.RichText))
+            r.addWidget(QLabel(n["info"], objectName="muted", wordWrap=True), 1)
+            if n["far"]:
+                r.addWidget(QLabel(badge(n["far"], n["farCls"].split()[-1]), textFormat=Qt.RichText))
+            if n["farVerdict"]:
+                r.addWidget(QLabel(n["farVerdict"], objectName="muted"))
+            b = QPushButton("연결 해제")
+            b.clicked.connect(self.unlink_ncr)
+            b.setVisible(not ro)
+            self.b_unlink_ncr = b
+            r.addWidget(b)
+        else:
+            r.addWidget(QLabel("없음", objectName="muted"))
+            if o["candN"] and not ro:
+                cb = QComboBox()
+                cb.addItem("— 기존 NCR 연결 —", "")
+                for val, t in o["candN"]:
+                    cb.addItem(t, val)
+                cb.installEventFilter(self._wheel)
+                cb.setFocusPolicy(Qt.StrongFocus)
+                self.l_ncr_sel = cb
+                r.addWidget(cb, 1)
+                b = QPushButton("연결")
+                b.clicked.connect(lambda: self.link_ncr(cb.currentData()))
+                r.addWidget(b)
+            if o["issue"] and not ro:
+                b = QPushButton("연결 불량으로 NCR 발행", objectName="primary")
+                b.clicked.connect(self.issue_ncr)
+                self.l_issue = b
+                r.addWidget(b)
+            r.addStretch(1)
+        lv.addLayout(r)
+        if o["defs"]:
+            t = QTableWidget(len(o["defs"]), 8)
+            t.horizontalHeader().hide()
+            t.verticalHeader().hide()
+            t.setEditTriggers(QTableWidget.NoEditTriggers)
+            t.setSelectionMode(QTableWidget.NoSelection)
+            for i, x in enumerate(o["defs"]):
+                for j, txt in enumerate(x["cells"]):
+                    if j in (4, 5):
+                        if j == 4:
+                            parts = [(txt, x["sevCls"])]
+                        else:                      # 단계 · (완료 뒤) 유효성 검증 배지
+                            st, vv, _ = stage_badges(self.db, self.db.by_id("defects", x["id"]))
+                            parts = [(st["label"], x["stCls"][0])] + ([(vv["label"], x["stCls"][1])] if vv else [])
+                        t.setCellWidget(i, j, QLabel(" ".join(badge(p, k.split()[-1]) for p, k in parts), textFormat=Qt.RichText))
+                    else:
+                        it = QTableWidgetItem(txt)
+                        if j in (3, 6):
+                            it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                        t.setItem(i, j, it)
+                w = QWidget()
+                h = QHBoxLayout(w)
+                h.setContentsMargins(2, 0, 2, 0)
+                b1 = QPushButton("진행 보기")
+                b1.clicked.connect(lambda _=False, did=x["id"]: self.run(("openLog", did)))
+                h.addWidget(b1)
+                b2 = QPushButton("해제")
+                b2.clicked.connect(lambda _=False, did=x["id"]: self.unlink_def(did))
+                b2.setVisible(not ro)
+                h.addWidget(b2)
+                t.setCellWidget(i, 7, w)
+            t.resizeColumnsToContents()
+            t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+            t.resizeRowsToContents()
+            t.setFixedHeight(min(260, 8 + sum(t.rowHeight(i) for i in range(t.rowCount()))))
+            self.l_defs = t
+            lv.addWidget(t)
+            sm = escape(o["sum"])
+            if o["sumRed"]:
+                k = sm.index(" · 구상 미회수")
+                sm = sm[:k] + f" · <span style='color:{RED}'>{sm[k + 3:]}</span>"
+            lv.addWidget(QLabel(f"<span style='color:{T['sub']}'>{sm}</span>", textFormat=Qt.RichText, wordWrap=True))
+        else:
+            self.l_defs = None
+            lv.addWidget(QLabel(o["none"], objectName="muted"))
+        if o["candD"] and not ro:
+            r2 = QHBoxLayout()
+            cb = QComboBox()
+            for val, t_ in o["candD"]:
+                cb.addItem(t_, val)
+            cb.installEventFilter(self._wheel)
+            cb.setFocusPolicy(Qt.StrongFocus)
+            self.l_def_sel = cb
+            r2.addWidget(cb, 1)
+            b = QPushButton("추가")
+            b.clicked.connect(lambda: self.link_def(cb.currentData()))
+            r2.addWidget(b)
+            lv.addLayout(r2)
+        v.addWidget(box)
+
+    def _verdict(self, v: QVBoxLayout) -> None:
+        """귀책 판정 반영 (v6 czVerdictBox) — 판정이 끝났으면 접어 둠 (누르면 펼침)."""
+        self.v_checks: dict[str, QCheckBox] = {}
+        self.v_share = None
+        self.v_box = None
+        o = L.verdict_box(self.db, self.c)
+        if not o:
+            return
+        box = QFrame(objectName="vbox")
+        box.setStyleSheet(f"QFrame#vbox{{border:1px solid {T['warn']};border-radius:4px}}")
+        bv = QVBoxLayout(box)
+        head = QPushButton(("▾ " if o["open"] else "▸ ") + o["summary"], flat=True, checkable=True, checked=o["open"])
+        head.setStyleSheet("text-align:left;font-weight:600")
+        bv.addWidget(head)
+        inner = QWidget()
+        iv = QVBoxLayout(inner)
+        iv.setContentsMargins(8, 0, 0, 0)
+        for r in o["rows"]:
+            row = QHBoxLayout()
+            cb = QCheckBox(f"{r['label']}  ", checked=r["on"])
+            cb.setEnabled(not self.ro)
+            self.v_checks[r["id"]] = cb
+            row.addWidget(cb)
+            row.addWidget(QLabel(r["sup"], objectName="muted"))
+            row.addWidget(QLabel(badge(r["badge"], "ok" if r["cls"].endswith("st-done") else "warn"), textFormat=Qt.RichText))
+            row.addStretch(1)
+            iv.addLayout(row)
+        sm = QLabel(o["sum"], wordWrap=True)
+        if not self.c.get("CauseOccur") or o["noCause"]:
+            sm.setStyleSheet(f"color:{T['warn']}")
+        iv.addWidget(sm)
+        bt = QHBoxLayout()
+        self.v_btns: dict[str, QPushButton] = {}
+        for k in ("사내", "협력사", "공동"):
+            b = QPushButton(f"{k} 귀책")
+            b.setEnabled(not o["noCause"])
+            b.clicked.connect(lambda _=False, k=k: self.verdict(k))
+            bt.addWidget(b)
+            self.v_btns[k] = b
+            if k == "공동":
+                bt.addWidget(QLabel("협력사 부담"))
+                sh = QLineEdit(placeholderText="%")
+                sh.setFixedWidth(70)
+                sh.setValidator(QDoubleValidator(0, 100000, 4, sh))
+                self.v_share = sh
+                bt.addWidget(sh)
+                bt.addWidget(QLabel("%"))
+        b = QPushButton("원인 불명")
+        b.clicked.connect(lambda: self.verdict("원인 불명"))
+        bt.addWidget(b)
+        self.v_btns["원인 불명"] = b
+        bt.addStretch(1)
+        for b in self.v_btns.values():
+            b.setVisible(not self.ro)
+        iv.addLayout(bt)
+        inner.setVisible(o["open"])
+        head.toggled.connect(lambda on: (inner.setVisible(on), head.setText(("▾ " if on else "▸ ") + o["summary"])))
+        bv.addWidget(inner)
+        self.v_box, self.v_head = box, head
+        v.addWidget(box)
+
+    def _hist(self, v: QVBoxLayout) -> None:
+        """이력 탭 (v6 czHistHTML) — RCA 에 남긴 기록 · 날짜로 추정한 줄. 고칠 수 없음."""
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(L.HIST_BAR, objectName="muted", wordWrap=True), 1)
+        b = QPushButton("전체 이력 보기", toolTip="이슈 · 불량 · FAR · NCR 기록까지 한 줄로 봅니다 (진행 현황 화면)")
+        b.clicked.connect(self.open_prog)
+        from .. import nav
+        b.setVisible(nav.available())
+        bar.addWidget(b)
+        v.addLayout(bar)
+        rows = L.hist_rows(self.db, self.c)
+        t = QTableWidget(max(1, len(rows)), 4)
+        t.setHorizontalHeaderLabels(["일자", "구분", "내용", "출처 · 기록자"])
+        t.verticalHeader().hide()
+        t.setEditTriggers(QTableWidget.NoEditTriggers)
+        t.setSelectionMode(QTableWidget.NoSelection)
+        if not rows:
+            t.setSpan(0, 0, 1, 4)
+            t.setItem(0, 0, QTableWidgetItem(L.HIST_EMPTY))
+        for i, x in enumerate(rows):
+            it = QTableWidgetItem(x["date"] + (f"\n{x['time']}" if x["time"] else ""))
+            t.setItem(i, 0, it)
+            cls = x["cls"].split()[-1]
+            t.setCellWidget(i, 1, QLabel(badge(x["type"], HIST_BADGE.get(cls, "mut")), textFormat=Qt.RichText))
+            t.setItem(i, 2, QTableWidgetItem(x["text"]))
+            t.setItem(i, 3, QTableWidgetItem(x["src"]))
+            if x["est"]:
+                for j in (0, 2, 3):
+                    t.item(i, j).setForeground(QColor(T["sub"]))
+        t.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        t.resizeRowsToContents()
+        t.setMinimumHeight(min(560, 40 + 30 * max(1, len(rows))))
+        self.htable = t
+        v.addWidget(t)
 
     def _acts(self, v: QVBoxLayout, b: dict) -> None:
         bar = QHBoxLayout()
