@@ -77,7 +77,30 @@ JS = r"""(recs) => {
     txt: [null, 0, 1.5, 2.5, 1234567.89].map(ppmTxt),
     lastMonths: [lastMonths('2026-01', 3), lastMonths('2026-12', 1)], nextMonth: ['2026-12', '2026-01'].map(nextMonth),
   };
-  return { settings: S, defects, ncrs, prog, owns, insp, cont, ppm };
+  const cellOf = (d) => {
+    const div = document.createElement('div');
+    div.innerHTML = actCell(d);
+    const lines = [...div.querySelectorAll('.act:not(.nx)')].map((e) => {
+      const ak = e.querySelector('.ak').textContent, a = e.querySelector('a');
+      return [ak, e.textContent.slice(ak.length), a ? [...a.classList].filter((c) => c !== 'bg')[0] || '' : ''];
+    });
+    const todos = [...div.querySelectorAll('.nx button')].map((b) => [b.textContent, b.title]);
+    const last = div.lastElementChild;
+    return { lines, todos, note: last && !last.classList.contains('act') ? last.textContent : '' };
+  };
+  const dl = db.defects.map((d) => {
+    const s = defStage(d), n = d.ncrId ? db.ncrs.find((x) => x.id === d.ncrId) : null,
+      v = s.done ? (n ? verifyInfo(n) : icaVerify(d)) : null;
+    return { id: d.id, cell: cellOf(d), stage: s, verify: v, vd: (n ? n.verifyDue : d.ica && d.ica.verifyDue) || '-',
+      cost: costTotal(d), needCost: needCost(d), claim: claimStatus(d), needClaim: needClaim(d), won: won(costTotal(d)) };
+  });
+  const F = [{}, { from: '2026-10-01' }, { to: '2026-09-30' }, { from: '2026-11-01', to: '2026-11-30' }, { sup: 's2' }, { type: '치수' },
+    { sev: 'A' }, { sev: 'B' }, { sev: 'C' }, { q: 'qp-1' }, { q: '협력사s3' }, { q: '기록' }, { q: 'burr' }, { q: '홍길동' }, { q: 'a1' },
+    ...['open', '처리 대기', 'inv', 'NCR 발행 필요', 'ica', 'ncrRec', '공동 귀책 — 분담 협의', '처리 중', '대책서 대기', '대책서 검토',
+      '대책서 보완', 'done', 'vwait'].map((status) => ({ status })), { status: 'open', sev: 'A', sup: 's1' }];
+  const filt = F.map((f) => { state.df = { from: '', to: '', sup: '', status: '', type: '', sev: '', q: '', ...f };
+    return { f, ids: filteredDefects().map((d) => d.id) }; });
+  return { settings: S, defects, ncrs, prog, owns, insp, cont, ppm, dl, filt, invLate: invLateN() };
 }"""
 
 

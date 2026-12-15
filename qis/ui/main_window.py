@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QPushBu
 
 from .. import __version__
 from ..db import Store
+from ..domain import Db
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 
@@ -27,7 +28,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "dash": lambda s, w: DashboardPage(s, w.go),
-    "defect": lambda s, w: DefectsPage(s),
+    "defect": lambda s, w: DefectsPage(w.db),
 }
 
 
@@ -43,6 +44,7 @@ class MainWindow(QMainWindow):
     def __init__(self, store: Store):
         super().__init__()
         self.store = store
+        self.db = Db.from_store(store)  # 규칙이 읽는 기록 묶음 (v6 과 같은 정리를 한 뒤)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
         h = QHBoxLayout(root)

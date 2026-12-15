@@ -1,27 +1,111 @@
-"""불량 관리 — 0단계: 목록 (읽기 전용).
+"""불량 관리 — 목록 (v6.1 과 같은 칸 · 거르기 · 판정).
 
-표 모델(QAbstractTableModel)이라 수천 건도 빠르게 그린다. 정렬은 표 머리를 누름.
-거르기: 협력사 + 검색어(모든 칸). 등록 · 수정 · FAR 은 2단계에서 만든다.
+판정(심각도 · 단계 · 진행 · 다음 할 일 · 비용 · 구상)은 모두 qis/domain 의 규칙을 쓴다 (v6.1 과 같은 결과 — 골든 시험).
+2단계-가: 목록 + 상세 보기(읽기 전용). 등록 · 수정 · FAR · 사내 대책 창은 다음 PR 에서 만든다.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QHeaderView, QLabel, QLineEdit, QTableView, QVBoxLayout, QWidget
+from html import escape
 
-from ...db import Store
-from ..theme import T
+from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterProxyModel, Qt, QTimer
+from PySide6.QtWidgets import (QComboBox, QDateEdit, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QPushButton, QTableView, QTextBrowser, QVBoxLayout, QWidget)
+
+from ...domain import Db, rules as R
+from ...domain import contain as K
+from ...domain import defect_list as L
+from ...domain.js import locale_num, num, or_, truthy
+from ...domain.progress import sup_name
+from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import page, panel, toolbar
 
-COLS = [("date", "발생일"), ("source", "발견"), ("partNo", "품번"), ("partName", "품명"), ("sup", "협력사"),
-        ("type", "불량 유형"), ("qty", "수량"), ("resp", "귀책"), ("owner", "담당")]
+COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
+C_DATE, C_SRC, C_SEV, C_PART, C_MODEL, C_SUP, C_TYPE, C_QTY, C_DISP, C_RESP, C_COST, C_ACT, C_OWNER, C_STAGE = range(len(COLS))
 SORT_ROLE = Qt.UserRole + 1
+ID_ROLE = Qt.UserRole + 2
+SEV_ORD = {"A": 0, "B": 1, "C": 2}
+
+
+def sev_html(db: Db, d: dict) -> tuple[str, str]:
+    """심각도 배지 (v6 sevBadge) — (HTML, 풍선 도움말)."""
+    v = R.sev_of(db, d)
+    tip = f"{v['score']}점" + (" · 강제 A: " + ", ".join(v["forced"]) if v["forced"] else "")
+    if v["overridden"]:
+        tip += f" · 수동 조정({v['auto']}→{v['grade']}): {v['reason']}"
+    if v["locked"]:
+        tip += " · 완료/NCR 발행 시점 등급 고정"
+    return badge(f"{v['grade']} {v['score']}{'*' if v['overridden'] else ''}", "sv" + v["grade"]), tip
+
+
+def part_html(db: Db, d: dict) -> str:
+    if truthy(d.get("partNo")) or truthy(d.get("partName")):
+        h = f"<b>{escape(str(or_(d.get('partNo'), '')))}</b><br>{muted(str(or_(d.get('partName'), '')))}"
+    elif R.inv_open(db, d):
+        h = badge("원인 부품 조사 중", "warn")
+    else:
+        h = muted("원인 부품 없음")
+    fg = or_(d.get("fgNo"), d.get("fgName"))
+    if truthy(fg):
+        q = f" ({locale_num(num(d['fgQty']))})" if truthy(d.get("fgQty")) else ""
+        h += "<br>" + muted(f"▸ 발견: {fg}{q}", 11)
+    return h
+
+
+def resp_html(db: Db, d: dict) -> str:
+    r = d.get("resp")
+    h = badge("미정", "warn") if r == "미정" and not R.is_done(db, d) else escape(str(or_(r, "")))
+    iv = d.get("inv") if isinstance(d.get("inv"), dict) else {}
+    if r == "공동" and truthy(d.get("inv")) and iv.get("share") not in ("", None):
+        h += "<br>" + muted(f"협력사 {locale_num(num(iv['share']))}%", 11)
+    return h
+
+
+def cost_html(db: Db, d: dict) -> str:
+    t = L.cost_total(d)
+    h = escape(L.won(t)) if truthy(t) else (badge("입력", "warn") if L.need_cost(db, d) else muted("0"))
+    cs = L.claim_status(d)
+    if cs:
+        h += "<br>" + badge(cs, L.CLAIM_CLS[cs])
+    return h
+
+
+def act_html(db: Db, d: dict) -> tuple[str, str]:
+    c = L.act_cell(db, d)
+    rows = [f"<span style='color:#5B6577;font-size:11px'>{escape(x.key)}</span>&nbsp;"
+            + (badge(x.text, "link") if x.cls == "inf" and x.key in ("NCR", "RCA", "이슈") else badge(x.text, x.cls)) for x in c.lines]
+    tip = ""
+    if c.todos:
+        more = f" <span style='color:#5B6577'>+{len(c.todos) - 1}</span>" if len(c.todos) > 1 else ""
+        rows.append(f"<span style='color:#007A78;font-weight:600'>▶ {escape(c.todos[0].label)}</span>{more}")
+        tip = "\n".join(f"{t.label} — {t.title}" for t in c.todos)
+    else:
+        rows.append(badge(c.note, "mut"))
+    return "<br>".join(rows), tip
+
+
+def stage_html(db: Db, d: dict) -> str:
+    st, v, vd = L.stage_badges(db, d)
+    h = badge(st["label"], st["cls"])
+    if v:
+        h += "<br>" + badge(v["label"], v["cls"])
+    log_n = len(d.get("logs") or [])
+    if log_n:
+        h += "<br>" + muted(f"기록 {log_n}", 11)
+    return h
 
 
 class DefectModel(QAbstractTableModel):
-    def __init__(self, defects: list[dict], sup_names: dict[str, str]):
+    def __init__(self, db: Db):
         super().__init__()
-        self.rows = [{**d, "sup": sup_names.get(d.get("supplierId") or "", "")} for d in defects]
+        self.db = db
+        self.rows: list[dict] = []
+        self._cache: dict[tuple[int, int], tuple] = {}
+
+    def set_rows(self, rows: list[dict]) -> None:
+        self.beginResetModel()
+        self.rows = rows
+        self._cache.clear()
+        self.endResetModel()
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.rows)
@@ -29,121 +113,271 @@ class DefectModel(QAbstractTableModel):
     def columnCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(COLS)
 
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+            return COLS[section]
+        return None
+
+    def _cell(self, r: int, c: int) -> tuple:
+        """(글 또는 None, HTML 또는 None, 정렬 값, 풍선 도움말)."""
+        key = (r, c)
+        if key in self._cache:
+            return self._cache[key]
+        db, d = self.db, self.rows[r]
+        txt = lambda k: str(or_(d.get(k), ""))  # noqa: E731
+        if c == C_DATE:
+            v = (txt("date"), None, txt("date"), "")
+        elif c == C_SRC:
+            v = (txt("source"), None, txt("source"), "")
+        elif c == C_SEV:
+            h, tip = sev_html(db, d)
+            sv = R.sev_of(db, d)
+            v = (None, h, (SEV_ORD.get(sv["grade"], 9), -num(sv["score"])), tip)
+        elif c == C_PART:
+            v = (None, part_html(db, d), str(or_(d.get("partNo"), d.get("partName"), "")), "")
+        elif c == C_MODEL:
+            v = (txt("model"), None, txt("model"), "")
+        elif c == C_SUP:
+            n = sup_name(db, d.get("supplierId"))
+            v = (n, None, n, "")
+        elif c == C_TYPE:
+            v = (txt("type"), None, txt("type"), "")
+        elif c == C_QTY:
+            q = num(d.get("qty"))
+            v = (locale_num(q), None, q, "")
+        elif c == C_DISP:
+            v = (txt("disposition"), None, txt("disposition"), "")
+        elif c == C_RESP:
+            v = (None, resp_html(db, d), txt("resp"), "")
+        elif c == C_COST:
+            v = (None, cost_html(db, d), L.cost_total(d), "")
+        elif c == C_ACT:
+            h, tip = act_html(db, d)
+            v = (None, h, h, tip)
+        elif c == C_OWNER:
+            v = (txt("owner"), None, txt("owner"), "")
+        else:
+            st = R.def_stage(db, d)
+            v = (None, stage_html(db, d), (1 if st.get("done") else 0, st["label"]), "")
+        self._cache[key] = v
+        return v
+
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
             return None
-        key = COLS[index.column()][0]
-        v = self.rows[index.row()].get(key)
+        r, c = index.row(), index.column()
+        text, html, sort, tip = self._cell(r, c)
         if role == Qt.DisplayRole:
-            if key == "qty":
-                try:
-                    return f"{int(float(v or 0)):,}"
-                except (TypeError, ValueError):
-                    return str(v or "")
-            return "" if v is None else str(v)
+            return text
+        if role == HTML_ROLE:
+            return html
         if role == SORT_ROLE:
-            if key == "qty":
-                try:
-                    return float(v or 0)
-                except (TypeError, ValueError):
-                    return 0.0
-            return "" if v is None else str(v)
-        if role == Qt.TextAlignmentRole and key == "qty":
-            return int(Qt.AlignRight | Qt.AlignVCenter)
-        if role == Qt.ForegroundRole and key == "resp" and v == "미정":
-            return QColor(T["warn"])
-        return None
-
-    def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return COLS[section][1]
+            return sort
+        if role == ID_ROLE:
+            return self.rows[r].get("id")
+        if role == Qt.ToolTipRole and tip:
+            return tip
+        if role == Qt.TextAlignmentRole:
+            return int((Qt.AlignRight if c in (C_QTY, C_COST) else Qt.AlignLeft) | Qt.AlignTop)
         return None
 
 
-class DefectFilter(QSortFilterProxyModel):
-    """협력사 + 검색어 (대소문자 무시, 모든 칸)."""
+class SortProxy(QSortFilterProxyModel):
+    """표 머리를 누르면 정렬 (값의 종류에 맞게 — 수량은 숫자, 심각도는 A→C)."""
 
     def __init__(self):
         super().__init__()
-        self.sup = ""
-        self.q = ""
         self.setSortRole(SORT_ROLE)
 
-    def _apply(self, **kw):
-        # Qt 6.10 부터는 begin/endFilterChange, 그 전 판은 invalidateFilter
-        new_api = hasattr(self, "beginFilterChange")
-        if new_api:
-            self.beginFilterChange()
-        for k, v in kw.items():
-            setattr(self, k, v)
-        if new_api:
-            self.endFilterChange()
-        else:
-            self.invalidateFilter()
+    def lessThan(self, a, b):
+        x, y = a.data(SORT_ROLE), b.data(SORT_ROLE)
+        try:
+            return x < y
+        except TypeError:
+            return str(x) < str(y)
 
-    def set_sup(self, name: str):
-        self._apply(sup=name)
 
-    def set_q(self, q: str):
-        self._apply(q=q.strip().lower())
+class DateBox(QDateEdit):
+    """빈 값(—)을 가질 수 있는 날짜 칸 — 가장 이른 날짜를 '없음'으로 씀."""
 
-    def filterAcceptsRow(self, row, parent):
-        r = self.sourceModel().rows[row]
-        if self.sup and r.get("sup") != self.sup:
-            return False
-        if self.q:
-            hay = " ".join(str(r.get(k) or "") for k, _ in COLS).lower()
-            return self.q in hay
-        return True
+    EMPTY = QDate(2000, 1, 1)
+
+    def __init__(self):
+        super().__init__(calendarPopup=True)
+        self.setDisplayFormat("yyyy-MM-dd")
+        self.setMinimumDate(self.EMPTY)
+        self.setSpecialValueText("—")
+        self.setDate(self.EMPTY)
+
+    def iso(self) -> str:
+        return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
 
 class DefectsPage(QWidget):
-    def __init__(self, store: Store):
+    def __init__(self, db: Db):
         super().__init__(objectName="page")
+        self.db = db
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        sups = {s.get("id"): s.get("name", "") for s in store.records("suppliers")}
-        self.model = DefectModel(store.records("defects"), sups)
-        self.proxy = DefectFilter()
-        self.proxy.setSourceModel(self.model)
+        S = db.settings
+
+        # 보기 줄: 전체 · 귀책 조사 중 (v6 의 FAR 메뉴)
+        views = QHBoxLayout()
+        self.v_all = QPushButton(checkable=True, autoExclusive=True)
+        self.v_inv = QPushButton(checkable=True, autoExclusive=True)
+        self.v_all.setChecked(True)
+        for b in (self.v_all, self.v_inv):
+            b.clicked.connect(self._view_changed)
+            views.addWidget(b)
+        views.addStretch(1)
+        v.addLayout(views)
 
         box, pv = panel()
         bar, bh = toolbar()
-        self.sup_box = QComboBox()
-        self.sup_box.addItem("전체 협력사", "")
-        for name in sorted({n for n in sups.values() if n}):
-            self.sup_box.addItem(name, name)
-        self.sup_box.currentIndexChanged.connect(lambda _: self._refilter())
-        self.q = QLineEdit(placeholderText="검색 (품번 · 품명 · 협력사 · 유형 · 담당)")
-        self.q.setMinimumWidth(280)
-        self.q.textChanged.connect(lambda _: self._refilter())
-        bh.addWidget(self.sup_box)
+        bh.addWidget(QLabel("기간", objectName="muted"))
+        self.d_from, self.d_to = DateBox(), DateBox()
+        bh.addWidget(self.d_from)
+        bh.addWidget(QLabel("~"))
+        bh.addWidget(self.d_to)
+        self.sup = QComboBox()
+        self.sup.addItem("전체 협력사", "")
+        for sp in sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or "")):
+            self.sup.addItem(str(or_(sp.get("name"), sp.get("id"))), sp.get("id"))
+        self.typ = QComboBox()
+        self.typ.addItem("전체 유형", "")
+        for t in S.get("defectTypes") or []:
+            self.typ.addItem(t, t)
+        self.sev = QComboBox()
+        self.sev.addItem("전체 심각도", "")
+        for g in ("A", "B", "C"):
+            self.sev.addItem(f"{g} ({R.RESP[g]})", g)
+        self.status = QComboBox()
+        for val, lab in L.STATUS_OPTS:
+            self.status.addItem(lab, val)
+        self.q = QLineEdit(placeholderText="검색 (부품 · 납품일 · 내용 · 담당)")
+        self.q.setMinimumWidth(220)
+        for wdg in (self.sup, self.typ, self.sev, self.status):
+            bh.addWidget(wdg)
+            wdg.currentIndexChanged.connect(lambda _: self.refresh())
+        for dbx in (self.d_from, self.d_to):
+            dbx.dateChanged.connect(lambda _: self.refresh())
+        self._deb = QTimer(self, singleShot=True, interval=200)
+        self._deb.timeout.connect(self.refresh)
+        self.q.textChanged.connect(lambda _: self._deb.start())
         bh.addWidget(self.q)
         bh.addStretch(1)
         pv.addWidget(bar)
 
+        self.sumbar = QLabel(objectName="sumbar")
+        self.sumbar.setTextFormat(Qt.RichText)
+        pv.addWidget(self.sumbar)
+        self.model = DefectModel(db)
+        self.proxy = SortProxy()
+        self.proxy.setSourceModel(self.model)
         self.table = QTableView()
         self.table.setModel(self.proxy)
+        self.table.setItemDelegate(HtmlDelegate(self.table))
         self.table.setSortingEnabled(True)
-        self.table.sortByColumn(0, Qt.DescendingOrder)
+        self.table.horizontalHeader().setSortIndicatorShown(False)
         self.table.setShowGrid(False)
-        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QTableView.SelectRows)
         self.table.setEditTriggers(QTableView.NoEditTriggers)
+        self.table.setVerticalScrollMode(QTableView.ScrollPerPixel)
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setStretchLastSection(True)
+        self.table.doubleClicked.connect(self._open)
         pv.addWidget(self.table, 1)
-        self.sumbar = QLabel(objectName="sumbar")
-        pv.addWidget(self.sumbar)
         v.addWidget(box, 1)
-        self._refilter()
+        self.refresh()
 
-    def _refilter(self):
-        self.proxy.set_sup(self.sup_box.currentData() or "")
-        self.proxy.set_q(self.q.text())
-        n, total = self.proxy.rowCount(), self.model.rowCount()
-        self.sumbar.setText(f"{n}건" + (f" / 전체 {total}건" if n != total else "") + " · 표 머리를 누르면 정렬 · 0단계는 보기만 (등록 · 수정은 2단계)")
+    # ---- 거르기 ----
+    def current_filter(self) -> L.DefectFilter:
+        return L.DefectFilter(frm=self.d_from.iso(), to=self.d_to.iso(), sup=self.sup.currentData() or "",
+                              status=self.status.currentData() or "", type=self.typ.currentData() or "",
+                              sev=self.sev.currentData() or "", q=self.q.text())
+
+    def _view_changed(self):
+        want = "inv" if self.v_inv.isChecked() else ""
+        if (self.status.currentData() or "") != want:
+            self.status.setCurrentIndex(self.status.findData(want))
+
+    def refresh(self) -> None:
+        db = self.db
+        rows = L.filter_defects(db, self.current_filter())
+        self.proxy.sort(-1)  # 규칙의 순서(발생일 최근 순)로 되돌림
+        self.model.set_rows(rows)
+        self.table.resizeColumnsToContents()
+        for c, wmax in ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)):
+            self.table.setColumnWidth(c, min(self.table.columnWidth(c), wmax))
+        self.table.resizeRowsToContents()
+        gc = {"A": 0, "B": 0, "C": 0}
+        for d in rows:
+            gc[R.sev_of(db, d)["grade"]] += 1
+        qty = cost = 0
+        for d in rows:
+            qty = qty + num(d.get("qty"))
+            cost = cost + L.cost_total(d)
+        self.sumbar.setText(
+            f"심각도 {badge('A ' + str(gc['A']), 'svA')} &nbsp;{badge('B ' + str(gc['B']), 'svB')} &nbsp;{badge('C ' + str(gc['C']), 'svC')}"
+            f" &nbsp;·&nbsp; <b>{len(rows):,}</b>건 · 수량 <b>{locale_num(qty)}</b> · 비용 <b>{L.won(cost)}</b>원")
+        inv_open = sum(1 for d in db.defects if R.inv_open(db, d))
+        late = L.inv_late_n(db)
+        self.v_all.setText(f"전체 {len(db.defects):,}")
+        self.v_inv.setText(f"귀책 조사 중 {inv_open:,}" + (f" · 지연 {late}" if late else ""))
+        self.v_inv.setChecked((self.status.currentData() or "") == "inv")
+        self.v_all.setChecked((self.status.currentData() or "") != "inv")
+
+    # ---- 상세 ----
+    def _open(self, index: QModelIndex):
+        did = index.data(ID_ROLE)
+        d = self.db.by_id("defects", did)
+        if d:
+            DefectView(self.db, d, self).exec()
+
+
+class DefectView(QDialog):
+    """불량 상세 (읽기 전용) — 수정 창은 다음 PR."""
+
+    def __init__(self, db: Db, d: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"불량 — {or_(d.get('partNo'), d.get('fgNo'), '')} {or_(d.get('date'), '')}")
+        self.resize(720, 640)
+        v = QVBoxLayout(self)
+        self.body = QTextBrowser()
+        self.body.setOpenLinks(False)
+        self.body.setHtml(self.html(db, d))
+        v.addWidget(self.body, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        bb.button(QDialogButtonBox.Close).setText("닫기")
+        v.addWidget(bb)
+
+    @staticmethod
+    def html(db: Db, d: dict) -> str:
+        sv = R.sev_of(db, d)
+        st, vf, vd = L.stage_badges(db, d)
+        c = L.act_cell(db, d)
+        f = sv["f"] or {}
+        row = lambda k, val: f"<tr><td style='color:#5B6577;padding:3px 12px 3px 0;white-space:nowrap'>{k}</td><td>{val}</td></tr>"  # noqa: E731
+        e = lambda x: escape(str(or_(x, "")))  # noqa: E731
+        sev_txt = (f"{badge(sv['grade'], 'sv' + sv['grade'])} {sv['score']}점 — 영향 {f.get('impact')} · 유출 {f.get('stage')} · "
+                   f"범위 {f.get('scope')} · 반복 {f.get('repeat')}" + (f" · 강제 A: {', '.join(sv['forced'])}" if sv["forced"] else "")
+                   + f" → {escape(sv['resp'] or '')}")
+        lines = "".join(f"<li>{escape(x.key)}: {badge(x.text, x.cls)}</li>" for x in c.lines) or "<li>-</li>"
+        todos = "".join(f"<li><b>{escape(t.label)}</b> — {escape(t.title)}</li>" for t in c.todos) or f"<li>{escape(c.note)}</li>"
+        cont = escape(K.def_contain_text(db, d)).replace("\n", "<br>") or "-"
+        logs = "".join(f"<li>{e(l.get('date'))} {e(l.get('text'))}</li>" for l in (d.get("logs") or [])) or "<li>-</li>"
+        return f"""
+<h3 style='margin:0'>{e(d.get('partNo'))} {e(d.get('partName'))}</h3>
+<p style='color:#5B6577'>{e(d.get('date'))} · {e(d.get('source'))} · {e(d.get('type'))} · {locale_num(num(d.get('qty')))}EA</p>
+<table>{row('심각도', sev_txt)}{row('단계', badge(st['label'], st['cls']) + ((' · ' + badge(vf['label'], vf['cls']) + f' (기한 {escape(vd)})') if vf else ''))}
+{row('협력사', escape(sup_name(db, d.get('supplierId'))))}{row('귀책', resp_html(db, d))}{row('처리', e(d.get('disposition')))}
+{row('차종', e(d.get('model')))}{row('발견 품목', e(or_(d.get('fgNo'), d.get('fgName'))))}{row('담당', e(d.get('owner')))}
+{row('비용', cost_html(db, d) + '원')}{row('내용', e(d.get('desc')).replace(chr(10), '<br>'))}{row('임시조치', cont)}</table>
+<h4>진행</h4><ul>{lines}</ul><h4>다음 할 일</h4><ul>{todos}</ul><h4>기록</h4><ul>{logs}</ul>
+<p style='color:#5B6577;font-size:12px'>보기 전용입니다. 수정 · FAR · 사내 대책 창은 다음 단계에서 만듭니다 (지금은 v6.1 에서 수정).</p>"""

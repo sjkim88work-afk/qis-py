@@ -23,18 +23,35 @@ def test_menu_matches_v61(qapp, data_dir):
     assert w.current == "dash"
 
 
-def test_defect_list_sort_and_filter(qapp, data_dir):
-    p = DefectsPage(Store(db_path(data_dir)))
-    assert p.proxy.rowCount() == 5
-    first = p.proxy.index(0, 0).data()
-    assert first == max(r["date"] for r in p.model.rows)          # 발생일 최근 순
-    p.table.sortByColumn(6, Qt.DescendingOrder)                     # 수량: 숫자로 정렬 (글자 정렬 아님)
-    assert p.proxy.index(0, 6).data() == "12"
-    p.sup_box.setCurrentIndex(p.sup_box.findData("대성스프링"))
-    assert p.proxy.rowCount() == 2
-    p.q.setText("spring")                                           # 대소문자 무시
-    assert p.proxy.rowCount() == 1
-    assert "1건 / 전체 5건" in p.sumbar.text()
+def test_defect_list(qapp, data_dir):
+    """불량 목록 — 규칙으로 고른 순서 · 거르기 · 정렬 · 요약 · 칸 내용."""
+    from qis.domain import Db
+    from qis.ui.pages import defects as P
+    s = Store(db_path(data_dir))
+    db = Db.from_store(s, today="2026-12-15")
+    p = DefectsPage(db)
+    m, px = p.model, p.proxy
+    assert px.rowCount() == 5
+    assert [px.index(i, P.C_DATE).data() for i in range(5)] == ["2026-10-21", "2026-10-20", "2026-10-15", "2026-10-12", "2026-10-02"]
+    assert "<b>5</b>건" in p.sumbar.text()
+    p.table.sortByColumn(P.C_QTY, Qt.DescendingOrder)                # 수량: 숫자로 정렬
+    assert px.index(0, P.C_QTY).data() == "12"
+    p.sup.setCurrentIndex(p.sup.findData("s3"))
+    assert px.rowCount() == 2
+    p.q.setText("SPRING")                                            # 대소문자 무시 (거르기는 바로 — 지연 타이머 대신 직접 부름)
+    p.refresh()
+    assert px.rowCount() == 1 and "<b>1</b>건" in p.sumbar.text()
+    p.sup.setCurrentIndex(0)
+    p.q.setText("")
+    p.v_inv.click()                                                  # 귀책 조사 중 = 단계 'inv'
+    assert p.status.currentData() == "inv"
+    ids = {px.index(i, 0).data(P.ID_ROLE) for i in range(px.rowCount())}
+    assert ids == {"d5"}                                             # 귀책 미정 · 고객 클레임
+    html = px.index(0, P.C_RESP).data(P.HTML_ROLE)
+    assert "미정" in html
+    dlg = P.DefectView(db, db.by_id("defects", "d5"))
+    assert "심각도" in dlg.body.toPlainText() and "다음 할 일" in dlg.body.toPlainText()
+    s.close()
 
 
 def test_selftest_command(qapp, data_dir, tmp_path):
