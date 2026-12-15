@@ -13,6 +13,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt
+from shiboken6 import isValid
 from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
@@ -568,28 +569,47 @@ class NcrDialog(QDialog):
         return k
 
     # ---- 출력 (v6 ncrFoot: '저장 후 통보서 출력' · '8D 출력') ----
+    def _printing(self, fn) -> str:
+        """출력하는 동안 출력 단추를 막음 — PDF 를 그리는 동안에도 이벤트가 돌아 같은 단추가 다시 눌릴 수 있음."""
+        from . import ncr_print
+        if ncr_print.busy():
+            return ""
+        bs = [(b, b.isEnabled()) for b in (self.b_notice, self.b_8d)]
+        for b, _ in bs:
+            b.setEnabled(False)
+        try:
+            return fn()
+        finally:
+            for b, on in bs:
+                if isValid(b):
+                    b.setEnabled(on)
+
     def print_notice(self) -> str:
         """저장(또는 발행)한 뒤 통보서 PDF. 보기 전용이면 저장 없이."""
-        if self.ro:
-            nid = self.f.nid
-        else:
-            if not self.save():
-                return ""
-            nid = self.saved_id
-        from .ncr_print import save_pdf
-        return save_pdf(self.parentWidget() or self, self.db, "notice", nid, self.notify) if nid else ""
+        def run() -> str:
+            if self.ro:
+                nid = self.f.nid
+            else:
+                if not self.save():
+                    return ""
+                nid = self.saved_id
+            from .ncr_print import save_pdf
+            return save_pdf(self.parentWidget() or self, self.db, "notice", nid, self.notify) if nid else ""
+        return self._printing(run)
 
     def print_8d(self) -> str:
         """바꾼 값이 있으면 저장한 뒤 8D 보고서 PDF (v6: mfDirty ? saveNcr(id) : id)."""
-        nid = self.f.nid
-        if not nid:
-            return ""
-        if not self.ro and self.dirty_now():
-            if not self.save():
+        def run() -> str:
+            nid = self.f.nid
+            if not nid:
                 return ""
-            nid = self.saved_id
-        from .ncr_print import save_pdf
-        return save_pdf(self.parentWidget() or self, self.db, "8d", nid, self.notify)
+            if not self.ro and self.dirty_now():
+                if not self.save():
+                    return ""
+                nid = self.saved_id
+            from .ncr_print import save_pdf
+            return save_pdf(self.parentWidget() or self, self.db, "8d", nid, self.notify)
+        return self._printing(run)
 
     # ---- 저장 ----
     def save(self) -> bool:

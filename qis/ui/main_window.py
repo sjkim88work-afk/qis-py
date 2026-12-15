@@ -18,6 +18,7 @@ from ..db import Store
 from ..domain import Db
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
+from .pages.issues import IssuePage
 from .pages.ncrs import NcrPage
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
@@ -31,6 +32,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "dash": lambda s, w: DashboardPage(s, w.go),
+    "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
     "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
 }

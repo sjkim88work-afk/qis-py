@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from ...domain import Db
 from ...domain import ncr_print as P
-from ...files import Files
+from ...files import reader
 from ..report_pdf import html_to_pdf
 
 _last_dir: list[str] = []          # 마지막에 저장한 폴더 (프로그램을 켜 둔 동안)
@@ -37,10 +37,26 @@ ask_path: Callable[[object, Path], str] = _ask_path
 ask_open: Callable[[object, str], bool] = _ask_open
 
 
+_busy: list[bool] = [False]          # PDF 를 만드는 중 (그리는 동안에도 이벤트가 돌아 단추가 다시 눌릴 수 있음)
+
+
+def busy() -> bool:
+    return _busy[0]
+
+
 def save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None] = lambda m: None) -> str:
-    """kind: 'notice' (통보서) · '8d' (8D 보고서). 돌려줌: 저장한 PDF 경로 (취소 · 실패면 '')."""
-    files = Files(db.data_dir or Path("."))
-    r = (P.notice_html if kind == "notice" else P.eightd_html)(db, nid, files.get_many)
+    """kind: 'notice' (통보서) · '8d' (8D 보고서). 돌려줌: 저장한 PDF 경로 (취소 · 실패 · 다른 출력 중이면 '')."""
+    if _busy[0]:
+        return ""
+    _busy[0] = True
+    try:
+        return _save_pdf(parent, db, kind, nid, notify)
+    finally:
+        _busy[0] = False
+
+
+def _save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None]) -> str:
+    r = (P.notice_html if kind == "notice" else P.eightd_html)(db, nid, reader(db.data_dir))
     if not r:
         return ""
     if r["toast"]:

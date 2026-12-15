@@ -74,3 +74,43 @@ def test_pdf_render(qapp, tmp_path):
         d.close()
     ok, err = html_to_pdf(e["html"], tmp_path / "없는 폴더" / "x.pdf", 11)
     assert not ok and err
+
+
+def test_pdf_reads_no_local_files(qapp, tmp_path):
+    """검토 후속 (PR #17): 보고서는 data URL 사진만 씀 — HTML 안의 file:// 경로는 읽지 않음 (data URL 사진은 그대로 들어감)."""
+    import base64
+    import random
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    from PySide6.QtGui import QColor, QImage
+    from qis.ui.report_pdf import html_to_pdf
+    rnd = random.Random(3)
+    img = QImage(160, 160, QImage.Format_RGB32)
+    for y in range(160):
+        for x in range(160):
+            img.setPixelColor(x, y, QColor(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)))
+    png = tmp_path / "secret.png"
+    assert img.save(str(png))
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.WriteOnly)
+    img.save(buf, "PNG")
+    data = "data:image/png;base64," + base64.b64encode(bytes(ba)).decode()
+    size = {}
+    for k, src in (("none", ""), ("file", png.as_uri()), ("data", data)):
+        html = f"<!DOCTYPE html><html><body><p>사진</p>{f'<img src=\"{src}\" width=300>' if src else ''}</body></html>"
+        ok, err = html_to_pdf(html, tmp_path / f"{k}.pdf", 11)
+        assert ok, err
+        size[k] = (tmp_path / f"{k}.pdf").stat().st_size
+    assert size["data"] > size["none"] + 20000 and size["file"] < size["none"] + 5000, size
+
+
+def test_reader_without_data_dir(tmp_path, monkeypatch):
+    """검토 후속 (PR #17): 데이터 폴더를 모르면 첨부는 없는 것 — 현재 폴더의 files/ 를 읽지 않음."""
+    from qis.files import reader
+    f = G["files"][0]
+    p = tmp_path / "files" / f["id"][:2] / f"{f['id']}.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert reader(None)([f["id"]]) == [] and reader("")([f["id"]]) == []
+    assert [x["id"] for x in reader(tmp_path)([f["id"]])] == [f["id"]]
