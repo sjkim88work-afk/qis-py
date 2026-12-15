@@ -89,8 +89,7 @@ def stage_html(db: Db, d: dict) -> str:
     if v:
         h += "<br>" + badge(v["label"], v["cls"])
     log_n = len(d.get("logs") or [])
-    if log_n:
-        h += "<br>" + muted(f"기록 {log_n}", 11)
+    h += "<br>" + muted(f"기록 {log_n or '+'}", 11)      # 누르면 진행 기록 창 (v6 의 기록 칩)
     return h
 
 
@@ -357,6 +356,12 @@ class DefectsPage(QWidget):
 
     def _clicked(self, index: QModelIndex):
         """'진행 · 다음 할 일' 칸을 누르면 그 칸의 링크 · 할 일 차림표 (v6 의 칸 안 링크 · 단추)."""
+        if index.column() == C_COST:          # 비용 칸 → 비용 · 구상 창 (v6 의 칸 링크)
+            self.open_cost(index.data(ID_ROLE))
+            return
+        if index.column() == C_STAGE:         # 상태 칸의 '기록' → 진행 기록 창
+            self.open_log(index.data(ID_ROLE))
+            return
         if index.column() != C_ACT:
             return
         from PySide6.QtGui import QCursor
@@ -374,6 +379,8 @@ class DefectsPage(QWidget):
             a = m.addAction(("▶ " if i == 0 else "   ") + t_.label + (f" — {t_.title}" if t_.title else ""))
             self._bind(a, t_.action)
         m.addSeparator()
+        self._bind(m.addAction("비용 · 구상"), ("cost", did))
+        self._bind(m.addAction("진행 기록"), ("log", did))
         m.addAction("불량 상세").triggered.connect(lambda: self.open_form(did))
         m.exec(QCursor.pos())
 
@@ -383,6 +390,10 @@ class DefectsPage(QWidget):
             act.triggered.connect(lambda: self.open_inv(rid, ""))
         elif kind == "ica":
             act.triggered.connect(lambda: self.open_ica(rid))
+        elif kind == "cost":
+            act.triggered.connect(lambda: self.open_cost(rid))
+        elif kind == "log":
+            act.triggered.connect(lambda: self.open_log(rid))
         else:
             act.setEnabled(False)
             act.setText(act.text() + "  (준비 중 — v6.1 에서)")
@@ -407,6 +418,22 @@ class DefectsPage(QWidget):
                 self.inv_view.refresh()
             if not (ok and dlg.reopen):
                 return dlg
+
+    def open_cost(self, did: str):
+        from .cost import CostDialog
+        dlg = CostDialog(self.db, self.writer, did, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg.exec():
+            self.refresh()
+        return dlg
+
+    def open_log(self, did: str):
+        from .logbook import LogDialog
+        dlg = LogDialog(self.db, self.writer, did, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        if dlg.changed:
+            self.refresh()
+            self.inv_view.refresh()
+        return dlg
 
     def open_form(self, rid: str | None):
         from .defect_form import DefectForm

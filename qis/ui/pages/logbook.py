@@ -1,0 +1,311 @@
+"""불량 진행 기록 창 — v6.1 openLog (실행 기록: 추가 · 수정(이력) · 취소 처리 · 삭제 · 같은 날 순서 바꿈, 자동 기록 · NCR · 이슈 기록 함께 보기).
+
+기록은 v6 처럼 할 때마다 바로 저장한다. 순서 · 저장할 기록은 qis/domain/logs.py (v6.1 과 같음 — tests/test_costlog_golden.py).
+아직 없는 것: 증빙 첨부(사진 · 문서) 붙이기, 기록 출력. 있던 증빙은 그대로 둔다.
+"""
+from __future__ import annotations
+
+import re
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ...domain import Db, rules as R
+from ...domain import contain as K
+from ...domain import defect_list as L
+from ...domain import logs as G
+from ...domain.js import locale_num, num
+from ...domain.progress import def_label, sup_name
+from ..rich import badge
+from .defect_form import DateField, save_changes
+
+BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
+_HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class LogDialog(QDialog):
+    def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = ""):
+        super().__init__(parent)
+        self.db, self.writer, self.notify, self.did = db, writer, notify or (lambda m: None), did
+        self.book = G.open_book(db, "defect", did)
+        self.ro = writer is None or self.book is None
+        self.changed = False              # 하나라도 저장했는지 (닫을 때 목록을 다시 그리려고)
+        self.mode: tuple | None = None    # ("add",) · ("edit", i) · ("void", i)
+        d = db.by_id("defects", did) or {}
+        self.setWindowTitle(f"불량 진행 — {def_label(d)} ({sup_name(db, d.get('supplierId')) or '-'})")
+        self.resize(980, 800)
+        v = QVBoxLayout(self)
+        if writer is None:
+            v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
+        self.head = QLabel()
+        self.head.setWordWrap(True)
+        v.addWidget(self.head)
+        bar = QHBoxLayout()
+        self.count = QLabel()
+        bar.addWidget(self.count)
+        bar.addStretch(1)
+        self.hide_auto = QCheckBox("자동 기록 숨기기")
+        self.hide_auto.toggled.connect(self._hide)
+        bar.addWidget(self.hide_auto)
+        self.btn = {}
+        for key, lab in (("add", "+ 실행 기록 남기기"), ("edit", "수정"), ("void", "취소 처리"), ("del", "삭제"), ("up", "▲"), ("down", "▼")):
+            b = QPushButton(lab)
+            b.clicked.connect(lambda _=False, k=key: self._act(k))
+            b.setVisible(not self.ro)
+            self.btn[key] = b
+            bar.addWidget(b)
+        v.addLayout(bar)
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["일시", "구분", "출처 · 상대방", "실행 내용 · 결과", "표시"])
+        self.table.verticalHeader().hide()
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.setWordWrap(True)
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(3, QHeaderView.Stretch)
+        self.table.itemSelectionChanged.connect(self._sel)
+        v.addWidget(self.table, 1)
+        # 쓰는 칸 (새 기록 · 수정 · 취소 사유)
+        self.form = QGroupBox()
+        g = QGridLayout(self.form)
+        self.e_date = DateField("")
+        self.e_band = QComboBox()
+        for val, lab in BANDS:
+            self.e_band.addItem(lab, val)
+        self.e_band.activated.connect(lambda _: self.e_time.setVisible(self.e_band.currentData() == ""))
+        self.e_time = QLineEdit(placeholderText="HH:MM")
+        self.e_time.setFixedWidth(70)
+        self.e_kind = QComboBox()
+        self.e_party = QLineEdit(placeholderText="예: 대성정밀 박OO 과장 / 생산팀 · 생산기술팀")
+        self.e_method = QComboBox()
+        for x in [""] + G.LOG_METHODS:
+            self.e_method.addItem(x, x)
+        self.e_text = QPlainTextEdit()
+        self.e_text.setPlaceholderText("무엇을 했는가 — 예: 출하 대기 재고 300개 전수 선별, 협력사에 불량 시료 5개 전달")
+        self.e_result = QPlainTextEdit()
+        self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
+        for e in (self.e_text, self.e_result):
+            e.setFixedHeight(70)
+        self.e_reason = QLineEdit()
+        self.l_reason = QLabel()
+        self.fields = QWidget()
+        fg = QGridLayout(self.fields)
+        fg.setContentsMargins(0, 0, 0, 0)
+        for col, (lab, wdg) in enumerate([("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", self.e_kind),
+                                          ("방법", self.e_method)]):
+            fg.addWidget(QLabel(lab), 0, col)
+            fg.addWidget(wdg, 1, col)
+        fg.addWidget(QLabel("상대방 · 참석"), 2, 0)
+        fg.addWidget(self.e_party, 2, 1, 1, 4)
+        fg.addWidget(QLabel("실행 내용 *"), 3, 0, 1, 3)
+        fg.addWidget(QLabel("결과 · 합의 사항"), 3, 3, 1, 2)
+        fg.addWidget(self.e_text, 4, 0, 1, 3)
+        fg.addWidget(self.e_result, 4, 3, 1, 2)
+        g.addWidget(self.fields, 0, 0, 1, 4)
+        g.addWidget(self.l_reason, 1, 0)
+        g.addWidget(self.e_reason, 1, 1, 1, 3)
+        self.b_cancel = QPushButton("취소")
+        self.b_cancel.clicked.connect(lambda: self._mode(None))
+        self.b_save = QPushButton("저장")
+        self.b_save.clicked.connect(self.commit)
+        g.addWidget(self.b_cancel, 2, 2)
+        g.addWidget(self.b_save, 2, 3)
+        v.addWidget(self.form)
+        close = QHBoxLayout()
+        close.addStretch(1)
+        cb = QPushButton("닫기")
+        cb.clicked.connect(self.accept if not self.ro else self.reject)
+        close.addWidget(cb)
+        v.addLayout(close)
+        self.rows: list[dict] = []
+        self.refresh()
+        self._mode(("add",) if (not self.ro and self.book is not None and not self.book.own) else None)
+
+    # ---- 보이기 ----
+    def _head(self) -> str:
+        db, d = self.db, self.db.by_id("defects", self.did) or {}
+        sv = R.sev_of(db, d)
+        st, vf, _ = L.stage_badges(db, d)
+        n = R._ncr_of(db, d)
+        bits = [badge(f"{sv['grade']} {sv['score']}", "sv" + sv["grade"]), badge(f"{d.get('type') or ''} {locale_num(num(d.get('qty')))}개", "mut"),
+                badge(f"처리 {d.get('disposition') or '-'}", "mut"), badge(f"귀책 {d.get('resp') or '-'}", "mut"), badge(st["label"], st["cls"])]
+        if vf:
+            bits.append(badge(vf["label"], vf["cls"]))
+        bits.append(badge(f"{n.get('no')} · {R.ncr_status(n)}", "inf") if n else badge(f"NCR 없음 ({sv['resp']})", "mut"))
+        if L.cost_total(d):
+            bits.append(badge(f"비용 {L.won(L.cost_total(d))}원", "mut"))
+        cs = L.claim_status(d)
+        if cs:
+            bits.append(badge(f"구상 {cs}", L.CLAIM_CLS[cs]))
+        nl = lambda t: escape(str(t)).replace("\n", "<br>")  # noqa: E731
+        return (f"<span style='color:#5B6577'>현상</span> {nl(d.get('desc') or '-')}<br><span style='color:#5B6577'>임시조치</span> "
+                f"{nl(K.def_contain_text(db, d) or '-')}<br>" + " &nbsp;".join(bits))
+
+    def refresh(self) -> None:
+        if self.book is None:
+            return
+        self.head.setText(self._head())
+        self.book.hide_auto = self.hide_auto.isChecked()
+        self.rows = G.entries(self.db, self.book)
+        t = self.table
+        t.setRowCount(len(self.rows))
+        for r, x in enumerate(self.rows):
+            who = " · ".join(str(v) for v in (x.get("src"), x.get("party"), x.get("method")) if v)
+            body = G._t(x.get("text")).strip() + (f"\n결과: {x['result']}" if x.get("result") else "")
+            tags = [("취소됨 — " + str((x.get("void") or {}).get("reason") or "")) if x.get("void") else "",
+                    f"수정 {len(x['hist'])}회" if x.get("hist") else "", "사후 기록" if G.is_late(x) else "",
+                    "자동" if x.get("auto") else ("원본에서 수정" if x.get("ro") else "")]
+            for c, val in enumerate([G.lg_when(x), str(x.get("kind") or ""), who, body, " · ".join(v for v in tags if v)]):
+                it = QTableWidgetItem(val)
+                if x.get("auto") or x.get("void"):
+                    it.setForeground(Qt.gray)
+                t.setItem(r, c, it)
+        t.resizeRowsToContents()
+        n_auto = sum(1 for x in self.rows if x.get("auto"))
+        self.count.setText(f"조사 · 진행 기록 — 직접 기록 {len(self.rows) - n_auto}" + (f" · 자동 {n_auto}" if n_auto else ""))
+        self._sel()
+
+    def _hide(self) -> None:
+        self.refresh()
+
+    def selected(self) -> int | None:
+        """고른 줄이 직접 쓴 기록이면 그 자리(own 의 번호)."""
+        r = self.table.currentRow()
+        if r < 0 or r >= len(self.rows):
+            return None
+        return self.rows[r].get("_i")
+
+    def select_own(self, i: int) -> None:
+        for r, x in enumerate(self.rows):
+            if x.get("_i") == i:
+                self.table.selectRow(r)
+                return
+
+    def _sel(self) -> None:
+        i = self.selected()
+        x = self.book.own[i] if i is not None else None
+        busy = self.mode is not None
+        ok = x is not None and not x.get("sys") and not busy and not self.ro
+        up, down = G.can_move(self.book, i) if ok else (False, False)
+        self.btn["add"].setEnabled(not busy and not self.ro)
+        self.btn["edit"].setEnabled(ok and not x.get("void"))
+        self.btn["void"].setEnabled(ok and not x.get("void"))
+        self.btn["del"].setEnabled(ok)
+        self.btn["up"].setEnabled(up)
+        self.btn["down"].setEnabled(down)
+
+    # ---- 쓰는 칸 ----
+    def _fill(self, v: dict, kinds: list[str]) -> None:
+        self.e_date.set_iso(v["date"])
+        self.e_band.setCurrentIndex(max(0, self.e_band.findData(v["band"])))
+        self.e_time.setText(v["time"])
+        self.e_time.setVisible(v["band"] == "")
+        self.e_kind.clear()
+        for k in kinds:
+            self.e_kind.addItem(k, k)
+        self.e_kind.setCurrentIndex(max(0, self.e_kind.findData(v["kind"])))
+        self.e_party.setText(v["party"])
+        self.e_method.setCurrentIndex(max(0, self.e_method.findData(v["method"])))
+        self.e_text.setPlainText(v["text"])
+        self.e_result.setPlainText(v["result"])
+        self.e_reason.setText("")
+
+    def _mode(self, m: tuple | None) -> None:
+        self.mode = m
+        self.form.setVisible(m is not None and not self.ro)
+        if m is None:
+            self._sel()
+            return
+        kind = m[0]
+        self.fields.setVisible(kind != "void")
+        self.l_reason.setVisible(kind != "add")
+        self.e_reason.setVisible(kind != "add")
+        if kind == "add":
+            self.form.setTitle("실행 기록 남기기  —  실제로 한 일과 결과만 적습니다. 저장한 기록을 고치면 수정 이력이 남습니다")
+            self._fill(G.draft_defaults(self.db), G.LOG_KINDS)
+        elif kind == "edit":
+            x = self.book.own[m[1]]
+            self.form.setTitle("기록 수정  —  원문은 이력으로 보존됩니다")
+            ks = G.LOG_KINDS if x.get("kind") in G.LOG_KINDS else [str(x.get("kind") or "")] + G.LOG_KINDS
+            self._fill(G.edit_defaults(x), ks)
+            self.l_reason.setText("수정 사유 *")
+            self.e_reason.setPlaceholderText("예: 협력사 회신 메일 확인 후 수량 정정")
+        else:
+            self.form.setTitle("기록 취소 처리  —  기록은 지우지 않고 취소 표시로 남습니다")
+            self.l_reason.setText("취소 사유 *")
+            self.e_reason.setText("")
+            self.e_reason.setPlaceholderText("예: 다른 건 기록을 잘못 입력")
+        self._sel()
+
+    def _values(self) -> dict:
+        band = self.e_band.currentData()
+        t = self.e_time.text().strip()
+        return {"date": self.e_date.iso(), "band": band, "time": t if (band == "" and _HM.match(t)) else "", "kind": self.e_kind.currentData() or "",
+                "party": self.e_party.text(), "method": self.e_method.currentData() or "", "text": self.e_text.toPlainText(),
+                "result": self.e_result.toPlainText()}
+
+    def _act(self, k: str) -> None:
+        i = self.selected()
+        if k == "add":
+            self._mode(("add",))
+        elif i is None:
+            return
+        elif k in ("edit", "void"):
+            self._mode((k, i))
+        elif k == "del":
+            x = self.book.own[i]
+            q = (f"이 기록을 삭제할까요?\n\n{G.lg_when(x)} · {x.get('kind') or ''}{' · 취소됨' if x.get('void') else ''}\n{str(x.get('text') or '')[:60]}\n\n"
+                 "삭제하면 실행 기록과 기록 출력에서 바로 사라집니다.")
+            if QMessageBox.question(self, "기록 삭제", q) == QMessageBox.Yes:
+                self._persist(G.del_log(self.db, self.book, i))
+        else:
+            b = G.move_log(self.db, self.book, i, -1 if k == "up" else 1)
+            if self._persist(b):
+                self.select_own(i)
+
+    def commit(self) -> bool:
+        """쓰는 칸의 '저장' — 새 기록 · 수정 · 취소 처리."""
+        if self.ro or self.mode is None:
+            return False
+        kind = self.mode[0]
+        if kind == "add":
+            b = G.add_log(self.db, self.book, **self._values())
+        elif kind == "edit":
+            b = G.edit_log(self.db, self.book, self.mode[1], **self._values(), reason=self.e_reason.text())
+            if not b.error and not b.changes and not b.message:      # 바뀐 것 없음 — 그냥 닫음
+                self._mode(None)
+                return True
+        else:
+            b = G.void_log(self.db, self.book, self.mode[1], self.e_reason.text())
+        if not self._persist(b):
+            return False
+        self._mode(None)
+        return True
+
+    def _persist(self, b) -> bool:
+        """바로 저장 (v6 tlPersist). 확인에 걸리거나 저장하지 못하면 화면의 기록을 저장된 상태로 되돌림."""
+        if b.error:
+            QMessageBox.warning(self, "저장 전 확인", b.error)
+            self._reload()
+            return False
+        if not b.changes and not b.message:
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.did))
+        self._reload()
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.changed = True
+        self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        if warns:
+            QMessageBox.information(self, "저장 알림", "\n".join(warns))
+        return True
+
+    def _reload(self) -> None:
+        self.book = G.open_book(self.db, "defect", self.did)
+        self.refresh()

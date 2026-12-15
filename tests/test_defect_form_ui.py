@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 
 from qis.db import Store
 from qis.domain import Db
+from qis.domain import defect_form as F
 from qis.paths import db_path
 from qis.ui.pages import defect_form as UF
 from qis.ui.pages.defects import DefectsPage
@@ -179,3 +180,75 @@ def test_readonly_without_writer(qapp, data_dir):
     f = UF.DefectForm(db, None, "d1", readonly_reason="v6 관계형 표가 없는 DB 입니다")
     assert not f.save_btn.isVisible() and not f.w["qty"].isEnabled() and not f.save()
     s.close()
+
+
+class _SideReject:
+    """고친 기록만 저장하고, 함께 보낸 다른 기록은 거부하는 저장기."""
+
+    def __init__(self, real, main):
+        self.real, self.main, self.sent = real, main, []
+
+    def sync(self, changes):
+        self.sent = [(c["coll"], c["id"]) for c in changes]
+        out = []
+        for c in changes:
+            if (c["coll"], c["id"]) == self.main:
+                out += self.real.sync([c])["results"]
+            else:
+                out.append({"ok": False, "message": "규칙에 맞지 않습니다"})
+        return {"results": out, "warnings": []}
+
+
+def test_side_rejection_does_not_fail_the_edit(env):
+    """고친 기록이 저장됐으면 성공. 함께 보낸 다른 기록의 거부는 알림으로만 (그 기록은 다음 저장 때 다시 보냄)."""
+    db = env["db"]
+    w = _SideReject(env["writer"], ("defects", "d1"))
+    f = UF.DefectForm(db, w, "d1")
+    f._set("qty", "11")
+    assert f.save()
+    assert len(w.sent) > 1                                # 읽을 때 고쳐진 다른 기록도 함께 보냄
+    assert _rec(env["data"], "d1")[0]["qty"] == 11
+    kind, title, text = env["boxes"][-1]
+    assert (kind, title) == ("information", "저장 알림") and "함께 맞추려던 다른 기록은 저장하지 못했습니다" in text
+    left = [(c, i) for c, i, _ in F.changed(db)]
+    assert left and ("defects", "d1") not in left         # 거부된 기록은 그대로 남아 다음 저장 때 다시 감
+
+
+def test_nothing_left_to_save_after_success(env):
+    db, w = env["db"], env["writer"]
+    assert F.changed(db)                                   # 읽을 때 고쳐진 기록이 있음 (등급 고정 등)
+    f = UF.DefectForm(db, w, "d1")
+    f._set("qty", "11")
+    assert f.save()
+    assert F.changed(db) == []                             # 저장 뒤에는 저장된 내용과 메모리가 같음
+    f = UF.DefectForm(db, w, "d2")
+    f._set("qty", "3")
+    assert f.save()
+    c = sqlite3.connect(str(env["data"] / "qis.db"))
+    n = c.execute("SELECT COUNT(*) FROM audit WHERE rec_id IN ('d3','d4') AND action='update'").fetchone()[0]
+    c.close()
+    assert n == 2                                          # d3 · d4 는 첫 저장 때 한 번씩만 저장됨 (다시 보내지 않음)
+
+
+def test_readonly_open_does_not_lock_grades(qapp, data_dir):
+    """보기 전용으로 열면 v6 읽기 전용처럼 등급 고정(lockSev)을 하지 않음. 저장할 수 있으면 v6 처럼 열 때 고정."""
+    s = Store(db_path(data_dir))
+    ro = Db.from_store(s, today=TODAY, lock=False)
+    rw = Db.from_store(s, today=TODAY)
+    s.close()
+    assert "sevLock" not in ro.by_id("defects", "d3") and "sevLock" in rw.by_id("defects", "d3")
+
+
+def test_empty_only_difference_is_not_sent_or_reordered(env):
+    """빈 값끼리의 차이(없음 ↔ '')는 저장도 하지 않으므로 보내지 않음. 직접 보내도 순서는 그대로이고 저장된 내용만 맞춤."""
+    db, w = env["db"], env["writer"]
+    f = UF.DefectForm(db, w, "d1")
+    f._set("qty", "11")
+    assert f.save() and F.changed(db) == []
+    d = db.by_id("defects", "d2")
+    d["memoX"] = ""                                        # 빈 값만 다름
+    assert F.changed(db) == []
+    order = [x["id"] for x in db.defects]
+    ok, err, notes = UF.save_changes(db, w, [("defects", "d2", dict(d))], main=("defects", "d2"))
+    assert ok and not notes and [x["id"] for x in db.defects] == order
+    assert db.stored["defects"]["d2"].get("memoX") == ""

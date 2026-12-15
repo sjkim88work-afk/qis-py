@@ -389,7 +389,7 @@ class InvDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes)
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.f.did))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
@@ -397,6 +397,6 @@ class InvDialog(QDialog):
         offer = V.ncr_after_verdict(self.db, d, prev) if d else ""
         self.notify(" · ".join(x for x in (b.message, offer, *warns) if x))
         if warns:
-            QMessageBox.information(self, "규칙 확인 알림", "\n".join(warns))
+            QMessageBox.information(self, "저장 알림", "\n".join(warns))
         self.accept()
         return True

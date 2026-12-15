@@ -47,7 +47,8 @@ class MainWindow(QMainWindow):
         self.store = store
         self.writer = writer
         self.readonly_reason = readonly_reason
-        self.db = Db.from_store(store)  # 규칙이 읽는 기록 묶음 (v6 과 같은 정리를 한 뒤)
+        # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
+        self.db = Db.from_store(store, lock=writer is not None)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
         h = QHBoxLayout(root)
