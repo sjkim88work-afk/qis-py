@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import getpass
 import json
+import os
 import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import checks, docno
-from .relational import Relational
+from .relational import REL_VERSION, Relational
+from ..paths import db_path as _db_path
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
 DOCS = ("settings", "bom")
@@ -158,9 +160,15 @@ class _Conn:
         self.conn.close()
 
 
-def _load_cfg(data_dir: Path) -> dict:
-    cfg = {"rules_mode": "warn", "max_record_mb": 5.0, "max_bom_mb": 60.0, "backup_dir": ""}
-    f = data_dir / "qis.json"
+# v6 config.Config 의 항목 중 저장에 쓰는 것 (기본값 · 형식이 v6 과 같아야 함)
+CFG_DEFAULTS = {"db_url": "", "backup_dir": "", "max_record_mb": 5.0, "max_bom_mb": 60.0, "rules_mode": "warn"}
+KEEP_SAFETY = 10        # 저장 전 사본 보관 개수 (이 프로그램이 만든 것만 셈)
+
+
+def load_cfg(data_dir: Path) -> dict:
+    """v6 config.load_config 와 같은 순서: 기본값 → 데이터 폴더의 qis.json → 환경변수 QIS_<항목 대문자>."""
+    cfg = dict(CFG_DEFAULTS)
+    f = Path(data_dir) / "qis.json"
     if f.exists():
         try:
             for k, v in json.loads(f.read_text(encoding="utf-8")).items():
@@ -168,6 +176,10 @@ def _load_cfg(data_dir: Path) -> dict:
                     cfg[k] = v
         except (OSError, ValueError):
             pass
+    for k, dv in CFG_DEFAULTS.items():
+        env = os.environ.get("QIS_" + k.upper())
+        if env is not None:
+            cfg[k] = type(dv)(env)
     return cfg
 
 
@@ -179,38 +191,55 @@ class Writer:
               "suppliers": ("name", "supplier.name.duplicate", "같은 이름의 협력사가 이미 있습니다 ({})"),
               "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
 
-    def __init__(self, path, rules_mode: str | None = None, user_name: str | None = None, backup: bool = True,
+    def __init__(self, data_dir, rules_mode: str | None = None, user_name: str | None = None, backup: bool = True,
                  today: str | None = None):
-        """path: 데이터 폴더 또는 qis.db 파일. rules_mode 를 주지 않으면 qis.json 의 값 (기본 warn)."""
-        p = Path(path)
-        self.db_path = p if p.suffix in (".db", ".sqlite") or p.is_file() else p / "qis.db"
-        self.data_dir = self.db_path.parent
+        """data_dir: 데이터 폴더 (qis.json 이 있는 곳). DB 파일은 v6 과 같은 규칙으로 정함 (qis.json · QIS_DB_URL 의 db_url).
+        rules_mode 를 주지 않으면 qis.json · QIS_RULES_MODE 의 값 (기본 warn)."""
+        self.data_dir = Path(data_dir).resolve()
+        self.cfg = load_cfg(self.data_dir)
+        url = str(self.cfg.get("db_url") or "").strip()
+        if url.startswith(("postgresql://", "postgres://")):
+            raise WriteError("PostgreSQL 은 지원하지 않습니다 — qis.json 의 db_url 을 비우면 SQLite(qis.db)를 씁니다")
+        self.db_path = _db_path(self.data_dir)
         if not self.db_path.exists():
             raise WriteError(f"DB 파일이 없습니다: {self.db_path}")
-        self.cfg = _load_cfg(self.data_dir)
         if rules_mode is not None:
             self.cfg["rules_mode"] = rules_mode
         self.today = today            # 규칙의 '오늘' (시험에서만 고정)
         self.backup = backup
         self._backed_up = False
+        self.last_backup: Path | None = None
+        self.user: dict | None = None
         self.db = _Conn(self.db_path)
         try:
-            schema = int(self.db.get_meta("schema") or 0) if self.db.has_table("meta") else 0
+            db = self.db
+            schema = int(db.get_meta("schema") or 0) if db.has_table("meta") else 0
             if schema != 4:
                 raise WriteError(f"이 DB 는 스키마 {schema} 입니다. 저장하려면 스키마 4 가 필요합니다 — "
                                  "v6.1 을 한 번 실행해 DB 를 최신으로 바꾼 뒤 다시 여세요")
-            if not all(self.db.has_table(t) for t in ("record_versions", "audit", "suppliers", "defects", "ncr_defects")):
+            if not all(db.has_table(t) for t in ("record_versions", "audit", "users", "suppliers", "defects", "ncr_defects")):
                 raise WriteError("v6 관계형 표가 없는 DB 입니다 — v6.1 을 한 번 실행한 뒤 다시 여세요")
-            self.rel = Relational(self.db)
+            rel = db.get_meta("rel")
+            try:
+                rel_n = int(rel) if rel is not None else 0
+            except ValueError:
+                rel_n = 0
+            if rel_n > int(REL_VERSION):
+                raise WriteError(f"이 DB 는 더 새 판의 QIS 가 만든 관계형 표(판 {rel})를 씁니다 — 이 프로그램을 새 판으로 바꾼 뒤 저장하세요")
+            self.rel = Relational(db)
+            name = (user_name or "").strip()
+            u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (SOLO_USER,))
+            will_write = rel != REL_VERSION or not u or (name and name != u["name"])
+            if will_write:
+                self._safety_copy(dict(u) if u else None)   # 무엇이든 쓰기 전에 사본
             self.rel.ensure()
-            self.user = self._ensure_user(user_name)
+            self.user = self._ensure_user(name)
         except BaseException:
             self.db.close()
             raise
 
     # ---- 사용자 (v6 auth.ensure_local_user) ----
-    def _ensure_user(self, name: str | None) -> dict:
-        name = (name or "").strip()
+    def _ensure_user(self, name: str) -> dict:
         db = self.db
         u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (SOLO_USER,))
         if not u:
@@ -233,19 +262,33 @@ class Writer:
         b = self.cfg.get("backup_dir") or ""
         return Path(b).resolve() if b else self.data_dir / "backup"
 
-    def _safety_copy(self) -> None:
+    def _safety_copy(self, user: dict | None = None) -> None:
+        """이 세션에서 처음 쓰기 전에 한 번: backup/db/py_qis_YYYYMMDD_HHMMSS.sqlite.
+        이름이 qis_ 로 시작하지 않아 v6 의 날짜별 백업 보관 개수에 섞이지 않는다. 이 프로그램의 사본은 최근 10개만 둠."""
         if not self.backup or self._backed_up:
             return
-        dest = self.backup_root / "db" / f"qis_{datetime.now().strftime('%Y%m%d_%H%M%S')}_py.sqlite"
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".tmp")
-        out = sqlite3.connect(str(tmp))
-        self.db.conn.backup(out)
-        out.close()
-        tmp.replace(dest)
+        d = self.backup_root / "db"
+        d.mkdir(parents=True, exist_ok=True)
+        dest = d / f"py_qis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sqlite"
+        tmp = dest.with_name(dest.name + ".tmp")
+        try:
+            out = sqlite3.connect(str(tmp))
+            try:
+                self.db.conn.backup(out)
+            finally:
+                out.close()
+            tmp.replace(dest)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        for old in sorted(d.glob("py_qis_*.sqlite"))[:-KEEP_SAFETY]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
         info = {"at": now(), "reason": "py_first_write", "db": dest.name, "dir": str(self.backup_root)}
         with self.db.tx() as c:
-            self.db.audit(c, user=self.user, action="backup", label=dest.name, detail=info)
+            self.db.audit(c, user=user or self.user, action="backup", label=dest.name, detail=info)
         self._backed_up = True
         self.last_backup = dest
 
@@ -266,7 +309,7 @@ class Writer:
         return self.save(coll, rid, None)
 
     def sync(self, changes: list) -> dict:
-        self._safety_copy()
+        self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
         with self.db.tx() as c:
             for ch in changes:

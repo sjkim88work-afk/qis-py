@@ -41,6 +41,13 @@ def _d(i, **kw):
     return {**base, "id": i, **kw}
 
 
+TODAY = "2026-12-15"          # 규칙의 '오늘' (v6 · 이 프로그램 모두 이 날로 고정해 돌림)
+
+
+def _ny(i):
+    return {"id": i, "no": "NCR-RST-1", "issueDate": "2026-11-23", "supplierId": "s1", "reqType": "8D 보고서", "title": i}
+
+
 # 한 단계 = 한 번의 저장 묶음 (v6 화면이 한 번에 보내는 변경 목록)
 SCRIPT: list[list[dict]] = [
     [{"coll": "defects", "id": "dx1", "data": _d("dx1")}],                                         # 새 불량
@@ -54,6 +61,8 @@ SCRIPT: list[list[dict]] = [
     [{"coll": "defects", "id": "dx2", "data": _d("dx2", date="")}],                                 # 발생일 없음
     [{"coll": "ncrs", "id": "nx1", "data": {"id": "nx1", "no": "QNCN-2026-001", "issueDate": "2026-11-20", "supplierId": "s3",
                                             "reqType": "8D 보고서", "defectIds": ["dx1", "d4", "d999"], "title": "중복 번호"}}],
+    [{"coll": "ncrs", "id": "nx1", "data": {"id": "nx1", "no": "QNCN-2026-001", "issueDate": "2026-11-20", "supplierId": "s3",
+                                            "reqType": "8D 보고서", "defectIds": ["dx1", "d4", "d999"], "title": "제목만 고침"}}],
     [{"coll": "ncrs", "id": "nx2", "data": {"id": "nx2", "no": "NCR-2611-001", "issueDate": "2026-11-21", "replyDate": "2026-11-19",
                                             "verifyDate": "2026-11-18", "supplierId": "s1", "reqType": "간이 대책서"}}],
     [{"coll": "ncrs", "id": "nx3", "data": {"id": "nx3", "no": "NCR-2611-001", "issueDate": "2026-11-22", "basis": "PPM 초과"}}],
@@ -64,6 +73,15 @@ SCRIPT: list[list[dict]] = [
     [{"coll": "parts", "id": "px1", "data": {"id": "px1", "partNo": "QP-10299", "name": "다시 쓴 품번", "supplierId": "sx1"}}],
     [{"coll": "receipts", "id": f"rx{i}", "data": {"id": f"rx{i}", "supplierId": "s1", "month": m, "qty": q}}
      for i, (m, q) in enumerate([("2026-13", 10), ("2026-1", "x"), ("2026-11", -5), ("bad", "1,200"), ("2026-11", 100)])],
+    [{"coll": "ncrs", "id": "ny1", "data": _ny("ny1")}],                                           # 지운 뒤 같은 번호를 다른 기록이 씀
+    [{"coll": "ncrs", "id": "ny1", "data": None}],
+    [{"coll": "ncrs", "id": "ny2", "data": _ny("ny2")}],
+    [{"coll": "ncrs", "id": "ny1", "data": _ny("ny1")}],                                           # 되살림 — 번호 겹침
+    [{"coll": "defects", "id": "dbig", "data": _d("dbig", desc="a" * (5 * 1048576 + 10))}],         # 5MB 넘음
+    [{"coll": "defects", "id": "a" * 80, "data": _d("a" * 80)},                                     # 번호 80자는 됨
+     {"coll": "defects", "id": "b" * 81, "data": _d("b" * 81)}],                                    # 81자는 안 됨
+    [{"coll": "defects", "id": "dfut1", "data": _d("dfut1", date="2026-12-20")},                    # 오늘(12-15) 뒤 — 하루까지는 허용
+     {"coll": "defects", "id": "dfut2", "data": _d("dfut2", date="2026-12-16")}],
     [{"coll": "doc", "id": "settings", "data": {"owners": ["홍길동"], "company": "시험 회사", "sevA": 11}}],
     [{"coll": "doc", "id": "bom", "data": {"updatedAt": "2026-11-01", "fg": {}, "rows": [{"fgNo": "F1", "partNo": "QP-10299"}]}}],
     [{"coll": "doc", "id": "bom", "data": {"updatedAt": "2026-11-02", "fg": {}, "rows": []}}],

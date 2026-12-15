@@ -31,7 +31,8 @@ def user_data_dir() -> Path:
 
 
 def db_path(data_dir: Path) -> Path:
-    """qis.json 의 db_url 이 sqlite:///경로 면 그 파일, 아니면 데이터 폴더의 qis.db (v6 과 같은 규칙)."""
+    """qis.json 의 db_url 이 sqlite:///경로 면 그 파일, 아니면 데이터 폴더의 qis.db (v6 과 같은 규칙).
+    환경변수 QIS_DB_URL 이 있으면 그것이 qis.json 보다 앞선다 (v6 config.load_config 와 같음)."""
     import json
     cfg = Path(data_dir) / "qis.json"
     url = ""
@@ -40,6 +41,9 @@ def db_path(data_dir: Path) -> Path:
             url = (json.loads(cfg.read_text(encoding="utf-8")).get("db_url") or "").strip()
         except (OSError, ValueError):
             url = ""
+    env = os.environ.get("QIS_DB_URL")
+    if env is not None:
+        url = env.strip()
     if url.startswith("sqlite:///") and len(url) > len("sqlite:///"):
         p = Path(url[len("sqlite:///"):])
         return p if p.is_absolute() else Path(data_dir) / p

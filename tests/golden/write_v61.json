@@ -1,6 +1,7 @@
 {
  "source": "qis-desktop 6fe15b7",
  "user": "시험자",
+ "today": "2026-12-15",
  "modes": {
   "warn": {
    "steps": [
@@ -135,6 +136,18 @@
      "results": [
       {
        "coll": "ncrs",
+       "id": "nx1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 25,
+     "results": [
+      {
+       "coll": "ncrs",
        "id": "nx2",
        "ok": true,
        "rev": 1
@@ -147,7 +160,7 @@
      ]
     },
     {
-     "seq": 25,
+     "seq": 26,
      "results": [
       {
        "coll": "ncrs",
@@ -162,7 +175,7 @@
      ]
     },
     {
-     "seq": 28,
+     "seq": 29,
      "results": [
       {
        "coll": "suppliers",
@@ -188,7 +201,7 @@
      ]
     },
     {
-     "seq": 29,
+     "seq": 30,
      "results": [
       {
        "coll": "parts",
@@ -200,7 +213,7 @@
      "warnings": []
     },
     {
-     "seq": 30,
+     "seq": 31,
      "results": [
       {
        "coll": "parts",
@@ -212,7 +225,7 @@
      "warnings": []
     },
     {
-     "seq": 35,
+     "seq": 36,
      "results": [
       {
        "coll": "receipts",
@@ -253,7 +266,113 @@
      ]
     },
     {
-     "seq": 36,
+     "seq": 37,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 38,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 39,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 40,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 3
+      }
+     ],
+     "warnings": [
+      "NCR NCR-RST-1 ny1: NCR 번호 중복 — NCR-RST-1 은(는) 이미 사용 중입니다 — 저장은 했습니다. 확인하세요"
+     ]
+    },
+    {
+     "seq": 40,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dbig",
+       "ok": false,
+       "error": "invalid",
+       "message": "기록이 너무 큽니다 (최대 5MB)",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 41,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 43,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dfut1",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "dfut2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": [
+      "불량 2026-12-20 QP-10299: 발생일이 오늘보다 뒤입니다 (2026-12-20) — 저장은 했습니다. 확인하세요"
+     ]
+    },
+    {
+     "seq": 44,
      "results": [
       {
        "coll": "doc",
@@ -265,7 +384,7 @@
      "warnings": []
     },
     {
-     "seq": 37,
+     "seq": 45,
      "results": [
       {
        "coll": "doc",
@@ -277,7 +396,7 @@
      "warnings": []
     },
     {
-     "seq": 38,
+     "seq": 46,
      "results": [
       {
        "coll": "doc",
@@ -289,7 +408,7 @@
      "warnings": []
     },
     {
-     "seq": 38,
+     "seq": 46,
      "results": [
       {
        "coll": "nope",
@@ -340,7 +459,7 @@
      "warnings": []
     },
     {
-     "seq": 40,
+     "seq": 48,
      "results": [
       {
        "coll": "defects",
@@ -358,7 +477,7 @@
      "warnings": []
     },
     {
-     "seq": 41,
+     "seq": 49,
      "results": [
       {
        "coll": "issues",
@@ -370,7 +489,7 @@
      "warnings": []
     },
     {
-     "seq": 42,
+     "seq": 50,
      "results": [
       {
        "coll": "issues",
@@ -385,14 +504,23 @@
     }
    ],
    "state": {
-    "seq": "42",
+    "seq": "50",
     "rel": "1",
     "records": [
      {
       "coll": "defects",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rev": 1,
+      "seq": 41,
+      "data": "{\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
       "id": "d1",
       "rev": 2,
-      "seq": 39,
+      "seq": 47,
       "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d1\",\"date\":\"2026-10-21\",\"source\":\"수입검사\",\"partNo\":\"QP-20305\",\"partName\":\"HINGE ASSY-RR DR LWR LH\",\"model\":\"RX\",\"supplierId\":\"s1\",\"type\":\"외관(스크래치)\",\"qty\":10,\"disposition\":\"선별\",\"resp\":\"협력사\"}",
       "deleted": 1,
       "updated_by": "시험자"
@@ -435,6 +563,24 @@
      },
      {
       "coll": "defects",
+      "id": "dfut1",
+      "rev": 1,
+      "seq": 42,
+      "data": "{\"id\":\"dfut1\",\"date\":\"2026-12-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dfut2",
+      "rev": 1,
+      "seq": 43,
+      "data": "{\"id\":\"dfut2\",\"date\":\"2026-12-16\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
       "id": "dx1",
       "rev": 6,
       "seq": 21,
@@ -455,7 +601,7 @@
       "coll": "defects",
       "id": "dx3",
       "rev": 1,
-      "seq": 28,
+      "seq": 29,
       "data": "{\"id\":\"dx3\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-NEW\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"sx1\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -464,7 +610,7 @@
       "coll": "doc",
       "id": "bom",
       "rev": 2,
-      "seq": 38,
+      "seq": 46,
       "data": "{\"updatedAt\":\"2026-11-02\",\"fg\":{},\"rows\":[]}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -473,7 +619,7 @@
       "coll": "doc",
       "id": "settings",
       "rev": 2,
-      "seq": 36,
+      "seq": 44,
       "data": "{\"owners\":[\"홍길동\"],\"company\":\"시험 회사\",\"sevA\":11}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -482,7 +628,7 @@
       "coll": "issues",
       "id": "ix1",
       "rev": 1,
-      "seq": 41,
+      "seq": 49,
       "data": "{\"id\":\"ix1\",\"no\":\"ISS-2611-001\",\"title\":\"이슈\",\"at\":\"2026-11-20T01:00:00Z\",\"note\":\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -491,7 +637,7 @@
       "coll": "issues",
       "id": "ix2",
       "rev": 1,
-      "seq": 42,
+      "seq": 50,
       "data": "{\"id\":\"ix2\",\"no\":\"ISS-2611-001\",\"title\":\"이슈 2\",\"at\":\"2026-11-21T01:00:00Z\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -509,7 +655,7 @@
       "coll": "ncrs",
       "id": "n2",
       "rev": 2,
-      "seq": 40,
+      "seq": 48,
       "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
       "deleted": 1,
       "updated_by": "시험자"
@@ -517,9 +663,9 @@
      {
       "coll": "ncrs",
       "id": "nx1",
-      "rev": 1,
-      "seq": 23,
-      "data": "{\"id\":\"nx1\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"중복 번호\"}",
+      "rev": 2,
+      "seq": 24,
+      "data": "{\"id\":\"nx1\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"제목만 고침\"}",
       "deleted": 0,
       "updated_by": "시험자"
      },
@@ -527,7 +673,7 @@
       "coll": "ncrs",
       "id": "nx2",
       "rev": 1,
-      "seq": 24,
+      "seq": 25,
       "data": "{\"id\":\"nx2\",\"no\":\"NCR-2611-001\",\"issueDate\":\"2026-11-21\",\"replyDate\":\"2026-11-19\",\"verifyDate\":\"2026-11-18\",\"supplierId\":\"s1\",\"reqType\":\"간이 대책서\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -536,8 +682,26 @@
       "coll": "ncrs",
       "id": "nx3",
       "rev": 1,
-      "seq": 25,
+      "seq": 26,
       "data": "{\"id\":\"nx3\",\"no\":\"NCR-2611-001\",\"issueDate\":\"2026-11-22\",\"basis\":\"PPM 초과\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 3,
+      "seq": 40,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny2",
+      "rev": 1,
+      "seq": 39,
+      "data": "{\"id\":\"ny2\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny2\"}",
       "deleted": 0,
       "updated_by": "시험자"
      },
@@ -545,7 +709,7 @@
       "coll": "parts",
       "id": "p1",
       "rev": 2,
-      "seq": 29,
+      "seq": 30,
       "data": "{\"id\":\"p1\",\"partNo\":\"QP-10299-A\",\"name\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"model\":\"C/O\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -554,7 +718,7 @@
       "coll": "parts",
       "id": "px1",
       "rev": 1,
-      "seq": 30,
+      "seq": 31,
       "data": "{\"id\":\"px1\",\"partNo\":\"QP-10299\",\"name\":\"다시 쓴 품번\",\"supplierId\":\"sx1\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -590,7 +754,7 @@
       "coll": "receipts",
       "id": "rx0",
       "rev": 1,
-      "seq": 31,
+      "seq": 32,
       "data": "{\"id\":\"rx0\",\"supplierId\":\"s1\",\"month\":\"2026-13\",\"qty\":10}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -599,7 +763,7 @@
       "coll": "receipts",
       "id": "rx1",
       "rev": 1,
-      "seq": 32,
+      "seq": 33,
       "data": "{\"id\":\"rx1\",\"supplierId\":\"s1\",\"month\":\"2026-1\",\"qty\":\"x\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -608,7 +772,7 @@
       "coll": "receipts",
       "id": "rx2",
       "rev": 1,
-      "seq": 33,
+      "seq": 34,
       "data": "{\"id\":\"rx2\",\"supplierId\":\"s1\",\"month\":\"2026-11\",\"qty\":-5}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -617,7 +781,7 @@
       "coll": "receipts",
       "id": "rx3",
       "rev": 1,
-      "seq": 34,
+      "seq": 35,
       "data": "{\"id\":\"rx3\",\"supplierId\":\"s1\",\"month\":\"bad\",\"qty\":\"1,200\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -626,7 +790,7 @@
       "coll": "receipts",
       "id": "rx4",
       "rev": 1,
-      "seq": 35,
+      "seq": 36,
       "data": "{\"id\":\"rx4\",\"supplierId\":\"s1\",\"month\":\"2026-11\",\"qty\":100}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -662,7 +826,7 @@
       "coll": "suppliers",
       "id": "sx1",
       "rev": 1,
-      "seq": 26,
+      "seq": 27,
       "data": "{\"id\":\"sx1\",\"name\":\"새협력사\",\"code\":\"NX\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -671,7 +835,7 @@
       "coll": "suppliers",
       "id": "sx2",
       "rev": 1,
-      "seq": 27,
+      "seq": 28,
       "data": "{\"id\":\"sx2\",\"name\":\"대성스프링\",\"code\":\"DS\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -732,6 +896,27 @@
       "id": "n2",
       "rev": 1,
       "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "nx1",
+      "rev": 1,
+      "data": "{\"id\":\"nx1\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"중복 번호\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 1,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 2,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
       "saved_by": "시험자"
      },
      {
@@ -977,6 +1162,16 @@
       "user_id": 1,
       "username": "local",
       "name": "시험자",
+      "action": "update",
+      "coll": "ncrs",
+      "rec_id": "nx1",
+      "label": "QNCN-2026-001 제목만 고침",
+      "detail": "{\"changes\": {\"title\": [\"중복 번호\", \"제목만 고침\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
       "action": "create",
       "coll": "ncrs",
       "rec_id": "nx2",
@@ -1092,6 +1287,76 @@
       "rec_id": "rx4",
       "label": "2026-11",
       "detail": "{\"changes\": {\"id\": [null, \"rx4\"], \"month\": [null, \"2026-11\"], \"qty\": [null, 100], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [\"ny1\", null], \"issueDate\": [\"2026-11-23\", null], \"no\": [\"NCR-RST-1\", null], \"reqType\": [\"8D 보고서\", null], \"supplierId\": [\"s1\", null], \"title\": [\"ny1\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny2",
+      "label": "NCR-RST-1 ny2",
+      "detail": "{\"changes\": {\"id\": [null, \"ny2\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny2\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "restore",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}, \"rules\": [\"ncr.no.duplicate\"]}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dfut1",
+      "label": "2026-12-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-12-20\"], \"id\": [null, \"dfut1\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}, \"rules\": [\"defect.date.future\"]}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dfut2",
+      "label": "2026-12-16 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-12-16\"], \"id\": [null, \"dfut2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
      },
      {
       "user_id": 1,
@@ -1322,7 +1587,7 @@
      {
       "id": "nx1",
       "no": "QNCN-2026-001",
-      "title": "중복 번호",
+      "title": "제목만 고침",
       "basis": "불량",
       "req_type": "8D 보고서",
       "owner": null,
@@ -1345,7 +1610,7 @@
       "concession": null,
       "repeat_of": null,
       "deleted": 0,
-      "rev": 1
+      "rev": 2
      },
      {
       "id": "nx2",
@@ -1402,9 +1667,89 @@
       "repeat_of": null,
       "deleted": 0,
       "rev": 1
+     },
+     {
+      "id": "ny1",
+      "no": "NCR-RST-1",
+      "title": "ny1",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 3
+     },
+     {
+      "id": "ny2",
+      "no": "NCR-RST-1",
+      "title": "ny2",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
      }
     ],
     "defects": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
      {
       "id": "d1",
       "date": "2026-10-21",
@@ -1518,6 +1863,54 @@
       "fg_qty": null,
       "disposition": null,
       "resp": "미정",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dfut1",
+      "date": "2026-12-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dfut2",
+      "date": "2026-12-16",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
       "share": null,
       "owner": "홍길동",
       "ncr_ref": null,
@@ -1877,6 +2270,33 @@
      "results": [
       {
        "coll": "ncrs",
+       "id": "nx1",
+       "ok": false,
+       "error": "invalid",
+       "message": "NCR 번호 중복 — QNCN-2026-001 은(는) 이미 사용 중입니다",
+       "rev": 1,
+       "data": {
+        "id": "nx1",
+        "no": "NCR-2611-001",
+        "issueDate": "2026-11-20",
+        "supplierId": "s3",
+        "reqType": "8D 보고서",
+        "defectIds": [
+         "dx1",
+         "d4",
+         "d999"
+        ],
+        "title": "중복 번호"
+       }
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 21,
+     "results": [
+      {
+       "coll": "ncrs",
        "id": "nx2",
        "ok": false,
        "error": "invalid",
@@ -2005,6 +2425,121 @@
      "seq": 27,
      "results": [
       {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 28,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 29,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 30,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 3,
+       "data": {
+        "id": "ny1",
+        "no": "NCR-2611-002",
+        "issueDate": "2026-11-23",
+        "supplierId": "s1",
+        "reqType": "8D 보고서",
+        "title": "ny1"
+       }
+      }
+     ],
+     "warnings": [
+      "NCR 번호 NCR-RST-1 은(는) 이미 쓰인 번호입니다 — NCR-2611-002 (으)로 바꿔 저장했습니다"
+     ]
+    },
+    {
+     "seq": 30,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dbig",
+       "ok": false,
+       "error": "invalid",
+       "message": "기록이 너무 큽니다 (최대 5MB)",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 31,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 32,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dfut1",
+       "ok": false,
+       "error": "invalid",
+       "message": "발생일이 오늘보다 뒤입니다 (2026-12-20)",
+       "rev": 0,
+       "data": null
+      },
+      {
+       "coll": "defects",
+       "id": "dfut2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 33,
+     "results": [
+      {
        "coll": "doc",
        "id": "settings",
        "ok": true,
@@ -2014,7 +2549,7 @@
      "warnings": []
     },
     {
-     "seq": 28,
+     "seq": 34,
      "results": [
       {
        "coll": "doc",
@@ -2026,7 +2561,7 @@
      "warnings": []
     },
     {
-     "seq": 29,
+     "seq": 35,
      "results": [
       {
        "coll": "doc",
@@ -2038,7 +2573,7 @@
      "warnings": []
     },
     {
-     "seq": 29,
+     "seq": 35,
      "results": [
       {
        "coll": "nope",
@@ -2089,7 +2624,7 @@
      "warnings": []
     },
     {
-     "seq": 31,
+     "seq": 37,
      "results": [
       {
        "coll": "defects",
@@ -2107,7 +2642,7 @@
      "warnings": []
     },
     {
-     "seq": 32,
+     "seq": 38,
      "results": [
       {
        "coll": "issues",
@@ -2119,7 +2654,7 @@
      "warnings": []
     },
     {
-     "seq": 33,
+     "seq": 39,
      "results": [
       {
        "coll": "issues",
@@ -2140,14 +2675,23 @@
     }
    ],
    "state": {
-    "seq": "33",
+    "seq": "39",
     "rel": "1",
     "records": [
      {
       "coll": "defects",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rev": 1,
+      "seq": 31,
+      "data": "{\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
       "id": "d1",
       "rev": 2,
-      "seq": 30,
+      "seq": 36,
       "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d1\",\"date\":\"2026-10-21\",\"source\":\"수입검사\",\"partNo\":\"QP-20305\",\"partName\":\"HINGE ASSY-RR DR LWR LH\",\"model\":\"RX\",\"supplierId\":\"s1\",\"type\":\"외관(스크래치)\",\"qty\":10,\"disposition\":\"선별\",\"resp\":\"협력사\"}",
       "deleted": 1,
       "updated_by": "시험자"
@@ -2190,6 +2734,15 @@
      },
      {
       "coll": "defects",
+      "id": "dfut2",
+      "rev": 1,
+      "seq": 32,
+      "data": "{\"id\":\"dfut2\",\"date\":\"2026-12-16\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
       "id": "dx1",
       "rev": 5,
       "seq": 20,
@@ -2210,7 +2763,7 @@
       "coll": "doc",
       "id": "bom",
       "rev": 2,
-      "seq": 29,
+      "seq": 35,
       "data": "{\"updatedAt\":\"2026-11-02\",\"fg\":{},\"rows\":[]}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -2219,7 +2772,7 @@
       "coll": "doc",
       "id": "settings",
       "rev": 2,
-      "seq": 27,
+      "seq": 33,
       "data": "{\"owners\":[\"홍길동\"],\"company\":\"시험 회사\",\"sevA\":11}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -2228,7 +2781,7 @@
       "coll": "issues",
       "id": "ix1",
       "rev": 1,
-      "seq": 32,
+      "seq": 38,
       "data": "{\"id\":\"ix1\",\"no\":\"ISS-2611-001\",\"title\":\"이슈\",\"at\":\"2026-11-20T01:00:00Z\",\"note\":\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -2237,7 +2790,7 @@
       "coll": "issues",
       "id": "ix2",
       "rev": 1,
-      "seq": 33,
+      "seq": 39,
       "data": "{\"id\":\"ix2\",\"no\":\"ISS-2611-002\",\"title\":\"이슈 2\",\"at\":\"2026-11-21T01:00:00Z\"}",
       "deleted": 0,
       "updated_by": "시험자"
@@ -2255,7 +2808,7 @@
       "coll": "ncrs",
       "id": "n2",
       "rev": 2,
-      "seq": 31,
+      "seq": 37,
       "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
       "deleted": 1,
       "updated_by": "시험자"
@@ -2266,6 +2819,24 @@
       "rev": 1,
       "seq": 21,
       "data": "{\"id\":\"nx1\",\"no\":\"NCR-2611-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"중복 번호\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 3,
+      "seq": 30,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-2611-002\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny2",
+      "rev": 1,
+      "seq": 29,
+      "data": "{\"id\":\"ny2\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny2\"}",
       "deleted": 0,
       "updated_by": "시험자"
      },
@@ -2408,6 +2979,20 @@
       "id": "n2",
       "rev": 1,
       "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 1,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 2,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
       "saved_by": "시험자"
      },
      {
@@ -2683,6 +3268,66 @@
       "user_id": 1,
       "username": "local",
       "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [\"ny1\", null], \"issueDate\": [\"2026-11-23\", null], \"no\": [\"NCR-RST-1\", null], \"reqType\": [\"8D 보고서\", null], \"supplierId\": [\"s1\", null], \"title\": [\"ny1\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny2",
+      "label": "NCR-RST-1 ny2",
+      "detail": "{\"changes\": {\"id\": [null, \"ny2\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny2\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "restore",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-2611-002 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-2611-002\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}, \"rules\": [\"ncr.no.renumbered\"]}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dfut2",
+      "label": "2026-12-16 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-12-16\"], \"id\": [null, \"dfut2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
       "action": "update",
       "coll": "doc",
       "rec_id": "settings",
@@ -2924,9 +3569,89 @@
       "repeat_of": null,
       "deleted": 0,
       "rev": 1
+     },
+     {
+      "id": "ny1",
+      "no": "NCR-2611-002",
+      "title": "ny1",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 3
+     },
+     {
+      "id": "ny2",
+      "no": "NCR-RST-1",
+      "title": "ny2",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
      }
     ],
     "defects": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
      {
       "id": "d1",
       "date": "2026-10-21",
@@ -3048,6 +3773,30 @@
       "rev": 1
      },
      {
+      "id": "dfut2",
+      "date": "2026-12-16",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
       "id": "dx1",
       "date": "2026-11-20",
       "source": "공정",
@@ -3155,6 +3904,2677 @@
      }
     ]
    }
+  },
+  "off": {
+   "steps": [
+    {
+     "seq": 16,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 17,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 17,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 18,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 3
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 19,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 4
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 20,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 5
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 20,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 5
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 21,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx1",
+       "ok": true,
+       "rev": 6
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 22,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dx2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 23,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "nx1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 24,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "nx1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 25,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "nx2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 26,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "nx3",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 29,
+     "results": [
+      {
+       "coll": "suppliers",
+       "id": "sx1",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "suppliers",
+       "id": "sx2",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "dx3",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 30,
+     "results": [
+      {
+       "coll": "parts",
+       "id": "p1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 31,
+     "results": [
+      {
+       "coll": "parts",
+       "id": "px1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 36,
+     "results": [
+      {
+       "coll": "receipts",
+       "id": "rx0",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "receipts",
+       "id": "rx1",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "receipts",
+       "id": "rx2",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "receipts",
+       "id": "rx3",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "receipts",
+       "id": "rx4",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 37,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 38,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 39,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 40,
+     "results": [
+      {
+       "coll": "ncrs",
+       "id": "ny1",
+       "ok": true,
+       "rev": 3
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 40,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dbig",
+       "ok": false,
+       "error": "invalid",
+       "message": "기록이 너무 큽니다 (최대 5MB)",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 41,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 43,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "dfut1",
+       "ok": true,
+       "rev": 1
+      },
+      {
+       "coll": "defects",
+       "id": "dfut2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 44,
+     "results": [
+      {
+       "coll": "doc",
+       "id": "settings",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 45,
+     "results": [
+      {
+       "coll": "doc",
+       "id": "bom",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 46,
+     "results": [
+      {
+       "coll": "doc",
+       "id": "bom",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 46,
+     "results": [
+      {
+       "coll": "nope",
+       "id": "z1",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      },
+      {
+       "coll": "defects",
+       "id": "bad id",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      },
+      {
+       "coll": "defects",
+       "id": "dx4",
+       "ok": false,
+       "error": "invalid",
+       "message": "기록 형식이 올바르지 않습니다",
+       "rev": 0,
+       "data": null
+      },
+      {
+       "coll": "defects",
+       "id": "dx5",
+       "ok": false,
+       "error": "invalid",
+       "message": "기록 번호가 맞지 않습니다",
+       "rev": 0,
+       "data": null
+      },
+      {
+       "coll": "doc",
+       "id": "theme",
+       "ok": false,
+       "error": "invalid",
+       "message": "알 수 없는 기록입니다",
+       "rev": 0,
+       "data": null
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 48,
+     "results": [
+      {
+       "coll": "defects",
+       "id": "d1",
+       "ok": true,
+       "rev": 2
+      },
+      {
+       "coll": "ncrs",
+       "id": "n2",
+       "ok": true,
+       "rev": 2
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 49,
+     "results": [
+      {
+       "coll": "issues",
+       "id": "ix1",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    },
+    {
+     "seq": 50,
+     "results": [
+      {
+       "coll": "issues",
+       "id": "ix2",
+       "ok": true,
+       "rev": 1
+      }
+     ],
+     "warnings": []
+    }
+   ],
+   "state": {
+    "seq": "50",
+    "rel": "1",
+    "records": [
+     {
+      "coll": "defects",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rev": 1,
+      "seq": 41,
+      "data": "{\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "d1",
+      "rev": 2,
+      "seq": 47,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d1\",\"date\":\"2026-10-21\",\"source\":\"수입검사\",\"partNo\":\"QP-20305\",\"partName\":\"HINGE ASSY-RR DR LWR LH\",\"model\":\"RX\",\"supplierId\":\"s1\",\"type\":\"외관(스크래치)\",\"qty\":10,\"disposition\":\"선별\",\"resp\":\"협력사\"}",
+      "deleted": 1,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "d2",
+      "rev": 1,
+      "seq": 6,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d2\",\"date\":\"2026-10-20\",\"source\":\"수입검사\",\"type\":\"치수\",\"qty\":0,\"resp\":\"협력사\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "d3",
+      "rev": 1,
+      "seq": 7,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d3\",\"date\":\"2026-10-15\",\"source\":\"출하검사\",\"partNo\":\"QP-20410\",\"partName\":\"HINGE ASSY-RR DR LWR RH\",\"fgNo\":\"QF-55017\",\"model\":\"MX1\",\"supplierId\":\"s2\",\"type\":\"외관(스크래치)\",\"qty\":0,\"disposition\":\"선별\",\"resp\":\"협력사\",\"ncrId\":\"n1\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "d4",
+      "rev": 1,
+      "seq": 8,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d4\",\"date\":\"2026-10-02\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"fgNo\":\"QF-55020\",\"model\":\"C/O\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":12,\"disposition\":\"반품\",\"resp\":\"협력사\",\"ncrId\":\"n2\",\"costs\":[{\"id\":\"c1\",\"date\":\"2026-10-03\",\"cat\":\"선별\",\"amt\":610000}],\"claim\":{\"reqDate\":\"2026-10-05\",\"reqAmt\":610000,\"recvDate\":\"2026-10-20\",\"recvAmt\":610000}}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "d5",
+      "rev": 1,
+      "seq": 9,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d5\",\"date\":\"2026-10-12\",\"source\":\"고객(클레임)\",\"partNo\":\"P-77\",\"partName\":\"도어 체커\",\"supplierId\":\"s3\",\"type\":\"소음/NVH\",\"qty\":3,\"resp\":\"미정\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dfut1",
+      "rev": 1,
+      "seq": 42,
+      "data": "{\"id\":\"dfut1\",\"date\":\"2026-12-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dfut2",
+      "rev": 1,
+      "seq": 43,
+      "data": "{\"id\":\"dfut2\",\"date\":\"2026-12-16\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 6,
+      "seq": 21,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":3,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx2",
+      "rev": 1,
+      "seq": 22,
+      "data": "{\"id\":\"dx2\",\"date\":\"\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx3",
+      "rev": 1,
+      "seq": 29,
+      "data": "{\"id\":\"dx3\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-NEW\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"sx1\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "doc",
+      "id": "bom",
+      "rev": 2,
+      "seq": 46,
+      "data": "{\"updatedAt\":\"2026-11-02\",\"fg\":{},\"rows\":[]}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "doc",
+      "id": "settings",
+      "rev": 2,
+      "seq": 44,
+      "data": "{\"owners\":[\"홍길동\"],\"company\":\"시험 회사\",\"sevA\":11}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "issues",
+      "id": "ix1",
+      "rev": 1,
+      "seq": 49,
+      "data": "{\"id\":\"ix1\",\"no\":\"ISS-2611-001\",\"title\":\"이슈\",\"at\":\"2026-11-20T01:00:00Z\",\"note\":\"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "issues",
+      "id": "ix2",
+      "rev": 1,
+      "seq": 50,
+      "data": "{\"id\":\"ix2\",\"no\":\"ISS-2611-001\",\"title\":\"이슈 2\",\"at\":\"2026-11-21T01:00:00Z\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "n1",
+      "rev": 1,
+      "seq": 10,
+      "data": "{\"id\":\"n1\",\"no\":\"QNCN-2026-002\",\"issueDate\":\"2026-10-15\",\"supplierId\":\"s2\",\"partNo\":\"QP-20410\",\"partName\":\"HINGE ASSY-RR DR LWR RH\",\"title\":\"외관 스크래치\",\"reqType\":\"단순 통보\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-11-15\",\"defectIds\":[\"d3\"]}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "n2",
+      "rev": 2,
+      "seq": 48,
+      "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
+      "deleted": 1,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "nx1",
+      "rev": 2,
+      "seq": 24,
+      "data": "{\"id\":\"nx1\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"제목만 고침\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "nx2",
+      "rev": 1,
+      "seq": 25,
+      "data": "{\"id\":\"nx2\",\"no\":\"NCR-2611-001\",\"issueDate\":\"2026-11-21\",\"replyDate\":\"2026-11-19\",\"verifyDate\":\"2026-11-18\",\"supplierId\":\"s1\",\"reqType\":\"간이 대책서\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "nx3",
+      "rev": 1,
+      "seq": 26,
+      "data": "{\"id\":\"nx3\",\"no\":\"NCR-2611-001\",\"issueDate\":\"2026-11-22\",\"basis\":\"PPM 초과\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 3,
+      "seq": 40,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny2",
+      "rev": 1,
+      "seq": 39,
+      "data": "{\"id\":\"ny2\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny2\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "parts",
+      "id": "p1",
+      "rev": 2,
+      "seq": 30,
+      "data": "{\"id\":\"p1\",\"partNo\":\"QP-10299-A\",\"name\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"model\":\"C/O\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "parts",
+      "id": "px1",
+      "rev": 1,
+      "seq": 31,
+      "data": "{\"id\":\"px1\",\"partNo\":\"QP-10299\",\"name\":\"다시 쓴 품번\",\"supplierId\":\"sx1\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rs1",
+      "rev": 1,
+      "seq": 12,
+      "data": "{\"id\":\"rs1\",\"supplierId\":\"s1\",\"month\":\"2026-10\",\"qty\":5000}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rs2",
+      "rev": 1,
+      "seq": 13,
+      "data": "{\"id\":\"rs2\",\"supplierId\":\"s2\",\"month\":\"2026-10\",\"qty\":5000}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rs3",
+      "rev": 1,
+      "seq": 14,
+      "data": "{\"id\":\"rs3\",\"supplierId\":\"s3\",\"month\":\"2026-10\",\"qty\":5000}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rx0",
+      "rev": 1,
+      "seq": 32,
+      "data": "{\"id\":\"rx0\",\"supplierId\":\"s1\",\"month\":\"2026-13\",\"qty\":10}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rx1",
+      "rev": 1,
+      "seq": 33,
+      "data": "{\"id\":\"rx1\",\"supplierId\":\"s1\",\"month\":\"2026-1\",\"qty\":\"x\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rx2",
+      "rev": 1,
+      "seq": 34,
+      "data": "{\"id\":\"rx2\",\"supplierId\":\"s1\",\"month\":\"2026-11\",\"qty\":-5}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rx3",
+      "rev": 1,
+      "seq": 35,
+      "data": "{\"id\":\"rx3\",\"supplierId\":\"s1\",\"month\":\"bad\",\"qty\":\"1,200\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "receipts",
+      "id": "rx4",
+      "rev": 1,
+      "seq": 36,
+      "data": "{\"id\":\"rx4\",\"supplierId\":\"s1\",\"month\":\"2026-11\",\"qty\":100}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "suppliers",
+      "id": "s1",
+      "rev": 1,
+      "seq": 1,
+      "data": "{\"id\":\"s1\",\"name\":\"한빛정밀\",\"code\":\"E1\",\"items\":\"힌지\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "suppliers",
+      "id": "s2",
+      "rev": 1,
+      "seq": 2,
+      "data": "{\"id\":\"s2\",\"name\":\"Nordwind Automotive GmbH\",\"code\":\"AH\",\"items\":\"힌지 어셈블리\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "suppliers",
+      "id": "s3",
+      "rev": 1,
+      "seq": 3,
+      "data": "{\"id\":\"s3\",\"name\":\"대성스프링\",\"code\":\"SG\",\"items\":\"스프링\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "suppliers",
+      "id": "sx1",
+      "rev": 1,
+      "seq": 27,
+      "data": "{\"id\":\"sx1\",\"name\":\"새협력사\",\"code\":\"NX\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     },
+     {
+      "coll": "suppliers",
+      "id": "sx2",
+      "rev": 1,
+      "seq": 28,
+      "data": "{\"id\":\"sx2\",\"name\":\"대성스프링\",\"code\":\"DS\"}",
+      "deleted": 0,
+      "updated_by": "시험자"
+     }
+    ],
+    "versions": [
+     {
+      "coll": "defects",
+      "id": "d1",
+      "rev": 1,
+      "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d1\",\"date\":\"2026-10-21\",\"source\":\"수입검사\",\"partNo\":\"QP-20305\",\"partName\":\"HINGE ASSY-RR DR LWR LH\",\"model\":\"RX\",\"supplierId\":\"s1\",\"type\":\"외관(스크래치)\",\"qty\":10,\"disposition\":\"선별\",\"resp\":\"협력사\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 1,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":5,\"inspQty\":100,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 2,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":8,\"inspQty\":100,\"resp\":\"공동\",\"owner\":\"홍길동\",\"inv\":{\"share\":50}}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 3,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":\"abc\",\"inspQty\":2,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 4,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":1,\"inspQty\":2,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "defects",
+      "id": "dx1",
+      "rev": 5,
+      "data": "{\"id\":\"dx1\",\"date\":\"2026-11-20\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":1,\"inspQty\":2,\"resp\":\"협력사\",\"owner\":\"홍길동\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "doc",
+      "id": "settings",
+      "rev": 1,
+      "data": "{\"owners\":[\"홍길동\"]}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "n2",
+      "rev": 1,
+      "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "nx1",
+      "rev": 1,
+      "data": "{\"id\":\"nx1\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-11-20\",\"supplierId\":\"s3\",\"reqType\":\"8D 보고서\",\"defectIds\":[\"dx1\",\"d4\",\"d999\"],\"title\":\"중복 번호\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 1,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "ncrs",
+      "id": "ny1",
+      "rev": 2,
+      "data": "{\"id\":\"ny1\",\"no\":\"NCR-RST-1\",\"issueDate\":\"2026-11-23\",\"supplierId\":\"s1\",\"reqType\":\"8D 보고서\",\"title\":\"ny1\"}",
+      "saved_by": "시험자"
+     },
+     {
+      "coll": "parts",
+      "id": "p1",
+      "rev": 1,
+      "data": "{\"id\":\"p1\",\"partNo\":\"QP-10299\",\"name\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"model\":\"C/O\"}",
+      "saved_by": "시험자"
+     }
+    ],
+    "audit": [
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "suppliers",
+      "rec_id": "s1",
+      "label": "E1 한빛정밀",
+      "detail": "{\"changes\": {\"code\": [null, \"E1\"], \"id\": [null, \"s1\"], \"items\": [null, \"힌지\"], \"name\": [null, \"한빛정밀\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "suppliers",
+      "rec_id": "s2",
+      "label": "AH Nordwind Automotive GmbH",
+      "detail": "{\"changes\": {\"code\": [null, \"AH\"], \"id\": [null, \"s2\"], \"items\": [null, \"힌지 어셈블리\"], \"name\": [null, \"Nordwind Automotive GmbH\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "suppliers",
+      "rec_id": "s3",
+      "label": "SG 대성스프링",
+      "detail": "{\"changes\": {\"code\": [null, \"SG\"], \"id\": [null, \"s3\"], \"items\": [null, \"스프링\"], \"name\": [null, \"대성스프링\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "parts",
+      "rec_id": "p1",
+      "label": "QP-10299 SPRING CLIP",
+      "detail": "{\"changes\": {\"id\": [null, \"p1\"], \"model\": [null, \"C/O\"], \"name\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"supplierId\": [null, \"s3\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "d1",
+      "label": "2026-10-21 QP-20305",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-10-21\"], \"disposition\": [null, \"선별\"], \"id\": [null, \"d1\"], \"inspQty\": [null, 100], \"model\": [null, \"RX\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR LH\"], \"partNo\": [null, \"QP-20305\"], \"qty\": [null, 10], \"resp\": [null, \"협력사\"], \"source\": [null, \"수입검사\"], \"supplierId\": [null, \"s1\"], \"type\": [null, \"외관(스크래치)\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "d2",
+      "label": "2026-10-20",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-10-20\"], \"id\": [null, \"d2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"qty\": [null, 0], \"resp\": [null, \"협력사\"], \"source\": [null, \"수입검사\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "d3",
+      "label": "2026-10-15 QP-20410",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-10-15\"], \"disposition\": [null, \"선별\"], \"fgNo\": [null, \"QF-55017\"], \"id\": [null, \"d3\"], \"inspQty\": [null, 100], \"model\": [null, \"MX1\"], \"ncrId\": [null, \"n1\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR RH\"], \"partNo\": [null, \"QP-20410\"], \"qty\": [null, 0], \"resp\": [null, \"협력사\"], \"source\": [null, \"출하검사\"], \"supplierId\": [null, \"s2\"], \"type\": [null, \"외관(스크래치)\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "d4",
+      "label": "2026-10-02 QP-10299",
+      "detail": "{\"changes\": {\"claim\": [null, {\"reqDate\": \"2026-10-05\", \"reqAmt\": 610000, \"recvDate\": \"2026-10-20\", \"recvAmt\": 610000}], \"costs\": [null, [{\"id\": \"c1\", \"date\": \"2026-10-03\", \"cat\": \"선별\", \"amt\": 610000}]], \"date\": [null, \"2026-10-02\"], \"disposition\": [null, \"반품\"], \"fgNo\": [null, \"QF-55020\"], \"id\": [null, \"d4\"], \"inspQty\": [null, 100], \"model\": [null, \"C/O\"], \"ncrId\": [null, \"n2\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 12], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "d5",
+      "label": "2026-10-12 P-77",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-10-12\"], \"id\": [null, \"d5\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"도어 체커\"], \"partNo\": [null, \"P-77\"], \"qty\": [null, 3], \"resp\": [null, \"미정\"], \"source\": [null, \"고객(클레임)\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"소음/NVH\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "n1",
+      "label": "QNCN-2026-002 외관 스크래치",
+      "detail": "{\"changes\": {\"defectIds\": [null, [\"d3\"]], \"id\": [null, \"n1\"], \"issueDate\": [null, \"2026-10-15\"], \"no\": [null, \"QNCN-2026-002\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR RH\"], \"partNo\": [null, \"QP-20410\"], \"reqType\": [null, \"단순 통보\"], \"supplierId\": [null, \"s2\"], \"title\": [null, \"외관 스크래치\"], \"verifyDue\": [null, \"2026-11-15\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "n2",
+      "label": "QNCN-2026-001 치수 불량",
+      "detail": "{\"changes\": {\"d3Due\": [null, \"2026-10-03\"], \"defectIds\": [null, [\"d4\"]], \"dueDate\": [null, \"2026-10-09\"], \"id\": [null, \"n2\"], \"issueDate\": [null, \"2026-10-02\"], \"no\": [null, \"QNCN-2026-001\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"reqType\": [null, \"8D 보고서\"], \"requestDate\": [null, \"2026-10-02\"], \"supplierId\": [null, \"s3\"], \"title\": [null, \"치수 불량\"], \"verifyDue\": [null, \"2026-10-23\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rs1",
+      "label": "2026-10",
+      "detail": "{\"changes\": {\"id\": [null, \"rs1\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rs2",
+      "label": "2026-10",
+      "detail": "{\"changes\": {\"id\": [null, \"rs2\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s2\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rs3",
+      "label": "2026-10",
+      "detail": "{\"changes\": {\"id\": [null, \"rs3\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s3\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "doc",
+      "rec_id": "settings",
+      "label": "설정",
+      "detail": "{\"changes\": {\"owners\": [null, [\"홍길동\"]]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"dx1\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"inv\": [null, {\"share\": 50}], \"qty\": [5, 8], \"resp\": [\"협력사\", \"공동\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"inspQty\": [100, 2], \"inv\": [{\"share\": 50}, null], \"qty\": [8, \"abc\"], \"resp\": [\"공동\", \"협력사\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"qty\": [\"abc\", 1]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [\"2026-11-20\", null], \"id\": [\"dx1\", null], \"inspQty\": [2, null], \"owner\": [\"홍길동\", null], \"partName\": [\"SPRING CLIP\", null], \"partNo\": [\"QP-10299\", null], \"qty\": [1, null], \"resp\": [\"협력사\", null], \"source\": [\"공정\", null], \"supplierId\": [\"s3\", null], \"type\": [\"치수\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "restore",
+      "coll": "defects",
+      "rec_id": "dx1",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"dx1\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 3], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dx2",
+      "label": "QP-10299",
+      "detail": "{\"changes\": {\"id\": [null, \"dx2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "nx1",
+      "label": "QNCN-2026-001 중복 번호",
+      "detail": "{\"changes\": {\"defectIds\": [null, [\"dx1\", \"d4\", \"d999\"]], \"id\": [null, \"nx1\"], \"issueDate\": [null, \"2026-11-20\"], \"no\": [null, \"QNCN-2026-001\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s3\"], \"title\": [null, \"중복 번호\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "ncrs",
+      "rec_id": "nx1",
+      "label": "QNCN-2026-001 제목만 고침",
+      "detail": "{\"changes\": {\"title\": [\"중복 번호\", \"제목만 고침\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "nx2",
+      "label": "NCR-2611-001",
+      "detail": "{\"changes\": {\"id\": [null, \"nx2\"], \"issueDate\": [null, \"2026-11-21\"], \"no\": [null, \"NCR-2611-001\"], \"replyDate\": [null, \"2026-11-19\"], \"reqType\": [null, \"간이 대책서\"], \"supplierId\": [null, \"s1\"], \"verifyDate\": [null, \"2026-11-18\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "nx3",
+      "label": "NCR-2611-001",
+      "detail": "{\"changes\": {\"basis\": [null, \"PPM 초과\"], \"id\": [null, \"nx3\"], \"issueDate\": [null, \"2026-11-22\"], \"no\": [null, \"NCR-2611-001\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "suppliers",
+      "rec_id": "sx1",
+      "label": "NX 새협력사",
+      "detail": "{\"changes\": {\"code\": [null, \"NX\"], \"id\": [null, \"sx1\"], \"name\": [null, \"새협력사\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "suppliers",
+      "rec_id": "sx2",
+      "label": "DS 대성스프링",
+      "detail": "{\"changes\": {\"code\": [null, \"DS\"], \"id\": [null, \"sx2\"], \"name\": [null, \"대성스프링\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dx3",
+      "label": "2026-11-20 QP-NEW",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"dx3\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-NEW\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"sx1\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "parts",
+      "rec_id": "p1",
+      "label": "QP-10299-A SPRING CLIP",
+      "detail": "{\"changes\": {\"partNo\": [\"QP-10299\", \"QP-10299-A\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "parts",
+      "rec_id": "px1",
+      "label": "QP-10299 다시 쓴 품번",
+      "detail": "{\"changes\": {\"id\": [null, \"px1\"], \"name\": [null, \"다시 쓴 품번\"], \"partNo\": [null, \"QP-10299\"], \"supplierId\": [null, \"sx1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rx0",
+      "label": "2026-13",
+      "detail": "{\"changes\": {\"id\": [null, \"rx0\"], \"month\": [null, \"2026-13\"], \"qty\": [null, 10], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rx1",
+      "label": "2026-1",
+      "detail": "{\"changes\": {\"id\": [null, \"rx1\"], \"month\": [null, \"2026-1\"], \"qty\": [null, \"x\"], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rx2",
+      "label": "2026-11",
+      "detail": "{\"changes\": {\"id\": [null, \"rx2\"], \"month\": [null, \"2026-11\"], \"qty\": [null, -5], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rx3",
+      "label": "bad",
+      "detail": "{\"changes\": {\"id\": [null, \"rx3\"], \"month\": [null, \"bad\"], \"qty\": [null, \"1,200\"], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "receipts",
+      "rec_id": "rx4",
+      "label": "2026-11",
+      "detail": "{\"changes\": {\"id\": [null, \"rx4\"], \"month\": [null, \"2026-11\"], \"qty\": [null, 100], \"supplierId\": [null, \"s1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [\"ny1\", null], \"issueDate\": [\"2026-11-23\", null], \"no\": [\"NCR-RST-1\", null], \"reqType\": [\"8D 보고서\", null], \"supplierId\": [\"s1\", null], \"title\": [\"ny1\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "ncrs",
+      "rec_id": "ny2",
+      "label": "NCR-RST-1 ny2",
+      "detail": "{\"changes\": {\"id\": [null, \"ny2\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny2\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "restore",
+      "coll": "ncrs",
+      "rec_id": "ny1",
+      "label": "NCR-RST-1 ny1",
+      "detail": "{\"changes\": {\"id\": [null, \"ny1\"], \"issueDate\": [null, \"2026-11-23\"], \"no\": [null, \"NCR-RST-1\"], \"reqType\": [null, \"8D 보고서\"], \"supplierId\": [null, \"s1\"], \"title\": [null, \"ny1\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "label": "2026-11-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-11-20\"], \"id\": [null, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dfut1",
+      "label": "2026-12-20 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-12-20\"], \"id\": [null, \"dfut1\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "defects",
+      "rec_id": "dfut2",
+      "label": "2026-12-16 QP-10299",
+      "detail": "{\"changes\": {\"date\": [null, \"2026-12-16\"], \"id\": [null, \"dfut2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 5], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "doc",
+      "rec_id": "settings",
+      "label": "설정",
+      "detail": "{\"changes\": {\"company\": [null, \"시험 회사\"], \"sevA\": [null, 11]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "doc",
+      "rec_id": "bom",
+      "label": "BOM",
+      "detail": "{\"changes\": {\"rows\": [0, 1]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "update",
+      "coll": "doc",
+      "rec_id": "bom",
+      "label": "BOM",
+      "detail": "{\"changes\": {\"rows\": [1, 0]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "defects",
+      "rec_id": "d1",
+      "label": "2026-10-21 QP-20305",
+      "detail": "{\"changes\": {\"date\": [\"2026-10-21\", null], \"disposition\": [\"선별\", null], \"id\": [\"d1\", null], \"inspQty\": [100, null], \"model\": [\"RX\", null], \"owner\": [\"홍길동\", null], \"partName\": [\"HINGE ASSY-RR DR LWR LH\", null], \"partNo\": [\"QP-20305\", null], \"qty\": [10, null], \"resp\": [\"협력사\", null], \"source\": [\"수입검사\", null], \"supplierId\": [\"s1\", null], \"type\": [\"외관(스크래치)\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "delete",
+      "coll": "ncrs",
+      "rec_id": "n2",
+      "label": "QNCN-2026-001 치수 불량",
+      "detail": "{\"changes\": {\"d3Due\": [\"2026-10-03\", null], \"defectIds\": [[\"d4\"], null], \"dueDate\": [\"2026-10-09\", null], \"id\": [\"n2\", null], \"issueDate\": [\"2026-10-02\", null], \"no\": [\"QNCN-2026-001\", null], \"owner\": [\"홍길동\", null], \"partName\": [\"SPRING CLIP\", null], \"partNo\": [\"QP-10299\", null], \"reqType\": [\"8D 보고서\", null], \"requestDate\": [\"2026-10-02\", null], \"supplierId\": [\"s3\", null], \"title\": [\"치수 불량\", null], \"verifyDue\": [\"2026-10-23\", null]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "issues",
+      "rec_id": "ix1",
+      "label": "ISS-2611-001 이슈",
+      "detail": "{\"changes\": {\"at\": [null, \"2026-11-20T01:00:00Z\"], \"id\": [null, \"ix1\"], \"no\": [null, \"ISS-2611-001\"], \"note\": [null, \"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가…\"], \"title\": [null, \"이슈\"]}}"
+     },
+     {
+      "user_id": 1,
+      "username": "local",
+      "name": "시험자",
+      "action": "create",
+      "coll": "issues",
+      "rec_id": "ix2",
+      "label": "ISS-2611-001 이슈 2",
+      "detail": "{\"changes\": {\"at\": [null, \"2026-11-21T01:00:00Z\"], \"id\": [null, \"ix2\"], \"no\": [null, \"ISS-2611-001\"], \"title\": [null, \"이슈 2\"]}}"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "local",
+      "name": "시험자"
+     }
+    ],
+    "ncr_defects": [
+     {
+      "ncr_id": "n1",
+      "defect_ref": "d3",
+      "defect_id": "d3"
+     },
+     {
+      "ncr_id": "n2",
+      "defect_ref": "d4",
+      "defect_id": "d4"
+     },
+     {
+      "ncr_id": "nx1",
+      "defect_ref": "d4",
+      "defect_id": "d4"
+     },
+     {
+      "ncr_id": "nx1",
+      "defect_ref": "d999",
+      "defect_id": null
+     },
+     {
+      "ncr_id": "nx1",
+      "defect_ref": "dx1",
+      "defect_id": "dx1"
+     }
+    ],
+    "suppliers": [
+     {
+      "id": "s1",
+      "code": "E1",
+      "name": "한빛정밀",
+      "items": "힌지",
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "s2",
+      "code": "AH",
+      "name": "Nordwind Automotive GmbH",
+      "items": "힌지 어셈블리",
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "s3",
+      "code": "SG",
+      "name": "대성스프링",
+      "items": "스프링",
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "sx1",
+      "code": "NX",
+      "name": "새협력사",
+      "items": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "sx2",
+      "code": "DS",
+      "name": "대성스프링",
+      "items": null,
+      "deleted": 0,
+      "rev": 1
+     }
+    ],
+    "parts": [
+     {
+      "id": "p1",
+      "part_no": "QP-10299-A",
+      "name": "SPRING CLIP",
+      "model": "C/O",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "deleted": 0,
+      "rev": 2
+     },
+     {
+      "id": "px1",
+      "part_no": "QP-10299",
+      "name": "다시 쓴 품번",
+      "model": null,
+      "supplier_ref": "sx1",
+      "supplier_id": "sx1",
+      "deleted": 0,
+      "rev": 1
+     }
+    ],
+    "ncrs": [
+     {
+      "id": "n1",
+      "no": "QNCN-2026-002",
+      "title": "외관 스크래치",
+      "basis": "불량",
+      "req_type": "단순 통보",
+      "owner": "홍길동",
+      "supplier_ref": "s2",
+      "supplier_id": "s2",
+      "part_no": "QP-20410",
+      "part_name": "HINGE ASSY-RR DR LWR RH",
+      "part_id": null,
+      "issue_date": "2026-10-15",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": "2026-11-15",
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "n2",
+      "no": "QNCN-2026-001",
+      "title": "치수 불량",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": "홍길동",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "issue_date": "2026-10-02",
+      "notify_date": null,
+      "request_date": "2026-10-02",
+      "due_date": "2026-10-09",
+      "d3_due": "2026-10-03",
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": "2026-10-23",
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 1,
+      "rev": 2
+     },
+     {
+      "id": "nx1",
+      "no": "QNCN-2026-001",
+      "title": "제목만 고침",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-20",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 2
+     },
+     {
+      "id": "nx2",
+      "no": "NCR-2611-001",
+      "title": null,
+      "basis": "불량",
+      "req_type": "간이 대책서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-21",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": "2026-11-19",
+      "verify_due": null,
+      "verify_date": "2026-11-18",
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "nx3",
+      "no": "NCR-2611-001",
+      "title": null,
+      "basis": "PPM 초과",
+      "req_type": null,
+      "owner": null,
+      "supplier_ref": null,
+      "supplier_id": null,
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-22",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "ny1",
+      "no": "NCR-RST-1",
+      "title": "ny1",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 3
+     },
+     {
+      "id": "ny2",
+      "no": "NCR-RST-1",
+      "title": "ny2",
+      "basis": "불량",
+      "req_type": "8D 보고서",
+      "owner": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "issue_date": "2026-11-23",
+      "notify_date": null,
+      "request_date": null,
+      "due_date": null,
+      "d3_due": null,
+      "d3_date": null,
+      "reply_date": null,
+      "verify_due": null,
+      "verify_date": null,
+      "validity": null,
+      "verify_result": null,
+      "concession": null,
+      "repeat_of": null,
+      "deleted": 0,
+      "rev": 1
+     }
+    ],
+    "defects": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "type": "외관(스크래치)",
+      "model": "RX",
+      "lot": null,
+      "part_no": "QP-20305",
+      "part_name": "HINGE ASSY-RR DR LWR LH",
+      "part_id": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "qty": 10.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": "선별",
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 1,
+      "rev": 2
+     },
+     {
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": null,
+      "part_name": null,
+      "part_id": null,
+      "supplier_ref": null,
+      "supplier_id": null,
+      "qty": 0.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "d3",
+      "date": "2026-10-15",
+      "source": "출하검사",
+      "type": "외관(스크래치)",
+      "model": "MX1",
+      "lot": null,
+      "part_no": "QP-20410",
+      "part_name": "HINGE ASSY-RR DR LWR RH",
+      "part_id": null,
+      "supplier_ref": "s2",
+      "supplier_id": "s2",
+      "qty": 0.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": "선별",
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": "n1",
+      "ncr_id": "n1",
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "d4",
+      "date": "2026-10-02",
+      "source": "공정",
+      "type": "치수",
+      "model": "C/O",
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 12.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": "반품",
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": "n2",
+      "ncr_id": "n2",
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "type": "소음/NVH",
+      "model": null,
+      "lot": null,
+      "part_no": "P-77",
+      "part_name": "도어 체커",
+      "part_id": null,
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 3.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "미정",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dfut1",
+      "date": "2026-12-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dfut2",
+      "date": "2026-12-16",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dx1",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 3.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 6
+     },
+     {
+      "id": "dx2",
+      "date": null,
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-10299",
+      "part_name": "SPRING CLIP",
+      "part_id": "px1",
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "dx3",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "치수",
+      "model": null,
+      "lot": null,
+      "part_no": "QP-NEW",
+      "part_name": "SPRING CLIP",
+      "part_id": null,
+      "supplier_ref": "sx1",
+      "supplier_id": "sx1",
+      "qty": 5.0,
+      "insp_qty": 100.0,
+      "fg_qty": null,
+      "disposition": null,
+      "resp": "협력사",
+      "share": null,
+      "owner": "홍길동",
+      "ncr_ref": null,
+      "ncr_id": null,
+      "deleted": 0,
+      "rev": 1
+     }
+    ],
+    "receipts": [
+     {
+      "id": "rs1",
+      "kind": null,
+      "month": "2026-10",
+      "date": null,
+      "qty": 5000.0,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rs2",
+      "kind": null,
+      "month": "2026-10",
+      "date": null,
+      "qty": 5000.0,
+      "src": null,
+      "supplier_ref": "s2",
+      "supplier_id": "s2",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rs3",
+      "kind": null,
+      "month": "2026-10",
+      "date": null,
+      "qty": 5000.0,
+      "src": null,
+      "supplier_ref": "s3",
+      "supplier_id": "s3",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rx0",
+      "kind": null,
+      "month": null,
+      "date": null,
+      "qty": 10.0,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rx1",
+      "kind": null,
+      "month": null,
+      "date": null,
+      "qty": null,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rx2",
+      "kind": null,
+      "month": "2026-11",
+      "date": null,
+      "qty": -5.0,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rx3",
+      "kind": null,
+      "month": null,
+      "date": null,
+      "qty": null,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     },
+     {
+      "id": "rx4",
+      "kind": null,
+      "month": "2026-11",
+      "date": null,
+      "qty": 100.0,
+      "src": null,
+      "supplier_ref": "s1",
+      "supplier_id": "s1",
+      "part_no": null,
+      "part_id": null,
+      "deleted": 0,
+      "rev": 1
+     }
+    ]
+   }
+  }
+ },
+ "users": {
+  "names": [
+   "첫사람",
+   "둘째사람",
+   "",
+   "둘째사람"
+  ],
+  "state": {
+   "seq": "15",
+   "rel": "1",
+   "records": [
+    {
+     "coll": "defects",
+     "id": "d1",
+     "rev": 1,
+     "seq": 5,
+     "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d1\",\"date\":\"2026-10-21\",\"source\":\"수입검사\",\"partNo\":\"QP-20305\",\"partName\":\"HINGE ASSY-RR DR LWR LH\",\"model\":\"RX\",\"supplierId\":\"s1\",\"type\":\"외관(스크래치)\",\"qty\":10,\"disposition\":\"선별\",\"resp\":\"협력사\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "rev": 1,
+     "seq": 6,
+     "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d2\",\"date\":\"2026-10-20\",\"source\":\"수입검사\",\"type\":\"치수\",\"qty\":0,\"resp\":\"협력사\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "defects",
+     "id": "d3",
+     "rev": 1,
+     "seq": 7,
+     "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d3\",\"date\":\"2026-10-15\",\"source\":\"출하검사\",\"partNo\":\"QP-20410\",\"partName\":\"HINGE ASSY-RR DR LWR RH\",\"fgNo\":\"QF-55017\",\"model\":\"MX1\",\"supplierId\":\"s2\",\"type\":\"외관(스크래치)\",\"qty\":0,\"disposition\":\"선별\",\"resp\":\"협력사\",\"ncrId\":\"n1\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "defects",
+     "id": "d4",
+     "rev": 1,
+     "seq": 8,
+     "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d4\",\"date\":\"2026-10-02\",\"source\":\"공정\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"fgNo\":\"QF-55020\",\"model\":\"C/O\",\"supplierId\":\"s3\",\"type\":\"치수\",\"qty\":12,\"disposition\":\"반품\",\"resp\":\"협력사\",\"ncrId\":\"n2\",\"costs\":[{\"id\":\"c1\",\"date\":\"2026-10-03\",\"cat\":\"선별\",\"amt\":610000}],\"claim\":{\"reqDate\":\"2026-10-05\",\"reqAmt\":610000,\"recvDate\":\"2026-10-20\",\"recvAmt\":610000}}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "rev": 1,
+     "seq": 9,
+     "data": "{\"photos\":[],\"owner\":\"홍길동\",\"inspQty\":100,\"id\":\"d5\",\"date\":\"2026-10-12\",\"source\":\"고객(클레임)\",\"partNo\":\"P-77\",\"partName\":\"도어 체커\",\"supplierId\":\"s3\",\"type\":\"소음/NVH\",\"qty\":3,\"resp\":\"미정\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "doc",
+     "id": "settings",
+     "rev": 1,
+     "seq": 15,
+     "data": "{\"owners\":[\"홍길동\"]}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "ncrs",
+     "id": "n1",
+     "rev": 1,
+     "seq": 10,
+     "data": "{\"id\":\"n1\",\"no\":\"QNCN-2026-002\",\"issueDate\":\"2026-10-15\",\"supplierId\":\"s2\",\"partNo\":\"QP-20410\",\"partName\":\"HINGE ASSY-RR DR LWR RH\",\"title\":\"외관 스크래치\",\"reqType\":\"단순 통보\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-11-15\",\"defectIds\":[\"d3\"]}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "ncrs",
+     "id": "n2",
+     "rev": 1,
+     "seq": 11,
+     "data": "{\"id\":\"n2\",\"no\":\"QNCN-2026-001\",\"issueDate\":\"2026-10-02\",\"supplierId\":\"s3\",\"partNo\":\"QP-10299\",\"partName\":\"SPRING CLIP\",\"title\":\"치수 불량\",\"reqType\":\"8D 보고서\",\"requestDate\":\"2026-10-02\",\"dueDate\":\"2026-10-09\",\"d3Due\":\"2026-10-03\",\"owner\":\"홍길동\",\"verifyDue\":\"2026-10-23\",\"defectIds\":[\"d4\"]}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "parts",
+     "id": "p1",
+     "rev": 1,
+     "seq": 4,
+     "data": "{\"id\":\"p1\",\"partNo\":\"QP-10299\",\"name\":\"SPRING CLIP\",\"supplierId\":\"s3\",\"model\":\"C/O\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "receipts",
+     "id": "rs1",
+     "rev": 1,
+     "seq": 12,
+     "data": "{\"id\":\"rs1\",\"supplierId\":\"s1\",\"month\":\"2026-10\",\"qty\":5000}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "receipts",
+     "id": "rs2",
+     "rev": 1,
+     "seq": 13,
+     "data": "{\"id\":\"rs2\",\"supplierId\":\"s2\",\"month\":\"2026-10\",\"qty\":5000}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "receipts",
+     "id": "rs3",
+     "rev": 1,
+     "seq": 14,
+     "data": "{\"id\":\"rs3\",\"supplierId\":\"s3\",\"month\":\"2026-10\",\"qty\":5000}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "rev": 1,
+     "seq": 1,
+     "data": "{\"id\":\"s1\",\"name\":\"한빛정밀\",\"code\":\"E1\",\"items\":\"힌지\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "rev": 1,
+     "seq": 2,
+     "data": "{\"id\":\"s2\",\"name\":\"Nordwind Automotive GmbH\",\"code\":\"AH\",\"items\":\"힌지 어셈블리\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "rev": 1,
+     "seq": 3,
+     "data": "{\"id\":\"s3\",\"name\":\"대성스프링\",\"code\":\"SG\",\"items\":\"스프링\"}",
+     "deleted": 0,
+     "updated_by": "시험자"
+    }
+   ],
+   "versions": [],
+   "audit": [
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "suppliers",
+     "rec_id": "s1",
+     "label": "E1 한빛정밀",
+     "detail": "{\"changes\": {\"code\": [null, \"E1\"], \"id\": [null, \"s1\"], \"items\": [null, \"힌지\"], \"name\": [null, \"한빛정밀\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "suppliers",
+     "rec_id": "s2",
+     "label": "AH Nordwind Automotive GmbH",
+     "detail": "{\"changes\": {\"code\": [null, \"AH\"], \"id\": [null, \"s2\"], \"items\": [null, \"힌지 어셈블리\"], \"name\": [null, \"Nordwind Automotive GmbH\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "suppliers",
+     "rec_id": "s3",
+     "label": "SG 대성스프링",
+     "detail": "{\"changes\": {\"code\": [null, \"SG\"], \"id\": [null, \"s3\"], \"items\": [null, \"스프링\"], \"name\": [null, \"대성스프링\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "parts",
+     "rec_id": "p1",
+     "label": "QP-10299 SPRING CLIP",
+     "detail": "{\"changes\": {\"id\": [null, \"p1\"], \"model\": [null, \"C/O\"], \"name\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"supplierId\": [null, \"s3\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "defects",
+     "rec_id": "d1",
+     "label": "2026-10-21 QP-20305",
+     "detail": "{\"changes\": {\"date\": [null, \"2026-10-21\"], \"disposition\": [null, \"선별\"], \"id\": [null, \"d1\"], \"inspQty\": [null, 100], \"model\": [null, \"RX\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR LH\"], \"partNo\": [null, \"QP-20305\"], \"qty\": [null, 10], \"resp\": [null, \"협력사\"], \"source\": [null, \"수입검사\"], \"supplierId\": [null, \"s1\"], \"type\": [null, \"외관(스크래치)\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "defects",
+     "rec_id": "d2",
+     "label": "2026-10-20",
+     "detail": "{\"changes\": {\"date\": [null, \"2026-10-20\"], \"id\": [null, \"d2\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"qty\": [null, 0], \"resp\": [null, \"협력사\"], \"source\": [null, \"수입검사\"], \"type\": [null, \"치수\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "defects",
+     "rec_id": "d3",
+     "label": "2026-10-15 QP-20410",
+     "detail": "{\"changes\": {\"date\": [null, \"2026-10-15\"], \"disposition\": [null, \"선별\"], \"fgNo\": [null, \"QF-55017\"], \"id\": [null, \"d3\"], \"inspQty\": [null, 100], \"model\": [null, \"MX1\"], \"ncrId\": [null, \"n1\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR RH\"], \"partNo\": [null, \"QP-20410\"], \"qty\": [null, 0], \"resp\": [null, \"협력사\"], \"source\": [null, \"출하검사\"], \"supplierId\": [null, \"s2\"], \"type\": [null, \"외관(스크래치)\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "defects",
+     "rec_id": "d4",
+     "label": "2026-10-02 QP-10299",
+     "detail": "{\"changes\": {\"claim\": [null, {\"reqDate\": \"2026-10-05\", \"reqAmt\": 610000, \"recvDate\": \"2026-10-20\", \"recvAmt\": 610000}], \"costs\": [null, [{\"id\": \"c1\", \"date\": \"2026-10-03\", \"cat\": \"선별\", \"amt\": 610000}]], \"date\": [null, \"2026-10-02\"], \"disposition\": [null, \"반품\"], \"fgNo\": [null, \"QF-55020\"], \"id\": [null, \"d4\"], \"inspQty\": [null, 100], \"model\": [null, \"C/O\"], \"ncrId\": [null, \"n2\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"qty\": [null, 12], \"resp\": [null, \"협력사\"], \"source\": [null, \"공정\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"치수\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "defects",
+     "rec_id": "d5",
+     "label": "2026-10-12 P-77",
+     "detail": "{\"changes\": {\"date\": [null, \"2026-10-12\"], \"id\": [null, \"d5\"], \"inspQty\": [null, 100], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"도어 체커\"], \"partNo\": [null, \"P-77\"], \"qty\": [null, 3], \"resp\": [null, \"미정\"], \"source\": [null, \"고객(클레임)\"], \"supplierId\": [null, \"s3\"], \"type\": [null, \"소음/NVH\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "ncrs",
+     "rec_id": "n1",
+     "label": "QNCN-2026-002 외관 스크래치",
+     "detail": "{\"changes\": {\"defectIds\": [null, [\"d3\"]], \"id\": [null, \"n1\"], \"issueDate\": [null, \"2026-10-15\"], \"no\": [null, \"QNCN-2026-002\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"HINGE ASSY-RR DR LWR RH\"], \"partNo\": [null, \"QP-20410\"], \"reqType\": [null, \"단순 통보\"], \"supplierId\": [null, \"s2\"], \"title\": [null, \"외관 스크래치\"], \"verifyDue\": [null, \"2026-11-15\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "ncrs",
+     "rec_id": "n2",
+     "label": "QNCN-2026-001 치수 불량",
+     "detail": "{\"changes\": {\"d3Due\": [null, \"2026-10-03\"], \"defectIds\": [null, [\"d4\"]], \"dueDate\": [null, \"2026-10-09\"], \"id\": [null, \"n2\"], \"issueDate\": [null, \"2026-10-02\"], \"no\": [null, \"QNCN-2026-001\"], \"owner\": [null, \"홍길동\"], \"partName\": [null, \"SPRING CLIP\"], \"partNo\": [null, \"QP-10299\"], \"reqType\": [null, \"8D 보고서\"], \"requestDate\": [null, \"2026-10-02\"], \"supplierId\": [null, \"s3\"], \"title\": [null, \"치수 불량\"], \"verifyDue\": [null, \"2026-10-23\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "receipts",
+     "rec_id": "rs1",
+     "label": "2026-10",
+     "detail": "{\"changes\": {\"id\": [null, \"rs1\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s1\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "receipts",
+     "rec_id": "rs2",
+     "label": "2026-10",
+     "detail": "{\"changes\": {\"id\": [null, \"rs2\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s2\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "receipts",
+     "rec_id": "rs3",
+     "label": "2026-10",
+     "detail": "{\"changes\": {\"id\": [null, \"rs3\"], \"month\": [null, \"2026-10\"], \"qty\": [null, 5000], \"supplierId\": [null, \"s3\"]}}"
+    },
+    {
+     "user_id": 1,
+     "username": "local",
+     "name": "시험자",
+     "action": "create",
+     "coll": "doc",
+     "rec_id": "settings",
+     "label": "설정",
+     "detail": "{\"changes\": {\"owners\": [null, [\"홍길동\"]]}}"
+    },
+    {
+     "user_id": 2,
+     "username": "local",
+     "name": "첫사람",
+     "action": "user.update",
+     "coll": "users",
+     "rec_id": "2",
+     "label": "둘째사람 (local)",
+     "detail": "{\"name\": [\"첫사람\", \"둘째사람\"]}"
+    }
+   ],
+   "users": [
+    {
+     "id": 2,
+     "username": "local",
+     "name": "둘째사람"
+    }
+   ],
+   "ncr_defects": [
+    {
+     "ncr_id": "n1",
+     "defect_ref": "d3",
+     "defect_id": "d3"
+    },
+    {
+     "ncr_id": "n2",
+     "defect_ref": "d4",
+     "defect_id": "d4"
+    }
+   ],
+   "suppliers": [
+    {
+     "id": "s1",
+     "code": "E1",
+     "name": "한빛정밀",
+     "items": "힌지",
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "s2",
+     "code": "AH",
+     "name": "Nordwind Automotive GmbH",
+     "items": "힌지 어셈블리",
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "s3",
+     "code": "SG",
+     "name": "대성스프링",
+     "items": "스프링",
+     "deleted": 0,
+     "rev": 1
+    }
+   ],
+   "parts": [
+    {
+     "id": "p1",
+     "part_no": "QP-10299",
+     "name": "SPRING CLIP",
+     "model": "C/O",
+     "supplier_ref": "s3",
+     "supplier_id": "s3",
+     "deleted": 0,
+     "rev": 1
+    }
+   ],
+   "ncrs": [
+    {
+     "id": "n1",
+     "no": "QNCN-2026-002",
+     "title": "외관 스크래치",
+     "basis": "불량",
+     "req_type": "단순 통보",
+     "owner": "홍길동",
+     "supplier_ref": "s2",
+     "supplier_id": "s2",
+     "part_no": "QP-20410",
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_id": null,
+     "issue_date": "2026-10-15",
+     "notify_date": null,
+     "request_date": null,
+     "due_date": null,
+     "d3_due": null,
+     "d3_date": null,
+     "reply_date": null,
+     "verify_due": "2026-11-15",
+     "verify_date": null,
+     "validity": null,
+     "verify_result": null,
+     "concession": null,
+     "repeat_of": null,
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "n2",
+     "no": "QNCN-2026-001",
+     "title": "치수 불량",
+     "basis": "불량",
+     "req_type": "8D 보고서",
+     "owner": "홍길동",
+     "supplier_ref": "s3",
+     "supplier_id": "s3",
+     "part_no": "QP-10299",
+     "part_name": "SPRING CLIP",
+     "part_id": "p1",
+     "issue_date": "2026-10-02",
+     "notify_date": null,
+     "request_date": "2026-10-02",
+     "due_date": "2026-10-09",
+     "d3_due": "2026-10-03",
+     "d3_date": null,
+     "reply_date": null,
+     "verify_due": "2026-10-23",
+     "verify_date": null,
+     "validity": null,
+     "verify_result": null,
+     "concession": null,
+     "repeat_of": null,
+     "deleted": 0,
+     "rev": 1
+    }
+   ],
+   "defects": [
+    {
+     "id": "d1",
+     "date": "2026-10-21",
+     "source": "수입검사",
+     "type": "외관(스크래치)",
+     "model": "RX",
+     "lot": null,
+     "part_no": "QP-20305",
+     "part_name": "HINGE ASSY-RR DR LWR LH",
+     "part_id": null,
+     "supplier_ref": "s1",
+     "supplier_id": "s1",
+     "qty": 10.0,
+     "insp_qty": 100.0,
+     "fg_qty": null,
+     "disposition": "선별",
+     "resp": "협력사",
+     "share": null,
+     "owner": "홍길동",
+     "ncr_ref": null,
+     "ncr_id": null,
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "d2",
+     "date": "2026-10-20",
+     "source": "수입검사",
+     "type": "치수",
+     "model": null,
+     "lot": null,
+     "part_no": null,
+     "part_name": null,
+     "part_id": null,
+     "supplier_ref": null,
+     "supplier_id": null,
+     "qty": 0.0,
+     "insp_qty": 100.0,
+     "fg_qty": null,
+     "disposition": null,
+     "resp": "협력사",
+     "share": null,
+     "owner": "홍길동",
+     "ncr_ref": null,
+     "ncr_id": null,
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "d3",
+     "date": "2026-10-15",
+     "source": "출하검사",
+     "type": "외관(스크래치)",
+     "model": "MX1",
+     "lot": null,
+     "part_no": "QP-20410",
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_id": null,
+     "supplier_ref": "s2",
+     "supplier_id": "s2",
+     "qty": 0.0,
+     "insp_qty": 100.0,
+     "fg_qty": null,
+     "disposition": "선별",
+     "resp": "협력사",
+     "share": null,
+     "owner": "홍길동",
+     "ncr_ref": "n1",
+     "ncr_id": "n1",
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "d4",
+     "date": "2026-10-02",
+     "source": "공정",
+     "type": "치수",
+     "model": "C/O",
+     "lot": null,
+     "part_no": "QP-10299",
+     "part_name": "SPRING CLIP",
+     "part_id": "p1",
+     "supplier_ref": "s3",
+     "supplier_id": "s3",
+     "qty": 12.0,
+     "insp_qty": 100.0,
+     "fg_qty": null,
+     "disposition": "반품",
+     "resp": "협력사",
+     "share": null,
+     "owner": "홍길동",
+     "ncr_ref": "n2",
+     "ncr_id": "n2",
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "d5",
+     "date": "2026-10-12",
+     "source": "고객(클레임)",
+     "type": "소음/NVH",
+     "model": null,
+     "lot": null,
+     "part_no": "P-77",
+     "part_name": "도어 체커",
+     "part_id": null,
+     "supplier_ref": "s3",
+     "supplier_id": "s3",
+     "qty": 3.0,
+     "insp_qty": 100.0,
+     "fg_qty": null,
+     "disposition": null,
+     "resp": "미정",
+     "share": null,
+     "owner": "홍길동",
+     "ncr_ref": null,
+     "ncr_id": null,
+     "deleted": 0,
+     "rev": 1
+    }
+   ],
+   "receipts": [
+    {
+     "id": "rs1",
+     "kind": null,
+     "month": "2026-10",
+     "date": null,
+     "qty": 5000.0,
+     "src": null,
+     "supplier_ref": "s1",
+     "supplier_id": "s1",
+     "part_no": null,
+     "part_id": null,
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "rs2",
+     "kind": null,
+     "month": "2026-10",
+     "date": null,
+     "qty": 5000.0,
+     "src": null,
+     "supplier_ref": "s2",
+     "supplier_id": "s2",
+     "part_no": null,
+     "part_id": null,
+     "deleted": 0,
+     "rev": 1
+    },
+    {
+     "id": "rs3",
+     "kind": null,
+     "month": "2026-10",
+     "date": null,
+     "qty": 5000.0,
+     "src": null,
+     "supplier_ref": "s3",
+     "supplier_id": "s3",
+     "part_no": null,
+     "part_id": null,
+     "deleted": 0,
+     "rev": 1
+    }
+   ]
   }
  }
 }

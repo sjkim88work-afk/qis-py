@@ -1,12 +1,11 @@
-"""(v6.1 qis/relational.py 와 같은 내용 — 점검(check)은 v6 에만 둠. 바꾸면 양쪽을 같이 바꾼다.)
+"""(v6.1 qis/relational.py 와 같은 내용 — 바꾸면 양쪽을 같이 바꾼다. 점검 기능(check · snapshot)은 v6 에만 있다.)
 
 관계형 표 갱신 — records(JSON 원본)를 저장할 때 같은 묶음 안에서 정리된 표도 함께 고친다.
 
-표 · 열 · 보기(view)의 정의는 qis/db/schema2.py.
+표 · 열 · 보기(view)의 정의는 v6.1 의 qis/db/schema2.py.
   apply(c, coll, rid, data, rev, deleted, at)   기록 한 건 반영 (Store 가 저장 직후 호출)
   rebuild(c)                                    표를 비우고 records 에서 전부 다시 만듦
   ensure()                                      시작할 때: 표가 아직 안 만들어졌거나 열 구성(REL_VERSION)이 바뀌었으면 rebuild
-  check()                                       원본과 표가 같은지 · 연결이 끊긴 곳이 있는지 (python -m qis check)
 
 연결(*_id)은 저장 순서와 상관없이 맞춰진다: 불량이 먼저 오고 협력사가 나중에 오면, 협력사가 올 때 그 불량의 supplier_id 가 채워진다.
 """
