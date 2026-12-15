@@ -1,0 +1,3024 @@
+{
+ "source": "qis-server 9dc1bfc",
+ "today": "2026-12-15",
+ "now": "2026-12-15T09:00:00.000Z",
+ "base": [
+  {
+   "coll": "suppliers",
+   "id": "s1",
+   "data": {
+    "id": "s1",
+    "name": "한빛정밀",
+    "code": "E1",
+    "items": "힌지"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s2",
+   "data": {
+    "id": "s2",
+    "name": "Nordwind Automotive GmbH",
+    "code": "AH",
+    "items": "힌지 어셈블리"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s3",
+   "data": {
+    "id": "s3",
+    "name": "대성스프링",
+    "code": "SG",
+    "items": "스프링"
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "p1",
+   "data": {
+    "id": "p1",
+    "partNo": "QP-10299",
+    "name": "SPRING CLIP",
+    "supplierId": "s3",
+    "model": "C/O"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d1",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d1",
+    "date": "2026-10-21",
+    "source": "수입검사",
+    "partNo": "QP-20305",
+    "partName": "HINGE ASSY-RR DR LWR LH",
+    "model": "RX",
+    "supplierId": "s1",
+    "type": "외관(스크래치)",
+    "qty": 10,
+    "disposition": "선별",
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d2",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d2",
+    "date": "2026-10-20",
+    "source": "수입검사",
+    "type": "치수",
+    "qty": 0,
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d5",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d5",
+    "date": "2026-10-12",
+    "source": "고객(클레임)",
+    "partNo": "P-77",
+    "partName": "도어 체커",
+    "supplierId": "s3",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정"
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs1",
+   "data": {
+    "id": "rs1",
+    "supplierId": "s1",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs2",
+   "data": {
+    "id": "rs2",
+    "supplierId": "s2",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs3",
+   "data": {
+    "id": "rs3",
+    "supplierId": "s3",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "r1",
+   "data": {
+    "id": "r1",
+    "kind": "line",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "date": "2026-11-20",
+    "month": "2026-11",
+    "qty": 500,
+    "docNo": "TX-1",
+    "seq": 2,
+    "unit": "EA"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d10",
+   "data": {
+    "id": "d10",
+    "date": "2026-11-20",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "ica": {
+     "level": "8D",
+     "d4": "원인 분석 중",
+     "due": "2026-12-01",
+     "std": {}
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d11",
+   "data": {
+    "id": "d11",
+    "date": "2026-11-21",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 60,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c1"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d12",
+   "data": {
+    "id": "d12",
+    "date": "2026-11-25",
+    "source": "공정",
+    "partNo": "QP-30003",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 3,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "share": "40"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n6",
+   "data": {
+    "id": "n6",
+    "no": "QNCN-2026-006",
+    "issueDate": "2026-09-11",
+    "supplierId": "s1",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "notifyDate": "2026-09-11",
+    "requestDate": "2026-09-11",
+    "dueDate": "2026-09-18",
+    "replyDate": "2026-09-17",
+    "validity": "적정",
+    "approvedDate": "2026-09-18",
+    "verifyDue": "2026-10-09",
+    "verifyDate": "2026-10-08",
+    "verifyResult": "유효",
+    "d4": "열처리 조건 이탈",
+    "defectIds": [
+     "d20"
+    ]
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "kp1",
+   "data": {
+    "id": "kp1",
+    "partNo": "QP-K1",
+    "name": "KNOB",
+    "supplierId": "s1",
+    "price": 1200
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "kp2",
+   "data": {
+    "id": "kp2",
+    "partNo": "QP-K2",
+    "name": "KNOB USD",
+    "supplierId": "s1",
+    "price": "2.5",
+    "currency": "USD"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k1",
+   "data": {
+    "id": "k1",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 10,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k2",
+   "data": {
+    "id": "k2",
+    "date": "2026-12-02",
+    "source": "공정",
+    "partNo": "QP-K2",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 10,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "재작업",
+    "inv": {
+     "share": 40,
+     "verdict": "공동",
+     "verdictDate": "2026-12-03"
+    },
+    "costs": [
+     {
+      "id": "cA",
+      "date": "2026-12-03",
+      "cat": "재작업",
+      "qty": 4,
+      "price": 2500,
+      "amt": 10000,
+      "basis": "4개 × 2,500원",
+      "memo": ""
+     },
+     {
+      "id": "cB",
+      "date": "2026-12-04",
+      "cat": "기타",
+      "amt": "3000",
+      "basis": "운송",
+      "memo": "택배"
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-12-05",
+     "reqAmt": 5200,
+     "recvAmt": 2000,
+     "recvDate": "2026-12-08",
+     "method": "입금"
+    },
+    "costBase": {
+     "qty": 5
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k5",
+   "data": {
+    "id": "k5",
+    "date": "2026-12-05",
+    "source": "공정",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 10,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k6",
+   "data": {
+    "id": "k6",
+    "date": "2026-12-06",
+    "source": "공정",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별",
+    "claim": {
+     "reqDate": "2026-12-07",
+     "reqAmt": 100,
+     "method": "입금"
+    },
+    "logs": [
+     {
+      "id": "m1",
+      "date": "2026-12-07",
+      "time": "",
+      "band": "",
+      "kind": "조사",
+      "party": "",
+      "method": "",
+      "text": "예전 기록",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-07T03:00:00.000Z",
+      "next": "재확인",
+      "nextDate": "2026-12-20",
+      "done": false
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "nL",
+   "data": {
+    "id": "nL",
+    "no": "QNCN-2026-091",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "title": "기록 시험",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "k5"
+    ],
+    "notifyDate": "2026-12-01",
+    "notifyMethod": "메일",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-10",
+    "basis": "불량",
+    "logs": [
+     {
+      "id": "m1",
+      "date": "2026-12-04",
+      "time": "09:00",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "통보 확인 전화",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m2",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "오후",
+      "kind": "회의·보고",
+      "party": "",
+      "method": "",
+      "text": "대책 회의",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m3",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "",
+      "kind": "조치 실시",
+      "party": "",
+      "method": "",
+      "text": "시료 전달",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m4",
+      "date": "2026-12-11",
+      "time": "",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "회신 독촉",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-11T03:00:00.000Z",
+      "nudge": true
+     },
+     {
+      "id": "m5",
+      "date": "2026-12-02",
+      "time": "11:00",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "잘못 쓴 기록",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-02T03:00:00.000Z",
+      "void": {
+       "at": "2026-12-03T01:00:00.000Z",
+       "by": "홍길동",
+       "reason": "다른 건"
+      }
+     },
+     {
+      "id": "m6",
+      "date": "2026-12-08",
+      "time": "15:00",
+      "band": "",
+      "kind": "측정·시험",
+      "party": "",
+      "method": "",
+      "text": "측정",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-09T01:00:00.000Z",
+      "editedAt": "2026-12-09T02:00:00.000Z",
+      "hist": [
+       {
+        "at": "2026-12-09T02:00:00.000Z",
+        "by": "홍길동",
+        "reason": "수치 정정",
+        "date": "2026-12-08",
+        "time": "15:00",
+        "band": "",
+        "kind": "측정·시험",
+        "party": "",
+        "method": "",
+        "text": "측정 (정정 전)",
+        "result": "",
+        "photos": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x1",
+   "data": {
+    "id": "x1",
+    "date": "2026-12-10",
+    "source": "공정",
+    "partNo": "QP-X1",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 1200,
+    "inspQty": 5000,
+    "resp": "협력사",
+    "owner": "김검사",
+    "disposition": "선별",
+    "photos": [],
+    "desc": "구멍 위치 OUT",
+    "containment": "재고 선별 2,000개",
+    "spec": "Ø5.0±0.1",
+    "actual": "Ø5.3",
+    "delivDate": "2026-12-08",
+    "fgNo": "FG-77",
+    "fgName": "DOOR ASSY",
+    "fgQty": 30,
+    "model": "B2",
+    "inv": {
+     "farReq": "2026-12-11",
+     "farDue": "2026-12-18",
+     "sample": "5 EA"
+    },
+    "contain": [
+     {
+      "loc": "당사 재고",
+      "target": 2000,
+      "sorted": 2000,
+      "ng": 40,
+      "act": "선별",
+      "done": "2026-12-11"
+     },
+     {
+      "loc": "생산 라인",
+      "target": "",
+      "sorted": "",
+      "ng": "",
+      "act": "",
+      "done": ""
+     }
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x2",
+   "data": {
+    "id": "x2",
+    "date": "2026-12-11",
+    "source": "수입검사",
+    "partNo": "QP-X1",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 30,
+    "resp": "협력사",
+    "owner": "김검사",
+    "disposition": "반품",
+    "photos": [],
+    "desc": "수입검사 치수 OUT",
+    "lot": "L-1211"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x3",
+   "data": {
+    "id": "x3",
+    "date": "2026-12-12",
+    "source": "수입검사",
+    "partNo": "QP-E1",
+    "partName": "COVER",
+    "supplierId": "s2",
+    "type": "외관",
+    "qty": 5,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "disposition": "반품",
+    "photos": []
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x4",
+   "data": {
+    "id": "x4",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-E2",
+    "partName": "PIN",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 3,
+    "resp": "협력사",
+    "disposition": "선별",
+    "photos": [],
+    "doneDate": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e1",
+   "data": {
+    "id": "e1",
+    "no": "QNCN-2026-101",
+    "issueDate": "2026-12-05",
+    "supplierId": "s2",
+    "partNo": "QP-E1",
+    "partName": "COVER",
+    "title": "외관 불량",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-12-05",
+    "dueDate": "2026-12-12",
+    "d3Due": "2026-12-06",
+    "requirements": "",
+    "lotQty": "12000",
+    "logs": [
+     {
+      "id": "q1",
+      "date": "2026-12-06",
+      "time": "",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "통화",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-06T01:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e2",
+   "data": {
+    "id": "e2",
+    "no": "QNCN-2026-102",
+    "issueDate": "2026-11-01",
+    "supplierId": "s1",
+    "partNo": "QP-E2",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "x4"
+    ],
+    "notifyDate": "2026-11-01",
+    "requestDate": "2026-11-01",
+    "dueDate": "2026-11-08",
+    "replyDate": "2026-11-07",
+    "validity": "적정",
+    "approvedDate": "2026-11-09",
+    "verifyDue": "2026-11-30",
+    "_vdAuto": "2026-11-30",
+    "vlots": [
+     {
+      "lot": "A1",
+      "date": "2026-11-20",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "A2",
+      "date": "2026-11-25",
+      "insp": "500",
+      "ng": ""
+     },
+     {
+      "lot": "A3",
+      "date": "2026-12-01",
+      "insp": "1,000",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e3",
+   "data": {
+    "id": "e3",
+    "no": "QNCN-2026-103",
+    "issueDate": "2026-11-02",
+    "supplierId": "s1",
+    "title": "검증 LOT 부족",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-02",
+    "requestDate": "2026-11-02",
+    "dueDate": "2026-11-07",
+    "replyDate": "2026-11-06",
+    "validity": "적정",
+    "approvedDate": "2026-11-06",
+    "vlots": [
+     {
+      "lot": "B1",
+      "date": "2026-11-20",
+      "insp": "100",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e4",
+   "data": {
+    "id": "e4",
+    "no": "QNCN-2026-104",
+    "issueDate": "2026-11-10",
+    "supplierId": "s2",
+    "title": "평가 있음",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-10",
+    "requestDate": "2026-11-10",
+    "dueDate": "2026-11-17",
+    "replyDate": "2026-11-16",
+    "validity": "",
+    "evals": [
+     {
+      "id": "v1",
+      "type": "8D 보고서",
+      "date": "2026-11-17",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     },
+     {
+      "id": "v2",
+      "type": "8D 보고서",
+      "date": "2026-11-20",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 0,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e5",
+   "data": {
+    "id": "e5",
+    "no": "QNCN-2026-105",
+    "issueDate": "2026-11-12",
+    "supplierId": "s2",
+    "title": "재제출 대기",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-12",
+    "requestDate": "2026-11-12",
+    "dueDate": "2026-11-19",
+    "replyDate": "2026-11-18",
+    "validity": "보완요청",
+    "resubs": [
+     {
+      "date": "2026-12-01",
+      "at": "2026-12-01T01:00:00.000Z"
+     }
+    ],
+    "resubPending": {
+     "date": "2026-12-01",
+     "evalId": "w1"
+    },
+    "evals": [
+     {
+      "id": "w1",
+      "type": "8D 보고서",
+      "date": "2026-11-19",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e6",
+   "data": {
+    "id": "e6",
+    "no": "QNCN-2026-106",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "title": "감사 지적",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "basis": "공정 감사",
+    "auditDate": "2026-11-28",
+    "auditType": "특별 감사",
+    "auditRef": "PA-14",
+    "finding": "\n온도 기록 누락",
+    "notifyDate": "2026-12-01",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-08",
+    "defectDesc": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e7",
+   "data": {
+    "id": "e7",
+    "no": "NCR-2612-004",
+    "issueDate": "2026-12-03",
+    "supplierId": "s3",
+    "title": "번호 시험",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-12-03"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e8",
+   "data": {
+    "id": "e8",
+    "no": "NCR-2611-009",
+    "issueDate": "2026-11-30",
+    "supplierId": "s3",
+    "title": "지난달 번호",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-11-30",
+    "dueDate": "2026-12-05",
+    "penalty": 1.5,
+    "ppmVal": "abc",
+    "lotQty": "ALL"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e9",
+   "data": {
+    "id": "e9",
+    "no": "QNCN-2026-109",
+    "issueDate": "2026-11-20",
+    "supplierId": "s2",
+    "title": "통보일 없이 회신",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-11-20",
+    "dueDate": "2026-11-27",
+    "replyDate": "2026-11-26"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e10",
+   "data": {
+    "id": "e10",
+    "no": "QNCN-2026-110",
+    "issueDate": "2026-11-21",
+    "supplierId": "s2",
+    "title": "평가 승인 · 회신일 없음",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-21",
+    "requestDate": "2026-11-21",
+    "dueDate": "2026-11-28",
+    "evals": [
+     {
+      "id": "u1",
+      "type": "8D 보고서",
+      "date": "2026-11-27",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e11",
+   "data": {
+    "id": "e11",
+    "no": "QNCN-2026-111",
+    "issueDate": "2026-11-12",
+    "supplierId": "s2",
+    "title": "재제출분 평가 끝",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-12",
+    "requestDate": "2026-11-12",
+    "dueDate": "2026-11-19",
+    "replyDate": "2026-11-18",
+    "validity": "보완요청",
+    "resubPending": {
+     "date": "2026-12-01",
+     "evalId": "w0"
+    },
+    "evals": [
+     {
+      "id": "w0",
+      "type": "8D 보고서",
+      "date": "2026-11-19",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     },
+     {
+      "id": "w1",
+      "type": "8D 보고서",
+      "date": "2026-12-03",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 0.5,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e12",
+   "data": {
+    "id": "e12",
+    "no": "QNCN-2026-112",
+    "issueDate": "2026-11-01",
+    "supplierId": "s3",
+    "title": "검증 기한 자동",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-01",
+    "requestDate": "2026-11-01",
+    "dueDate": "2026-11-08",
+    "verifyDue": "2026-11-22"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e13",
+   "data": {
+    "id": "e13",
+    "no": "QNCN-2026-113",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "title": "FAR 만 있는 NCR",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-12-01",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-08",
+    "far": {
+     "reqDate": "2026-12-02",
+     "due": "2026-12-09",
+     "summary": "절단면 버 확인",
+     "sampleQty": "3 EA"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e14",
+   "data": {
+    "id": "e14",
+    "no": "NCR-2612-005",
+    "issueDate": "2026-11-28",
+    "supplierId": "s3",
+    "title": "다른 달에 쓴 번호",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-28",
+    "requestDate": "2026-11-28",
+    "dueDate": "2026-12-03"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s9",
+   "data": {
+    "id": "s9",
+    "name": "세진테크",
+    "code": "SJ",
+    "contacts": [
+     {
+      "id": "k1",
+      "role": "영업 담당",
+      "name": "오영업",
+      "email": "sales@sj.test",
+      "primary": true,
+      "active": true
+     },
+     {
+      "id": "k2",
+      "role": "품질 담당",
+      "name": "박품질",
+      "email": "qa@sj.test",
+      "primary": false,
+      "active": true
+     }
+    ],
+    "contactLog": []
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e15",
+   "data": {
+    "id": "e15",
+    "no": "QNCN-2026-115",
+    "issueDate": "2026-12-12",
+    "supplierId": "s3",
+    "title": "단순 통보 미통보",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e16",
+   "data": {
+    "id": "e16",
+    "no": "QNCN-2026-116",
+    "issueDate": "2026-11-15",
+    "supplierId": "s2",
+    "title": "보완요청 (평가 있음)",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-15",
+    "requestDate": "2026-11-15",
+    "dueDate": "2026-11-22",
+    "replyDate": "2026-11-21",
+    "validity": "보완요청",
+    "resubs": [
+     {
+      "date": "2026-11-30",
+      "at": "2026-11-30T01:00:00.000Z"
+     }
+    ],
+    "evals": [
+     {
+      "id": "z1",
+      "type": "8D 보고서",
+      "date": "2026-11-22",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e17",
+   "data": {
+    "id": "e17",
+    "no": "QNCN-2026-117",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "title": "보완요청 (평가 없음)",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-16",
+    "requestDate": "2026-11-16",
+    "dueDate": "2026-11-21",
+    "replyDate": "2026-11-20",
+    "validity": "보완요청"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e18",
+   "data": {
+    "id": "e18",
+    "no": "QNCN-2026-118",
+    "issueDate": "2026-11-25",
+    "supplierId": "s9",
+    "partNo": "QP-S9",
+    "partName": "GEAR",
+    "title": "회신 지연",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-25",
+    "requestDate": "2026-11-25",
+    "dueDate": "2026-12-02",
+    "logs": [
+     {
+      "id": "nn1",
+      "date": "2026-12-05",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "전화",
+      "text": "독촉",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-05T01:00:00.000Z",
+      "nudge": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e19",
+   "data": {
+    "id": "e19",
+    "no": "QNCN-2026-119",
+    "issueDate": "2026-10-01",
+    "supplierId": "s1",
+    "title": "검증 무효",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-10-01",
+    "requestDate": "2026-10-01",
+    "dueDate": "2026-10-06",
+    "replyDate": "2026-10-05",
+    "validity": "적정",
+    "approvedDate": "2026-10-07",
+    "verifyDue": "2026-10-28",
+    "_vdAuto": "2026-10-28",
+    "verifyDate": "2026-11-10",
+    "verifyResult": "무효(재발)",
+    "vlots": [
+     {
+      "lot": "C1",
+      "date": "2026-11-01",
+      "insp": "100",
+      "ng": "4"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e21",
+   "data": {
+    "id": "e21",
+    "no": "QNCN-2026-121",
+    "issueDate": "2026-12-02",
+    "supplierId": "s1",
+    "title": "RCA 사건의 불량",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d11"
+    ],
+    "notifyDate": "2026-12-02",
+    "requestDate": "2026-12-02",
+    "dueDate": "2026-12-09"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e22",
+   "data": {
+    "id": "e22",
+    "no": "QNCN-2026-122",
+    "issueDate": "2026-12-08",
+    "supplierId": "s1",
+    "title": "D3 기한 손으로",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-12-08",
+    "dueDate": "2026-12-15",
+    "d3Due": "2026-12-12"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s12",
+   "data": {
+    "id": "s12",
+    "name": "출력정밀 & <Co>",
+    "code": "PR",
+    "contacts": [
+     {
+      "id": "k21",
+      "role": "영업 담당",
+      "name": "영업자",
+      "email": "s@pr.test",
+      "primary": true,
+      "active": true
+     },
+     {
+      "id": "k22",
+      "role": "품질 담당",
+      "name": "품질 과장",
+      "email": "q@pr.test",
+      "primary": false,
+      "active": true
+     }
+    ],
+    "contactLog": []
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "pp1",
+   "data": {
+    "id": "pp1",
+    "partNo": "QP-PR1",
+    "name": "BRACKET ASSY",
+    "supplierId": "s12",
+    "model": "NX4"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "p10",
+   "data": {
+    "id": "p10",
+    "no": "QNCN-2026-210",
+    "issueDate": "2026-11-05",
+    "supplierId": "s12",
+    "partNo": "QP-PR1",
+    "partName": "BRACKET ASSY",
+    "title": "구멍 위치 <불량> & 재발",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "pd1",
+     "pd2"
+    ],
+    "photoExcl": [
+     "ph2"
+    ],
+    "notifyDate": "2026-11-05",
+    "notifyMethod": "메일",
+    "requestDate": "2026-11-05",
+    "dueDate": "2026-11-12",
+    "d3Due": "2026-11-06",
+    "d3Date": "2026-11-06",
+    "replyDate": "2026-11-11",
+    "validity": "적정",
+    "approvedDate": "2026-11-12",
+    "verifyDue": "2026-12-10",
+    "verifyDate": "2026-12-09",
+    "verifyResult": "유효",
+    "siteAudit": "요청",
+    "recvDate": "2026-11-01",
+    "lotNo": "LOT-1101",
+    "lotQty": "10000",
+    "defectQtyText": "7 / 100 EA",
+    "spec": "Ø10.0 ± 0.1 (hole position from datum A, see drawing rev.C section 3)",
+    "actual": "Ø10.4",
+    "defectDesc": "1. 발견: 수입검사\n2. 현상: 구멍 <위치> 벗어남",
+    "supplySit": "선별 후 납품\n재고 전수 확인",
+    "stock": [
+     {
+      "loc": "Customer",
+      "stocked": "76,000EA",
+      "ng": "0"
+     },
+     {
+      "loc": "W/H",
+      "stocked": "1200",
+      "ng": "7"
+     },
+     {
+      "loc": "",
+      "stocked": "",
+      "ng": ""
+     }
+    ],
+    "contain": [
+     {
+      "loc": "협력사 완제품",
+      "target": "500",
+      "sorted": "500",
+      "ng": "2",
+      "act": "재작업",
+      "done": "2026-11-07"
+     },
+     {
+      "loc": "당사 재고",
+      "target": "1200",
+      "sorted": "1200",
+      "ng": "7",
+      "act": "반품",
+      "done": ""
+     }
+    ],
+    "vlots": [
+     {
+      "lot": "V1",
+      "date": "2026-11-20",
+      "insp": "100",
+      "ng": "0"
+     },
+     {
+      "lot": "V2",
+      "date": "2026-11-27",
+      "insp": "100",
+      "ng": "1"
+     }
+    ],
+    "cleanPoint": "LOT-1120",
+    "cleanMark": "녹색 스티커",
+    "concession": "특채 승인",
+    "concDocs": [
+     "cd1"
+    ],
+    "penalty": 3,
+    "noticeDocs": [
+     "nd1"
+    ],
+    "replyDocs": [
+     "rd1",
+     "rd2"
+    ],
+    "d1": "팀장 김\n품질 이",
+    "d2": "5W2H <설명>",
+    "d3": "전수 선별 & 격리",
+    "d4": "발생: 지그 마모\n유출: 검사 누락",
+    "d5": "지그 교체",
+    "d6": "적용 11/10",
+    "d7": "PFMEA 개정",
+    "d8": "",
+    "evals": [
+     {
+      "id": "pe1",
+      "type": "8D 보고서",
+      "date": "2026-11-11",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 0,
+       "d8": 1
+      },
+      "cm": {
+       "d4": "유출 원인 <보완>",
+       "d7": "표준 개정 필요"
+      },
+      "note": "재제출"
+     },
+     {
+      "id": "pe2",
+      "type": "8D 보고서",
+      "date": "2026-11-12",
+      "by": "김검사",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1
+      },
+      "cm": {}
+     },
+     {
+      "id": "pe3",
+      "type": "간이 대책서",
+      "date": "2026-11-13",
+      "by": "홍길동",
+      "sc": {
+       "s1": 1,
+       "s2": 1,
+       "s3": 0.5,
+       "s4": 1
+      },
+      "cm": {
+       "s3": "일정"
+      },
+      "note": ""
+     }
+    ],
+    "logs": [
+     {
+      "id": "pl2",
+      "date": "2026-11-05",
+      "time": "",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "품질 과장",
+      "method": "메일",
+      "text": "통보서 발송\n확인 요청",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-05T01:00:00.000Z"
+     },
+     {
+      "id": "pl3",
+      "date": "2026-11-04",
+      "time": "",
+      "band": "",
+      "kind": "회의",
+      "party": "",
+      "method": "",
+      "text": "내부 회의",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-04T02:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "p11",
+   "data": {
+    "id": "p11",
+    "no": "QNCN-2026-211",
+    "issueDate": "2026-11-20",
+    "supplierId": "s12",
+    "partNo": "QP-PR1",
+    "partName": "BRACKET ASSY",
+    "title": "PPM 초과",
+    "reqType": "간이 대책서",
+    "owner": "김검사",
+    "defectIds": [],
+    "basis": "PPM 초과",
+    "ppmFrom": "2026-08",
+    "ppmTo": "2026-10",
+    "ppmVal": 1830,
+    "ppmTarget": 500,
+    "ppmDetail": "x",
+    "notifyDate": "2026-11-20",
+    "requestDate": "2026-11-20",
+    "dueDate": "2026-11-25",
+    "defectDesc": "1. 발견 일시/장소 (When/Where) : \n2. 불량 현상 (What) : \n3. 발생 수량/범위 (How many) : \n4. 영향 (Impact) : \n5. 당사 조치 (Containment) : ",
+    "supAttn": "직접 담당",
+    "supDept": "QA팀",
+    "requirements": "  "
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "p12",
+   "data": {
+    "id": "p12",
+    "no": "QNCN-2026-212",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "title": "공정 감사 지적",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "defectIds": [],
+    "basis": "공정 감사",
+    "auditDate": "2026-11-30",
+    "auditType": "정기 공정 감사",
+    "auditRef": "A-12",
+    "finding": "작업표준 <미준수>",
+    "notifyDate": "2026-12-01",
+    "requirements": "직접 쓴 요구\n둘째 줄"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "p14",
+   "data": {
+    "id": "p14",
+    "no": "QNCN-2026-214",
+    "issueDate": "2026-11-26",
+    "supplierId": "s12",
+    "partNo": "QP-PR1",
+    "title": "사진 많음",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "pd3"
+    ],
+    "photoExcl": [
+     "q07"
+    ],
+    "notifyDate": "2026-11-26",
+    "requestDate": "2026-11-26",
+    "dueDate": "2026-12-03"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d3",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d3",
+    "date": "2026-10-15",
+    "source": "출하검사",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "fgNo": "QF-55017",
+    "model": "MX1",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 0,
+    "disposition": "선별",
+    "resp": "협력사",
+    "ncrId": "n1",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 2
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d4",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d4",
+    "date": "2026-10-02",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "fgNo": "QF-55020",
+    "model": "C/O",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 12,
+    "disposition": "반품",
+    "resp": "협력사",
+    "ncrId": "n2",
+    "costs": [
+     {
+      "id": "c1",
+      "date": "2026-10-03",
+      "cat": "선별",
+      "amt": 610000
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-10-05",
+     "reqAmt": 610000,
+     "recvDate": "2026-10-20",
+     "recvAmt": 610000
+    },
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 3,
+      "repeat": 2
+     },
+     "score": 10,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d6",
+   "data": {
+    "id": "d6",
+    "date": "2026-11-10",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 4,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "share": 150,
+     "farReq": "2026-11-11",
+     "farDue": "2026-11-18",
+     "verdict": "공동"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d7",
+   "data": {
+    "id": "d7",
+    "date": "2026-11-12",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "farReq": "2026-11-05",
+     "farDue": "2026-11-12",
+     "farRecv": "2026-11-10"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d8",
+   "data": {
+    "id": "d8",
+    "date": "2026-11-15",
+    "source": "출하검사",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n4",
+    "inv": {
+     "farReq": "2026-11-16",
+     "farDue": "2026-11-23"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d9",
+   "data": {
+    "id": "d9",
+    "date": "2026-09-01",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "status": "완료",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 6,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d20",
+   "data": {
+    "id": "d20",
+    "date": "2026-09-10",
+    "source": "수입검사",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 4,
+    "disposition": "반품",
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n6",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d21",
+   "data": {
+    "id": "d21",
+    "date": "2026-08-01",
+    "source": "수입검사",
+    "partNo": "QP-50002",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "hours": 2,
+    "doneDate": "2026-08-05",
+    "disposition": "선별",
+    "costs": [
+     {
+      "id": "mxoh0o00v6ncfck",
+      "date": "2026-08-01",
+      "cat": "선별",
+      "amt": 1000,
+      "basis": "2h × 인건비",
+      "memo": "이전 입력분"
+     },
+     {
+      "id": "mxoh0o0009pqe5o",
+      "date": "2026-08-01",
+      "cat": "기타",
+      "amt": 50,
+      "basis": "",
+      "memo": "이전 입력분"
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-08-01",
+     "reqAmt": 300,
+     "recvDate": "2026-08-01",
+     "recvAmt": 300,
+     "method": "입금",
+     "memo": "이전 입력분"
+    },
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d22",
+   "data": {
+    "id": "d22",
+    "date": "2026-08-02",
+    "source": "수입검사",
+    "partNo": "QP-50003",
+    "supplierId": "s2",
+    "type": "이물",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "lot": " 2026.3.5 ",
+    "hours": "1.5",
+    "doneDate": "2026-08-06",
+    "disposition": "반품",
+    "delivDate": "2026-03-05",
+    "costs": [
+     {
+      "id": "mxoh0o001ighl75",
+      "date": "2026-08-02",
+      "cat": "재작업",
+      "amt": 70,
+      "basis": "1.5h × 인건비",
+      "memo": "이전 입력분"
+     }
+    ],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k3",
+   "data": {
+    "id": "k3",
+    "date": "2026-11-25",
+    "source": "고객(클레임)",
+    "partNo": "없는품번",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 10,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "폐기",
+    "noCost": true,
+    "doneDate": "2026-11-30",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 4,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 11,
+     "forced": [
+      "고객 클레임"
+     ],
+     "auto": "A",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "k4",
+   "data": {
+    "id": "k4",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 10,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별",
+    "ncrId": "nK",
+    "issueId": "iK",
+    "desc": "치수 OUT",
+    "inv": {
+     "farReq": "2026-12-02",
+     "farDue": "2026-12-09",
+     "farRecv": "2026-12-10",
+     "costNotice": true
+    },
+    "claim": {
+     "reqDate": "2026-12-06",
+     "reqAmt": 7000,
+     "agreeDate": "2026-12-07",
+     "agreeAmt": 6000,
+     "recvs": [
+      {
+       "date": "2026-12-08",
+       "amt": 1000
+      },
+      {
+       "date": "",
+       "amt": 500
+      }
+     ],
+     "recvAmt": 1500,
+     "recvDate": "2026-12-08",
+     "method": "상계"
+    },
+    "costs": [
+     {
+      "id": "cC",
+      "date": "2026-12-03",
+      "cat": "선별",
+      "amt": 7000,
+      "basis": "",
+      "memo": ""
+     }
+    ],
+    "logs": [
+     {
+      "id": "g1",
+      "date": "2026-12-05",
+      "time": "09:30",
+      "band": "",
+      "kind": "조치 실시",
+      "party": "",
+      "method": "",
+      "text": "선별 실시",
+      "result": "불량 2개",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-05T03:00:00.000Z"
+     },
+     {
+      "id": "g2",
+      "date": "2026-12-05",
+      "time": "",
+      "band": "오후",
+      "kind": "협력사 연락",
+      "party": "대성 박과장",
+      "method": "전화",
+      "text": "협력사 통화",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-05T03:00:00.000Z"
+     },
+     {
+      "id": "g3",
+      "date": "2026-12-05",
+      "time": "",
+      "band": "",
+      "kind": "회의·보고",
+      "party": "",
+      "method": "",
+      "text": "회의",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-05T03:00:00.000Z"
+     },
+     {
+      "id": "g4",
+      "date": "2026-12-03",
+      "time": "15:00",
+      "band": "",
+      "kind": "측정·시험",
+      "party": "",
+      "method": "",
+      "text": "측정",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-08T01:00:00.000Z",
+      "hist": [
+       {
+        "at": "2026-12-08T02:00:00.000Z",
+        "by": "홍길동",
+        "reason": "수치 정정",
+        "date": "2026-12-03",
+        "time": "15:00",
+        "band": "",
+        "kind": "측정·시험",
+        "party": "",
+        "method": "",
+        "text": "측정 (정정 전)",
+        "result": "",
+        "photos": []
+       }
+      ],
+      "editedAt": "2026-12-08T02:00:00.000Z"
+     },
+     {
+      "id": "g5",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "",
+      "kind": "조사",
+      "party": "",
+      "method": "",
+      "text": "잘못 쓴 기록",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z",
+      "void": {
+       "at": "2026-12-04T05:00:00.000Z",
+       "by": "홍길동",
+       "reason": "다른 건"
+      }
+     },
+     {
+      "id": "g6",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "",
+      "kind": "조사",
+      "party": "",
+      "method": "",
+      "text": "첫째",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z",
+      "ord": 1
+     },
+     {
+      "id": "g7",
+      "date": "2026-12-04",
+      "time": "08:00",
+      "band": "",
+      "kind": "조사",
+      "party": "",
+      "method": "",
+      "text": "둘째",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z",
+      "ord": 0
+     }
+    ],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 3
+     },
+     "score": 10,
+     "forced": [],
+     "auto": "B",
+     "rn": 5,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "pd1",
+   "data": {
+    "photos": [
+     "ph1",
+     "ph2"
+    ],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "pd1",
+    "date": "2026-11-03",
+    "source": "수입검사",
+    "partNo": "QP-PR1",
+    "partName": "BRACKET ASSY",
+    "model": "NX4",
+    "supplierId": "s12",
+    "type": "치수",
+    "qty": 7,
+    "resp": "협력사",
+    "ncrId": "p10",
+    "delivDate": "2026-11-01",
+    "desc": "구멍 위치 0.3mm 벗어남\n전수 선별",
+    "logs": [
+     {
+      "id": "pl1",
+      "date": "2026-11-04",
+      "time": "",
+      "band": "",
+      "kind": "사내 조치",
+      "party": "",
+      "method": "",
+      "text": "선별 <완료>",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-04T01:00:00.000Z"
+     }
+    ],
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "pd2",
+   "data": {
+    "photos": [
+     "ph3"
+    ],
+    "owner": "홍길동",
+    "inspQty": 50,
+    "id": "pd2",
+    "date": "2026-11-02",
+    "source": "공정",
+    "partNo": "QP-PR1",
+    "partName": "BRACKET ASSY",
+    "supplierId": "s12",
+    "type": "외관",
+    "qty": "3",
+    "resp": "협력사",
+    "ncrId": "p10",
+    "lot": "L-77",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "pd3",
+   "data": {
+    "photos": [
+     "q10",
+     "q03",
+     "q07",
+     "없음x",
+     "q01",
+     "q09",
+     "q02",
+     "q08",
+     "q05",
+     "q04",
+     "q06",
+     "q11"
+    ],
+    "owner": "홍길동",
+    "inspQty": 10,
+    "id": "pd3",
+    "date": "2026-11-25",
+    "source": "공정",
+    "partNo": "QP-PR1",
+    "supplierId": "s12",
+    "type": "파손",
+    "qty": 2,
+    "resp": "협력사",
+    "ncrId": "p14",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 3,
+      "repeat": 1
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n1",
+   "data": {
+    "id": "n1",
+    "no": "QNCN-2026-002",
+    "issueDate": "2026-10-15",
+    "supplierId": "s2",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "title": "외관 스크래치",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "verifyDue": "2026-11-15",
+    "defectIds": [
+     "d3"
+    ],
+    "notifyDate": "2026-10-15"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n2",
+   "data": {
+    "id": "n2",
+    "no": "QNCN-2026-001",
+    "issueDate": "2026-10-02",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수 불량",
+    "reqType": "8D 보고서",
+    "requestDate": "2026-10-02",
+    "dueDate": "2026-10-09",
+    "d3Due": "2026-10-03",
+    "owner": "홍길동",
+    "verifyDue": "2026-10-23",
+    "defectIds": [
+     "d4"
+    ],
+    "notifyDate": "2026-10-02"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n3",
+   "data": {
+    "id": "n3",
+    "no": "QNCN-2026-003",
+    "issueDate": "2026-11-13",
+    "supplierId": "s1",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "title": "이물",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d6",
+     "d7"
+    ],
+    "notifyDate": "2026-11-13",
+    "requestDate": "2026-11-13",
+    "dueDate": "2026-11-20",
+    "far": {
+     "src": "d6",
+     "reqDate": "2026-11-11",
+     "due": "2026-11-18",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n4",
+   "data": {
+    "id": "n4",
+    "no": "QNCN-2026-004",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d8"
+    ],
+    "notifyDate": "2026-11-16",
+    "requestDate": "2026-11-16",
+    "dueDate": "2026-11-21",
+    "far": {
+     "src": "d8",
+     "reqDate": "2026-11-16",
+     "due": "2026-11-23",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "nK",
+   "data": {
+    "id": "nK",
+    "no": "QNCN-2026-090",
+    "issueDate": "2026-12-02",
+    "supplierId": "s1",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "k4"
+    ],
+    "notifyDate": "2026-12-02",
+    "notifyMethod": "메일",
+    "requestDate": "2026-12-02",
+    "dueDate": "2026-12-09",
+    "d3Due": "2026-12-03",
+    "d3Date": "2026-12-04",
+    "cleanPoint": "12/5 LOT",
+    "replyDate": "2026-12-10",
+    "basis": "불량",
+    "evals": [
+     {
+      "type": "8D 보고서",
+      "date": "2026-12-11",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1,
+       "d8": 1
+      }
+     }
+    ],
+    "logs": [
+     {
+      "id": "h1",
+      "date": "2026-12-06",
+      "time": "10:00",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "NCR 독촉",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-06T03:00:00.000Z"
+     }
+    ],
+    "far": {
+     "src": "k4",
+     "reqDate": "2026-12-02",
+     "due": "2026-12-09",
+     "replyDate": "2026-12-10",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "p13",
+   "data": {
+    "id": "p13",
+    "no": "QNCN-2026-213",
+    "issueDate": "2026-12-05",
+    "title": "",
+    "reqType": "8D 보고서",
+    "owner": "",
+    "defectIds": [],
+    "basis": "기타",
+    "notifyDate": "",
+    "lotQty": "12.5kg",
+    "stock": [],
+    "requestDate": "2026-12-05",
+    "dueDate": "2026-12-12"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c1",
+   "data": {
+    "id": "c1",
+    "CaseNo": "RCA-2026-001",
+    "Title": "이물 원인",
+    "Status": "진행중",
+    "Stage": "원인분석",
+    "DefectIds": [
+     "d11"
+    ],
+    "Created": "2026-11-21",
+    "DefectQty": "60",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c3",
+   "data": {
+    "id": "c3",
+    "CaseNo": "RCA-2026-003",
+    "Title": "스프링 치수",
+    "Status": "진행중",
+    "Stage": "대책",
+    "NcrId": "n2",
+    "DefectIds": [
+     "d4"
+    ],
+    "Created": "2026-10-03",
+    "DefectQty": "12",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "대책요청",
+    "Ball": "협력사",
+    "NextAction": "협력사 대책서 회신 확인",
+    "RecheckDate": "2026-10-09",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c4",
+   "data": {
+    "id": "c4",
+    "CaseNo": "RCA-2026-004",
+    "Title": "너트 치수",
+    "Status": "진행중",
+    "Stage": "효과검증",
+    "NcrId": "n6",
+    "DefectIds": [
+     "d20"
+    ],
+    "Created": "2026-09-12",
+    "DefectQty": "4",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "종결",
+    "Ball": "나",
+    "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+    "RecheckDate": "2026-12-15",
+    "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+    "VerifyResult": "합격",
+    "VerifyEnd": "2026-10-08",
+    "Recurred": "없음",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "iK",
+   "data": {
+    "id": "iK",
+    "no": "ISS-2612-001",
+    "title": "라인 정지",
+    "defectIds": [
+     "k4"
+    ],
+    "logs": [
+     {
+      "id": "q1",
+      "kind": "인터뷰",
+      "text": "라인 확인",
+      "by": "홍길동",
+      "date": "2026-12-01",
+      "time": "10:30",
+      "band": "",
+      "party": "생산팀",
+      "method": "",
+      "result": "",
+      "photos": [],
+      "at": "2026-12-01T02:00:00.000Z",
+      "hist": [
+       {
+        "at": "2026-12-01T03:00:00.000Z",
+        "by": "홍길동",
+        "reason": "정정",
+        "date": "2026-12-01",
+        "time": "",
+        "band": "오전",
+        "kind": "인터뷰",
+        "party": "x",
+        "method": "",
+        "text": "이전 글",
+        "result": "",
+        "photos": []
+       }
+      ]
+     },
+     {
+      "id": "q2",
+      "band": "오후",
+      "kind": "분류",
+      "text": "불량으로 분류",
+      "by": "홍길동",
+      "date": "2026-12-01",
+      "time": "",
+      "party": "",
+      "method": "",
+      "result": "",
+      "photos": [],
+      "at": "",
+      "sys": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "settings",
+   "data": {
+    "defectTypes": [
+     "치수",
+     "외관(스크래치)",
+     "외관(찍힘/변형)",
+     "이물",
+     "녹/부식",
+     "기능불량",
+     "소음/NVH",
+     "오삽/혼입",
+     "누락/결품",
+     "포장불량",
+     "기타"
+    ],
+    "sources": [
+     "수입검사",
+     "공정",
+     "출하검사",
+     "고객(클레임)"
+    ],
+    "inspCycles": {},
+    "dispositions": [
+     "반품",
+     "선별",
+     "재작업",
+     "특채",
+     "폐기"
+    ],
+    "owners": [
+     "홍길동"
+    ],
+    "ncrRepeat": 3,
+    "ncrQty": 50,
+    "repeatWindow": 90,
+    "requestDays": 2,
+    "replyDays": 7,
+    "verifyDays": 21,
+    "approveDays": 3,
+    "rcaT3": 45,
+    "rcaT2": 30,
+    "rcaT1": 20,
+    "rcaT0": 10,
+    "verifyLots": 3,
+    "shareNoMaster": 1,
+    "farDays": 5,
+    "ntfDays": 30,
+    "laborRate": 30000,
+    "fx": {
+     "USD": 1400,
+     "EUR": 1610,
+     "CNY": 195,
+     "JPY": 9.3,
+     "MXN": 75,
+     "INR": 16.5,
+     "VND": 0.055
+    },
+    "fxDate": "",
+    "gradeA": 100,
+    "gradeB": 500,
+    "gradeC": 1000,
+    "photoMax": 1600,
+    "photoQ": 80,
+    "ppmJoint": 1,
+    "photoOrig": 0,
+    "company": "",
+    "dept": "",
+    "logo": "",
+    "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+    "issuerPhone": "",
+    "issuerEmail": "",
+    "approver": "",
+    "signs": {},
+    "evalPass": 80,
+    "evalCond": 60,
+    "sevA": 12,
+    "sevB": 8,
+    "reply8D": 7,
+    "replySimple": 5,
+    "d3Days": 1,
+    "escCount": 2,
+    "ppmScar": 1000,
+    "ppmScarMonths": 3,
+    "kpi": {},
+    "impactMap": {
+     "치수": 3,
+     "외관(스크래치)": 1,
+     "외관(찍힘/변형)": 2,
+     "이물": 2,
+     "녹/부식": 2,
+     "기능불량": 3,
+     "소음/NVH": 3,
+     "오삽/혼입": 3,
+     "누락/결품": 3,
+     "포장불량": 1,
+     "기타": 2
+    }
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "bom",
+   "data": {
+    "updatedAt": "",
+    "rows": [],
+    "fg": {}
+   }
+  }
+ ],
+ "files": [
+  {
+   "id": "ph1",
+   "name": "a.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "구멍 <위치>",
+   "defectId": "pd1",
+   "kind": "photo"
+  },
+  {
+   "id": "ph2",
+   "name": "b.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "",
+   "defectId": "pd1",
+   "kind": "photo"
+  },
+  {
+   "id": "ph3",
+   "name": "c.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "defectId": "pd2",
+   "kind": "photo"
+  },
+  {
+   "id": "nd1",
+   "name": "통보서_QNCN-2026-210.pdf",
+   "mime": "application/pdf",
+   "data": "data:application/pdf;base64,JVBERi0=",
+   "kind": "doc"
+  },
+  {
+   "id": "rd1",
+   "name": "8D <회신>.pdf",
+   "mime": "application/pdf",
+   "data": "data:application/pdf;base64,JVBERi0=",
+   "kind": "doc"
+  },
+  {
+   "id": "cd1",
+   "name": "특채.pdf",
+   "mime": "application/pdf",
+   "data": "data:application/pdf;base64,JVBERi0=",
+   "kind": "doc"
+  },
+  {
+   "id": "q01",
+   "name": "q1.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 1",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q02",
+   "name": "q2.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 2",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q03",
+   "name": "q3.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 3",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q04",
+   "name": "q4.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 4",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q05",
+   "name": "q5.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 5",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q06",
+   "name": "q6.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 6",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q07",
+   "name": "q7.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 7",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q08",
+   "name": "q8.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 8",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q09",
+   "name": "q9.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 9",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q10",
+   "name": "q10.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 10",
+   "defectId": "pd3",
+   "kind": "photo"
+  },
+  {
+   "id": "q11",
+   "name": "q11.png",
+   "mime": "image/png",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "caption": "사진 11",
+   "defectId": "pd3",
+   "kind": "photo"
+  }
+ ],
+ "cases": [
+  {
+   "name": "통보서 — p10 (사진 · 뺀 사진 · 품질 담당 · 재고 · 긴 사양 · 현장 감사)",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-210 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-11-05</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 출력정밀 &amp; &lt;Co&gt;</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: 품질 과장</td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동&nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-11-05</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: NX4</td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: 2026-11-01</td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: BRACKET ASSY</td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: LOT-1101</td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-PR1</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: 10,000</td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-210</td><td class=\"q\">7 / 100 EA</td><td class=\"sp\"><div class=\"cl sm\">Ø10.0 ± 0.1 (hole position from datum A, see drawing rev.C section 3)</div></td><td class=\"ac\"><div class=\"cl\">Ø10.4</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div><div class=\"ds\">1. 발견: 수입검사<br>2. 현상: 구멍 &lt;위치&gt; 벗어남</div>\n    <div class=\"ph\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>구멍 &lt;위치&gt;</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"></figure></div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :<div style=\"margin-top:2mm;font-size:9pt\">선별 후 납품<br>재고 전수 확인</div></td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">76,000EA</td><td class=\"red\">0</td></tr><tr><td>W/H</td><td class=\"blu\">1200</td><td class=\"red\">7</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 11/12 限<br>2. Containment action (D3) reply within 24 hours<br>3. Outflow cause — why not detected at your outgoing inspection, and detection countermeasure (유출 원인 · 출하검사 대책)<br>4. On-site audit at your plant will be conducted (현장 감사 예정)</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-210.html"
+  },
+  {
+   "name": "통보서 — p10 회사 로고 · 서명 · 연락처",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-210 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-11-05</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 출력정밀 &amp; &lt;Co&gt;</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: 한빛 품질 &amp; &lt;Q&gt;</td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: 품질보증팀</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: 품질 과장</td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동<img class=\"sg\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\">&nbsp;&nbsp;승인 김승인<img class=\"sg\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"></td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-11-05</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: NX4</td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: 2026-11-01</td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: BRACKET ASSY</td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: LOT-1101</td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-PR1</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: 10,000</td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-210</td><td class=\"q\">7 / 100 EA</td><td class=\"sp\"><div class=\"cl sm\">Ø10.0 ± 0.1 (hole position from datum A, see drawing rev.C section 3)</div></td><td class=\"ac\"><div class=\"cl\">Ø10.4</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div><div class=\"ds\">1. 발견: 수입검사<br>2. 현상: 구멍 &lt;위치&gt; 벗어남</div>\n    <div class=\"ph\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>구멍 &lt;위치&gt;</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"></figure></div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :<div style=\"margin-top:2mm;font-size:9pt\">선별 후 납품<br>재고 전수 확인</div></td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">76,000EA</td><td class=\"red\">0</td></tr><tr><td>W/H</td><td class=\"blu\">1200</td><td class=\"red\">7</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 11/12 限<br>2. Containment action (D3) reply within 24 hours<br>3. Outflow cause — why not detected at your outgoing inspection, and detection countermeasure (유출 원인 · 출하검사 대책)<br>4. On-site audit at your plant will be conducted (현장 감사 예정)</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\">Tel. 02-123-4567<br>E-mail. qa@hanbit.test</td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-210.html"
+  },
+  {
+   "name": "통보서 — p11 (양식 그대로인 서술 → 비움 · PPM 초과 · 간이 · 직접 담당)",
+   "toasts": [
+    "불량 내용 서술이 작성 양식 그대로라 비워서 출력합니다 — NCR 창에서 내용을 쓰세요"
+   ],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-211 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(1,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-11-20</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 출력정밀 &amp; &lt;Co&gt;</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: QA팀</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: 직접 담당</td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 김검사&nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-11-20</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: NX4</td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: BRACKET ASSY</td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-PR1</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: </td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-211</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\">PPM 초과</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description — PPM Target Exceeded (PPM 목표 초과)</div>\n    </div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need corrective action report (cause / countermeasure / effective date) : ~ 11/25 限</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 김검사 )<br>Corrective action report must be filed<br>(간이 대책서 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-211.html"
+  },
+  {
+   "name": "통보서 — p12 (단순 통보 · 공정 감사 · 직접 쓴 요구)",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-212 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(1,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\">회사</b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-12-01</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 한빛정밀</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: 회사</td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: </td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동&nbsp;&nbsp;승인 김승인</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-12-01</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: </td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-212</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\">공정 감사 지적</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description — Process Audit Finding (공정 감사 지적)</div>\n    </div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">직접 쓴 요구<br>둘째 줄</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>For information only<br>(단순 통보 · 회신 불요)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-212.html"
+  },
+  {
+   "name": "통보서 — p13 (협력사 없음 · 사진 없음 · 재고 기본 줄)",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-213 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(1,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-12-05</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: </td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: </td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: &nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-12-05</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: 12.5kg</td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-213</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\"></div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div>\n    <div class=\"nop\">(사진 없음 — 불량 기록에 사진을 첨부하면 이 영역에 들어갑니다)</div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 12/12 限<br>2. Containment action (D3) reply within 24 hours</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE (  )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-213.html"
+  },
+  {
+   "name": "통보서 — e1",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-101 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(1,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-12-05</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: Nordwind Automotive GmbH</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: </td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동&nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-12-05</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: COVER</td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-E1</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: 12,000</td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-101</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\">외관 불량</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div>\n    <div class=\"nop\">(사진 없음 — 불량 기록에 사진을 첨부하면 이 영역에 들어갑니다)</div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 12/12 限<br>2. Containment action (D3) reply within 24 hours</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-101.html"
+  },
+  {
+   "name": "통보서 — n2 (FAR · 연결 불량)",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-001 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(1,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-10-02</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 대성스프링</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: </td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동&nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-10-02</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: C/O</td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: SPRING CLIP</td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-10299</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: </td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-001</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\">치수 불량</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div>\n    <div class=\"nop\">(사진 없음 — 불량 기록에 사진을 첨부하면 이 영역에 들어갑니다)</div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 10/9 限<br>2. Containment action (D3) reply within 24 hours<br>3. Outflow cause — why not detected at your outgoing inspection, and detection countermeasure (유출 원인 · 출하검사 대책)</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-001.html"
+  },
+  {
+   "name": "통보서 — p14 (사진 12장 중 9장 · 뺀 사진 · 없는 첨부 · 순서)",
+   "toasts": [],
+   "html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>QNCN-2026-214 Non-conformance Report</title><style>\n  @page{size:A4;margin:8mm}\n  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n  body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:10pt;color:#000}\n  @media screen{body{margin:24px;background:#e9ebef}.pg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}}\n  .pg{width:194mm;height:280mm;margin:0 auto;border:2px solid #000;display:flex;flex-direction:column;overflow:hidden}\n  table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:0 6px;vertical-align:middle}\n  .hd td{border-bottom:1.5px solid #000;height:20mm}.hd .lg{width:31%;border-right:1px solid #000;text-align:center}.hd .lg img{max-width:100%;max-height:17mm;object-fit:contain}\n  .hd .tt{text-align:center;padding:0 2px}.hd .en{color:#e8141b;font-size:12.5pt;font-weight:bold;white-space:nowrap}.hd .ko{font-size:13pt;font-weight:bold;letter-spacing:6px;margin-top:6px}\n  .hd .dt{width:21%;border-left:1px solid #000;white-space:nowrap;font-size:9.5pt}.hd .dt span{margin-left:10px}\n  .inf td{height:7mm;border-bottom:1px solid #9a9a9a;font-size:10pt;white-space:nowrap;overflow:hidden}.inf .k{width:17%}.inf .v{width:33%}.inf .k2{width:14%}.inf .v2{width:36%}.inf .mid{border-right:1px solid #000}.inf .nm{font-size:9pt;overflow:visible}\n  .inf tr:last-child td{border-bottom:1px solid #000}\n  .sg{height:6mm;vertical-align:middle;margin:0 1mm 0 1px;max-width:12mm;object-fit:contain}\n  .mn th{background:#bfbfbf;font-weight:normal;height:11mm;border:1px solid #fff;border-top:0;border-left:0;font-size:10pt;line-height:1.25}\n  .mn td{height:14mm;text-align:center;border-right:1px solid #ccc;border-bottom:1.5px solid #000;font-size:10.5pt;line-height:1.3}\n  .mn .cl{max-height:22mm;overflow:hidden}.mn .cl.sm{font-size:8.5pt;line-height:1.25}\n  .mn .no{color:#e8141b;text-decoration:underline}.mn .q,.mn .ac{color:#e8141b}.mn .sp{color:#1f2fe0}\n  .dd{flex:1;min-height:0;display:flex;flex-direction:column;padding:2mm 1.5mm 2mm;border-bottom:1.5px solid #000}\n  .dd .t{font-weight:bold;text-decoration:underline;font-size:10.5pt;margin-bottom:1.5mm}\n  .dd .ds{font-size:9.5pt;line-height:1.5;margin:0 0 2mm;padding:0 1mm;white-space:normal;max-height:40mm;overflow:hidden}\n  .ph{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,1fr);gap:2mm}\n  .ph figure{margin:0;min-height:0;display:flex;flex-direction:column}.ph img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top}\n  .ph figcaption{font-size:8pt;text-align:center;color:#333}\n  .nop{flex:1;display:flex;align-items:center;justify-content:center;color:#888;border:1px dashed #bbb}\n  .iv td{border:1px solid #000;height:9mm;text-align:center}.iv tr:first-child td{border-top:0}.iv td:first-child{border-left:0}.iv td:last-child{border-right:0}\n  .iv .sit{text-align:left;width:31%;vertical-align:middle;line-height:1.35}.iv .dg{position:relative;padding:0}.iv .dg svg{position:absolute;inset:0;width:100%;height:100%}\n  .iv .blu{color:#1f2fe0}.iv .red{color:#e8141b}\n  .rm td{border-top:1.5px solid #000;height:17mm}.rm .k{width:11%;font-size:10pt;line-height:1.25;padding:0 6px;border-right:1px solid #000;white-space:nowrap;text-align:center}.rm .v{color:#e8141b;font-size:11pt;line-height:1.55;padding:2mm 6px}\n  .cq td{border-top:1px solid #000;height:20mm}.cq .k{width:42%;border-right:1px solid #000;line-height:1.4;font-size:9.5pt;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:1.5mm 6px}.cq .v{font-size:9pt;color:#333;line-height:1.5}\n  </style><style>.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div class=\"pg\">\n  <table class=\"hd\"><tr><td class=\"lg\"><b style=\"font-size:15pt\"></b></td>\n    <td class=\"tt\"><div class=\"en\">Non-conformance Report (External)</div><div class=\"ko\">부적합 통보서</div></td>\n    <td class=\"dt\">발행일:<span>2026-11-26</span></td></tr></table>\n  <table class=\"inf\"><colgroup><col style=\"width:17%\"><col style=\"width:33%\"><col style=\"width:14%\"><col style=\"width:36%\"></colgroup><tr><td class=\"k\">Company</td><td class=\"v mid\">: 출력정밀 &amp; &lt;Co&gt;</td><td class=\"k k2\">Company</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Department</td><td class=\"v mid\">: Quality</td><td class=\"k k2\">Department</td>\n        <td class=\"v v2\">: Quality</td></tr><tr><td class=\"k\">Name</td><td class=\"v mid\">: 품질 과장</td><td class=\"k k2\">Name</td>\n        <td class=\"v v2 nm\">: 작성 홍길동&nbsp;&nbsp;</td></tr><tr><td class=\"k\">Date Issued</td><td class=\"v mid\">: 2026-11-26</td><td class=\"k k2\">Project</td>\n        <td class=\"v v2\">: NX4</td></tr><tr><td class=\"k\">Incoming Date</td><td class=\"v mid\">: </td><td class=\"k k2\">Part Name</td>\n        <td class=\"v v2\">: </td></tr><tr><td class=\"k\">Lot. No.</td><td class=\"v mid\">: </td><td class=\"k k2\">Part No.</td>\n        <td class=\"v v2\">: QP-PR1</td></tr><tr><td class=\"k\">Lot. Size.</td><td class=\"v mid\">: </td><td class=\"k k2\"></td>\n        <td class=\"v v2\"></td></tr></table>\n  <table class=\"mn\"><tr><th>NCR No.<br>(부적합 통지 번호)</th><th>Defect Q'ty / Sample Size</th><th>Specification<br>(도면사양)</th><th>Actual<br>(실 제)</th></tr>\n    <tr><td class=\"no\">QNCN-2026-214</td><td class=\"q\"></td><td class=\"sp\"><div class=\"cl\">Specification<br>(도면사양)</div></td><td class=\"ac\"><div class=\"cl\">사진 많음</div></td></tr></table>\n  <div class=\"dd\"><div class=\"t\">Defect Description</div>\n    <div class=\"ph\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 10</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 3</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 1</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 9</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 2</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 8</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 5</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 4</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>사진 6</figcaption></figure></div></div>\n  <table class=\"iv\"><tr><td class=\"sit\" rowspan=\"4\">Supplied part Situation<br>(공급품 현황) :</td><td colspan=\"3\">Inventory Check<br>재 고 현 황</td></tr>\n    <tr><td class=\"dg\"><svg preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg></td>\n      <td>Quantity Stocked<br>(재고보유수량)</td><td>Check Quality<br>(확인된 불량수량)</td></tr>\n    <tr><td>Customer</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr><tr><td>W/H</td><td class=\"blu\">-</td><td class=\"red\">-</td></tr></table>\n  <table class=\"rm\"><tr><td class=\"k\">Remark</td><td class=\"v\">1. Need 8D report : ~ 12/3 限<br>2. Containment action (D3) reply within 24 hours<br>3. Outflow cause — why not detected at your outgoing inspection, and detection countermeasure (유출 원인 · 출하검사 대책)</td></tr></table>\n  <table class=\"cq\"><tr><td class=\"k\">Contact SQE ( 홍길동 )<br>8-D report must be filed<br>(8-D 보고서와 병력 작성)</td><td class=\"v\"></td></tr></table>\n  </div></body></html>",
+   "fname": "NCR_QNCN-2026-214.html"
+  },
+  {
+   "name": "8D — p14 (사진 모두 · 순서)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-214 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-214</h1>\n  <table><tr><th>협력사</th><td>출력정밀 &amp; &lt;Co&gt;</td><th>발행일</th><td>2026-11-26</td></tr>\n  <tr><th>품번</th><td>QP-PR1</td><th>품명</th><td></td></tr>\n  <tr><th>제목</th><td colspan=\"3\">사진 많음</td></tr>\n  <tr><th>대책 요청일</th><td>2026-11-26</td><th>회신 기한 / 회신일</th><td>2026-12-03 / </td></tr>\n  <tr><th>유효성 기한</th><td></td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>대책요청</td><th>담당</th><td>홍길동</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td> / </td><th>클린 포인트</th><td></td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  <table class=\"sm\"><tr><th>발생일</th><th>발생처</th><th>부품</th><th>유형</th><th>수량</th><th>납품일자</th><th>내용</th></tr><tr><td>2026-11-25</td><td>공정</td><td>QP-PR1 </td>\n                <td>파손</td><td>2</td><td></td><td></td></tr></table>\n  \n  <h3 style=\"font-size:14px\">불량 사진</h3><div class=\"pg\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 10</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 3</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 7</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 1</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 9</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 2</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 8</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 5</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 4</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 6</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-25 QP-PR1 · 사진 11</figcaption></figure></div>\n  </body></html>",
+   "fname": "8D_QNCN-2026-214.html"
+  },
+  {
+   "name": "8D — p10 (봉쇄 · 검증 LOT · 평가 · 첨부 · 특채 · 감점 · 기록 · 사진)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-210 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-210</h1>\n  <table><tr><th>협력사</th><td>출력정밀 &amp; &lt;Co&gt;</td><th>발행일</th><td>2026-11-05</td></tr>\n  <tr><th>품번</th><td>QP-PR1</td><th>품명</th><td>BRACKET ASSY</td></tr>\n  <tr><th>제목</th><td colspan=\"3\">구멍 위치 &lt;불량&gt; &amp; 재발</td></tr>\n  <tr><th>대책 요청일</th><td>2026-11-05</td><th>회신 기한 / 회신일</th><td>2026-11-12 / 2026-11-11</td></tr>\n  <tr><th>유효성 기한</th><td>2026-12-10</td><th>검증일 / 결과</th><td>2026-12-09 / 유효</td></tr>\n  <tr><th>상태</th><td>종결 · 보완요청·반려 1회</td><th>담당</th><td>홍길동</td></tr><tr><th>발송한 통보서 파일</th><td colspan=\"3\">통보서_QNCN-2026-210.pdf</td></tr><tr><th>협력사 대책서 파일</th><td colspan=\"3\">8D &lt;회신&gt;.pdf</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td>2026-11-06 / 2026-11-06</td><th>클린 포인트</th><td>LOT-1120<br>녹색 스티커</td></tr><tr><th>특채</th><td colspan=\"3\">특채 승인 · 첨부 문서 1건</td></tr><tr><th>협력사 평가 감점</th><td colspan=\"3\">3점</td></tr></table><table class=\"sm\"><tr><th>재고 위치</th><th>대상 (EA)</th><th>선별 (EA)</th><th>불량 (EA)</th><th>처리</th><th>완료일</th></tr><tr><td>협력사 완제품</td><td>500</td><td>500</td><td>2</td><td>재작업</td><td>2026-11-07</td></tr><tr><td>당사 재고</td><td>1200</td><td>1200</td><td>7</td><td>반품</td><td></td></tr></table><table class=\"sm\"><tr><th>검증 LOT</th><th>입고일</th><th>검사 (EA)</th><th>불량 (EA)</th><th>판정</th></tr><tr><td>V1</td><td>2026-11-20</td><td>100</td><td>0</td><td>합격</td></tr><tr><td>V2</td><td>2026-11-27</td><td>100</td><td>1</td><td>불합격</td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\">팀장 김<br>품질 이</td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\">5W2H &lt;설명&gt;</td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\">전수 선별 &amp; 격리</td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\">발생: 지그 마모<br>유출: 검사 누락</td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\">지그 교체</td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\">적용 11/10</td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\">PFMEA 개정</td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  <table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 1차 — 2026-11-11 · 평가자 홍길동 · <b>63점 / 보완요청</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>D1 팀 구성</td><td>5</td><td>충족</td><td>5</td><td></td></tr><tr><td>D2 문제 기술</td><td>10</td><td>충족</td><td>10</td><td></td></tr><tr><td>D3 임시조치</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D4 근본원인</td><td>25</td><td>부분</td><td>13</td><td>유출 원인 &lt;보완&gt;</td></tr><tr><td>D5 영구대책</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D6 실행·효과 확인</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D7 재발방지</td><td>10</td><td>미흡</td><td>0</td><td>표준 개정 필요</td></tr><tr><td>D8 종결·기한 준수</td><td>5</td><td>충족</td><td>5</td><td></td></tr>\n    <tr><th>종합 의견</th><td colspan=\"4\">재제출</td></tr></table><table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 3차 — 2026-11-13 · 평가자 홍길동 · <b>93점 / 승인</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>원인 규명</td><td>35</td><td>충족</td><td>35</td><td></td></tr><tr><td>대책 내용</td><td>30</td><td>충족</td><td>30</td><td></td></tr><tr><td>적용 일정</td><td>15</td><td>부분</td><td>8</td><td>일정</td></tr><tr><td>효과 확인</td><td>20</td><td>충족</td><td>20</td><td></td></tr>\n    </table>\n  <table class=\"sm\"><tr><th>발생일</th><th>발생처</th><th>부품</th><th>유형</th><th>수량</th><th>납품일자</th><th>내용</th></tr><tr><td>2026-11-03</td><td>수입검사</td><td>QP-PR1 BRACKET ASSY</td>\n                <td>치수</td><td>7</td><td>2026-11-01</td><td>구멍 위치 0.3mm 벗어남<br>전수 선별</td></tr><tr><td>2026-11-02</td><td>공정</td><td>QP-PR1 BRACKET ASSY</td>\n                <td>외관</td><td>3</td><td>L-77</td><td></td></tr></table>\n  <table class=\"sm\"><tr><th colspan=\"3\" style=\"background:#dde4ef\">조사 · 진행 경과</th></tr><tr><th>일자</th><th>구분</th><th>내용</th></tr><tr><td style=\"white-space:nowrap\">2026-11-04</td><td style=\"white-space:nowrap\">회의</td><td>내부 회의</td></tr><tr><td style=\"white-space:nowrap\">2026-11-04</td><td style=\"white-space:nowrap\">사내 조치</td><td>선별 &lt;완료&gt;</td></tr><tr><td style=\"white-space:nowrap\">2026-11-05</td><td style=\"white-space:nowrap\">협력사 연락</td><td>통보서 발송<br>확인 요청</td></tr></table>\n  <h3 style=\"font-size:14px\">불량 사진</h3><div class=\"pg\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-03 BRACKET ASSY · 구멍 &lt;위치&gt;</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-03 BRACKET ASSY</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-02 BRACKET ASSY</figcaption></figure></div>\n  </body></html>",
+   "fname": "8D_QNCN-2026-210.html"
+  },
+  {
+   "name": "8D — p10 회사 로고",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-210 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <div style=\"display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px\"><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\" style=\"max-height:44px;max-width:180px;object-fit:contain\"><div style=\"flex:1\"><b style=\"font-size:15px\">한빛 품질 &amp; &lt;Q&gt;</b><br><span style=\"font-size:11px;color:#555\">품질보증팀</span></div>\n        <div style=\"font-size:11px;color:#555\">출력일 2026-12-15</div></div><h1>8D Report — QNCN-2026-210</h1>\n  <table><tr><th>협력사</th><td>출력정밀 &amp; &lt;Co&gt;</td><th>발행일</th><td>2026-11-05</td></tr>\n  <tr><th>품번</th><td>QP-PR1</td><th>품명</th><td>BRACKET ASSY</td></tr>\n  <tr><th>제목</th><td colspan=\"3\">구멍 위치 &lt;불량&gt; &amp; 재발</td></tr>\n  <tr><th>대책 요청일</th><td>2026-11-05</td><th>회신 기한 / 회신일</th><td>2026-11-12 / 2026-11-11</td></tr>\n  <tr><th>유효성 기한</th><td>2026-12-10</td><th>검증일 / 결과</th><td>2026-12-09 / 유효</td></tr>\n  <tr><th>상태</th><td>종결 · 보완요청·반려 1회</td><th>담당</th><td>홍길동</td></tr><tr><th>발송한 통보서 파일</th><td colspan=\"3\">통보서_QNCN-2026-210.pdf</td></tr><tr><th>협력사 대책서 파일</th><td colspan=\"3\">8D &lt;회신&gt;.pdf</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td>2026-11-06 / 2026-11-06</td><th>클린 포인트</th><td>LOT-1120<br>녹색 스티커</td></tr><tr><th>특채</th><td colspan=\"3\">특채 승인 · 첨부 문서 1건</td></tr><tr><th>협력사 평가 감점</th><td colspan=\"3\">3점</td></tr></table><table class=\"sm\"><tr><th>재고 위치</th><th>대상 (EA)</th><th>선별 (EA)</th><th>불량 (EA)</th><th>처리</th><th>완료일</th></tr><tr><td>협력사 완제품</td><td>500</td><td>500</td><td>2</td><td>재작업</td><td>2026-11-07</td></tr><tr><td>당사 재고</td><td>1200</td><td>1200</td><td>7</td><td>반품</td><td></td></tr></table><table class=\"sm\"><tr><th>검증 LOT</th><th>입고일</th><th>검사 (EA)</th><th>불량 (EA)</th><th>판정</th></tr><tr><td>V1</td><td>2026-11-20</td><td>100</td><td>0</td><td>합격</td></tr><tr><td>V2</td><td>2026-11-27</td><td>100</td><td>1</td><td>불합격</td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\">팀장 김<br>품질 이</td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\">5W2H &lt;설명&gt;</td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\">전수 선별 &amp; 격리</td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\">발생: 지그 마모<br>유출: 검사 누락</td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\">지그 교체</td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\">적용 11/10</td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\">PFMEA 개정</td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  <table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 1차 — 2026-11-11 · 평가자 홍길동 · <b>63점 / 보완요청</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>D1 팀 구성</td><td>5</td><td>충족</td><td>5</td><td></td></tr><tr><td>D2 문제 기술</td><td>10</td><td>충족</td><td>10</td><td></td></tr><tr><td>D3 임시조치</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D4 근본원인</td><td>25</td><td>부분</td><td>13</td><td>유출 원인 &lt;보완&gt;</td></tr><tr><td>D5 영구대책</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D6 실행·효과 확인</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D7 재발방지</td><td>10</td><td>미흡</td><td>0</td><td>표준 개정 필요</td></tr><tr><td>D8 종결·기한 준수</td><td>5</td><td>충족</td><td>5</td><td></td></tr>\n    <tr><th>종합 의견</th><td colspan=\"4\">재제출</td></tr></table><table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 3차 — 2026-11-13 · 평가자 홍길동 · <b>93점 / 승인</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>원인 규명</td><td>35</td><td>충족</td><td>35</td><td></td></tr><tr><td>대책 내용</td><td>30</td><td>충족</td><td>30</td><td></td></tr><tr><td>적용 일정</td><td>15</td><td>부분</td><td>8</td><td>일정</td></tr><tr><td>효과 확인</td><td>20</td><td>충족</td><td>20</td><td></td></tr>\n    </table>\n  <table class=\"sm\"><tr><th>발생일</th><th>발생처</th><th>부품</th><th>유형</th><th>수량</th><th>납품일자</th><th>내용</th></tr><tr><td>2026-11-03</td><td>수입검사</td><td>QP-PR1 BRACKET ASSY</td>\n                <td>치수</td><td>7</td><td>2026-11-01</td><td>구멍 위치 0.3mm 벗어남<br>전수 선별</td></tr><tr><td>2026-11-02</td><td>공정</td><td>QP-PR1 BRACKET ASSY</td>\n                <td>외관</td><td>3</td><td>L-77</td><td></td></tr></table>\n  <table class=\"sm\"><tr><th colspan=\"3\" style=\"background:#dde4ef\">조사 · 진행 경과</th></tr><tr><th>일자</th><th>구분</th><th>내용</th></tr><tr><td style=\"white-space:nowrap\">2026-11-04</td><td style=\"white-space:nowrap\">회의</td><td>내부 회의</td></tr><tr><td style=\"white-space:nowrap\">2026-11-04</td><td style=\"white-space:nowrap\">사내 조치</td><td>선별 &lt;완료&gt;</td></tr><tr><td style=\"white-space:nowrap\">2026-11-05</td><td style=\"white-space:nowrap\">협력사 연락</td><td>통보서 발송<br>확인 요청</td></tr></table>\n  <h3 style=\"font-size:14px\">불량 사진</h3><div class=\"pg\"><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-03 BRACKET ASSY · 구멍 &lt;위치&gt;</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-03 BRACKET ASSY</figcaption></figure><figure><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"><figcaption>2026-11-02 BRACKET ASSY</figcaption></figure></div>\n  </body></html>",
+   "fname": "8D_QNCN-2026-210.html"
+  },
+  {
+   "name": "8D — p11 (PPM 초과)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-211 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <div style=\"display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px\"><div style=\"flex:1\"><b style=\"font-size:15px\">회사만</b><br><span style=\"font-size:11px;color:#555\"></span></div>\n        <div style=\"font-size:11px;color:#555\">출력일 2026-12-15</div></div><h1>8D Report — QNCN-2026-211</h1>\n  <table><tr><th>협력사</th><td>출력정밀 &amp; &lt;Co&gt;</td><th>발행일</th><td>2026-11-20</td></tr>\n  <tr><th>품번</th><td>QP-PR1</td><th>품명</th><td>BRACKET ASSY</td></tr>\n  <tr><th>제목</th><td colspan=\"3\">PPM 초과</td></tr><tr><th>발행 근거</th><td colspan=\"3\">PPM 초과 — 2026-08~2026-10 실적 1830 PPM / 목표 500 PPM</td></tr>\n  <tr><th>대책 요청일</th><td>2026-11-20</td><th>회신 기한 / 회신일</th><td>2026-11-25 / </td></tr>\n  <tr><th>유효성 기한</th><td></td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>대책요청</td><th>담당</th><td>김검사</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td> / </td><th>클린 포인트</th><td></td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  \n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-211.html"
+  },
+  {
+   "name": "8D — p12 (공정 감사 · 단순 통보)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-212 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-212</h1>\n  <table><tr><th>협력사</th><td>한빛정밀</td><th>발행일</th><td>2026-12-01</td></tr>\n  <tr><th>품번</th><td></td><th>품명</th><td></td></tr>\n  <tr><th>제목</th><td colspan=\"3\">공정 감사 지적</td></tr><tr><th>발행 근거</th><td colspan=\"3\">공정 감사 — 2026-11-30 정기 공정 감사 A-12<br>작업표준 &lt;미준수&gt;</td></tr>\n  <tr><th>대책 요청일</th><td></td><th>회신 기한 / 회신일</th><td> / </td></tr>\n  <tr><th>유효성 기한</th><td></td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>종결</td><th>담당</th><td>홍길동</td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  \n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-212.html"
+  },
+  {
+   "name": "8D — p13 (기타 근거 · 빈 칸)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-213 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-213</h1>\n  <table><tr><th>협력사</th><td></td><th>발행일</th><td>2026-12-05</td></tr>\n  <tr><th>품번</th><td></td><th>품명</th><td></td></tr>\n  <tr><th>제목</th><td colspan=\"3\"></td></tr><tr><th>발행 근거</th><td colspan=\"3\">기타</td></tr>\n  <tr><th>대책 요청일</th><td>2026-12-05</td><th>회신 기한 / 회신일</th><td>2026-12-12 / </td></tr>\n  <tr><th>유효성 기한</th><td></td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>미통보</td><th>담당</th><td></td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td> / </td><th>클린 포인트</th><td></td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  \n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-213.html"
+  },
+  {
+   "name": "8D — e4 (평가 두 회차)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-104 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-104</h1>\n  <table><tr><th>협력사</th><td>Nordwind Automotive GmbH</td><th>발행일</th><td>2026-11-10</td></tr>\n  <tr><th>품번</th><td></td><th>품명</th><td></td></tr>\n  <tr><th>제목</th><td colspan=\"3\">평가 있음</td></tr>\n  <tr><th>대책 요청일</th><td>2026-11-10</td><th>회신 기한 / 회신일</th><td>2026-11-17 / 2026-11-16</td></tr>\n  <tr><th>유효성 기한</th><td></td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>대책서 검토 · 보완요청·반려 1회</td><th>담당</th><td>홍길동</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td> / </td><th>클린 포인트</th><td></td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  <table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 1차 — 2026-11-17 · 평가자 홍길동 · <b>100점 / 승인</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>D1 팀 구성</td><td>5</td><td>충족</td><td>5</td><td></td></tr><tr><td>D2 문제 기술</td><td>10</td><td>충족</td><td>10</td><td></td></tr><tr><td>D3 임시조치</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D4 근본원인</td><td>25</td><td>충족</td><td>25</td><td></td></tr><tr><td>D5 영구대책</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D6 실행·효과 확인</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D7 재발방지</td><td>10</td><td>충족</td><td>10</td><td></td></tr><tr><td>D8 종결·기한 준수</td><td>5</td><td>충족</td><td>5</td><td></td></tr>\n    </table><table class=\"sm\" style=\"break-inside:avoid\"><tr>\n        <th colspan=\"5\" style=\"background:#dde4ef\">대책서 평가 2차 — 2026-11-20 · 평가자 홍길동 · <b>75점 / 보완요청</b></th></tr>\n    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    <tr><td>D1 팀 구성</td><td>5</td><td>충족</td><td>5</td><td></td></tr><tr><td>D2 문제 기술</td><td>10</td><td>충족</td><td>10</td><td></td></tr><tr><td>D3 임시조치</td><td>15</td><td>충족</td><td>15</td><td></td></tr><tr><td>D4 근본원인</td><td>25</td><td>충족</td><td>25</td><td></td></tr><tr><td>D5 영구대책</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D6 실행·효과 확인</td><td>15</td><td>부분</td><td>8</td><td></td></tr><tr><td>D7 재발방지</td><td>10</td><td>미흡</td><td>0</td><td></td></tr><tr><td>D8 종결·기한 준수</td><td>5</td><td>충족</td><td>5</td><td></td></tr>\n    </table>\n  \n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-104.html"
+  },
+  {
+   "name": "8D — n2 (연결 불량 · 기록)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-001 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-001</h1>\n  <table><tr><th>협력사</th><td>대성스프링</td><th>발행일</th><td>2026-10-02</td></tr>\n  <tr><th>품번</th><td>QP-10299</td><th>품명</th><td>SPRING CLIP</td></tr>\n  <tr><th>제목</th><td colspan=\"3\">치수 불량</td></tr>\n  <tr><th>대책 요청일</th><td>2026-10-02</td><th>회신 기한 / 회신일</th><td>2026-10-09 / </td></tr>\n  <tr><th>유효성 기한</th><td>2026-10-23</td><th>검증일 / 결과</th><td> / </td></tr>\n  <tr><th>상태</th><td>대책요청</td><th>담당</th><td>홍길동</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td>2026-10-03 / </td><th>클린 포인트</th><td></td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  <table class=\"sm\"><tr><th>발생일</th><th>발생처</th><th>부품</th><th>유형</th><th>수량</th><th>납품일자</th><th>내용</th></tr><tr><td>2026-10-02</td><td>공정</td><td>QP-10299 SPRING CLIP</td>\n                <td>치수</td><td>12</td><td></td><td></td></tr></table>\n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-001.html"
+  },
+  {
+   "name": "8D — e19 (검증 무효 · 재발 횟수)",
+   "toasts": [],
+   "html": "<!doctype html><html><head><meta charset=\"utf-8\"><title>QNCN-2026-119 8D</title><style>body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{border:1px solid #555;padding:6px;vertical-align:top}th{background:#eef1f5;width:17%;text-align:left}h1{font-size:18px;margin:0 0 12px}.sm td,.sm th{font-size:11px;width:auto}.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg figure{margin:0;border:1px solid #999;padding:4px;break-inside:avoid}.pg img{width:100%;max-height:220px;object-fit:contain}.pg figcaption{font-size:11px;text-align:center;margin-top:3px}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script>\n  <h1>8D Report — QNCN-2026-119</h1>\n  <table><tr><th>협력사</th><td>한빛정밀</td><th>발행일</th><td>2026-10-01</td></tr>\n  <tr><th>품번</th><td></td><th>품명</th><td></td></tr>\n  <tr><th>제목</th><td colspan=\"3\">검증 무효</td></tr>\n  <tr><th>대책 요청일</th><td>2026-10-01</td><th>회신 기한 / 회신일</th><td>2026-10-06 / 2026-10-05</td></tr>\n  <tr><th>유효성 기한</th><td>2026-10-28</td><th>검증일 / 결과</th><td>2026-11-10 / 무효(재발)</td></tr>\n  <tr><th>상태</th><td>검증 무효 · 보완요청·반려 1회</td><th>담당</th><td>홍길동</td></tr><tr><th>D3 봉쇄 기한 / 회신일</th><td> / </td><th>클린 포인트</th><td></td></tr></table><table class=\"sm\"><tr><th>검증 LOT</th><th>입고일</th><th>검사 (EA)</th><th>불량 (EA)</th><th>판정</th></tr><tr><td>C1</td><td>2026-11-01</td><td>100</td><td>4</td><td>불합격</td></tr></table>\n  <table><tr><th>D1 팀 구성</th><td style=\"height:48px\"></td></tr><tr><th>D2 문제 기술 (5W2H)</th><td style=\"height:48px\"></td></tr><tr><th>D3 임시조치 (봉쇄)</th><td style=\"height:48px\"></td></tr><tr><th>D4 근본원인 (발생원인 / 유출원인)</th><td style=\"height:48px\"></td></tr><tr><th>D5 영구대책 선정</th><td style=\"height:48px\"></td></tr><tr><th>D6 영구대책 실행 및 효과 확인</th><td style=\"height:48px\"></td></tr><tr><th>D7 재발방지 (표준화 · FMEA/CP 반영)</th><td style=\"height:48px\"></td></tr><tr><th>D8 종결 및 팀 치하</th><td style=\"height:48px\"></td></tr></table>\n  \n  \n  \n  \n  </body></html>",
+   "fname": "8D_QNCN-2026-119.html"
+  }
+ ]
+}

@@ -4,7 +4,8 @@
 진행 기록 탭은 불량의 진행 기록 창을 그대로 넣은 것이다. 기록은 할 때마다 바로 저장하고(기록만 바뀜),
 다른 칸의 바꾼 값은 이 창의 '저장'에서만 저장한다 (v6 과 같음). 저장하지 않은 바꾼 값이 있으면 아래에 표시한다.
 협력사 회신 화면의 대책서 평가 입력은 ncr_eval.py (평가는 창의 '저장'에서 함께 저장).
-아직 없는 것: 첨부 파일 붙이기 · 사진 고르기, 통보서 · 8D 출력 — 다음 단계.
+통보서 · 8D 출력은 ncr_print.py (v6 과 같은 HTML → PDF 파일).
+아직 없는 것: 첨부 파일 붙이기 · 사진 고르기.
 """
 from __future__ import annotations
 
@@ -81,9 +82,16 @@ class NcrDialog(QDialog):
         foot.addWidget(self.b_rca)
         self.dirty = QLabel("", objectName="muted")
         foot.addWidget(self.dirty, 1)
+        self.b_8d = QPushButton("8D 출력", toolTip="8D 보고서를 PDF 파일로 저장 (저장하지 않은 바꾼 값이 있으면 먼저 저장)")
+        self.b_8d.clicked.connect(self.print_8d)
+        foot.addWidget(self.b_8d)
         self.b_cancel = QPushButton("취소")
         self.b_cancel.clicked.connect(self.reject)
         foot.addWidget(self.b_cancel)
+        self.b_notice = QPushButton("통보서 출력" if self.ro else "저장 후 통보서 출력" if self.nid else "발행 후 통보서 출력",
+                                    toolTip="부적합 통보서를 PDF 파일로 저장")
+        self.b_notice.clicked.connect(self.print_notice)
+        foot.addWidget(self.b_notice)
         self.b_save = QPushButton("저장" if self.nid else "발행", objectName="primary")
         self.b_save.clicked.connect(self.save)
         self.b_save.setVisible(not self.ro)
@@ -391,6 +399,8 @@ class NcrDialog(QDialog):
         self.vf_hist.setText("이전 검증 이력: " + " · ".join(f"{i + 1}차 {h.get('date') or ''} {h.get('result') or ''}" for i, h in enumerate(hist)) if hist else "")
         self.b_del.setVisible(bool(f.nid) and f.mode == "issue" and not self.ro)
         self.b_rca.setVisible(bool(f.nid))
+        self.b_8d.setVisible(bool(f.nid) and f.mode == "verify")                       # v6 ncrFoot: 8D 출력은 검증 · 종결 화면
+        self.b_notice.setVisible(f.mode == "issue" and (not self.ro or bool(f.nid)))     # 통보서는 발행 · 통보 화면 (보기 전용은 저장 없이)
         if f.nid:
             from ...domain.ncr_actions import rca_label
             self.b_rca.setText(rca_label(db, f.nid))
@@ -519,11 +529,14 @@ class NcrDialog(QDialog):
         self._refresh(reload_fields=False)
 
     # ---- 삭제 · 재대책 · RCA (v6 delNcr · ncrRework · czFromNcr) ----
-    def _leave_ok(self) -> bool:
-        """저장하지 않은 바꾼 값이 있으면 버리고 갈지 물음.
-        v6 mfDirty 와 같게: 다른 칸의 바꾼 값(tl.other), 쓰던 기록(tlDraftHas — 내용 · 결과 · 상대방), 고치는 중인 기록(tl.edit)."""
+    def dirty_now(self) -> bool:
+        """v6 mfDirty 와 같게: 다른 칸의 바꾼 값(tl.other), 쓰던 기록(tlDraftHas — 내용 · 결과 · 상대방), 고치는 중인 기록(tl.edit)."""
         lw = self.logw
-        if not (self.f.other or (lw is not None and (lw.draft() is not None or lw.editing()))):
+        return bool(self.f.other or (lw is not None and (lw.draft() is not None or lw.editing())))
+
+    def _leave_ok(self) -> bool:
+        """저장하지 않은 바꾼 값이 있으면 버리고 갈지 물음."""
+        if not self.dirty_now():
             return True
         return QMessageBox.question(self, "저장하지 않은 변경이 있습니다", "먼저 저장하려면 '아니요'를 누른 뒤 저장하세요. 저장하지 않고 계속할까요?") == QMessageBox.Yes
 
@@ -553,6 +566,30 @@ class NcrDialog(QDialog):
             self.changed = True
             self._refresh(reload_fields=False)
         return k
+
+    # ---- 출력 (v6 ncrFoot: '저장 후 통보서 출력' · '8D 출력') ----
+    def print_notice(self) -> str:
+        """저장(또는 발행)한 뒤 통보서 PDF. 보기 전용이면 저장 없이."""
+        if self.ro:
+            nid = self.f.nid
+        else:
+            if not self.save():
+                return ""
+            nid = self.saved_id
+        from .ncr_print import save_pdf
+        return save_pdf(self.parentWidget() or self, self.db, "notice", nid, self.notify) if nid else ""
+
+    def print_8d(self) -> str:
+        """바꾼 값이 있으면 저장한 뒤 8D 보고서 PDF (v6: mfDirty ? saveNcr(id) : id)."""
+        nid = self.f.nid
+        if not nid:
+            return ""
+        if not self.ro and self.dirty_now():
+            if not self.save():
+                return ""
+            nid = self.saved_id
+        from .ncr_print import save_pdf
+        return save_pdf(self.parentWidget() or self, self.db, "8d", nid, self.notify)
 
     # ---- 저장 ----
     def save(self) -> bool:

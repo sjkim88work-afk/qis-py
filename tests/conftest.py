@@ -11,6 +11,11 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# PDF 출력 시험(QtWebEngine): 컨테이너 · CI 의 리눅스는 크롬 샌드박스를 못 쓰는 경우가 있어 시험에서만 끔 (프로그램은 그대로 씀)
+os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+from PySide6.QtCore import QCoreApplication, Qt  # noqa: E402
+
+QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # QtWebEngine 은 QApplication 을 만들기 전에 이것이 필요
 FIX = Path(__file__).parent / "fixtures"
 
 # v6 스키마 4 중 이 프로그램이 읽는 표 (모양은 v6 과 같음)
