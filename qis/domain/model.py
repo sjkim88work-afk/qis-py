@@ -162,6 +162,38 @@ def _clock() -> str:
     return date.today().isoformat()
 
 
+TBANDS = ["오전", "오후", "야간"]
+
+
+def _t(v) -> str:
+    return js_str(v) if truthy(v) else ""
+
+
+# ---- 예전 형식 기록 (이슈) → 공통 구조 (v6 logNorm · issNorm) ----
+def log_norm(l):
+    if not isinstance(l, dict) or "date" in l:      # v6: l.date !== undefined (null 도 '있음')
+        return l
+    at = _t(l.get("at"))
+    rest = {k: v for k, v in l.items() if k not in ("who", "rec", "edits", "at")}
+    o = {**rest, "date": at[:10], "time": at[11:16], "band": "" if len(at) > 10 else (l.get("band") if l.get("band") in TBANDS else ""),
+         "party": or_(l.get("who"), ""), "method": "", "result": "", "photos": l["photos"] if isinstance(l.get("photos"), list) else [],
+         "at": or_(l.get("rec"), at if len(at) > 10 else "")}
+    edits = l.get("edits")
+    if isinstance(edits, list) and edits:
+        hist = []
+        for e in edits:
+            pv = e.get("prev") if truthy(e.get("prev")) else {}
+            pa = _t(pv.get("at"))
+            hist.append({"at": or_(e.get("at"), ""), "by": or_(e.get("by"), ""), "reason": or_(e.get("reason"), ""), "date": pa[:10],
+                         "time": pa[11:16], "band": "" if len(pa) > 10 else or_(pv.get("band"), ""), "kind": or_(pv.get("kind"), l.get("kind")),
+                         "party": or_(pv.get("who"), ""), "method": "", "text": or_(pv.get("text"), ""), "result": "", "photos": []})
+        o["hist"] = hist
+    if l.get("kind") in ("분류", "종결", "다시 열기"):
+        o["sys"] = True
+    return o
+
+
+
 class Db:
     """한 번 읽은 기록 묶음. 규칙 함수는 이 객체와 기록(dict)을 받는다.
 
@@ -181,9 +213,10 @@ class Db:
 
     # ---- 만들기 ----
     @classmethod
-    def from_records(cls, records, today: str | None = None, now: str | None = None, sync: bool = True) -> "Db":
+    def from_records(cls, records, today: str | None = None, now: str | None = None, sync: bool = True, lock: bool = True) -> "Db":
         """records = [{coll, id, data}, …] (Store.records 결과나 시험 데이터).
         v6 화면이 읽을 때 하는 일을 똑같이 함: migrate 정리 → lockSev → czSyncAll(FAR 맞춤 · RCA 동기화).
+        lock=False: 읽기 전용 (저장할 수 없는 DB) — v6 의 읽기 전용처럼 등급 고정(lockSev)은 하지 않음.
         sync=False 면 정리만 (규칙 골든처럼 읽은 그대로 판정할 때). now: 동기화로 바뀐 기록의 updatedAt (시험에서 고정)."""
         colls: dict[str, list[dict]] = {k: [] for k in COLLS}
         raw: dict[str, dict] = {k: {} for k in COLLS}
@@ -204,16 +237,19 @@ class Db:
             _migrate_ncr(n, S)
         for d in colls["defects"]:
             _migrate_defect(d)
+        for i in colls["issues"]:               # 이슈 기록을 공통 기록 구조로 (v6 issNorm)
+            if isinstance(i.get("logs"), list):
+                i["logs"] = [log_norm(l) for l in i["logs"]]
         db = cls(colls, S, today, bom)
         db.stored = raw
         if sync:
             from .defect_form import _after_save, now_iso   # 순환 import 를 피하려고 여기서
-            _after_save(db, db.c, db.today, now or now_iso())
+            _after_save(db, db.c, db.today, now or now_iso(), lock=lock)
             db.changed()
         return db
 
     @classmethod
-    def from_store(cls, store, today: str | None = None, now: str | None = None) -> "Db":
+    def from_store(cls, store, today: str | None = None, now: str | None = None, lock: bool = True) -> "Db":
         recs = []
         for coll in COLLS:
             recs += [{"coll": coll, "id": x.get("id"), "data": x} for x in store.records(coll)]
@@ -221,7 +257,7 @@ class Db:
         bom = store.doc("bom")
         if bom is not None:
             recs.append({"coll": "doc", "id": "bom", "data": bom})
-        return cls.from_records(recs, today, now)
+        return cls.from_records(recs, today, now, lock=lock)
 
     # ---- 찾기 ----
     @property

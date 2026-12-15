@@ -140,7 +140,7 @@ def test_rejected_and_warnings(env):
     assert json.dumps(db.by_id("defects", "x1"), ensure_ascii=False, sort_keys=True) == before
     seen = []
     dlg = UI.IcaDialog(db, _FakeWriter(ok=True, warnings=["확인하세요"]), "x1", notify=seen.append)
-    assert dlg.save() and env["boxes"][-1] == ("information", "규칙 확인 알림", "확인하세요") and "확인하세요" in seen[-1]
+    assert dlg.save() and env["boxes"][-1] == ("information", "저장 알림", "확인하세요") and "확인하세요" in seen[-1]
 
 
 def test_readonly_without_writer(env):

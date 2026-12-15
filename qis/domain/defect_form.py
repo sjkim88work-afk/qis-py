@@ -454,12 +454,19 @@ def _work_copy(db: Db) -> dict:
     return colls
 
 
-def _after_save(db: Db, colls: dict, today: str, now: str) -> None:
-    """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll (farSyncAll → 모든 RCA 사건 czSyncCase)."""
-    locked = lock_sev(db, colls["defects"], today)
-    colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
+def _after_save(db: Db, colls: dict, today: str, now: str, lock: bool = True) -> None:
+    """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll (farSyncAll → 모든 RCA 사건 czSyncCase).
+    lock=False: 읽기 전용으로 열 때 (v6 도 읽기 전용이면 등급 고정은 하지 않고 화면을 그릴 때의 czSyncAll 만 함)."""
+    if lock:
+        locked = lock_sev(db, colls["defects"], today)
+        colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
     far_sync_all(colls, now)
     cz_sync_all(colls, today, now)
+
+
+def _diff(old, new) -> dict:
+    from ..write.writer import diff   # 저장(Writer)과 같은 기준
+    return diff(old, new)
 
 
 def _changed(db: Db, colls: dict) -> list:
@@ -470,9 +477,15 @@ def _changed(db: Db, colls: dict) -> list:
     for k in order:
         old = db.stored.get(k, {})
         for x in colls.get(k, db.c.get(k, [])):
-            if x != old.get(x.get("id")):
+            o = old.get(x.get("id"))
+            if o is None or (x != o and _diff(o, x)):   # 실제로 달라진 것만 (빈 값끼리의 차이는 저장도 하지 않으므로 보내지 않음)
                 out.append((k, x.get("id"), x))
     return out
+
+
+def changed(db: Db) -> list:
+    """지금 메모리와 저장된 내용이 다른 기록 (읽을 때 고쳐졌지만 아직 저장하지 않은 것)."""
+    return _changed(db, db.c)
 
 
 def lock_sev(db: Db, defects: list[dict], today: str) -> dict:

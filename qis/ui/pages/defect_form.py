@@ -53,15 +53,26 @@ class DateField(QDateEdit):
         return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
 
-def save_changes(db: Db, writer, changes: list) -> tuple[bool, str, list[str]]:
-    """묶음을 저장하고 메모리(Db)에 반영. (모두 저장됐는지, 거부 문구, 규칙 알림)."""
+COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "doc": "설정"}
+
+
+def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tuple[bool, str, list[str]]:
+    """묶음을 저장하고 메모리(Db)에 반영. 돌려줌: (성공, 거부 문구, 알림).
+
+    main = 사용자가 지금 고친 기록 (coll, id). 묶음에는 읽을 때의 정리 · 동기화로 바뀐 다른 기록도 함께 들어간다 (v6 과 같음).
+    main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
+    main 이 없으면 모두 저장돼야 성공."""
     payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
     res = writer.sync(payload)
-    errors = []
+    main_err, side = [], []
     for ch, r in zip(changes, res["results"]):
         coll, rid, data = ch
         if not r.get("ok"):
-            errors.append(r.get("message") or "저장하지 못했습니다")
+            m = r.get("message") or "저장하지 못했습니다"
+            if main is None or (coll, rid) == tuple(main):
+                main_err.append(m)
+            else:
+                side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
             continue
         if data is None:
             db.remove(coll, rid)
@@ -76,7 +87,10 @@ def save_changes(db: Db, writer, changes: list) -> tuple[bool, str, list[str]]:
             db.put(coll, data, rid)
         else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
             db.mark_saved(coll, rid, data)
-    return not errors, "\n".join(errors), list(res.get("warnings") or [])
+    notes = list(res.get("warnings") or [])
+    if side:
+        notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
+    return not main_err, "\n".join(main_err), notes
 
 
 class DefectForm(QDialog):
@@ -460,7 +474,7 @@ class DefectForm(QDialog):
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes)
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", b.record["id"]))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
@@ -470,7 +484,7 @@ class DefectForm(QDialog):
         offer = F.ncr_offer(self.db, d) if d else ""
         self.notify(" · ".join(x for x in (msg, offer, *warns) if x))
         if warns:
-            QMessageBox.information(self, "규칙 확인 알림", "\n".join(warns))
+            QMessageBox.information(self, "저장 알림", "\n".join(warns))
         self.accept()
         return True
 
@@ -483,7 +497,7 @@ class DefectForm(QDialog):
         if dlg.exec() != QDialog.Accepted:
             return False
         ch = F.delete_changes(self.db, rid, del_ncr=dlg.del_ncr(), del_cases=dlg.del_cases())
-        ok, err, warns = save_changes(self.db, self.writer, ch)
+        ok, err, warns = save_changes(self.db, self.writer, ch, main=("defects", rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
