@@ -53,7 +53,8 @@ class DateField(QDateEdit):
         return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
 
-COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "doc": "설정"}
+COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "issues": "이슈",
+           "qrqcs": "신속대응", "doc": "설정"}
 
 
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tuple[bool, str, list[str]]:
@@ -61,7 +62,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
     main = 사용자가 지금 고친 기록 (coll, id). 묶음에는 읽을 때의 정리 · 동기화로 바뀐 다른 기록도 함께 들어간다 (v6 과 같음).
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
-    main 이 없으면 모두 저장돼야 성공."""
+    main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈)."""
+    mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
     payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
     res = writer.sync(payload)
     main_err, side = [], []
@@ -69,7 +71,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
         coll, rid, data = ch
         if not r.get("ok"):
             m = r.get("message") or "저장하지 못했습니다"
-            if main is None or (coll, rid) == tuple(main):
+            if mains is None or (coll, rid) in mains:
                 main_err.append(m)
             else:
                 side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
@@ -95,14 +97,18 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
-                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None):
-        """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결."""
+                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None):
+        """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결.
+        preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
         self.issue_id = issue_id if not rid else None
+        self.qrqc_id = qrqc_id if not rid else None
         self.ro = writer is None
         self.saved_id: str | None = None
+        self.saved_any = False            # 저장이 실패했어도 불량 기록 자체는 저장됨 (연결만 거부) — 부른 창은 다시 그림
+        self._new_id: str | None = None   # 새 불량이 일부만 저장된 뒤 다시 저장할 때 같은 번호(id)로 — 두 건이 생기지 않게
         self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
         self.setWindowTitle("불량 상세" if rid else "불량 등록")
         self.resize(900, 820)
@@ -479,22 +485,35 @@ class DefectForm(QDialog):
         if self.ro:
             return False
         self._collect_texts()
-        b = F.build(self.db, self.form)
+        b = F.build(self.db, self.form, new_id=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
+        main = [("defects", b.record["id"])]
         if self.issue_id:
             from ...domain import issue_form as IF
             b = IF.link_defect(self.db, b, self.issue_id)
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", b.record["id"]))
+            main.append(("issues", self.issue_id))       # 이슈 연결 · '분류' 기록도 함께 저장돼야 함
+        if self.qrqc_id:
+            from ...domain import qrqc_form as QF
+            b = QF.link_defect(self.db, b, self.qrqc_id)
+            iid = (self.db.by_id("qrqcs", self.qrqc_id) or {}).get("issueId")
+            main += [(c, k) for c, k, _ in b.changes if (c, k) in (("qrqcs", self.qrqc_id), ("issues", iid))]   # 신속대응 · 관련 이슈 연결도 함께
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
+            if not self.form.rid:
+                self._new_id = b.record["id"]     # 다시 저장하면 같은 기록을 고쳐 쓰고 빠진 연결만 다시 보냄
+                if self.db.by_id("defects", self._new_id):
+                    self.saved_any = True
+                    err += "\n\n불량 기록은 저장됐습니다. 다시 저장하면 같은 불량에 빠진 연결만 더합니다 (새 불량이 또 생기지 않음)."
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id = b.record["id"]
+        self.saved_any = True
         msg = b.message
         d = self.db.by_id("defects", self.saved_id)
         offer = F.ncr_offer(self.db, d) if d else ""
-        if self.issue_id and b.action:
+        if (self.issue_id or self.qrqc_id) and b.action:
             offer, self.offer = "", (b.offer, b.action)
         self.notify(" · ".join(x for x in (msg, offer, *warns) if x))
         if warns:

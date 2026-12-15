@@ -1,0 +1,459 @@
+{
+ "records": [
+  {
+   "coll": "issues",
+   "id": "qi1",
+   "data": {
+    "id": "qi1",
+    "no": "ISS-2612-011",
+    "title": "래치 걸림",
+    "at": "2026-12-10T08:30",
+    "urg": "높음",
+    "source": "공정",
+    "loc": "조립 2라인",
+    "owner": "김철수",
+    "desc": "3대 확인",
+    "partNo": "QP-10299",
+    "qty": 3,
+    "special": false,
+    "contain": true,
+    "containText": "재공 보류",
+    "photos": [],
+    "logs": [],
+    "defectIds": [],
+    "caseIds": [],
+    "createdAt": "2026-12-10T00:00:00.000Z"
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "qi2",
+   "data": {
+    "id": "qi2",
+    "no": "ISS-2612-012",
+    "title": "소음",
+    "at": "2026-12-14",
+    "urg": "보통",
+    "source": "출하검사",
+    "loc": "",
+    "owner": "",
+    "desc": "",
+    "partNo": "없는품번",
+    "qty": "",
+    "photos": [],
+    "logs": [],
+    "defectIds": [],
+    "caseIds": []
+   }
+  },
+  {
+   "coll": "issues",
+   "id": "qi3",
+   "data": {
+    "id": "qi3",
+    "no": "ISS-2611-009",
+    "title": "종결된 이슈",
+    "at": "2026-11-02",
+    "closedAt": "2026-11-20",
+    "closeReason": "이상 없음",
+    "photos": [],
+    "logs": [],
+    "defectIds": [],
+    "caseIds": []
+   }
+  },
+  {
+   "coll": "qrqcs",
+   "id": "w1",
+   "data": {
+    "id": "w1",
+    "no": "QRQC-26-12-01",
+    "date": "2026-12-10",
+    "part": "프론트 도어래치",
+    "partNo": "QP-10299",
+    "model": "NE1",
+    "line": "도어래치 조립 2라인",
+    "recur": "재발",
+    "dept": "생산",
+    "owner": "홍길동",
+    "issue": "스트라이커 간섭\n래치 걸림 (3개/6,100개)",
+    "action": "봉쇄: 재공 선별\n원인: 지그 마모",
+    "fc": "2026-12-24",
+    "ac": "",
+    "cc": "",
+    "issueId": "qi1",
+    "crit": {
+     "cont": {
+      "s": "G",
+      "done": "2026-12-11",
+      "checker": "김철수",
+      "note": "재공 120EA 선별\n이상 없음",
+      "photos": [
+       "ph1"
+      ]
+     },
+     "rca": {
+      "s": "Y",
+      "done": "",
+      "checker": "",
+      "note": "원인 조사 중",
+      "photos": []
+     },
+     "act": {
+      "s": "NA",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ep": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "lpa": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ver": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "pfmea": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "sw": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ll": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     }
+    },
+    "logs": [
+     {
+      "id": "wl1",
+      "date": "2026-12-10",
+      "time": "",
+      "band": "",
+      "kind": "등록",
+      "party": "",
+      "method": "",
+      "text": "발견 2026-12-10 · 도어래치 조립 2라인 · 스트라이커 간섭 / 래치 걸림",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-10T01:00:00.000Z",
+      "sys": true
+     },
+     {
+      "id": "wl2",
+      "date": "2026-12-15",
+      "time": "",
+      "band": "",
+      "kind": "현장 조치",
+      "party": "생산팀",
+      "method": "",
+      "text": "선별 실시",
+      "result": "불량 1개 추가",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-15T01:00:00.000Z"
+     },
+     {
+      "id": "wl3",
+      "date": "2026-12-12",
+      "time": "",
+      "band": "",
+      "kind": "기타",
+      "party": "",
+      "method": "",
+      "text": "잘못 씀",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-12T01:00:00.000Z",
+      "void": {
+       "at": "2026-12-12T02:00:00.000Z",
+       "by": "홍길동",
+       "reason": "중복"
+      }
+     }
+    ],
+    "defectIds": [],
+    "createdAt": "2026-12-10T00:00:00.000Z"
+   }
+  },
+  {
+   "coll": "qrqcs",
+   "id": "w2",
+   "data": {
+    "id": "w2",
+    "no": "QRQC-26-12-02",
+    "date": "2026-12-01",
+    "part": "범퍼 브라켓",
+    "line": "용접 1라인",
+    "issue": "용접 불량",
+    "owner": "김철수",
+    "ac": "2026-12-12",
+    "fc": "2026-12-15",
+    "crit": {
+     "cont": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "rca": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "act": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ep": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "lpa": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ver": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "pfmea": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "sw": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ll": {
+      "s": "G",
+      "done": "2026-12-12",
+      "checker": "",
+      "note": "",
+      "photos": []
+     }
+    },
+    "logs": []
+   }
+  },
+  {
+   "coll": "qrqcs",
+   "id": "w3",
+   "data": {
+    "id": "w3",
+    "no": "QRQC-26-12-03",
+    "date": "2026-12-14",
+    "part": "브라켓",
+    "line": "프레스 3",
+    "issue": "버 발생",
+    "owner": "",
+    "crit": {
+     "cont": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "rca": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "act": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ep": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "lpa": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ver": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "pfmea": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "sw": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ll": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     }
+    },
+    "logs": []
+   }
+  },
+  {
+   "coll": "qrqcs",
+   "id": "w4",
+   "data": {
+    "id": "w4",
+    "no": "QRQC-26-11-01",
+    "date": "2026-11-20",
+    "part": "하네스",
+    "partNo": "QP-10299",
+    "line": "조립 1라인",
+    "issue": "단선",
+    "owner": "박영희",
+    "dept": "품질",
+    "cc": "2026-12-30",
+    "crit": {
+     "cont": {
+      "s": "Y",
+      "photos": []
+     },
+     "rca": {
+      "s": "G",
+      "done": "2026-11-25",
+      "photos": []
+     },
+     "act": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ep": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "lpa": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ver": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "pfmea": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "sw": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     },
+     "ll": {
+      "s": "R",
+      "done": "",
+      "checker": "",
+      "note": "",
+      "photos": []
+     }
+    },
+    "logs": [
+     {
+      "id": "wl4",
+      "date": "2026-11-21",
+      "time": "",
+      "band": "",
+      "kind": "회의 · 협의",
+      "party": "",
+      "method": "",
+      "text": "대책 회의",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-11-21T01:00:00.000Z"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,569 @@
+"""신속대응 — 등록 · 기본 정보 수정 창과 상세 창 (v6.1 editQrqc · qqShow · qqDetailHTML · qqPick · qqCritSave · qqSaveAll · delQrqc ·
+qqToDefect · qqGo).
+
+저장할 묶음 · 확인 · 안내 글은 qis/domain/qrqc_form.py 가 만든다 (v6.1 과 같은 결과 — tests/test_qrqc_golden.py).
+상세 창: 위에 기본 정보, 가운데 Exit Criteria 9개 항목 (누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸), 아래 조치 · 진행 기록
+(불량 · NCR · 이슈 창과 같은 기록 부품 — 바로 저장). ▲ 이전 · ▼ 다음 은 목록의 순서.
+아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠), 삭제 뒤 되돌리기.
+"""
+from __future__ import annotations
+
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+
+from ...domain import Db
+from ...domain import qrqc as Q
+from ...domain import qrqc_form as QF
+from ..rich import badge
+from .defect_form import DateField, save_changes
+from .issue_form import _confirm
+from .logbook import LogDialog
+
+_SBTN = {"R": "#B42318", "Y": "#9A5B00", "G": "#157A4B", "NA": "#5B6577"}
+
+
+class QrqcFormDialog(QDialog):
+    """신속대응 등록 · 기본 정보 수정 창 (v6 editQrqc). 저장하면 saved_id."""
+
+    def __init__(self, db: Db, writer, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None, pre: dict | None = None):
+        super().__init__(parent)
+        self.db, self.writer, self.rid = db, writer, rid
+        self.notify = notify or (lambda m: None)
+        self.f = QF.open_form(db, rid, pre)
+        self.saved_id: str | None = None
+        self.saved_any = False            # 저장이 실패했어도 신속대응 기록 자체는 저장됨 (이슈 기록만 거부) — 부른 창은 다시 그림
+        self._pin: dict | None = None     # 새 등록이 일부만 저장된 뒤 다시 저장할 때 같은 id · 번호로
+        r = db.by_id("qrqcs", rid) if rid else None
+        self.setWindowTitle(f"{(r or {}).get('no') or ''} 기본 정보 수정" if rid else "신속대응 등록")
+        self.resize(780, 640)
+        v = QVBoxLayout(self)
+        g = QGridLayout()
+        v.addLayout(g)
+        val, L = self.f.values, self.f.lists
+        self.w: dict[str, QWidget] = {}
+
+        def line(k, ph=""):
+            e = QLineEdit(val[k], placeholderText=ph)
+            self.w[k] = e
+            return e
+
+        def combo(k, items, editable=False):
+            c = QComboBox(editable=editable)
+            for x in items:
+                c.addItem(x, x)
+            if editable:
+                c.setEditText(val[k])
+            else:
+                c.setCurrentIndex(max(0, c.findData(val[k])))
+            self.w[k] = c
+            return c
+
+        def date(k):
+            d = DateField(val[k])
+            self.w[k] = d
+            return d
+        pn = line("partNo", "품번 · 품명 · 차종으로 검색")
+        comp = QCompleter([str(p.get("partNo")) for p in db.c["parts"] if p.get("partNo")], pn)
+        comp.setCaseSensitivity(Qt.CaseInsensitive)
+        pn.setCompleter(comp)
+        pn.editingFinished.connect(self.part_fill)
+        owners = list(dict.fromkeys([*(db.settings.get("owners") or []), val["owner"]]))
+        cells = [("발견일자 *", date("date")), ("품번", pn), ("품명 *", line("part", "예: 프론트 도어래치")), ("차종", line("model", "예: NE1")),
+                 ("발견장소 *", combo("line", L["lines"], True)), ("재발유무", combo("recur", L["recur"])),
+                 ("주관부서", combo("dept", L["depts"], True)), ("담당", combo("owner", [x for x in owners if x], True))]
+        for n, (lab, wd) in enumerate(cells):
+            g.addWidget(QLabel(lab), n // 2, (n % 2) * 2)
+            g.addWidget(wd, n // 2, (n % 2) * 2 + 1)
+        self.w["line"].lineEdit().setPlaceholderText("예: 도어래치 조립 2라인")
+        self.w["dept"].lineEdit().setPlaceholderText("예: 생산")
+        r0 = 4
+        for k, lab, ph in (("issue", "문제내용 (현상 · 수량) *", "예: 스트라이커 체결부 간섭으로 래치 걸림 불량 (3개/6,100개)"),
+                           ("action", "조치사항 (봉쇄 · 원인 · 대책 요약)", "봉쇄: …\n원인: …\n대책: …")):
+            t = QPlainTextEdit(val[k])
+            t.setPlaceholderText(ph)
+            t.setFixedHeight(70)
+            self.w[k] = t
+            g.addWidget(QLabel(lab), r0, 0)
+            g.addWidget(t, r0, 1, 1, 3)
+            r0 += 1
+        cells = [("예상 완료일자", date("fc")), ("실제 완료일자", date("ac")), ("고객 완료일자", date("cc"))]
+        ic = QComboBox()
+        for iid, lab in L["issues"]:
+            ic.addItem(lab, iid)
+        ic.setCurrentIndex(max(0, ic.findData(val["issueId"])))
+        self.w["issueId"] = ic
+        cells.append(("관련 이슈 (선택)", ic))
+        for n, (lab, wd) in enumerate(cells):
+            g.addWidget(QLabel(lab), r0 + n // 2, (n % 2) * 2)
+            g.addWidget(wd, r0 + n // 2, (n % 2) * 2 + 1)
+        v.addWidget(QLabel("Exit Criteria 9개 항목의 계획일은 발견일자 기준으로 정해집니다 (24시간 · 2일 · 7일 · 9일 · 10일 · 14일). "
+                           "실제 완료일자를 넣으면 종결로 봅니다.", objectName="muted", wordWrap=True))
+        v.addStretch(1)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        self.b_cancel = QPushButton("취소")
+        self.b_cancel.clicked.connect(self.reject)
+        self.b_save = QPushButton("저장" if rid else "저장하고 항목 · 기록으로", objectName="primary")
+        self.b_save.clicked.connect(self.save)
+        bar.addWidget(self.b_cancel)
+        bar.addWidget(self.b_save)
+        v.addLayout(bar)
+
+    def _collect(self) -> None:
+        v = self.f.values
+        for k, w in self.w.items():
+            if isinstance(w, DateField):
+                v[k] = w.iso()
+            elif isinstance(w, QPlainTextEdit):
+                v[k] = w.toPlainText()
+            elif isinstance(w, QComboBox):
+                v[k] = w.currentText() if w.isEditable() else (w.currentData() or "")
+            else:
+                v[k] = w.text()
+
+    def part_fill(self) -> None:
+        """품번을 고르면 비어 있는 품명 · 차종을 채움 (v6 qqPartFill)."""
+        self._collect()
+        QF.part_fill(self.db, self.f)
+        self.w["part"].setText(self.f.values["part"])
+        self.w["model"].setText(self.f.values["model"])
+
+    def save(self) -> bool:
+        self._collect()
+        b = QF.save_qrqc(self.db, self.f, pin=self._pin)
+        if b.error:
+            QMessageBox.warning(self, "저장 전 확인", b.error)
+            return False
+        rid = b.record["id"]
+        iid = self.f.values.get("issueId")
+        main = [("qrqcs", rid)] + ([("issues", iid)] if not self.rid and iid else [])     # 이슈의 '분류' 기록도 함께 저장돼야 함
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
+        if not ok:
+            if not self.rid:
+                saved = self.db.by_id("qrqcs", rid)
+                t_iss = f"신속대응 등록 — {b.record.get('no')}"
+                iss_saved = any(isinstance(lg, dict) and lg.get("text") == t_iss for lg in ((self.db.by_id("issues", iid) or {}).get("logs") or []))
+                # 다시 저장하면 같은 기록 · 같은 번호로 (번호는 어딘가에 저장됐을 때만 고정)
+                self._pin = {"id": rid, "no": (saved or {}).get("no") or (b.record.get("no") if iss_saved else None)}
+                if saved:
+                    self.saved_any = True
+                    err += f"\n\n신속대응 {saved.get('no')} 은(는) 저장됐습니다. 다시 저장하면 같은 건에 빠진 기록만 더합니다 (새 건이 또 생기지 않음)."
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.saved_id = rid
+        self.saved_any = True
+        msg = b.message
+        saved = self.db.by_id("qrqcs", rid) or {}
+        if msg and saved.get("no") and saved["no"] != b.record.get("no"):      # 저장 규칙이 번호를 다시 매김
+            msg = msg.replace(str(b.record.get("no")), str(saved["no"]), 1)
+        self.notify(" · ".join(x for x in (msg, *warns) if x))
+        if warns:
+            QMessageBox.information(self, "저장 알림", "\n".join(warns))
+        self.accept()
+        return True
+
+
+class CritCard(QPushButton):
+    """Exit Criteria 항목 하나 (누르면 적는 칸이 열림)."""
+
+    def __init__(self, on_click):
+        super().__init__()
+        self.setCheckable(True)
+        self.setMinimumHeight(84)
+        self.lab = QLabel(textFormat=Qt.RichText, wordWrap=True)
+        self.lab.setAttribute(Qt.WA_TransparentForMouseEvents)
+        h = QVBoxLayout(self)
+        h.setContentsMargins(8, 6, 8, 6)
+        h.addWidget(self.lab)
+        self.clicked.connect(on_click)
+
+    def set(self, c: dict, on: bool) -> None:
+        self.setChecked(on)
+        bits = [f"<b>{escape(c['title'])}</b> &nbsp; {badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])}",
+                f"<span style='color:#5B6577;font-size:12px'>계획 {escape(c['plan'])}"
+                + (" · <span style='color:#B42318'>초과</span>" if c["over"] else "") + (f" · 완료 {escape(c['done'])}" if c["done"] else "") + "</span>",
+                escape(c["note"]) if c["note"] else "<span style='color:#5B6577'>상세내용 없음</span>",
+                f"<span style='color:#5B6577;font-size:12px'>{escape(c['meta'])}</span>"]
+        self.lab.setText("<br>".join(bits))
+
+
+class QrqcDialog(QDialog):
+    """신속대응 상세 창 (v6 qqShow)."""
+
+    def __init__(self, db: Db, writer, rid: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
+                 crit: str = "", order: Callable[[], list] | list | None = None):
+        super().__init__(parent)
+        self.db, self.writer, self.rid = db, writer, rid
+        self.notify = notify or (lambda m: None)
+        self.readonly_reason = readonly_reason
+        self.ro = writer is None
+        self.order_fn = order if callable(order) else (lambda: list(order or []))
+        self.changed = self.closed_by_delete = False
+        self.draft: QF.CritDraft | None = None
+        self.resize(1180, 900)
+        v = QVBoxLayout(self)
+        if self.ro:
+            v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
+        sc = QScrollArea(widgetResizable=True)
+        body = QWidget()
+        bv = QVBoxLayout(body)
+        sc.setWidget(body)
+        v.addWidget(sc, 1)
+        self.head = QLabel(wordWrap=True, textFormat=Qt.RichText)
+        bv.addWidget(self.head)
+        links = QHBoxLayout()
+        self.b_issue = QPushButton()
+        self.b_issue.clicked.connect(self.open_issue)
+        links.addWidget(self.b_issue)
+        self.def_box = QHBoxLayout()
+        links.addLayout(self.def_box)
+        links.addStretch(1)
+        bv.addLayout(links)
+        bv.addWidget(QLabel("<b>Exit Criteria</b> <span style='color:#5B6577;font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸이 "
+                            "열립니다. 계획일은 발견일자 기준입니다.</span>", wordWrap=True))
+        grid = QGridLayout()
+        self.cards = {}
+        for n, c in enumerate(Q.QQ_CRIT):
+            cd = CritCard(lambda _=False, k=c["k"]: self.pick(k))
+            self.cards[c["k"]] = cd
+            grid.addWidget(cd, n // 3, n % 3)
+        bv.addLayout(grid)
+        self.editor = self._editor()
+        bv.addWidget(self.editor)
+        bv.addWidget(QLabel("<b>조치 · 진행 기록</b> <span style='color:#5B6577;font-size:12px'>실제로 한 일과 결과를 날짜별로 남깁니다. "
+                            "상태 변경 · 등록 · 종결은 프로그램이 함께 남깁니다.</span>", wordWrap=True))
+        self.logbox = QVBoxLayout()
+        bv.addLayout(self.logbox)
+        self.logw: LogDialog | None = None
+        bar = QHBoxLayout()
+        self.b_del = QPushButton("삭제")
+        self.b_del.clicked.connect(self.delete)
+        self.b_prev = QPushButton("▲ 이전")
+        self.b_prev.clicked.connect(lambda: self.go(self._d.get("prev")))
+        self.b_next = QPushButton("▼ 다음")
+        self.b_next.clicked.connect(lambda: self.go(self._d.get("next")))
+        self.b_def = QPushButton("불량 등록")
+        self.b_def.clicked.connect(self.add_defect)
+        self.b_edit = QPushButton("기본 정보 수정")
+        self.b_edit.clicked.connect(self.edit)
+        self.b_close = QPushButton("닫기")
+        self.b_close.clicked.connect(self.reject)
+        self.b_save = QPushButton("저장", objectName="primary")
+        self.b_save.clicked.connect(self.save_all)
+        self.offer_msg = QLabel(objectName="muted", wordWrap=True)
+        self.b_offer = QPushButton()          # 안내 단추 (v6 offerAction — 귀책 미정 불량의 'FAR 요청', 12초 뒤 숨김)
+        self._offer_fn = None
+        self._offer_timer = QTimer(self, singleShot=True, interval=12000)
+        self._offer_timer.timeout.connect(lambda: (self.b_offer.hide(), self.offer_msg.hide()))
+        self.b_offer.clicked.connect(self._offer_go)
+        self.b_offer.hide()
+        self.offer_msg.hide()
+        for b in (self.b_del, self.b_prev, self.b_next):
+            bar.addWidget(b)
+        bar.addStretch(1)
+        for b in (self.offer_msg, self.b_offer, self.b_def, self.b_edit, self.b_close, self.b_save):
+            bar.addWidget(b)
+        v.addLayout(bar)
+        self._d: dict = {}
+        self.refresh()
+        if crit:
+            self.pick(crit)
+
+    # ---- 항목 칸 ----
+    def _editor(self) -> QFrame:
+        f = QFrame(objectName="panel")
+        v = QVBoxLayout(f)
+        self.ed_title = QLabel(textFormat=Qt.RichText)
+        v.addWidget(self.ed_title)
+        sb = QHBoxLayout()
+        self.sbtn = {}
+        for st in Q.QQ_ST:
+            b = QPushButton(f"{Q.qq_sn(st)} · {Q.QQ_SL[st]}")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, x=st: self.cset("s", x))
+            self.sbtn[st] = b
+            sb.addWidget(b)
+        sb.addStretch(1)
+        v.addLayout(sb)
+        g = QGridLayout()
+        self.ed_done = DateField("")
+        self.ed_done.dateChanged.connect(lambda _: self._loading or self.cset("done", self.ed_done.iso()))
+        self.ed_checker = QLineEdit()
+        self.ed_checker.textEdited.connect(lambda t: self.cset("checker", t))
+        self.ed_note = QPlainTextEdit()
+        self.ed_note.setPlaceholderText("무엇을 · 어떻게 했는지, 확인한 결과")
+        self.ed_note.setFixedHeight(96)
+        self.ed_note.textChanged.connect(lambda: self._loading or self.cset("note", self.ed_note.toPlainText(), quiet=True))
+        g.addWidget(QLabel("완료일자"), 0, 0)
+        g.addWidget(self.ed_done, 0, 1)
+        g.addWidget(QLabel("확인자"), 0, 2)
+        g.addWidget(self.ed_checker, 0, 3)
+        g.addWidget(QLabel("상세내용"), 1, 0)
+        g.addWidget(self.ed_note, 1, 1, 1, 3)
+        v.addLayout(g)
+        self.ed_files = QLabel(objectName="muted")
+        v.addWidget(self.ed_files)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        self.ed_fold = QPushButton("접기")
+        self.ed_fold.clicked.connect(lambda: self.pick(self.draft.k) if self.draft else None)
+        self.ed_save = QPushButton("항목 저장", objectName="primary")
+        self.ed_save.clicked.connect(lambda: self.crit_save())
+        bar.addWidget(self.ed_fold)
+        bar.addWidget(self.ed_save)
+        v.addLayout(bar)
+        f.hide()
+        return f
+
+    _loading = False
+
+    def _fill_editor(self) -> None:
+        d = self.draft
+        self.editor.setVisible(d is not None)
+        if d is None:
+            return
+        c = next(x for x in self._d["cards"] if x["k"] == d.k)
+        r = self.db.by_id("qrqcs", self.rid) or {}
+        cc = Q.QQ_CK[d.k]
+        self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:#5B6577;font-size:12px'>계획일 "
+                              f"{escape(Q.qq_plan(r, cc))}" + (" · <span style='color:#B42318'>초과</span>" if c["over"] else "") + "</span>")
+        self._loading = True
+        for st, b in self.sbtn.items():
+            b.setChecked(d.s == st)
+            b.setStyleSheet(f"color:{_SBTN[st]};font-weight:600" if d.s == st else "")
+            b.setEnabled(not self.ro)
+        self.ed_done.set_iso(d.done)
+        self.ed_checker.setText(d.checker)
+        if self.ed_note.toPlainText() != d.note:
+            self.ed_note.setPlainText(d.note)
+        for w in (self.ed_done, self.ed_checker, self.ed_note):
+            w.setEnabled(not self.ro)
+        self._loading = False
+        self.ed_files.setText(f"첨부 {len(d.photos)}개 — 파일 올리기 · 빼기는 아직 없음 (v6.1 에서)" if d.photos else "첨부 없음")
+        self.ed_fold.setVisible(not self.ro)
+        self.ed_save.setVisible(not self.ro)
+
+    def cset(self, key: str, v, quiet: bool = False) -> None:
+        """v6 qqSet — 완료(G)로 바꾸면 비어 있는 완료일자 · 확인자를 채움."""
+        if self.draft is None or self.ro:
+            return
+        QF.crit_set(self.db, self.draft, key, v)
+        if not quiet:
+            self._fill_editor()
+
+    def pick(self, k: str) -> bool:
+        """항목 열기 · 접기 (v6 qqPick) — 적던 내용이 있으면 버릴지 물음."""
+        same = self.draft is not None and self.draft.k == k
+        if self.draft is not None and self.draft.dirty and not _confirm(
+                self, "적던 내용을 버릴까요?", "항목 저장을 누르지 않은 내용은 사라집니다.", ok="버리고 접기" if same else "버리고 다른 항목 열기"):
+            return False
+        self.draft = None if same else QF.crit_draft(self.db, self.rid, k)
+        self.refresh()
+        return True
+
+    def crit_save(self, quiet: bool = False) -> bool:
+        """항목 저장 (v6 qqCritSave) — 상태가 바뀌면 기록에 '상태 변경'."""
+        if self.draft is None or self.ro:
+            return False
+        b = QF.crit_save(self.db, self.draft)
+        if b.error:
+            QMessageBox.warning(self, "저장 전 확인", b.error)
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid))
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.changed = True
+        self.draft = None
+        if not quiet:
+            self.notify(" · ".join(x for x in (b.message, *warns) if x))
+            self.refresh()
+        return True
+
+    # ---- 보이기 ----
+    def refresh(self) -> None:
+        d = QF.detail(self.db, self.rid, self.order_fn())
+        if not d:
+            self.reject()
+            return
+        self._d = d
+        self.setWindowTitle(d["title"])
+        bits = [f"<span style='color:#5B6577;font-family:monospace'>{escape(d['no'])}</span>", badge(Q.qq_sn(d["ov"]), Q.QQ_SCLS[d["ov"]])]
+        if d["recur"]:
+            bits.append(badge("재발", "bad"))
+        bits.append(f"<b style='font-size:17px'>{escape(d['part'])}</b>")
+        kv = "".join(f"<td style='padding:6px 18px 0 0;vertical-align:top'><span style='color:#5B6577;font-size:12px'>{escape(k)}</span><br>"
+                     + (f"<b style='color:#157A4B'>{escape(val)}</b>" if cls == "ok" else f"<b>{escape(val)}</b>")
+                     + (f"<br>{escape(s)}" if s else "") + "</td>" for k, val, s, cls in d["kv"])
+        box = ""
+        for lab, t, bg in (("문제내용", d["issue"], "#F4F6F9"), ("조치사항", d["action"], "#FFFFFF")):
+            if t:
+                box += (f"<div style='background:{bg};border:1px solid #E3E7EE;padding:8px 10px;margin-top:8px'>"
+                        f"<span style='color:#5B6577;font-size:12px'>{lab}</span><br>{escape(t).replace(chr(10), '<br>')}</div>")
+        self.head.setText(" ".join(bits) + f"<table><tr>{kv}</tr></table>" + box)
+        iss = next((x for x in d["kv"] if x[0] == "관련 이슈"), None)
+        self.b_issue.setVisible(iss is not None)
+        if iss:
+            self.b_issue.setText(f"이슈 {iss[1]} 열기")
+        while self.def_box.count():
+            it = self.def_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.def_btns = []
+        for did, lab in d["defects"]:
+            b = QPushButton(f"불량 {lab}")
+            b.clicked.connect(lambda _=False, x=did: self.open_defect(x))
+            self.def_box.addWidget(b)
+            self.def_btns.append(b)
+        for c in d["cards"]:
+            self.cards[c["k"]].set(c, self.draft is not None and self.draft.k == c["k"])
+        self._fill_editor()
+        if self.logw is None or self.logw.did != self.rid:
+            if self.logw is not None:
+                self.logw.setParent(None)
+                self.logw.deleteLater()
+            self.logw = LogDialog(self.db, self.writer, self.rid, parent=self, notify=self._log_saved, kind="qrqc",
+                                  readonly_reason=self.readonly_reason)
+            self.logw.setWindowFlags(Qt.Widget)
+            self.logw.b_close.hide()
+            self.logw.setMinimumHeight(420)
+            self.logbox.addWidget(self.logw)
+        else:
+            self.logw._reload()
+        w_ok = not self.ro
+        for b in (self.b_del, self.b_def, self.b_edit, self.b_save):
+            b.setVisible(w_ok)
+        self.b_prev.setVisible(bool(d["prev"]))
+        self.b_next.setVisible(bool(d["next"]))
+
+    def _log_saved(self, msg: str) -> None:
+        self.changed = True
+        self.notify(msg)
+        self.refresh()
+
+    def _dirty(self) -> bool:
+        lw = self.logw
+        return (self.draft is not None and self.draft.dirty) or (lw is not None and (lw.editing() or lw.draft() is not None))
+
+    def go(self, rid: str | None) -> bool:
+        """이전 · 다음 건으로 (v6 qqGo) — 쓰던 내용이 있으면 먼저 물음."""
+        if not rid:
+            return False
+        if self._dirty() and not _confirm(self, "작성 중인 내용이 있습니다", "다른 건으로 넘어가면 입력한 내용이 사라집니다.", ok="저장 안 하고 넘어가기"):
+            return False
+        self.rid, self.draft = rid, None
+        self.refresh()
+        return True
+
+    # ---- 아래 단추 ----
+    def save_all(self) -> bool:
+        """v6 qqSaveAll — 쓰던 항목 · 기록이 있으면 저장하고 창을 닫음. 고치는 중인 기록이 있으면 먼저 끝내라고 함."""
+        lw = self.logw
+        if lw is not None and lw.editing():
+            QMessageBox.information(self, "저장", "수정 중인 기록을 먼저 저장하거나 취소하세요")
+            return False
+        if self.draft is not None and self.draft.dirty and not self.crit_save(quiet=True):
+            return False
+        if lw is not None and lw.draft() is not None and not lw.commit():
+            return False
+        self.notify("저장했습니다")
+        self.accept()
+        return True
+
+    def delete(self) -> bool:
+        q = QF.delete_info(self.db, self.rid)
+        if not _confirm(self, q["title"], "\n".join(q["items"]) + "\n\n첨부 파일은 남겨 둡니다.", ok="삭제"):
+            return False
+        b = QF.delete_qrqc(self.db, self.rid)
+        if b.error:
+            QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid))
+        if not ok:
+            QMessageBox.critical(self, "삭제하지 못했습니다", err)
+            return False
+        self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        self.changed = self.closed_by_delete = True
+        self.accept()
+        return True
+
+    def edit(self):
+        dlg = QrqcFormDialog(self.db, self.writer, self.rid, parent=self, notify=self.notify)
+        dlg.exec()
+        if dlg.saved_id:
+            self.changed = True
+            self.refresh()
+        return dlg
+
+    def add_defect(self):
+        """불량 등록 창을 신속대응 내용으로 채워 엶 — 저장하면 서로 연결 (관련 이슈가 있으면 이슈에도) (v6 qqToDefect · qqAfterDefect)."""
+        from .defect_form import DefectForm
+        dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=QF.defect_preset(self.db, self.rid), qrqc_id=self.rid)
+        dlg.exec()
+        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
+            self.changed = True
+            self.refresh()
+        if dlg.saved_id:
+            if dlg.offer:
+                did = dlg.saved_id
+                self.offer(*dlg.offer, lambda: self.open_inv(did))
+        return dlg
+
+    def offer(self, text: str, label: str, fn) -> None:
+        self.offer_msg.setText(text)
+        self.offer_msg.show()
+        self.b_offer.setText(label)
+        self._offer_fn = fn
+        self.b_offer.show()
+        self._offer_timer.start()
+
+    def _offer_go(self):
+        fn, self._offer_fn = self._offer_fn, None
+        self.b_offer.hide()
+        self.offer_msg.hide()
+        self._offer_timer.stop()
+        return fn() if fn else None
+
+    def open_inv(self, did: str):
+        from .inv import InvDialog
+        if not self.db.by_id("defects", did):
+            return None
+        dlg = InvDialog(self.db, self.writer, did, focus="inv_farReq", parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
+        if dlg.exec():
+            self.changed = True
+            self.refresh()
+        return dlg
+
+    def open_issue(self):
+        from .issue_form import open_issue
+        r = self.db.by_id("qrqcs", self.rid) or {}
+        dlg = open_issue(self, self.db, self.writer, r.get("issueId"), notify=self.notify, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self.changed = True
+            if self.db.by_id("qrqcs", self.rid):
+                self.refresh()
+            else:
+                self.reject()
+        return dlg
+
+    def open_defect(self, did: str):
+        from .defect_form import DefectForm
+        dlg = DefectForm(self.db, self.writer, did, parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        if dlg.saved_id:
+            self.changed = True
+        if self.db.by_id("qrqcs", self.rid):
+            self.refresh()
+        return dlg
+
+
+def open_qrqc(parent, db: Db, writer, rid: str, notify=None, readonly_reason: str = "", crit: str = "", order=None) -> QrqcDialog | None:
+    if not db.by_id("qrqcs", rid):
+        return None
+    dlg = QrqcDialog(db, writer, rid, parent=parent, notify=notify, readonly_reason=readonly_reason, crit=crit, order=order)
+    dlg.exec()
+    return dlg

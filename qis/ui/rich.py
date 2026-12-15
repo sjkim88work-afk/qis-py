@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import math
 from html import escape
 
 from PySide6.QtCore import QModelIndex, QSize, Qt
@@ -74,4 +75,4 @@ class HtmlDelegate(QStyledItemDelegate):
             return super().sizeHint(option, index)
         doc = self._doc(option, html)
         doc.setTextWidth(min(doc.idealWidth(), 420))
-        return QSize(int(doc.idealWidth()) + 2 * self.PAD, int(doc.size().height()) + 8)
+        return QSize(math.ceil(doc.idealWidth()) + 1 + 2 * self.PAD, math.ceil(doc.size().height()) + 8)     # 올림 — 잘린 폭이면 마지막 글자가 다음 줄로 감

@@ -3,7 +3,8 @@
 저장할 묶음 · 확인 · 안내 글은 qis/domain/issue_form.py 가 만든다 (v6.1 과 같은 결과 — tests/test_issue_form_golden.py).
 상세 창: 위에 이슈 내용, 왼쪽에 기록 (불량 · NCR 창과 같은 기록 부품 — 바로 저장), 오른쪽에 처리 방향 · 후속 건.
 처리 방향: '불량 등록' (불량 창을 이슈 내용으로 채워 엶 — 저장하면 이슈에 연결) · '종결' (사유를 물음).
-'신속대응' · 'RCA 요청' 은 그 화면이 아직 없어 안내만 함 (신속대응 4단계-다, RCA 6단계). 사진 붙이기도 아직 없음 (있던 사진은 그대로).
+'신속대응' (신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 신속대응 창이 열림).
+'RCA 요청' 은 그 화면이 아직 없어 안내만 함 (6단계). 사진 붙이기도 아직 없음 (있던 사진은 그대로).
 """
 from __future__ import annotations
 
@@ -197,8 +198,9 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
         QMessageBox.warning(parent, "삭제하지 못했습니다", b.error)
         return False
     ok, err, warns = save_changes(db, writer, b.changes)
-    if not ok:
-        QMessageBox.critical(parent, "삭제하지 못했습니다", err)
+    if not ok:                 # 묶음의 앞부분은 저장됐을 수 있음 (저장된 것은 메모리에도 반영됨)
+        QMessageBox.critical(parent, "삭제하지 못했습니다", err + "\n\n일부는 이미 저장됐을 수 있습니다 — 예: 불량의 이슈 연결은 끊겼지만 이슈는 남아 있음. "
+                             "목록을 확인하고 다시 삭제하세요.")
         return False
     notify(" · ".join(x for x in (b.message, *warns) if x))
     return True
@@ -370,7 +372,7 @@ class IssueDialog(QDialog):
         elif k == "defect":
             self.add_defect()
         elif k == "qrqc":
-            QMessageBox.information(self, "신속대응", "신속대응 화면은 다음 단계(4단계-다)에서 만듭니다. 지금은 v6.1 에서 ‘신속대응 등록 창 열기’를 쓰세요.")
+            self.add_qrqc()
         else:
             QMessageBox.information(self, "RCA", "새 RCA 만들기는 RCA 화면과 함께 만듭니다 (6단계). 지금은 v6.1 에서 ‘RCA 만들기’를 쓰세요.")
         return k
@@ -381,12 +383,27 @@ class IssueDialog(QDialog):
         dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=IF.defect_preset(self.db, self.iid),
                          issue_id=self.iid)
         dlg.exec()
-        if dlg.saved_id:
+        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
             self.changed = True
             self.refresh()
+        if dlg.saved_id:
             if dlg.offer:
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))
+        return dlg
+
+    def add_qrqc(self):
+        """신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 그 신속대응 창을 엶 (v6 issRoute 'qrqc' · saveQrqc → qqOpen)."""
+        from ...domain import qrqc_form as QF
+        from .qrqc_form import QrqcFormDialog, open_qrqc
+        dlg = QrqcFormDialog(self.db, self.writer, None, parent=self, notify=self.notify, pre=QF.issue_preset(self.db, self.iid))
+        dlg.exec()
+        if dlg.saved_any:
+            self.changed = True
+            self.refresh()
+        if dlg.saved_id:
+            open_qrqc(self, self.db, self.writer, dlg.saved_id, notify=self.notify, readonly_reason=self.readonly_reason)
+            self.refresh()
         return dlg
 
     def offer(self, text: str, label: str, fn: Callable[[], object]) -> None:
@@ -425,8 +442,15 @@ class IssueDialog(QDialog):
             self.changed = self.changed or dlg.changed
             self.refresh()
             return dlg
+        elif kind == "qrqc":
+            from .qrqc_form import open_qrqc
+            dlg = open_qrqc(self, self.db, self.writer, rid, notify=self.notify, readonly_reason=self.readonly_reason)
+            if dlg is not None:
+                self.changed = self.changed or dlg.changed
+            self.refresh()
+            return dlg
         else:
-            QMessageBox.information(self, "후속 건", ("RCA" if kind == "case" else "신속대응") + " 화면은 아직 파이썬판에 없습니다 — v6.1 에서 여세요.")
+            QMessageBox.information(self, "후속 건", "RCA 화면은 아직 파이썬판에 없습니다 — v6.1 에서 여세요.")
             return None
         dlg.exec()
         if dlg.saved_id:

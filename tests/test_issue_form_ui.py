@@ -138,8 +138,9 @@ def test_detail_edit_close_reopen(env):
     assert not dlg.logw.ro and dlg.route_box.isVisibleTo(dlg) and not dlg.b_reopen.isVisibleTo(dlg)
 
 
-def test_follow_list_and_routes_not_yet(env):
-    """후속 건 목록 · 아직 없는 화면(RCA · 신속대응)은 안내만. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
+def test_follow_list_and_routes(env, monkeypatch):
+    """후속 건 목록 · 신속대응은 그 창을 엶, 아직 없는 RCA 화면은 안내만. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
+    from qis.ui.pages import qrqc_form as UQ
     db, w = env["db"], env["writer"]
     dlg4 = UI.IssueDialog(db, w, "u4")
     assert dlg4.route == "defect" and dlg4.follow_btns and "진행 중인 후속 건" not in dlg4.prev.text()
@@ -150,9 +151,41 @@ def test_follow_list_and_routes_not_yet(env):
     rca = next(b for b in dlg4.follow_btns if b.text().startswith("[RCA]"))
     rca.click()
     assert env["boxes"][-1][0] == "information" and "아직" in env["boxes"][-1][2]
-    for k in ("qrqc", "rca"):
-        dlg4.rbtn[k].setChecked(True)
-        assert dlg4.go_route() == k and env["boxes"][-1][0] == "information"
+    n = len(env["boxes"])
+    opened = []
+    monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: opened.append(self.rid) or self.result())
+    qq = next(b for b in dlg4.follow_btns if b.text().startswith("[신속대응]"))
+    qq.click()
+    assert len(opened) == 1 and db.by_id("qrqcs", opened[0])["issueId"] == "u4" and len(env["boxes"]) == n
+    dlg4.rbtn["rca"].setChecked(True)
+    assert dlg4.go_route() == "rca" and env["boxes"][-1][0] == "information"
+
+
+def test_route_qrqc_opens_form_then_detail(env, monkeypatch):
+    """처리 방향 '신속대응' — 이슈 내용으로 채운 등록 창, 저장하면 이슈에 '분류' 기록 · 신속대응 창이 열림 (v6 issRoute · saveQrqc → qqOpen)."""
+    from qis.ui.pages import qrqc_form as UQ
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UI.IssueDialog(db, w, "u1")
+    i0 = db.by_id("issues", "u1")
+    forms, opened = [], []
+
+    def fill(self):
+        forms.append(self)
+        assert self.f.values["issueId"] == "u1" and self.f.values["issue"].startswith(i0["title"])
+        if not self.f.values["part"]:
+            self.w["part"].setText("시험 품명")
+        if not self.f.values["line"]:
+            self.w["line"].setEditText("조립 1라인")
+        assert self.save(), env["boxes"][-1:]
+        return self.result()
+    monkeypatch.setattr(UQ.QrqcFormDialog, "exec", fill)
+    monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: opened.append(self.rid) or self.result())
+    dlg.rbtn["qrqc"].setChecked(True)
+    assert dlg.go_route() == "qrqc"
+    rid = forms[0].saved_id
+    assert opened == [rid] and dlg.changed
+    assert _rec(data, "qrqcs", rid)["issueId"] == "u1" and _rec(data, "issues", "u1")["logs"][-1]["kind"] == "분류"
+    assert any(b.text().startswith("[신속대응]") for b in dlg.follow_btns)
 
 
 def test_log_and_save_all(env):
@@ -254,3 +287,78 @@ def test_readonly_detail(env):
     assert dlg.go_route() == ""
     page = UP.IssuePage(db)
     assert page.new_issue() is None and page.open_issue("없는 번호") is None
+
+
+class _RefuseIssues:
+    """이슈 기록만 거부하는 Writer (나머지는 실제로 저장)."""
+
+    def __init__(self, w):
+        self.w = w
+
+    def sync(self, changes):
+        keep = [c for c in changes if c["coll"] != "issues"]
+        res = iter(self.w.sync(keep)["results"]) if keep else iter(())
+        return {"results": [{"ok": False, "message": "이슈 규칙에 맞지 않습니다"} if c["coll"] == "issues" else next(res) for c in changes],
+                "warnings": []}
+
+
+def test_defect_from_issue_fails_when_issue_refused(env, monkeypatch):
+    """검토 요구 (PR #19): 이슈 연결 · '분류' 기록이 거부되면 불량은 저장돼도 '저장하지 못함' — 성공으로 보이지 않음."""
+    db, w = env["db"], env["writer"]
+    f = UD.DefectForm(db, _RefuseIssues(w), None, preset=IF.defect_preset(db, "u1"), issue_id="u1")
+    f._set("type", "누락/결품")
+    assert not f.save() and f.saved_id is None
+    assert env["boxes"][-1][0] == "critical" and "이슈 규칙에 맞지 않습니다" in env["boxes"][-1][2]
+    assert not db.by_id("issues", "u1").get("defectIds")
+
+
+def _n(data, coll):
+    c = sqlite3.connect(str(data / "qis.db"))
+    n = c.execute("SELECT COUNT(*) FROM records WHERE coll=? AND deleted=0", (coll,)).fetchone()[0]
+    c.close()
+    return n
+
+
+def test_defect_from_issue_retry_after_partial_refusal(env):
+    """검토 요구 (PR #20): 이슈 쪽만 거부된 뒤 다시 저장해도 불량은 한 건 — 같은 불량을 고쳐 쓰고, 거부가 풀리면 연결만 더해져 성공."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "defects")
+    f = UD.DefectForm(db, _RefuseIssues(w), None, preset=IF.defect_preset(db, "u1"), issue_id="u1")
+    f._set("type", "누락/결품")
+    assert not f.save() and f.saved_any and f.saved_id is None
+    assert "불량 기록은 저장됐습니다" in env["boxes"][-1][2]
+    assert not f.save()
+    assert _n(data, "defects") == n0 + 1 and len(db.defects) == n0 + 1
+    did = f._new_id
+    f.writer = w                                       # 거부가 풀림
+    assert f.save() and f.saved_id == did
+    assert _n(data, "defects") == n0 + 1
+    i = _rec(data, "issues", "u1")
+    assert i["defectIds"].count(did) == 1 and sum(1 for x in i["logs"] if x["kind"] == "분류") == 1
+    assert _rec(data, "defects", did)["issueId"] == "u1"
+
+
+def test_issue_dialog_refreshes_after_partial_defect_save(env, monkeypatch):
+    """불량은 저장됐지만 이슈 연결이 거부된 경우에도 이슈 창을 다시 그림 (saved_any)."""
+    db, w = env["db"], env["writer"]
+    dlg = UI.IssueDialog(db, _RefuseIssues(w), "u1")
+    called = []
+    monkeypatch.setattr(dlg, "refresh", lambda: called.append(1))
+
+    def fill(self):
+        self._set("type", "누락/결품")
+        self.save()
+        return self.result()
+    monkeypatch.setattr(UD.DefectForm, "exec", fill)
+    df = dlg.add_defect()
+    assert df.saved_id is None and df.saved_any and called and dlg.changed and not dlg.b_offer.isVisibleTo(dlg)
+
+
+def test_issue_delete_partial_failure_notice(env):
+    """검토 요구 (PR #19): 이슈 삭제가 실패하면 일부(불량 연결 끊기)는 이미 저장됐을 수 있다고 알림."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UI.IssueDialog(db, _RefuseIssues(w), "u4")
+    assert not dlg.delete() and not dlg.closed_by_delete
+    k, title, text = env["boxes"][-1]
+    assert k == "critical" and "이슈 규칙에 맞지 않습니다" in text and "일부는 이미 저장됐을 수 있습니다" in text
+    assert _rec(data, "issues", "u4") and not _rec(data, "defects", "ue4").get("issueId")      # 실제로 불량 연결만 끊김
