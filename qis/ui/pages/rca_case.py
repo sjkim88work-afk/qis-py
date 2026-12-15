@@ -1,0 +1,762 @@
+"""RCA 건 창 — v6.1 czShow · czCaseHTML (qis-desktop 6fe15b7 27c-rca-views.js · 27d · 27e).
+
+머리: 번호 · TIER · 상태 · 목표 종결 배지, 제목, 상태 고르기, '전체 이력 · A3' · '8D 보고서' · 단계 되돌림 · 다음 단계 (또는 다시 열기),
+연결 요약 (NCR · 불량 · 심각도 · 비용 · 사내 분석), 단계 줄 (다음 단계를 누르면 남은 조건), 공 · 다음 행동 · 재확인일 · '2일 뒤 다시 보기'.
+탭: 기본 · 격리·처분 (봉쇄 표) · 원인분석 · FAR 회신 · 대책·검증 · 조치 · 표준화·종결 (표준화 문서 표).
+칸은 v6 처럼 칸을 벗어나면 (고르기는 고르면) 바로 저장한다. 보이는 값 · 하는 일은 qis/domain/rca_case.py (v6.1 과 같은 결과 — 골든).
+연결 불량 · NCR 고치기 · 귀책 판정 · 이력 탭 (6단계-가2b) · 분석 도구 (가3) · 8D 보고서 · 삭제 (가4) 는 아직 안내만.
+"""
+from __future__ import annotations
+
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtWidgets import (QApplication, QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QVBoxLayout, QWidget)
+
+from ...domain import Db
+from ...domain import contain as K
+from ...domain import rca_case as C
+from ...domain.js import locale_num
+from ..rich import badge
+from ..tables import RowTable
+from ..theme import T
+from .defect_form import DateField, save_changes
+from .issue_form import _confirm, _reason
+
+RED = "#B42318"
+CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
+        "svA": f"color:{RED};font-weight:600", "svB": f"color:{T['ink']};font-weight:600", "svC": f"color:{T['sub']}"}
+STG = {"done": T["sub"], "cur": T["pri"], "skip": "#B8BEC6", "": T["ink"]}
+NOT_YET_8D = "8D 보고서는 RCA 만들기 · 삭제와 함께 들어옵니다 (6단계-가4). 지금은 v6.1 에서 출력하세요."
+
+
+class _Area(QPlainTextEdit):
+    """여러 줄 칸 — 칸을 벗어날 때 저장 (v6 change)."""
+    left = Signal()
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self.left.emit()
+
+
+class _Wheel(QObject):
+    """고르기 상자 위에서 바퀴를 굴려도 값이 바뀌지 않게 (긴 창을 내리다 잘못 바꾸지 않게)."""
+
+    def eventFilter(self, o, e):
+        return e.type() == QEvent.Wheel and not o.hasFocus()
+
+
+def _chip(x: dict) -> QLabel:
+    cls = x["cls"].split()[-1]
+    if x["cls"].startswith("badge"):
+        sty = {"t3": f"color:{RED};font-weight:700", "t2": f"color:{T['warn']};font-weight:700", "t1": f"color:{T['ink']};font-weight:600",
+               "t0": f"color:{T['sub']}", "st-ing": f"color:{T['pri']};font-weight:600", "st-hold": f"color:{T['warn']}", "st-done": f"color:{T['sub']}",
+               "st-cancel": f"color:{T['sub']}"}.get(cls, "")
+    elif x["cls"] == "mono":
+        sty = "font-family:monospace;font-weight:600"
+    else:
+        sty = CHIP.get(cls, "")
+    lab = QLabel(f"<span style=\"{sty}\">{escape(x['t'])}</span>", textFormat=Qt.RichText)
+    lab.setToolTip(x.get("title", ""))
+    return lab
+
+
+def _combo(L: list, cur: str, on: Callable[[str], None], ro: bool, wheel: QObject) -> QComboBox:
+    cb = QComboBox()
+    for v, t in L:
+        cb.addItem(t, v)
+    cb.setCurrentIndex(max(0, cb.findData(cur)))
+    cb.setEnabled(not ro)
+    cb.setFocusPolicy(Qt.StrongFocus)
+    cb.installEventFilter(wheel)
+    cb.activated.connect(lambda _=0, cb=cb: on(cb.currentData()))
+    return cb
+
+
+def _line(val: str, on: Callable[[str], None], ro: bool) -> QLineEdit:
+    e = QLineEdit(val)
+    e.setReadOnly(ro)
+    e.editingFinished.connect(lambda e=e, v0=val: on(e.text()) if e.text() != v0 and e.isModified() else None)
+    return e
+
+
+def _date(val: str, on: Callable[[str], None], ro: bool) -> DateField:
+    d = DateField(val)
+    d.setEnabled(not ro)
+    d.last = val
+
+    def fire(*_):                        # 달력을 누르고 칸을 떠나도 한 번만 (v6 change 처럼 값이 바뀔 때만)
+        if d.iso() != d.last:
+            d.last = d.iso()
+            on(d.last)
+    d.editingFinished.connect(fire)
+    d.calendarWidget().clicked.connect(fire)
+    return d
+
+
+class Later(QObject):
+    """다시 그리기를 미룸 (v6 czSoft) — 마우스를 누르고 있으면 뗄 때까지, 아니면 지금 처리 중인 일 (포커스 옮기기 등) 이 끝난 뒤."""
+
+    def __init__(self, fn: Callable[[], None], parent: QObject):
+        super().__init__(parent)
+        self.fn, self.pending, self.waiting = fn, False, False
+
+    def request(self) -> None:
+        self.pending = True
+        if QApplication.mouseButtons() != Qt.NoButton:
+            if not self.waiting:
+                QApplication.instance().installEventFilter(self)
+                self.waiting = True
+            return
+        QTimer.singleShot(0, self, self.run)
+
+    def eventFilter(self, o, e):
+        if self.waiting and e.type() == QEvent.MouseButtonRelease:
+            QApplication.instance().removeEventFilter(self)
+            self.waiting = False
+            QTimer.singleShot(0, self, self.run)
+        return False
+
+    def run(self) -> None:
+        if self.pending:
+            self.pending = False
+            self.fn()
+
+
+def retire(old: QWidget, later: list | None = None) -> None:
+    """다시 그려서 바뀐 옛 칸 묶음 — 신호를 끊음 (포커스를 잃어도 저장하지 않음. 쓰던 글은 focus_restore 가 새 칸으로 옮김).
+    later 가 있으면 숨기기는 새 칸에 포커스를 준 뒤에 (먼저 숨기면 포커스가 엉뚱한 칸으로 갔다가 돌아오며 그 칸이 저장됨)."""
+    for o in old.findChildren(QObject):
+        o.blockSignals(True)
+    old.blockSignals(True)
+    if later is None:
+        old.hide()
+    else:
+        later.append(old)
+
+
+def _fkey(w: QWidget | None, root: QWidget):
+    while w is not None and w is not root:
+        k = w.property("fkey")
+        if k:
+            return w, k
+        w = w.parentWidget()
+    return None, None
+
+
+def focus_state(root: QWidget) -> dict | None:
+    """지금 포커스가 있는 칸 (fkey) 과 쓰던 글 · 커서 (v6 czFkey)."""
+    fw = QApplication.focusWidget()
+    if fw is None or not root.isAncestorOf(fw):
+        return None
+    w, k = _fkey(fw, root)
+    if not k:
+        return None
+    st = {"k": k}
+    if isinstance(w, QLineEdit):
+        st.update(text=w.text(), mod=w.isModified(), cur=w.cursorPosition())
+    elif isinstance(w, QPlainTextEdit):
+        st.update(text=w.toPlainText(), mod=w.document().isModified(), cur=w.textCursor().position())
+    return st
+
+
+def focus_restore(roots: list, st: dict) -> QWidget | None:
+    """다시 그린 뒤 같은 칸에 포커스 — 저장 전에 쓰던 글이 있으면 그대로 옮김 (칸을 벗어날 때 저장)."""
+    for r in roots:
+        if r is None:
+            continue
+        for w in r.findChildren(QWidget):
+            if w.property("fkey") != st["k"]:
+                continue
+            if isinstance(w, QLineEdit) and "text" in st:
+                if st["mod"] and w.text() != st["text"]:
+                    w.setText(st["text"])
+                    w.setModified(True)
+                w.setCursorPosition(min(st["cur"], len(w.text())))
+            elif isinstance(w, QPlainTextEdit) and "text" in st:
+                if st["mod"] and w.toPlainText() != st["text"]:
+                    w.setPlainText(st["text"])
+                    w.document().setModified(True)
+                cur = w.textCursor()
+                cur.setPosition(min(st["cur"], len(w.toPlainText())))
+                w.setTextCursor(cur)
+            w.setFocus()
+            return w
+    return None
+
+
+class _CtTable(RowTable):
+    """봉쇄 표 (v6 ctEditHTML 'case') — 칸 · 줄 추가 · 줄 지우기마다 그 한 가지만 바로 저장 (다른 줄의 값은 손대지 않음)."""
+    COLS = [("loc", "위치", "text"), ("target", "대상 (EA)", "text"), ("sorted", "선별 (EA)", "text"), ("ng", "불량 (EA)", "text"),
+            ("act", "처리", "choice", [(a, a or "-") for a in K.CT_ACT]), ("done", "완료일", "date")]
+
+    def __init__(self, dlg: "CaseDialog", ct: list, ro: bool):
+        self.dlg = dlg
+        rows = [dict(zip([c[0] for c in self.COLS], r)) for r in ct]
+        super().__init__(rows, self.COLS, new_row=lambda: K.ct_row({}), add_label="+ 위치 추가", readonly=ro,
+                         setter=lambda i, k, v: dlg.ct(C.ct_set(i, k, v), soft=True), note=lambda: _ct_foot(self.rows))
+
+    def render(self) -> None:
+        if not getattr(self, "_gone", False):
+            super().render()
+
+    def set_cell(self, i: int, key: str, val) -> None:
+        self._gone = True                   # 저장하면 창이 새 표를 그림 — 이 표는 다시 그리지 않음
+        super().set_cell(i, key, val)
+
+    def _item_changed(self, it) -> None:
+        if not self._fill:
+            self._gone = True
+        super()._item_changed(it)
+
+    def add_row(self) -> None:
+        self._gone = True
+        self.dlg.ct(C.ct_add)
+
+    def del_row(self, i: int) -> None:
+        self._gone = True
+        self.dlg.ct(C.ct_del(i))
+
+
+def _ct_foot(rows: list) -> str:
+    """합계 줄 (v6 ctFootHTML)."""
+    o = K.ct_tot(rows)
+    return f"합계 {locale_num(o['T'])} · {locale_num(o['S'])} · {locale_num(o['N'])}" + (f"   남음 {locale_num(o['left'])} EA" if o["T"] else "")
+
+
+class CaseDialog(QDialog):
+    def __init__(self, db: Db, writer, cid: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
+                 tab: str = "basic"):
+        super().__init__(parent)
+        self.db, self.writer, self.cid = db, writer, cid
+        self.ro = writer is None
+        self.readonly_reason = readonly_reason
+        self.notify = notify or (lambda m: None)
+        self.tab = tab if tab in C.TAB_IDS else "basic"
+        self.show_gate = False
+        self.changed = False
+        self.w: dict[str, QWidget] = {}         # 칸 이름 → 칸 (시험 · 포커스 되돌리기)
+        self._wheel = _Wheel(self)
+        self._busy = False
+        self._drawing = False
+        self._old: list[QWidget] = []
+        self.later = Later(self.refresh, self)
+        self.resize(1080, 820)
+        v = self.outer = QVBoxLayout(self)
+        self.headbox = QWidget()
+        v.addWidget(self.headbox)
+        self.tabbox = QWidget()
+        v.addWidget(self.tabbox)
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        self.scroll = sc
+        holder = QWidget()                   # 탭 내용은 이 안에서 바꿈 (스크롤 영역의 setWidget 은 옛것을 바로 지우고 포커스를 옮김)
+        self.hl = QVBoxLayout(holder)
+        self.hl.setContentsMargins(0, 0, 0, 0)
+        self.body_box = QWidget()
+        self.hl.addWidget(self.body_box)
+        sc.setWidget(holder)
+        v.addWidget(sc, 1)
+        foot = QHBoxLayout()
+        self.msg = QLabel(objectName="muted", wordWrap=True)
+        foot.addWidget(self.msg, 1)
+        self.b_close = QPushButton("닫기")
+        self.b_close.clicked.connect(self.close_flush)
+        foot.addWidget(self.b_close)
+        self.b_save = QPushButton("저장", objectName="primary")
+        self.b_save.clicked.connect(self.save_close)
+        if not (not self.ro):
+            self.b_save.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        foot.addWidget(self.b_save)
+        v.addLayout(foot)
+        self.refresh()
+
+    @property
+    def c(self) -> dict | None:
+        return self.db.by_id("cases", self.cid)
+
+    # ---- 저장 ----
+    def apply(self, d: C.Done, soft: bool = False) -> bool:
+        """하는 일의 결과를 저장하고 다시 그림. 저장할 것이 없으면 탭 · 게이트 · 안내만.
+        soft: 칸을 벗어나며 저장한 경우 — 저장은 바로, 다시 그리기는 미룸 (v6 czSoft: 지금 누른 칸이 사라지지 않게)."""
+        if self.ro:
+            return False
+        redraw = self.later.request if soft else self.refresh
+        if d.toast:
+            self.note(d.toast)
+        if d.show_gate is not None:
+            self.show_gate = d.show_gate
+        if d.tab:
+            self.tab = d.tab
+        if d.changes:
+            ok, err, side = save_changes(self.db, self.writer, d.changes, main=("cases", self.cid))
+            if not ok:
+                QMessageBox.warning(self, "저장하지 못했습니다", err)
+                redraw()
+                return False
+            self.changed = True
+            if side:
+                self.note("\n".join(side))
+        redraw()
+        return True
+
+    def set(self, k: str, v) -> bool:
+        """칸 하나 (v6 czSetField). 종결된 건의 상태를 바꾸면 사유를 묻고 다시 엶."""
+        if self._busy or self.ro or self._drawing:
+            return False
+        self._busy = True
+        try:
+            d = C.set_field(self.db, self.cid, k, v)
+            if d.reopen:
+                return self.reopen(d.reopen)
+            return self.apply(d, soft=True)
+        finally:
+            self._busy = False
+
+    def note(self, t: str) -> None:
+        self.msg.setText(t)
+        self.notify(t)
+
+    # ---- 단계 ----
+    def stage_next(self) -> bool:
+        return self.apply(C.stage_next(self.db, self.cid))
+
+    def stage_prev(self) -> bool:
+        ps = C.prev_stage(self.c)
+        if not ps:
+            return False
+        r = _reason(self, f"{ps} 단계로 되돌릴까요?", "되돌린 사유가 이력에 남습니다.", "되돌리는 사유", "예: 원인 재분석 필요 · 대책 효과 미흡")
+        if not r:
+            return False
+        return self.apply(C.stage_prev(self.db, self.cid, r))
+
+    def reopen(self, to_status: str = "") -> bool:
+        c = self.c
+        ps = C.prev_stage(c) or c.get("Stage")
+        r = _reason(self, f"{c.get('CaseNo')} 종결을 취소하고 다시 열까요?", f"단계는 {ps}(으)로 돌아가고 종결일이 지워집니다. 사유와 함께 이력에 남습니다.",
+                    "다시 여는 사유", "예: 동일 불량 재발 · 고객 추가 요청 · 종결 판단 오류")
+        if not r:
+            self.refresh()
+            return False
+        return self.apply(C.reopen(self.db, self.cid, r, to_status))
+
+    def bump(self) -> bool:
+        return self.apply(C.bump(self.db, self.cid))
+
+    def show_gate_now(self) -> None:
+        self.show_gate = True
+        self.refresh()
+
+    def goto(self, tab: str, f: str = "") -> None:
+        """게이트의 조건을 누름 — 그 탭으로 가서 칸에 포커스."""
+        if tab != "head":
+            self.tab = tab
+        self.refresh()
+        w = self.w.get(f)
+        if w is not None:
+            w.setFocus()
+
+    def go_tab(self, tab: str) -> None:
+        self.tab = tab
+        self.refresh()
+
+    # ---- 조치 ----
+    def act_set(self, aid: str, f: str, v) -> bool:
+        if self._drawing:
+            return False
+        return self.apply(C.act_set(self.db, aid, f, v), soft=True)
+
+    def add_act(self) -> bool:
+        return self.apply(C.add_act(self.db, self.cid))
+
+    def del_act(self, aid: str) -> bool:
+        a = self.db.by_id("actions", aid)
+        if not a:
+            return False
+        if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
+            return False
+        return self.apply(C.del_act(self.db, aid))
+
+    def ghost(self, cat: str, title: str, due: str) -> bool:
+        if not title.strip() or self._drawing:
+            return False
+        return self.apply(C.ghost_add(self.db, self.cid, cat, title, due), soft=True)
+
+    def esc_acts(self) -> bool:
+        return self.apply(C.esc_acts(self.db, self.cid))
+
+    def ct(self, fn, soft: bool = False) -> bool:
+        """봉쇄 표를 고침 (v6 czCtSet · czCtAdd · czCtDel — 바꾸면 바로 저장). 칸 고치기는 soft (다시 그리기를 미룸)."""
+        if self._drawing:
+            return False
+        return self.apply(C.ct_edit(self.db, self.cid, fn), soft=soft)
+
+    # ---- 닫기 ----
+    def _flush(self) -> None:
+        f = self.focusWidget()
+        if f is not None and f is not self.b_close and f is not self.b_save:
+            f.clearFocus()                # 쓰던 칸을 벗어나며 저장 (v6 czFlush)
+
+    def close_flush(self) -> None:
+        self._flush()
+        self.accept() if self.changed else self.reject()
+
+    def save_close(self) -> None:
+        self._flush()
+        self.notify("저장했습니다")
+        self.accept()
+
+    def open_prog(self) -> bool:
+        from .. import nav
+        return nav.leave_and_open(self, "rca", self.cid, False, self.close_flush)
+
+    # ---- 그리기 ----
+    def refresh(self) -> None:
+        c = self.c
+        if not c:
+            self.reject()
+            return
+        self.later.pending = False
+        st = focus_state(self)
+        y = self.scroll.verticalScrollBar().value()
+        self._drawing = True                  # 옛 칸이 사라지며 포커스를 잃어도 저장하지 않음 (쓰던 글은 새 칸으로 옮김)
+        try:
+            self.w = {}
+            self.setWindowTitle(f"{c.get('CaseNo') or ''} RCA")
+            h = C.head(self.db, c, self.show_gate, self.tab)
+            self.tab = h["tab"]
+            self._head(h)
+            self._tabs(h)
+            self._body()
+            for k, w in self.w.items():
+                if w is not None and not w.property("fkey"):
+                    w.setProperty("fkey", k)
+            self.scroll.verticalScrollBar().setValue(y)
+            if st:
+                focus_restore([self.headbox, self.tabbox, self.body_box], st)
+            for o in self._old:                # 새 칸에 포커스를 준 뒤에 옛 칸을 숨기고 나중에 지움
+                o.hide()
+                o.deleteLater()
+            self._old.clear()
+        finally:
+            self._drawing = False
+
+    def _swap(self, old: QWidget, new: QWidget) -> QWidget:
+        """옛 칸 묶음을 새것으로 바꿈 — 옛것은 나중에 지움 (지금 신호를 보내고 있는 칸일 수 있으므로)."""
+        self.outer.replaceWidget(old, new)
+        new.show()                           # 레이아웃은 나중에 보이게 하므로 — 포커스를 주기 전에 보이게
+        retire(old, self._old)
+        return new
+
+    def _head(self, h: dict) -> None:
+        nb = QWidget()                        # 다 채운 뒤에 바꿔 넣음 (보이는 묶음에 나중에 넣은 칸은 늦게 보여서 포커스를 줄 수 없음)
+        v = QVBoxLayout(nb)
+        v.setContentsMargins(0, 0, 0, 0)
+        r1 = QHBoxLayout()
+        for x in h["chips"]:
+            r1.addWidget(_chip(x))
+        t = QLabel(h["h2"], textFormat=Qt.PlainText)
+        t.setStyleSheet("font-size:17px;font-weight:600")
+        r1.addWidget(t, 1)
+        st = _combo(h["status_opts"], h["status"], lambda val: self.set("Status", val), self.ro, self._wheel)
+        self.w["Status"] = st
+        r1.addWidget(st)
+        self.btns: dict[str, QPushButton] = {}
+        for b in h["btns"]:
+            q = QPushButton(b["t"], objectName="primary" if b["act"] == "stageNext" else "")
+            fn = {"prog": self.open_prog, "report": lambda: QMessageBox.information(self, "8D 보고서", NOT_YET_8D), "stagePrev": self.stage_prev,
+                  "reopen": lambda: self.reopen(""), "stageNext": self.stage_next}[b["act"]]
+            q.clicked.connect(lambda _=False, fn=fn: fn())
+            if b["act"] == "prog":
+                q.setToolTip("진행 현황에서 이 건의 전체 이력을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다")
+                from .. import nav
+                if not (nav.available()):
+                    q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+            if b["act"] in ("stagePrev", "reopen", "stageNext"):
+                if not (not self.ro):
+                    q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+            r1.addWidget(q)
+            self.btns[b["act"]] = q
+        v.addLayout(r1)
+        if h["lnk"]:
+            r2 = QHBoxLayout()
+            for x in h["lnk"]:
+                r2.addWidget(_chip(x))
+            r2.addStretch(1)
+            v.addLayout(r2)
+        sr = QHBoxLayout()
+        sr.setSpacing(4)
+        self.stage_btns = []
+        for s in h["stages"]:
+            k = s["cls"].split()
+            kind = next((x for x in ("done", "cur", "skip") if x in k), "")
+            sub = f"<br><small>{escape(s['sub'])}</small>" if s["sub"] else ""
+            gc = f" <b style='color:{RED}'>{escape(s['gc'])}</b>" if s["gc"] else ""
+            col = T["warn"] if s["gate"] else STG[kind]
+            lab = QLabel(f"<span style='color:{col};{'font-weight:700' if kind == 'cur' or s['gate'] else ''}'>{escape(s['t'])}{gc}{sub}</span>",
+                         textFormat=Qt.RichText, alignment=Qt.AlignCenter)
+            lab.setFrameShape(QFrame.StyledPanel)
+            lab.setToolTip(s["title"])
+            if s["gate"]:
+                lab.setCursor(Qt.PointingHandCursor)
+                lab.mousePressEvent = lambda e: self.show_gate_now()
+            sr.addWidget(lab, 1)
+            self.stage_btns.append(lab)
+        v.addLayout(sr)
+        fl = QHBoxLayout()
+        fl.addWidget(QLabel("공"))
+        ball = _combo(h["ball_opts"], h["ball"], lambda val: self.set("Ball", val), self.ro, self._wheel)
+        if h["ballMiss"]:
+            ball.setStyleSheet(f"border:1px solid {RED}")
+        self.w["Ball"] = ball
+        fl.addWidget(ball)
+        fl.addWidget(QLabel("다음 행동"))
+        na = _line(h["next"], lambda val: self.set("NextAction", val), self.ro)
+        self.w["NextAction"] = na
+        fl.addWidget(na, 1)
+        rl = QLabel("재확인일")
+        rl.setToolTip("이 날이 되면 대시보드의 할 일과 RCA 목록의 ‘내가 볼 것 · 독촉’ 에 다시 나옵니다")
+        fl.addWidget(rl)
+        rd = _date(h["recheck"], lambda val: self.set("RecheckDate", val), self.ro)
+        self.w["RecheckDate"] = rd
+        fl.addWidget(rd)
+        bp = QPushButton("2일 뒤 다시 보기", toolTip="재확인일을 오늘부터 2일 뒤로 옮깁니다. 목표 종결일은 그대로입니다")
+        bp.clicked.connect(self.bump)
+        if not (not self.ro):
+            bp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        self.b_bump = bp
+        fl.addWidget(bp)
+        v.addLayout(fl)
+        self.gate_box = None
+        if h["gate"]:
+            g = QFrame()
+            g.setStyleSheet(f"QFrame{{border:1px solid {RED};border-radius:4px}}")
+            gv = QVBoxLayout(g)
+            gv.addWidget(QLabel(f"<b>{escape(h['gate']['b'])}</b>", textFormat=Qt.RichText))
+            for it in h["gate"]["items"]:
+                a = QLabel(f"<a href='#'>{escape(it['t'])}</a>", textFormat=Qt.RichText)
+                a.linkActivated.connect(lambda _=None, it=it: self.goto(it["tab"], it["f"]))
+                gv.addWidget(a)
+            v.addWidget(g)
+            self.gate_box = g
+        self.headbox = self._swap(self.headbox, nb)
+
+    def _tabs(self, h: dict) -> None:
+        nb = QWidget()
+        self.tabbar = QHBoxLayout(nb)
+        self.tabbar.setContentsMargins(0, 0, 0, 0)
+        self.tab_btns: dict[str, QPushButton] = {}
+        for t in h["tabs"]:
+            if t["id"] == "hist":
+                continue                  # 이력 탭은 6단계-가2b (지금은 진행 현황의 전체 이력)
+            b = QPushButton(t["t"] + (" ●" if t["dot"] else ""), checkable=True)
+            b.setChecked(t["on"])
+            if t["dot"]:
+                b.setStyleSheet(f"color:{RED}")
+            b.clicked.connect(lambda _=False, k=t["id"]: self.go_tab(k))
+            self.tabbar.addWidget(b)
+            self.tab_btns[t["id"]] = b
+        self.tabbar.addStretch(1)
+        self.tabbox = self._swap(self.tabbox, nb)
+
+    def _body(self) -> None:
+        c = self.c
+        box = QWidget()
+        v = QVBoxLayout(box)
+        b = C.body(self.db, c, self.tab, self.show_gate)
+        for n in b["notes"]:
+            lab = QLabel(n, wordWrap=True)
+            lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
+            v.addWidget(lab)
+        if b["vf"]:
+            v.addWidget(QLabel(f"<span style='color:{T['sub']}'>{escape(b['vf'])}</span>", textFormat=Qt.RichText, wordWrap=True))
+        if self.tab == "actions":
+            self._acts(v, b)
+        else:
+            if self.tab == "basic" and (c.get("NcrId") or c.get("DefectIds")):
+                v.addWidget(QLabel("연결된 불량 · NCR 을 고치는 칸은 다음 단계 (6단계-가2b) 에 들어옵니다. 지금은 위 요약과 v6.1 에서 보세요.", objectName="muted",
+                                   wordWrap=True))
+            self._grid(v, b["fields"])
+        v.addStretch(1)
+        old, self.body_box = self.body_box, box
+        self.hl.replaceWidget(old, box)
+        box.show()
+        retire(old, self._old)
+
+    def _grid(self, v: QVBoxLayout, fields: list[dict]) -> None:
+        g = QGridLayout()
+        g.setHorizontalSpacing(12)
+        row, col = 0, 0
+        for f in fields:
+            span = {1: 1, 2: 2, 4: 4}[f["w"]]
+            if col + span > 4:
+                row, col = row + 1, 0
+            g.addWidget(self._field(f), row, col, 1, span)
+            col += span
+            if col >= 4:
+                row, col = row + 1, 0
+        v.addLayout(g)
+
+    def _field(self, f: dict) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setSpacing(2)
+        lab = QLabel(f["label"].replace(" + 위치 추가", ""), objectName="muted")
+        if f["miss"]:
+            lab.setStyleSheet(f"color:{RED};font-weight:600")
+        lay.addWidget(lab)
+        t, key, ro = f.get("type"), f.get("key"), self.ro
+        inp: QWidget | None = None
+        if t == "cttable":
+            tb = _CtTable(self, f["ct"], ro)
+            lay.addWidget(tb)
+            for x in f["linked"]:
+                lay.addWidget(QLabel(f"연결된 표 — {x['title']} (보기만)", objectName="muted"))
+                lay.addWidget(QLabel("<br>".join(escape(" · ".join(r)) for r in x["rows"]) or "입력한 줄이 없습니다", textFormat=Qt.RichText))
+            self.w["Contain"] = tb
+        elif t == "sdtable":
+            gw = QWidget()
+            gg = QGridLayout(gw)
+            for j, hd in enumerate(("문서", "갱신", "개정번호", "개정일")):
+                gg.addWidget(QLabel(hd, objectName="muted"), 0, j)
+            for i, ((k, lab_), cells) in enumerate(zip(K.SD_DOCS, f["sd"]), start=1):
+                gg.addWidget(QLabel(lab_), i, 0)
+                (fs, vs), (fr, vr), (fd, vd) = cells
+                cb = _combo([[a, b] for a, b in K.SD_ST], vs, lambda val, fs=fs: self.set(fs, val), ro, self._wheel)
+                gg.addWidget(cb, i, 1)
+                le = _line(vr, lambda val, fr=fr: self.set(fr, val), ro)
+                gg.addWidget(le, i, 2)
+                de = _date(vd, lambda val, fd=fd: self.set(fd, val), ro)
+                gg.addWidget(de, i, 3)
+                self.w[fs], self.w[fr], self.w[fd] = cb, le, de
+            inp = gw
+        elif t == "select":
+            inp = _combo(f["opts"], f["value"], lambda val, key=key: self.set(key, val), ro, self._wheel)
+        elif t in ("text", "number"):
+            inp = _line(f["value"], lambda val, key=key: self.set(key, val), ro)
+            if f.get("combo") == "parts":
+                inp.setPlaceholderText("번호·품명·협력사로 검색")
+                cp = QCompleter([p.get("partNo") for p in self.db.c["parts"] if p.get("partNo")], inp)
+                cp.setCaseSensitivity(Qt.CaseInsensitive)
+                cp.setFilterMode(Qt.MatchContains)
+                inp.setCompleter(cp)
+            if f.get("list") == "dlOwners":
+                inp.setCompleter(QCompleter(list(self.db.settings.get("owners") or []), inp))
+        elif t == "date":
+            inp = _date(f["value"], lambda val, key=key: self.set(key, val), ro)
+        elif t == "textarea":
+            inp = _Area(f["value"])
+            inp.setFixedHeight(64)
+            inp.setReadOnly(ro)
+            inp.left.connect(lambda e=inp, key=key, v0=f["value"]: self.set(key, e.toPlainText()) if e.toPlainText() != v0 else None)
+        elif t == "button":
+            inp = QPushButton("＋ 수입검사기준 개정 · 검사 강화 조치 등록")
+            inp.clicked.connect(self.esc_acts)
+            if not (not ro):
+                inp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        else:
+            txt = escape(f.get("calc") or "")
+            if f.get("badge"):
+                txt = badge(f["calc"].split(" S×I")[0], "bad" if f["badge"].endswith("t3") else "warn" if f["badge"].endswith("t2") else "inf") + \
+                    escape(" S×I" + f["calc"].split(" S×I", 1)[1]) if " S×I" in (f.get("calc") or "") else txt
+            if f.get("span"):
+                txt = f"<span style='{f['span'].replace('var(--grn)', T['pri']).replace('var(--amb)', T['warn']).replace('var(--red)', RED)}'>{txt}</span>"
+            inp = QLabel(txt, textFormat=Qt.RichText, wordWrap=True)
+        if inp is not None:
+            lay.addWidget(inp)
+        if key and t not in ("cttable",):
+            self.w.setdefault(key, inp)
+        if f.get("for"):
+            self.w.setdefault(f["for"], inp)
+        if f.get("hint"):
+            lay.addWidget(QLabel(f["hint"], objectName="muted", wordWrap=True))
+        return w
+
+    def _acts(self, v: QVBoxLayout, b: dict) -> None:
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(b["intro"], objectName="muted", wordWrap=True), 1)
+        add = QPushButton("+ 조치 추가", objectName="primary")
+        add.clicked.connect(self.add_act)
+        if not (not self.ro):
+            add.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        self.b_add = add
+        bar.addWidget(add)
+        v.addLayout(bar)
+        self.atable = act_table(self, b["rows"], False, self.ro, self._wheel, self.act_set, self.del_act, self.ghost, lambda cid: None)
+        v.addWidget(self.atable)
+
+
+ACT_F = ["Title", "Category", "Assignee", "ExternalOwner", "DueDate", "DoneDate", "ActionStatus"]
+ACT_COLS = ["조치 내용", "구분", "담당자", "외부 담당", "기한", "완료일", "상태", ""]
+
+
+def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObject, on_set, on_del, on_ghost, on_case) -> QTableWidget:
+    """조치 표 (v6 czActRow · czGhostRows) — RCA 창과 RCA 화면의 조치 목록이 같이 씀. 칸을 고치면 바로 저장."""
+    cols = (["RCA"] if show_case else []) + ACT_COLS
+    t = QTableWidget(len(rows), len(cols))
+    t.setHorizontalHeaderLabels(cols)
+    t.verticalHeader().hide()
+    t.setEditTriggers(QTableWidget.NoEditTriggers)
+    t.setSelectionMode(QTableWidget.NoSelection)
+    o = 1 if show_case else 0
+    for i, r in enumerate(rows):
+        if "empty" in r:
+            lab = QLabel(r["empty"], objectName="muted", alignment=Qt.AlignCenter)
+            t.setCellWidget(i, 0, lab)
+            t.setSpan(i, 0, 1, len(cols))
+            continue
+        if "ghost" in r:
+            e = QLineEdit(placeholderText=r["ph"])
+            e.setReadOnly(ro)
+            due = DateField(r["due"])
+            due.setEnabled(not ro)
+            e.editingFinished.connect(lambda e=e, cat=r["ghost"], due=due: on_ghost(cat, e.text(), due.iso()) if e.text().strip() else None)
+            e.setProperty("fkey", f"ghost:{r['ghost']}")
+            due.setProperty("fkey", f"ghostdue:{r['ghost']}")
+            t.setCellWidget(i, o, e)
+            t.setCellWidget(i, o + 1, QLabel(badge(r["ghost"], "inf"), textFormat=Qt.RichText))
+            t.setCellWidget(i, o + 2, QLabel(r["me"], objectName="muted"))
+            t.setCellWidget(i, o + 4, due)
+            t.setCellWidget(i, o + 6, QLabel(r["note"], objectName="muted"))
+            continue
+        aid = r["id"]
+        if show_case:
+            a = QLabel(f"<a href='#' style='color:{T['pri']};font-family:monospace'>{escape(r['case'])}</a>", textFormat=Qt.RichText)
+            a.linkActivated.connect(lambda _=None, cid=r["case_id"]: on_case(cid))
+            t.setCellWidget(i, 0, a)
+        t.setCellWidget(i, o, _line(r["Title"], lambda val, aid=aid: on_set(aid, "Title", val), ro))
+        t.setCellWidget(i, o + 1, _combo(r["catOpts"], r["Category"], lambda val, aid=aid: on_set(aid, "Category", val), ro, wheel))
+        asg = _line(r["Assignee"], lambda val, aid=aid: on_set(aid, "Assignee", val), ro)
+        t.setCellWidget(i, o + 2, asg)
+        t.setCellWidget(i, o + 3, _line(r["ExternalOwner"], lambda val, aid=aid: on_set(aid, "ExternalOwner", val), ro))
+        due = _date(r["DueDate"], lambda val, aid=aid: on_set(aid, "DueDate", val), ro)
+        if r["late"]:
+            due.setStyleSheet(f"color:{RED};border:1px solid {RED}")
+        t.setCellWidget(i, o + 4, due)
+        t.setCellWidget(i, o + 5, _date(r["DoneDate"], lambda val, aid=aid: on_set(aid, "DoneDate", val), ro))
+        t.setCellWidget(i, o + 6, _combo(r["stOpts"], r["ActionStatus"], lambda val, aid=aid: on_set(aid, "ActionStatus", val), ro, wheel))
+        x = QPushButton("✕", toolTip="삭제")
+        if not (not ro):
+            x.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        x.clicked.connect(lambda _=False, aid=aid: on_del(aid))
+        t.setCellWidget(i, o + 7, x)
+        for j, f in enumerate(ACT_F):                 # 다시 그린 뒤 같은 칸에 포커스 (focus_restore)
+            t.cellWidget(i, o + j).setProperty("fkey", f"act:{aid}:{f}")
+    t.horizontalHeader().setSectionResizeMode(o, QHeaderView.Stretch)
+    t.resizeRowsToContents()
+    t.setMinimumHeight(min(520, 40 + 34 * max(1, len(rows))))
+    return t
+
+
+def open_case_window(parent, db: Db, writer, cid: str, tab: str = "", notify=None, readonly_reason: str = "") -> CaseDialog | None:
+    """RCA 건 창을 엶 (v6 czOpenCase). 없는 RCA 면 안내만."""
+    if not db.by_id("cases", cid):
+        QMessageBox.information(parent, "RCA", "이 RCA를 찾을 수 없습니다")
+        return None
+    dlg = CaseDialog(db, writer, cid, parent=parent, notify=notify, readonly_reason=readonly_reason, tab=tab or "basic")
+    dlg.exec()
+    return dlg

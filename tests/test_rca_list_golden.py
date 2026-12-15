@@ -96,10 +96,13 @@ def test_csv(case):
 
 
 def test_bump(case):
+    from qis.domain import rca_case as C
     name, db, out = case
     for c in db.c["cases"][:2]:
-        new, msg = RL.bump(db, c["id"], GOLD["now"])
-        assert new["RecheckDate"] == "2026-12-17" and new["updatedAt"] == GOLD["now"] and msg == "재확인일을 2026-12-17로 옮겼습니다. 목표 종결일은 그대로입니다."
+        d = C.bump(db, c["id"], GOLD["now"])
+        new = d.case
+        assert new["RecheckDate"] == "2026-12-17" and new["updatedAt"] == GOLD["now"] and d.toast == "재확인일을 2026-12-17로 옮겼습니다. 목표 종결일은 그대로입니다."
+        assert ("cases", c["id"], new) in d.changes and db.by_id("cases", c["id"]) is c      # 저장 전에는 메모리 그대로
 
 
 def test_golden_covers():

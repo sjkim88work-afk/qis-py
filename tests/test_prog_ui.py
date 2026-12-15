@@ -170,6 +170,12 @@ def test_sources_open_windows(env, monkeypatch):
     p.run(("openCase", "rca", "x"))
     p.run(("inspHistory", "P1"))
     assert [b[1] for b in env["boxes"]] == ["RCA", "정기검사"]
+    assert env["boxes"][0][2] == "이 RCA를 찾을 수 없습니다"
+    from qis.ui.pages.rca_case import CaseDialog              # RCA 건 창 (6단계-가2a)
+    c = kinds["rca"]
+    p.open_case(c["kind"], c["id"])
+    dlg = p.run(p.hs.open_)
+    assert isinstance(dlg, CaseDialog) and dlg.cid == c["id"]
 
 
 def test_menu_and_dashboard_go_here(env):

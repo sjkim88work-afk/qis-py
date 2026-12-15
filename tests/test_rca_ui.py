@@ -5,10 +5,16 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import stat
 
 import pytest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtGui import QTextDocument
+from PySide6.QtWidgets import QComboBox, QLineEdit, QPushButton
+from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
+from test_rca_list_golden import GOLD, SETS, W, cells
+from test_write_golden import base_db
 
 from qis.db import Store
 from qis.domain import Db
@@ -17,9 +23,6 @@ from qis.paths import db_path
 from qis.ui.main_window import MainWindow
 from qis.ui.pages import rca as UR
 from qis.write import Writer
-from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
-from test_rca_list_golden import GOLD, SETS, W, cells
-from test_write_golden import base_db
 
 TODAY = GOLD["today"]
 
@@ -40,6 +43,25 @@ def _texts(t, i):
         cw = t.cellWidget(i, c)
         b = cw.findChild(QPushButton) if cw else None
         out.append(W(t.item(i, c).text() + (" " + b.text() if b else "")))
+    return out
+
+
+def _act_vals(t, i):
+    """조치 표 한 줄의 입력 칸 값 (v6 input.value · select.value) — RCA 번호는 글자."""
+    from qis.ui.pages.defect_form import DateField
+    out = []
+    for c in range(t.columnCount() - 1):
+        w = t.cellWidget(i, c)
+        if isinstance(w, DateField):
+            out.append(w.iso())
+        elif isinstance(w, QComboBox):
+            out.append(w.currentData())
+        elif isinstance(w, QLineEdit):
+            out.append(w.text())
+        else:
+            d = QTextDocument()
+            d.setHtml(w.text())
+            out.append(W(d.toPlainText()))
     return out
 
 
@@ -113,12 +135,12 @@ def test_actions_draw_golden(qapp, name):
         assert [(b.text(), b.isChecked()) for b in p.act_tabs.values()] == [(x["t"], x["on"]) for x in g["tabs"]]
         assert p.act_note.text() == g["note"]
         if "empty" in g["rows"][0]:
-            assert p.atable.rowCount() == 1 and p.atable.item(0, 0).text() == g["rows"][0]["empty"]
+            assert p.atable.rowCount() == 1 and p.atable.cellWidget(0, 0).text() == g["rows"][0]["empty"]
             continue
-        assert [_texts(p.atable, i) for i in range(p.atable.rowCount())] == [
+        assert [_act_vals(p.atable, i) for i in range(p.atable.rowCount())] == [
             [W(x["case"]), x["Title"], x["Category"], x["Assignee"], x["ExternalOwner"], x["DueDate"], x["DoneDate"], x["ActionStatus"]]
             for x in g["rows"]], (name, g["v"])
-        assert [p.atable.item(i, 5).data(UR.HTML_ROLE) is not None for i in range(p.atable.rowCount())] == [x["lateStyle"] for x in g["rows"]]
+        assert [bool(p.atable.cellWidget(i, 5).styleSheet()) for i in range(p.atable.rowCount())] == [x["lateStyle"] for x in g["rows"]]
     db.settings["owners"] = owners
 
 
@@ -158,23 +180,27 @@ def test_filters_click(qapp):
     assert p.stack.currentIndex() == 0
 
 
-def test_row_click_is_not_yet(boxes):  # noqa: F811
-    env = {"boxes": boxes}
-    p = UR.RcaPage(_gold("기본")[0], object())
+def test_row_click_opens_case(boxes, monkeypatch):  # noqa: F811
+    """목록 줄 → RCA 건 창 (v6 czOpenCase), 조치 목록의 RCA 번호 → 그 RCA 의 조치 탭. 조치 칸을 눌러도 창은 열리지 않음."""
+    from qis.ui.pages import rca_case as UC
+    opened = []
+    monkeypatch.setattr(UC.CaseDialog, "exec", lambda self: opened.append((self.cid, self.tab)) or 0)
+    db = _gold("기본")[0]
+    p = UR.RcaPage(db, None, "시험")
     p.f = RL.RcaFilter(status="")
     p.refresh()
     assert p.rows
     p.table.cellClicked.emit(0, 1)
-    assert env["boxes"][-1][1] == "RCA" and "아직 없습니다" in env["boxes"][-1][2]
+    assert opened == [(p.rows[0]["id"], "basic")] and not boxes
     p.show_view("actions")
     p.act_filter("all")
-    env["boxes"].clear()
-    p.atable.cellClicked.emit(0, 1)             # 조치 내용 칸 — 아무 일 없음
-    assert not env["boxes"]
-    p.atable.cellClicked.emit(0, 0)             # RCA 번호 → RCA 건 창 (아직)
-    assert env["boxes"][-1][1] == "RCA"
+    opened.clear()
+    p.atable.cellWidget(0, 1).setFocus()
+    assert not opened
+    p.atable.cellWidget(0, 0).linkActivated.emit("#")
+    assert opened == [(p.acts[0]["case_id"], "actions")]
     p.new_btn.click()
-    assert env["boxes"][-1][1] == "새 RCA"
+    assert boxes[-1][1] == "새 RCA"
 
 
 def test_bump_saves_to_file(env):
@@ -205,7 +231,7 @@ def test_bump_refused_keeps_db(env, monkeypatch):
     p = UR.RcaPage(db, env["writer"])
     cid = next(r["id"] for r in RL.case_rows(db, RL.RcaFilter(status="")) if r["bump"])
     before = _rec(data, "cases", cid)
-    monkeypatch.setattr(env["writer"], "sync", lambda payload: {"results": [{"ok": False, "message": "다른 사람이 먼저 고쳤습니다"}]})
+    monkeypatch.setattr(env["writer"], "sync", lambda payload: {"results": [{"ok": False, "message": "다른 사람이 먼저 고쳤습니다"} for _ in payload]})
     assert not p.bump(cid)
     assert env["boxes"][-1][:2] == ("warning", "저장하지 못했습니다") and "먼저 고쳤습니다" in env["boxes"][-1][2]
     assert _rec(data, "cases", cid) == before and db.by_id("cases", cid)["RecheckDate"] == before["RecheckDate"]
@@ -275,3 +301,125 @@ def test_main_window_menu_opens_rca(env):
         assert w.current == "case"
     finally:
         w.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="윈도우는 파일 권한 비트가 없음")
+def test_csv_keeps_file_mode(tmp_path):
+    """임시 파일 (mkstemp, 600) 로 바꿔 넣어도 권한은 있던 파일 그대로, 새 파일이면 보통 파일처럼 (umask)."""
+    old = tmp_path / "old.csv"
+    old.write_text("x")
+    os.chmod(old, 0o640)
+    UR.write_csv(str(old), "a,b\r\n")
+    assert old.read_bytes() == b"a,b\r\n" and stat.S_IMODE(os.stat(old).st_mode) == 0o640
+    um = os.umask(0o022)
+    try:
+        UR.write_csv(str(tmp_path / "new.csv"), "a")
+        assert stat.S_IMODE(os.stat(tmp_path / "new.csv").st_mode) == 0o644
+    finally:
+        os.umask(um)
+
+
+def test_actions_edit_from_list(env):
+    """조치 목록에서 바로 고치기 (v6 czActRow(a, true)) — RCA 창의 조치 탭과 같은 저장 (qis/domain/rca_case.act_set · del_act)."""
+    from qis.ui.pages import issue_form as IF
+    db, data, w = env["db"], env["data"], env["writer"]
+    a = {"id": "ha1", "CaseId": "hc1", "Title": "치구 보완", "Category": "발생대책", "ActionStatus": "진행", "DueDate": "2026-12-01"}
+    assert w.save("actions", "ha1", a)["ok"]
+    db.put("actions", a)
+    p = UR.RcaPage(db, w)
+    p.show_view("actions")
+    p.act_filter("all")
+    t = p.atable
+    assert _act_vals(t, 0) == ["RCA-H1", "치구 보완", "발생대책", "", "", "2026-12-01", "", "진행"] and t.cellWidget(0, 5).styleSheet()
+    e = t.cellWidget(0, 1)
+    e.setText("치구 보완 (2차)")
+    e.setModified(True)
+    e.editingFinished.emit()
+    assert _rec(data, "actions", "ha1")["Title"] == "치구 보완 (2차)" and db.by_id("actions", "ha1")["Title"] == "치구 보완 (2차)"
+    cb = p.atable.cellWidget(0, 7)
+    cb.setCurrentIndex(cb.findData("완료"))
+    cb.activated.emit(cb.currentIndex())
+    r = _rec(data, "actions", "ha1")
+    assert (r["ActionStatus"], r["DoneDate"]) == ("완료", TODAY) and _rec(data, "cases", "hc1")["Log"][-1]["type"] == "조치 완료"
+    asked = []
+    IF.UI_ASK["confirm"] = lambda title, body: asked.append((title, body)) or False
+    try:
+        p.atable.cellWidget(0, 8).click()
+        assert asked == [("이 조치를 삭제할까요?", "치구 보완 (2차)")] and _rec(data, "actions", "ha1")
+        IF.UI_ASK["confirm"] = lambda title, body: True
+        p.atable.cellWidget(0, 8).click()
+    finally:
+        IF.UI_ASK.clear()
+    assert _rec(data, "actions", "ha1") is None and db.by_id("actions", "ha1") is None
+    assert p.atable.cellWidget(0, 0).text() == RL.ACT_EMPTY
+    ro = UR.RcaPage(db, None, "시험")
+    assert not ro.act_set("ha1", "Title", "x") and not ro.del_act("ha1")
+
+
+def test_list_action_click_next_cell_keeps_focus(env):
+    """검토 (PR #26): 조치 목록에서 조치 내용을 쓰고 담당자 칸을 누르면 저장되고, 다시 그린 뒤에도 담당자 칸에 포커스 · 쓰던 글이 남음."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    db, data, w = env["db"], env["data"], env["writer"]
+    a = {"id": "ha1", "CaseId": "hc1", "Title": "치구", "Category": "발생대책", "ActionStatus": "진행", "DueDate": "2026-12-20"}
+    assert w.save("actions", "ha1", a)["ok"]
+    db.put("actions", a)
+    p = UR.RcaPage(db, w)
+    p.show_view("actions")
+    p.act_filter("all")
+    p.show()
+    p.activateWindow()
+    QTest.qWaitForWindowActive(p, 2000)
+    calls, real = [], w.sync
+    w.sync = lambda payload: calls.append(payload) or real(payload)
+    cell = lambda f: next(x for x in p.atable.findChildren(QLineEdit) if x.property("fkey") == f"act:ha1:{f}")
+    QTest.mouseClick(cell("Title"), Qt.LeftButton)
+    QTest.keyClicks(cell("Title"), "X")
+    QTest.mouseClick(cell("Assignee"), Qt.LeftButton)
+    QTest.keyClicks(QApplication.focusWidget(), "Kim")
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 1 and _rec(data, "actions", "ha1")["Title"] == "치구X"
+    assert QApplication.focusWidget() is cell("Assignee") and cell("Assignee").text() == "Kim"
+    QTest.mouseClick(cell("ExternalOwner"), Qt.LeftButton)
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 2 and _rec(data, "actions", "ha1")["Assignee"] == "Kim" and QApplication.focusWidget() is cell("ExternalOwner")
+    p.close()
+
+
+def test_list_action_redraw_waits_and_old_cells_are_quiet(env):
+    """조치 목록 — 누르고 있는 동안은 다시 그리지 않고, 다시 그린 뒤 옛 표의 칸은 저장하지 않음."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    db, data, w = env["db"], env["data"], env["writer"]
+    a = {"id": "ha1", "CaseId": "hc1", "Title": "치구", "Category": "발생대책", "ActionStatus": "진행", "DueDate": "2026-12-20"}
+    assert w.save("actions", "ha1", a)["ok"]
+    db.put("actions", a)
+    p = UR.RcaPage(db, w)
+    p.show_view("actions")
+    p.act_filter("all")
+    p.show()
+    p.activateWindow()
+    QTest.qWaitForWindowActive(p, 2000)
+    calls, real = [], w.sync
+    w.sync = lambda payload: calls.append(payload) or real(payload)
+    cell = lambda f: next(x for x in p.atable.findChildren(QLineEdit) if x.property("fkey") == f"act:ha1:{f}")
+    t0 = p.atable
+    QTest.mouseClick(cell("Title"), Qt.LeftButton)
+    QTest.keyClicks(cell("Title"), "X")
+    old = cell("Assignee")
+    QTest.mousePress(old, Qt.LeftButton, pos=old.rect().center())
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 1 and p.atable is t0                  # 저장은 바로, 표는 그대로
+    QTest.mouseRelease(old, Qt.LeftButton, pos=old.rect().center())
+    QApplication.processEvents()
+    assert p.atable is not t0
+    old.setText("zz")
+    old.setModified(True)
+    old.editingFinished.emit()                                 # 옛 칸 — 저장하지 않음
+    assert len(calls) == 1 and _rec(data, "actions", "ha1").get("Assignee") in (None, "")
+    p.close()

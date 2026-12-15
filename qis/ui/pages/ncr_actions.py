@@ -143,7 +143,10 @@ class Actions:
         t = A.rca_target(self.db, nid)
         k = t.get("kind", "")
         if k == "open":
-            QMessageBox.information(self.parent, "RCA", f"이 NCR 은 RCA {t['case'].get('CaseNo') or ''} 에 연결돼 있습니다. RCA 화면은 아직 파이썬판에 없습니다 — v6.1 에서 여세요.")
+            from .rca_case import open_case_window
+            dlg = open_case_window(self.parent, self.db, self.writer, t["case"].get("id"), notify=self.notify)
+            if dlg is not None and dlg.changed:
+                self.refresh()
         elif k == "link" and self.can():
             if self._save(A.rca_link(self.db, nid), nid):
                 self.notify(f"RCA {t['case'].get('CaseNo') or ''} 에 이 NCR 을 연결했습니다 (연결 불량의 RCA)")
