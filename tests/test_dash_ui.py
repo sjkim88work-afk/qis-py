@@ -292,6 +292,19 @@ def test_edit_ncr_mode_like_v6(env):
     assert p.run(("editNcr", "hn1", None)).f.mode == default
     want = [act(r["who"]["go"]) for r in SETS["기본"]["out"]["todo"]["rows"] if r["who"] and r["who"]["go"].startswith("editNcr")]
     assert ("editNcr", "n14", None, "issue") in want          # 골든의 '미통보' 줄은 발행 · 통보 화면으로 엶
+    from qis.ui.pages import ncr_actions as NA                # 빠른 처리 뒤 창을 열 때도 화면을 넘김 ('지금 평가하기' → 회신 화면)
+    seen = []
+    monkeypatch_open = NA.Actions.__init__
+
+    def spy(self, *a, **k):
+        monkeypatch_open(self, *a, **k)
+        seen.append(self.open_form)
+    NA.Actions.__init__ = spy
+    try:
+        p.run(("ncrNudge", "없음"))
+    finally:
+        NA.Actions.__init__ = monkeypatch_open
+    assert seen[0]("hn1", "reply").f.mode == "reply" and seen[0]("hn1", "verify").f.mode == "verify"
 
 
 @pytest.mark.parametrize("env", ["적음"], indirect=True)
