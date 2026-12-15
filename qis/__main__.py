@@ -93,11 +93,11 @@ def pdf_check(db) -> dict:
     import tempfile
     import time
     from .domain import ncr_print as P
-    from .files import Files
+    from .files import reader
     from .ui.report_pdf import html_to_pdf, pdf_info
     t0 = time.time()
     n = next(iter(db.c.get("ncrs") or []), None)
-    r = P.notice_html(db, n["id"], Files(db.data_dir or Path(".")).get_many) if n else None
+    r = P.notice_html(db, n["id"], reader(db.data_dir)) if n else None
     html = r["html"] if r else "<!doctype html><html><head><meta charset='utf-8'></head><body>Non-conformance Report 점검</body></html>"
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "selftest.pdf"

@@ -36,3 +36,10 @@ class Files:
 
     def get_many(self, ids) -> list[dict]:
         return [r for r in (self.get(i) for i in (ids or [])) if r is not None]
+
+
+def reader(data_dir):
+    """첨부를 읽는 함수 (id 목록 → 기록 목록). 데이터 폴더를 모르면 첨부가 없는 것으로 봄 (현재 폴더의 files/ 를 읽지 않게)."""
+    if not data_dir:
+        return lambda ids: []
+    return Files(Path(data_dir)).get_many

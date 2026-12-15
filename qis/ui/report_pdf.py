@@ -25,6 +25,7 @@ def html_to_pdf(html: str, dst: str | Path, margin_mm: float = 11, timeout_ms: i
     page = QWebEnginePage(profile)
     page.settings().setAttribute(QWebEngineSettings.JavascriptEnabled, False)
     page.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, False)
+    page.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, False)   # 보고서는 data URL 만 씀 (다른 파일을 읽지 않게)
     loop = QEventLoop()
     st = {"ok": False, "err": "시간 초과"}
 

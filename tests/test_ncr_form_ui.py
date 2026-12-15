@@ -355,3 +355,23 @@ def test_print_notice_and_8d_to_pdf(env, tmp_path, monkeypatch):
     assert UF.NcrDialog(db, env["writer"], "z3").print_8d() == ""
     ro = UF.NcrDialog(db, None, "z1", readonly_reason="시험", mode="issue")
     assert ro.b_notice.text() == "통보서 출력" and ro.b_notice.isVisibleTo(ro)
+
+
+def test_print_buttons_blocked_while_printing(env, tmp_path, monkeypatch):
+    """검토 후속 (PR #17): PDF 를 만드는 동안 출력 단추를 막고, 그 사이 다시 눌러도 두 번째 출력은 하지 않음."""
+    from qis.ui.pages import ncr_print as UP
+    db, data = env["db"], env["data"]
+    db.data_dir = data
+    v = UF.NcrDialog(db, env["writer"], "z3")
+    seen = []
+
+    def ask(parent, default):
+        seen.append((v.b_8d.isEnabled(), v.b_notice.isEnabled(), UP.busy(), v.print_8d(),
+                     UP.save_pdf(v, db, "notice", "z3")))
+        return str(tmp_path / default.name)
+    monkeypatch.setattr(UP, "ask_path", ask)
+    monkeypatch.setattr(UP, "ask_open", lambda parent, path: False)
+    assert v.b_8d.isEnabled() and v.print_8d().endswith(".pdf")
+    assert seen == [(False, False, True, "", "")]                      # 막힘 · 그 사이의 출력은 안 함
+    assert v.b_8d.isEnabled() and not UP.busy()                        # 끝나면 되돌림
+    assert len(list(tmp_path.glob("*.pdf"))) == 1
