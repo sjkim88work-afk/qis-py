@@ -292,7 +292,8 @@ class DashboardPage(QWidget):
             from .ncr_form import open_ncr_window
             if not db.by_id("ncrs", args[0]):
                 return None
-            dlg = open_ncr_window(self, db, w, args[0], notify=note, readonly_reason=rr)
+            mode = args[2] if len(args) > 2 and args[2] else None        # v6 editNcr(id, preset, mode) — 'issue' (발행 · 통보) · 'verify' (검증)
+            dlg = open_ncr_window(self, db, w, args[0], mode=mode, notify=note, readonly_reason=rr)
             self._done(dlg.changed)
             return dlg
         if fn in ("ncrQuickNotify", "ncrNudge", "ncrQuickReply"):

@@ -209,6 +209,7 @@ class Db:
         self._today = today           # 시험에서만 고정. None 이면 부를 때마다 이 PC 의 오늘 (v6 today() 와 같음)
         self._by_id: dict[str, dict[str, dict]] = {}
         self._memo: dict[str, dict] = {}
+        self.listeners: list = []     # 저장이 된 뒤 부를 함수 (화면: 메뉴 옆 숫자 다시 세기) — save_changes 가 saved() 로 부름
         # 저장된 내용 (v6 의 srvShadow) — 저장할 때 '바뀐 기록'은 이것과 비교한다.
         # 메모리(self.c)는 읽을 때 정리 · 동기화를 거친 값이라 저장된 내용과 다를 수 있음 (v6 도 같음 — 다음 저장 때 함께 저장)
         self.stored: dict[str, dict] = {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
@@ -338,6 +339,11 @@ class Db:
     def changed(self) -> None:
         self._by_id.clear()
         self._memo.clear()
+
+    def saved(self) -> None:
+        """기록이 저장된 뒤 (save_changes) — 등록된 함수를 부름. 메뉴 숫자 · 대시보드가 저장과 어긋나지 않게."""
+        for f in list(self.listeners):
+            f()
 
     def setting_num(self, k: str):
         return num(self.settings.get(k))

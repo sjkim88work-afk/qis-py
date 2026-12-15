@@ -107,6 +107,7 @@ class MainWindow(QMainWindow):
         h.addWidget(scroll)
         h.addWidget(self.stack, 1)
         self.setCentralWidget(root)
+        self.db.listeners.append(self.refresh_badges)     # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.go("dash")
 
     def go(self, key: str, filt: dict | None = None) -> None:
