@@ -1,0 +1,120 @@
+# 릴리스 — 수동 실행(버전 입력)으로만 돈다. 윈도우 · 맥(Apple Silicon)에서 빌드 → 실행 점검(--selftest) → 릴리스에 올림.
+#   자산: QIS-windows.zip (압축을 풀고 QIS.exe 실행) · QIS-mac.zip · SHA256SUMS.txt
+#   버전에 '-' 가 있으면 (예: v7.0.0-beta.1) 시험판(prerelease)으로 표시 — '최신 릴리스'가 되지 않음.
+#   qis-desktop 의 desktop.yml 과 같은 방식 (파일은 빌드한 러너에서 바로 릴리스에 올림).
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스로 낼 버전 (예: v7.0.0-beta.1 · v7.0.0)"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: macos-15, name: mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: write        # 빌드한 파일을 릴리스에 바로 올림
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 버전 넣기 (입력한 태그 → qis/__init__.py)
+        shell: python
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          import os, re, pathlib
+          tag = os.environ["TAG"].strip()
+          v = tag.lstrip("vV")
+          if not tag.startswith("v") or not re.fullmatch(r"\d+(\.\d+){1,3}([.-][0-9A-Za-z.]+)?", v):
+              raise SystemExit(f"bad version tag: {tag!r} (example: v7.0.0 or v7.0.0-beta.1)")
+          f = pathlib.Path("qis/__init__.py")
+          s = f.read_text(encoding="utf-8")
+          s, n = re.subn(r'__version__\s*=\s*"[^"]*"', f'__version__ = "{v}"', s)
+          if n != 1:
+              raise SystemExit("__version__ not found in qis/__init__.py")
+          f.write_text(s, encoding="utf-8")
+          print("version", v, "(tag:", tag, ")")          # 윈도우 콘솔(cp1252)이라 영문으로
+      - run: pip install -r requirements-dev.txt
+      - name: 빌드
+        run: pyinstaller --noconfirm --clean packaging/QIS.spec
+      - name: 시험 데이터 만들기
+        shell: python
+        run: |
+          import sys; sys.path[:0] = [".", "tests"]
+          from pathlib import Path
+          from conftest import make_db
+          make_db(Path("stdata"))
+      - name: 실행 점검 · 압축 (윈도우)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $p = Start-Process dist/QIS/QIS.exe -ArgumentList '--data','stdata','--selftest','st.json' -Wait -PassThru
+          Get-Content st.json -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "selftest failed (exit $($p.ExitCode))" }
+          $want = $env:TAG.TrimStart('v')
+          $got = (Get-Content st.json -Encoding utf8 | ConvertFrom-Json).version
+          if ($got -ne $want) { throw "version mismatch: built $got, tag $want" }
+          Compress-Archive -Path "dist\QIS" -DestinationPath "QIS-windows.zip"
+      - name: 실행 점검 · 압축 (맥)
+        if: runner.os == 'macOS'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          file dist/QIS.app/Contents/MacOS/QIS
+          dist/QIS.app/Contents/MacOS/QIS --data stdata --selftest st.json || { cat st.json; exit 1; }
+          cat st.json
+          python -c "import json,os,sys; got=json.load(open('st.json',encoding='utf-8'))['version']; want=os.environ['TAG'].lstrip('v'); sys.exit(0 if got==want else f'version mismatch: built {got}, tag {want}')"
+          ditto -c -k --sequesterRsrc --keepParent dist/QIS.app QIS-mac.zip
+      - name: 릴리스에 올리기
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          PRE=""
+          case "$TAG" in *-*) PRE="--prerelease" ;; esac
+          # 윈도우 · 맥 작업이 동시에 만들 수 있으므로, 만들기에 실패하면 이미 있는지 다시 확인
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "QIS $TAG" $PRE --notes \
+              "QIS (파이썬판) $TAG — 윈도우: QIS-windows.zip (압축을 풀고 QIS.exe 실행) · 맥(Apple Silicon): QIS-mac.zip. v6.1 과 같은 qis.db 를 씁니다 (동시에 켜지 않음). 진행 상황: docs/재작성_계획.md" \
+              || { sleep 5; gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null; }
+          fi
+          for i in 1 2 3 4 5; do
+            if gh release upload "$TAG" "QIS-${{ matrix.name }}.zip" --clobber -R "$GITHUB_REPOSITORY"; then break; fi
+            [ "$i" = 5 ] && exit 1
+            echo "upload failed (try $i) - retrying"; sleep $((i*5))
+          done
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 체크섬 만들기 (SHA256SUMS.txt)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p out
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D out -p 'QIS-*.zip'
+          ls -la out
+          for f in QIS-mac.zip QIS-windows.zip; do [ -f "out/$f" ] || { echo "missing $f"; exit 1; }; done
+          (cd out && sha256sum QIS-*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release upload "$TAG" out/SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
