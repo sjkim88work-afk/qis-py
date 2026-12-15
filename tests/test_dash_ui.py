@@ -156,18 +156,19 @@ def test_dash_go_and_not_yet(env):
     p.run(("go", "defect"))
     p.run(("dashGo", "late"))
     p.run(("go", "prog"))
+    p.run(("go", "case"))
     assert navs == [("defect", {"from": "2026-12-01", "to": "2026-12-31"}), ("defect", {"from": "2026-12-01", "to": "2026-12-31", "sev": "A"}),
                     ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None),
-                    ("prog", {"late": True}), ("prog", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로
-    for a, what in ((("dashGo", "copq"), "COPQ"), (("go", "case"), "RCA"), (("go", "insp", "due"), "정기검사"),
+                    ("prog", {"late": True}), ("prog", None), ("case", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로, RCA 목록 (6단계-가1)
+    for a, what in ((("dashGo", "copq"), "COPQ"), (("go", "insp", "due"), "정기검사"),
                     (("openCase", "rca", "hc1"), "RCA"), (("czOpenCase", "x"), "RCA"), (("editInsp", None, {"partNo": "X"}), "정기검사")):
         boxes.clear()
         p.run(a)
         assert boxes and boxes[0][1] == what and "아직 없습니다" in boxes[0][2], a
-    assert len(navs) == 8
+    assert len(navs) == 9
     p.late_btn.click()          # 지연 N → 진행 현황 (지연 건만)
     p.prog_btn.click()
-    assert navs[8:] == [("prog", {"late": True}), ("prog", None)]
+    assert navs[9:] == [("prog", {"late": True}), ("prog", None)]
 
 
 def test_tiles_and_group_buttons_click(env):
