@@ -49,8 +49,15 @@ def main(argv: list[str] | None = None) -> int:
         QMessageBox.critical(None, "QIS", str(e))
         return 1
 
+    # 저장: 잠금을 잡은 뒤에만 만든다 (v6.1 과 동시에 쓰지 않게). 저장할 수 없는 DB 면 보기 전용으로 연다.
+    from .write import WriteError, Writer
+    writer, ro_reason = None, ""
     try:
-        win = MainWindow(store)
+        writer = Writer(data)
+    except WriteError as e:
+        ro_reason = str(e)
+    try:
+        win = MainWindow(store, writer, ro_reason)
         win.resize(1440, 880)
         if a.selftest or a.shot:
             win.show()
@@ -62,13 +69,16 @@ def main(argv: list[str] | None = None) -> int:
                 if a.shot:
                     Path(a.shot).mkdir(parents=True, exist_ok=True)
                     win.grab().save(str(Path(a.shot) / f"{k}.png"))
-            result.update(ok=True, schema=store.schema, counts=store.counts(), pages=keys)
+            result.update(ok=True, schema=store.schema, counts=store.counts(), pages=keys, writable=writer is not None,
+                          readonly_reason=ro_reason)
             if a.selftest:
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 0
         win.show()
         return app.exec()
     finally:
+        if writer is not None:
+            writer.close()
         store.close()
         lock.release()
 

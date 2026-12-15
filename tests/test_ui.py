@@ -49,8 +49,10 @@ def test_defect_list(qapp, data_dir):
     assert ids == {"d5"}                                             # 귀책 미정 · 고객 클레임
     html = px.index(0, P.C_RESP).data(P.HTML_ROLE)
     assert "미정" in html
-    dlg = P.DefectView(db, db.by_id("defects", "d5"))
-    assert "심각도" in dlg.body.toPlainText() and "다음 할 일" in dlg.body.toPlainText()
+    from qis.ui.pages.defect_form import DefectForm
+    dlg = DefectForm(db, None, "d5", readonly_reason="보기 시험")   # 저장할 수 없으면 보기 전용
+    assert dlg.windowTitle() == "불량 상세" and not dlg.save_btn.isVisible()
+    assert dlg.w["partNo"].text() == "P-77" and "→ 대응 수준" in dlg.sev_final.text()
     s.close()
 
 

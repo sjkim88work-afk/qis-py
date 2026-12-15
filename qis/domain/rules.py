@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from .js import add_days, diff_days, js_round, num, or_, s, truthy
+from .js import add_days, diff_days, js_round, js_trim, num, or_, s, truthy
 from .model import Db, type_days
 
 # ---- 심각도 ----
@@ -330,7 +330,7 @@ def ica_level(db: Db, d: dict) -> str:
 
 
 def ica_started(c) -> bool:
-    return truthy(c) and any(s(or_(c.get(k), "")).strip() for k in ICA_KEYS)
+    return truthy(c) and any(js_trim(s(or_(c.get(k), ""))) for k in ICA_KEYS)
 
 
 def ica_verify(db: Db, d: dict) -> dict | None:

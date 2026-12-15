@@ -1,15 +1,15 @@
 """불량 관리 — 목록 (v6.1 과 같은 칸 · 거르기 · 판정).
 
 판정(심각도 · 단계 · 진행 · 다음 할 일 · 비용 · 구상)은 모두 qis/domain 의 규칙을 쓴다 (v6.1 과 같은 결과 — 골든 시험).
-2단계-가: 목록 + 상세 보기(읽기 전용). 등록 · 수정 · FAR · 사내 대책 창은 다음 PR 에서 만든다.
+등록 · 수정 창은 defect_form.py (2단계-다). FAR · 사내 대책 · 비용 · 기록 창은 다음 단계에서 만든다.
 """
 from __future__ import annotations
 
 from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QDateEdit, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QPushButton, QTableView, QTextBrowser, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+                               QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
 from ...domain import contain as K
@@ -214,9 +214,11 @@ class DateBox(QDateEdit):
 
 
 class DefectsPage(QWidget):
-    def __init__(self, db: Db):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = ""):
         super().__init__(objectName="page")
         self.db = db
+        self.writer = writer
+        self.readonly_reason = readonly_reason
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
@@ -225,6 +227,11 @@ class DefectsPage(QWidget):
 
         # 보기 줄: 전체 · 귀책 조사 중 (v6 의 FAR 메뉴)
         views = QHBoxLayout()
+        self.add_btn = QPushButton("+ 불량 등록", objectName="primary")
+        self.add_btn.setEnabled(writer is not None)
+        self.add_btn.setToolTip("" if writer is not None else "보기 전용 — " + (readonly_reason or "저장할 수 없습니다"))
+        self.add_btn.clicked.connect(lambda: self.open_form(None))
+        views.addWidget(self.add_btn)
         self.v_all = QPushButton(checkable=True, autoExclusive=True)
         self.v_inv = QPushButton(checkable=True, autoExclusive=True)
         self.v_all.setChecked(True)
@@ -232,6 +239,9 @@ class DefectsPage(QWidget):
             b.clicked.connect(self._view_changed)
             views.addWidget(b)
         views.addStretch(1)
+        self.status_msg = QLabel(objectName="muted")
+        self.status_msg.setWordWrap(True)
+        views.addWidget(self.status_msg, 2)
         v.addLayout(views)
 
         box, pv = panel()
@@ -332,52 +342,15 @@ class DefectsPage(QWidget):
         self.v_inv.setChecked((self.status.currentData() or "") == "inv")
         self.v_all.setChecked((self.status.currentData() or "") != "inv")
 
-    # ---- 상세 ----
+    # ---- 등록 · 수정 창 ----
     def _open(self, index: QModelIndex):
         did = index.data(ID_ROLE)
-        d = self.db.by_id("defects", did)
-        if d:
-            DefectView(self.db, d, self).exec()
+        if self.db.by_id("defects", did):
+            self.open_form(did)
 
-
-class DefectView(QDialog):
-    """불량 상세 (읽기 전용) — 수정 창은 다음 PR."""
-
-    def __init__(self, db: Db, d: dict, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"불량 — {or_(d.get('partNo'), d.get('fgNo'), '')} {or_(d.get('date'), '')}")
-        self.resize(720, 640)
-        v = QVBoxLayout(self)
-        self.body = QTextBrowser()
-        self.body.setOpenLinks(False)
-        self.body.setHtml(self.html(db, d))
-        v.addWidget(self.body, 1)
-        bb = QDialogButtonBox(QDialogButtonBox.Close)
-        bb.rejected.connect(self.reject)
-        bb.button(QDialogButtonBox.Close).setText("닫기")
-        v.addWidget(bb)
-
-    @staticmethod
-    def html(db: Db, d: dict) -> str:
-        sv = R.sev_of(db, d)
-        st, vf, vd = L.stage_badges(db, d)
-        c = L.act_cell(db, d)
-        f = sv["f"] or {}
-        row = lambda k, val: f"<tr><td style='color:#5B6577;padding:3px 12px 3px 0;white-space:nowrap'>{k}</td><td>{val}</td></tr>"  # noqa: E731
-        e = lambda x: escape(str(or_(x, "")))  # noqa: E731
-        sev_txt = (f"{badge(sv['grade'], 'sv' + sv['grade'])} {sv['score']}점 — 영향 {f.get('impact')} · 유출 {f.get('stage')} · "
-                   f"범위 {f.get('scope')} · 반복 {f.get('repeat')}" + (f" · 강제 A: {', '.join(sv['forced'])}" if sv["forced"] else "")
-                   + f" → {escape(sv['resp'] or '')}")
-        lines = "".join(f"<li>{escape(x.key)}: {badge(x.text, x.cls)}</li>" for x in c.lines) or "<li>-</li>"
-        todos = "".join(f"<li><b>{escape(t.label)}</b> — {escape(t.title)}</li>" for t in c.todos) or f"<li>{escape(c.note)}</li>"
-        cont = escape(K.def_contain_text(db, d)).replace("\n", "<br>") or "-"
-        logs = "".join(f"<li>{e(l.get('date'))} {e(l.get('text'))}</li>" for l in (d.get("logs") or [])) or "<li>-</li>"
-        return f"""
-<h3 style='margin:0'>{e(d.get('partNo'))} {e(d.get('partName'))}</h3>
-<p style='color:#5B6577'>{e(d.get('date'))} · {e(d.get('source'))} · {e(d.get('type'))} · {locale_num(num(d.get('qty')))}EA</p>
-<table>{row('심각도', sev_txt)}{row('단계', badge(st['label'], st['cls']) + ((' · ' + badge(vf['label'], vf['cls']) + f' (기한 {escape(vd)})') if vf else ''))}
-{row('협력사', escape(sup_name(db, d.get('supplierId'))))}{row('귀책', resp_html(db, d))}{row('처리', e(d.get('disposition')))}
-{row('차종', e(d.get('model')))}{row('발견 품목', e(or_(d.get('fgNo'), d.get('fgName'))))}{row('담당', e(d.get('owner')))}
-{row('비용', cost_html(db, d) + '원')}{row('내용', e(d.get('desc')).replace(chr(10), '<br>'))}{row('임시조치', cont)}</table>
-<h4>진행</h4><ul>{lines}</ul><h4>다음 할 일</h4><ul>{todos}</ul><h4>기록</h4><ul>{logs}</ul>
-<p style='color:#5B6577;font-size:12px'>보기 전용입니다. 수정 · FAR · 사내 대책 창은 다음 단계에서 만듭니다 (지금은 v6.1 에서 수정).</p>"""
+    def open_form(self, rid: str | None):
+        from .defect_form import DefectForm
+        dlg = DefectForm(self.db, self.writer, rid, self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg.exec():
+            self.refresh()
+        return dlg

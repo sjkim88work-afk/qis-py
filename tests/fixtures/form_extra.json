@@ -1,0 +1,214 @@
+{
+ "note": "불량 창 골든 전용 추가 기록 (FAR · NCR · RCA · 사내 대책 · 예전 완료 · 입고 줄)",
+ "records": [
+  {
+   "coll": "receipts",
+   "id": "r1",
+   "data": {
+    "id": "r1",
+    "kind": "line",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "date": "2026-11-20",
+    "month": "2026-11",
+    "qty": 500,
+    "docNo": "TX-1",
+    "seq": 2,
+    "unit": "EA"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d6",
+   "data": {
+    "id": "d6",
+    "date": "2026-11-10",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 4,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "share": 150,
+     "farReq": "2026-11-11",
+     "farDue": "2026-11-18",
+     "verdict": "공동"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d7",
+   "data": {
+    "id": "d7",
+    "date": "2026-11-12",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "farReq": "2026-11-05",
+     "farDue": "2026-11-12",
+     "farRecv": "2026-11-10"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n3",
+   "data": {
+    "id": "n3",
+    "no": "QNCN-2026-003",
+    "issueDate": "2026-11-13",
+    "supplierId": "s1",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "title": "이물",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d6",
+     "d7"
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d8",
+   "data": {
+    "id": "d8",
+    "date": "2026-11-15",
+    "source": "출하검사",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n4",
+    "inv": {
+     "farReq": "2026-11-16",
+     "farDue": "2026-11-23"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n4",
+   "data": {
+    "id": "n4",
+    "no": "QNCN-2026-004",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d8"
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d9",
+   "data": {
+    "id": "d9",
+    "date": "2026-09-01",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "status": "완료"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d10",
+   "data": {
+    "id": "d10",
+    "date": "2026-11-20",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "ica": {
+     "level": "8D",
+     "d4": "원인 분석 중",
+     "due": "2026-12-01",
+     "std": {}
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d11",
+   "data": {
+    "id": "d11",
+    "date": "2026-11-21",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 60,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c1"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c1",
+   "data": {
+    "id": "c1",
+    "CaseNo": "RCA-2026-001",
+    "Title": "이물 원인",
+    "Status": "진행중",
+    "Stage": "원인분석",
+    "DefectIds": [
+     "d11"
+    ],
+    "Created": "2026-11-21"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d12",
+   "data": {
+    "id": "d12",
+    "date": "2026-11-25",
+    "source": "공정",
+    "partNo": "QP-30003",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 3,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "share": "40"
+    }
+   }
+  }
+ ]
+}

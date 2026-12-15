@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .js import has, locale_num, number, or_, truthy
+from .js import has, js_trim, locale_num, number, or_, truthy
 from .model import Db
 from .progress import def_label
 from . import rules as R
@@ -173,7 +173,7 @@ def sd_valid_msg(docs: dict, na_reason) -> str:
     op = sd_open(docs)
     if op:
         return f"표준화 문서의 갱신 판정이 남았습니다: {' · '.join(op)} (완료 또는 해당 없음)"
-    if sd_has_na(docs) and not str(or_(na_reason, "")).strip():
+    if sd_has_na(docs) and not js_trim(str(or_(na_reason, ""))):
         return "표준화 문서가 ‘해당 없음’ 이면 사유를 적으세요"
     return ""
 
