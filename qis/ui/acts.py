@@ -132,9 +132,16 @@ class ActRunner:
                 return self.run(("editNcr", rid))
             if kind == "defect":
                 return self.run(("openLog", rid))
-            return self._not_yet("RCA" if kind == "rca" else "정기검사")
-        if fn in ("czOpenCase", "czFromDefect"):
-            return self._not_yet("RCA")
+            if kind == "rca":
+                return self.run(("czOpenCase", rid))
+            return self._not_yet("정기검사")
+        if fn == "czOpenCase":
+            from .pages.rca_case import open_case_window
+            dlg = open_case_window(self, db, w, args[0], tab=args[1] if len(args) > 1 else "", notify=note, readonly_reason=rr)
+            self._done(dlg is not None and dlg.changed)
+            return dlg
+        if fn == "czFromDefect":
+            return self._not_yet("RCA 만들기")
         if fn in ("inspHistory", "editInsp", "inspModelCycles"):
             return self._not_yet("정기검사")
         return None

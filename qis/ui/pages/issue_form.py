@@ -449,9 +449,13 @@ class IssueDialog(QDialog):
                 self.changed = self.changed or dlg.changed
             self.refresh()
             return dlg
-        else:
-            QMessageBox.information(self, "후속 건", "RCA 화면은 아직 파이썬판에 없습니다 — v6.1 에서 여세요.")
-            return None
+        else:                                 # RCA (6단계-가2a)
+            from .rca_case import open_case_window
+            dlg = open_case_window(self, self.db, self.writer, rid, notify=self.notify, readonly_reason=self.readonly_reason)
+            if dlg is not None:
+                self.changed = self.changed or dlg.changed
+            self.refresh()
+            return dlg
         dlg.exec()
         if dlg.saved_id:
             self.changed = True

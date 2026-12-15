@@ -139,7 +139,7 @@ def test_detail_edit_close_reopen(env):
 
 
 def test_follow_list_and_routes(env, monkeypatch):
-    """후속 건 목록 · 신속대응은 그 창을 엶, 아직 없는 RCA 화면은 안내만. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
+    """후속 건 목록 · 신속대응 · RCA 는 그 창을 엶. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
     from qis.ui.pages import qrqc_form as UQ
     db, w = env["db"], env["writer"]
     dlg4 = UI.IssueDialog(db, w, "u4")
@@ -148,9 +148,13 @@ def test_follow_list_and_routes(env, monkeypatch):
     assert "진행 중인 후속 건" in dlg4.prev.text()
     texts = [b.text() for b in dlg4.follow_btns]
     assert any(t.startswith("[불량]") for t in texts) and any(t.startswith("[RCA]") for t in texts) and any(t.startswith("[신속대응]") for t in texts)
+    from qis.ui.pages import rca_case as URC
+    seen = []
+    monkeypatch.setattr(URC.CaseDialog, "exec", lambda self: seen.append(self.cid) or self.result())
     rca = next(b for b in dlg4.follow_btns if b.text().startswith("[RCA]"))
-    rca.click()
-    assert env["boxes"][-1][0] == "information" and "아직" in env["boxes"][-1][2]
+    n = len(env["boxes"])
+    rca.click()                                       # RCA 건 창 (6단계-가2a)
+    assert len(seen) == 1 and db.by_id("cases", seen[0])["IssueId"] == "u4" and len(env["boxes"]) == n
     n = len(env["boxes"])
     opened = []
     monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: opened.append(self.rid) or self.result())

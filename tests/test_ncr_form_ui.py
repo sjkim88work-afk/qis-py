@@ -375,3 +375,19 @@ def test_print_buttons_blocked_while_printing(env, tmp_path, monkeypatch):
     assert seen == [(False, False, True, "", "")]                      # 막힘 · 그 사이의 출력은 안 함
     assert v.b_8d.isEnabled() and not UP.busy()                        # 끝나면 되돌림
     assert len(list(tmp_path.glob("*.pdf"))) == 1
+
+
+def test_rca_button_opens_linked_case(env, monkeypatch):
+    """이미 RCA 에 연결된 NCR 의 'RCA' 단추 → RCA 건 창 (6단계-가2a, v6 czFromNcr → czOpenCase)."""
+    from qis.ui.pages import rca_case as URC
+    db, w = env["db"], env["writer"]
+    c = {"id": "zc1", "CaseNo": "RCA-Z1", "Title": "시험", "Stage": "접수", "Status": "진행중", "NcrId": "z1"}
+    assert w.save("cases", "zc1", c)["ok"]
+    db.put("cases", c)
+    n = {**db.by_id("ncrs", "z1"), "caseId": "zc1"}
+    assert w.save("ncrs", "z1", n)["ok"]
+    db.put("ncrs", n)
+    seen = []
+    monkeypatch.setattr(URC.CaseDialog, "exec", lambda self: seen.append(self.cid) or self.result())
+    dlg = UF.NcrDialog(db, w, "z1")
+    assert dlg.rca() == "open" and seen == ["zc1"]

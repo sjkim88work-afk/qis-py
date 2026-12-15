@@ -2,10 +2,10 @@
 
 위: 'RCA 목록 N' · '조치 N' 단추 (v6 seg), '+ 새 RCA'.
 RCA 목록: 내가 볼 것 · 독촉 · 검색 · 상태 · 단계 · TIER · 공 · 지연으로 거름 (기본: 미종결). 줄의 '2일 뒤 다시 보기' 는 재확인일을 오늘 + 2일로 저장.
-조치: 모든 RCA 의 조치를 기한 순으로 — 미완료 · 기한 초과 · 내 조치 · 전체. 이 단계 (6단계-가1) 에서는 보기만 한다 (고치기는 RCA 건 창과 함께).
+조치: 모든 RCA 의 조치를 기한 순으로 — 미완료 · 기한 초과 · 내 조치 · 전체. RCA 건 창의 조치 탭과 같은 표로 바로 고치고 지운다 (6단계-가2a).
 SharePoint 이전용 CSV (Cases · Actions · Parts · Suppliers) 는 v6 과 같은 글을 파일로 저장.
 목록 · 칸 · CSV 의 글은 qis/domain/rca_list.py 가 만든다 (v6.1 과 같은 결과 — tests/test_rca_list_golden.py).
-줄을 누르면 RCA 건 창 (v6 czOpenCase) — 6단계-가2 까지는 안내만.
+줄을 누르면 RCA 건 창 (v6 czOpenCase, qis/ui/pages/rca_case.py).
 """
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
+from ...domain import rca_case as C
 from ...domain import rca_list as RL
-from ...domain.defect_form import now_iso
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
@@ -38,7 +38,6 @@ ST_STY = {"st-ing": f"color:{T['pri']};font-weight:600", "st-hold": f"color:{T['
 DATE_STY = {"late": f"color:{RED};font-weight:600", "today": f"color:{T['warn']};font-weight:600", "": "", "muted": f"color:{T['sub']}"}
 START = ("<b style='font-size:15px'>RCA · 사내 8D</b><br>사내 문제의 원인분석(RCA)과 공정 개선 · 내부 8D를 관리합니다. "
          "공 · 다음 행동 · 재확인일과 IATF 단계 게이트로 끝까지 추적합니다.<br><b>불량 관리</b>의 진행 보기에서 ‘RCA 요청’을 누르면 불량 정보·심각도가 그대로 채워집니다.")
-ACT_RO = "지금은 보기만 합니다 — 조치를 고치거나 지우는 것은 RCA 건 창과 함께 들어옵니다 (다음 단계). 그 전에는 v6.1 에서 고치세요."
 CSV_LAB = {"cases": "Cases", "actions": "Actions", "parts": "Parts", "suppliers": "Suppliers"}
 
 
@@ -49,6 +48,16 @@ def _ask_csv(parent, default: Path) -> str:
 ask_csv: Callable[[object, Path], str] = _ask_csv          # 시험에서 바꿔 끼움
 
 
+def _mode_for(path: str) -> int:
+    """바꿔 넣을 파일의 권한 — 있던 파일이면 그 권한, 없으면 새로 만든 파일과 같게 (0666 에서 umask 를 뺌)."""
+    try:
+        return os.stat(path).st_mode & 0o7777
+    except FileNotFoundError:
+        um = os.umask(0)
+        os.umask(um)
+        return 0o666 & ~um
+
+
 def write_csv(path: str, text: str) -> None:
     """글 (BOM · CRLF 포함) 을 그대로 — 같은 폴더의 임시 파일에 다 쓴 뒤 바꿔 넣음 (쓰다 실패해도 있던 파일은 그대로)."""
     d = os.path.dirname(os.path.abspath(path))
@@ -56,6 +65,7 @@ def write_csv(path: str, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(text)
+        os.chmod(tmp, _mode_for(path))      # mkstemp 는 600 — 있던 파일의 권한, 새 파일이면 보통 파일처럼 (umask)
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
@@ -211,17 +221,11 @@ class RcaPage(ActRunner, QWidget):
             self.run(("czOpenCase", self.rows[r]["id"]))
 
     def bump(self, cid: str) -> bool:
-        """2일 뒤 다시 보기 (v6 data-act='bump') — 재확인일 = 오늘 + 2일. 목표 종결일은 그대로."""
+        """2일 뒤 다시 보기 (v6 data-act='bump') — 재확인일 = 오늘 + 2일. 목표 종결일은 그대로.
+        다른 저장과 같이 v6 save() 의 등급 고정 · RCA 맞춤까지 한 묶음으로 저장 (qis/domain/rca_case.bump)."""
         if self.ro or not self.db.by_id("cases", cid):
             return False
-        new, msg = RL.bump(self.db, cid, now_iso())
-        ok, err, side = save_changes(self.db, self.writer, [("cases", cid, new)], main=("cases", cid))
-        if not ok:
-            QMessageBox.warning(self, "저장하지 못했습니다", err)
-            return False
-        self.note(msg + ("" if not side else "\n" + "\n".join(side)))
-        self.refresh()
-        return True
+        return self._apply(C.bump(self.db, cid), ("cases", cid))
 
     def _draw_cases(self) -> None:
         db, f = self.db, self.f
@@ -290,8 +294,6 @@ class RcaPage(ActRunner, QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(QLabel("<b style='font-size:20px'>조치</b>"))
         v.addWidget(QLabel(RL.ACT_SUB, objectName="muted", wordWrap=True))
-        self.act_ro = QLabel(ACT_RO, objectName="muted", wordWrap=True)
-        v.addWidget(self.act_ro)
         tb, th = toolbar()
         self.act_tabs: dict[str, QPushButton] = {}
         for k, lab in RL.ACT_FILTS:
@@ -306,10 +308,9 @@ class RcaPage(ActRunner, QWidget):
         self.act_csv.clicked.connect(lambda: self.save_csv("actions"))
         th.addWidget(self.act_csv)
         v.addWidget(tb)
-        pbox, pv = panel()
-        self.atable = _table(RL.ACT_HEAD[:-1])          # 지우기 (✕) 는 고치기와 함께 (다음 단계)
-        self.atable.cellClicked.connect(self._act_clicked)
-        pv.addWidget(self.atable, 1)
+        pbox, self.apv = panel()
+        self.atable = QWidget()
+        self.apv.addWidget(self.atable, 1)
         v.addWidget(pbox, 1)
         return box
 
@@ -317,34 +318,48 @@ class RcaPage(ActRunner, QWidget):
         self.act_f = k
         self.refresh()
 
-    def _act_clicked(self, r: int, c: int) -> None:
-        if c == 0 and r < len(self.acts):
-            self.run(("czOpenCase", self.acts[r]["case_id"], "actions"))
-
     def _draw_acts(self) -> None:
+        """조치 표 — RCA 창의 조치 탭과 같은 칸 (v6 czActRow). 칸을 고치면 바로 저장, RCA 번호를 누르면 그 RCA 의 조치 탭."""
+        from .rca_case import _Wheel, act_table
         db = self.db
         for k, b in self.act_tabs.items():
             b.setChecked(k == self.act_f)
         self.act_note.setText(RL.act_note(db, self.act_f))
-        rows = self.acts = RL.act_rows(db, self.act_f)
-        t = self.atable
-        t.clearSpans()
-        t.setRowCount(0)
-        if not rows:
-            _empty(t, RL.ACT_EMPTY)
-            return
-        t.setRowCount(len(rows))
-        for i, a in enumerate(rows):
-            _cell(t, i, 0, a["case"], f"<a href='#' style='color:{T['pri']};font-family:{MONO}'>{escape(a['case'])}</a>", tip="누르면 RCA 가 열림")
-            _cell(t, i, 1, a["Title"])
-            _cell(t, i, 2, RL.opt_shown(RL.ACT_CAT, a["Category"]))
-            _cell(t, i, 3, a["Assignee"])
-            _cell(t, i, 4, a["ExternalOwner"])
-            _cell(t, i, 5, a["DueDate"], _span(a["DueDate"], f"color:{RED};font-weight:600") if a["late"] else None)
-            _cell(t, i, 6, a["DoneDate"])
-            _cell(t, i, 7, RL.opt_shown(RL.ACT_STATUS, a["ActionStatus"]))
-        t.resizeColumnsToContents()
-        t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        L = self.acts = RL.act_rows(db, self.act_f)
+        rows = [{**C.act_row(db, db.by_id("actions", r["id"])), "case": r["case"], "case_id": r["case_id"]} for r in L] or [{"empty": RL.ACT_EMPTY}]
+        if not hasattr(self, "_wheel"):
+            self._wheel = _Wheel(self)
+        t = act_table(self, rows, True, self.ro, self._wheel, self.act_set, self.del_act, lambda *a: None,
+                      lambda cid: self.run(("czOpenCase", cid, "actions")))
+        self.apv.replaceWidget(self.atable, t)
+        self.atable.hide()                   # 옛 표는 나중에 지움 (지금 신호를 보내고 있는 칸일 수 있으므로)
+        self.atable.deleteLater()
+        self.atable = t
+
+    def act_set(self, aid: str, f: str, v) -> bool:
+        return self._apply(C.act_set(self.db, aid, f, v), ("actions", aid))
+
+    def del_act(self, aid: str) -> bool:
+        from .issue_form import _confirm
+        a = self.db.by_id("actions", aid)
+        if not a or self.ro:
+            return False
+        if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
+            return False
+        return self._apply(C.del_act(self.db, aid), ("actions", aid))
+
+    def _apply(self, d, main) -> bool:
+        """하는 일의 결과를 저장 (다른 화면과 같은 save_changes) 하고 다시 그림."""
+        if self.ro or not d.changes:
+            return False
+        ok, err, side = save_changes(self.db, self.writer, d.changes, main=main)
+        if not ok:
+            QMessageBox.warning(self, "저장하지 못했습니다", err)
+            self.refresh()
+            return False
+        self.note(d.toast + ("" if not side else ("\n" if d.toast else "") + "\n".join(side)))
+        self.refresh()
+        return True
 
     # ---- CSV ----
     def save_csv(self, which: str) -> str:

@@ -1,17 +1,16 @@
 """RCA 목록 · 조치 목록 — v6.1 (qis-desktop 6fe15b7) 27c-rca-views.js 의 czRender · czViewCases · czViewActions · czActRow (보이는 값),
-27e-rca-dash-report.js 의 'bump' (2일 뒤 다시 보기) · czCSV (SharePoint 이전용 CSV).
+27e-rca-dash-report.js 의 czCSV (SharePoint 이전용 CSV).
 
-RCA 건 창 (칸 고치기 · 단계 · 조치 고치기) 은 6단계-가2. 결과가 v6.1 과 같은지는 tests/test_rca_list_golden.py.
+RCA 건 창 (칸 고치기 · 단계 · 조치 고치기 · '2일 뒤 다시 보기') 은 qis/domain/rca_case.py. 결과가 v6.1 과 같은지는 tests/test_rca_list_golden.py.
 """
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass
 
 from . import contain as K
 from . import progress as P
 from .dash import cz_counts
-from .js import add_days, diff_days, has, js_str, js_trim, num, or_, truthy
+from .js import diff_days, has, js_str, js_trim, num, or_, truthy
 from .model import Db
 from .prog import late_badge
 
@@ -180,15 +179,7 @@ def act_note(db: Db, filt: str) -> str:
     return f"담당자 ‘{me}’ 기준" if me else "설정 › 일반의 담당자 목록 첫 줄이 ‘나’로 쓰입니다."
 
 
-# ---- 2일 뒤 다시 보기 (v6 'bump') ----
-def bump(db: Db, cid: str, now: str) -> tuple[dict, str]:
-    """재확인일을 오늘 + 2일로 고친 사본 · 안내."""
-    c = copy.deepcopy(db.by_id("cases", cid))
-    c["RecheckDate"] = add_days(db.today, 2)
-    c["updatedAt"] = now
-    if not truthy(c.get("createdAt")):
-        c["createdAt"] = now
-    return c, f"재확인일을 {c['RecheckDate']}로 옮겼습니다. 목표 종결일은 그대로입니다."
+# '2일 뒤 다시 보기' (v6 'bump') 는 qis/domain/rca_case.bump — 다른 저장과 같은 묶음 (등급 고정 · RCA 맞춤 포함).
 
 
 # ---- SharePoint 이전용 CSV (v6 czCSV) ----
