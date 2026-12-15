@@ -1,0 +1,555 @@
+{
+ "records": [
+  {
+   "coll": "defects",
+   "id": "x1",
+   "data": {
+    "id": "x1",
+    "date": "2026-12-10",
+    "source": "공정",
+    "partNo": "QP-X1",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 1200,
+    "inspQty": 5000,
+    "resp": "협력사",
+    "owner": "김검사",
+    "disposition": "선별",
+    "photos": [],
+    "desc": "구멍 위치 OUT",
+    "containment": "재고 선별 2,000개",
+    "spec": "Ø5.0±0.1",
+    "actual": "Ø5.3",
+    "delivDate": "2026-12-08",
+    "fgNo": "FG-77",
+    "fgName": "DOOR ASSY",
+    "fgQty": 30,
+    "model": "B2",
+    "inv": {
+     "farReq": "2026-12-11",
+     "farDue": "2026-12-18",
+     "sample": "5 EA"
+    },
+    "contain": [
+     {
+      "loc": "당사 재고",
+      "target": 2000,
+      "sorted": 2000,
+      "ng": 40,
+      "act": "선별",
+      "done": "2026-12-11"
+     },
+     {
+      "loc": "생산 라인",
+      "target": "",
+      "sorted": "",
+      "ng": "",
+      "act": "",
+      "done": ""
+     }
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x2",
+   "data": {
+    "id": "x2",
+    "date": "2026-12-11",
+    "source": "수입검사",
+    "partNo": "QP-X1",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 30,
+    "resp": "협력사",
+    "owner": "김검사",
+    "disposition": "반품",
+    "photos": [],
+    "desc": "수입검사 치수 OUT",
+    "lot": "L-1211"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x3",
+   "data": {
+    "id": "x3",
+    "date": "2026-12-12",
+    "source": "수입검사",
+    "partNo": "QP-E1",
+    "partName": "COVER",
+    "supplierId": "s2",
+    "type": "외관",
+    "qty": 5,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "disposition": "반품",
+    "photos": []
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "x4",
+   "data": {
+    "id": "x4",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-E2",
+    "partName": "PIN",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 3,
+    "resp": "협력사",
+    "disposition": "선별",
+    "photos": [],
+    "doneDate": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e1",
+   "data": {
+    "id": "e1",
+    "no": "QNCN-2026-101",
+    "issueDate": "2026-12-05",
+    "supplierId": "s2",
+    "partNo": "QP-E1",
+    "partName": "COVER",
+    "title": "외관 불량",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-12-05",
+    "dueDate": "2026-12-12",
+    "d3Due": "2026-12-06",
+    "requirements": "",
+    "lotQty": "12000",
+    "logs": [
+     {
+      "id": "q1",
+      "date": "2026-12-06",
+      "time": "",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "통화",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-06T01:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e2",
+   "data": {
+    "id": "e2",
+    "no": "QNCN-2026-102",
+    "issueDate": "2026-11-01",
+    "supplierId": "s1",
+    "partNo": "QP-E2",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "x4"
+    ],
+    "notifyDate": "2026-11-01",
+    "requestDate": "2026-11-01",
+    "dueDate": "2026-11-08",
+    "replyDate": "2026-11-07",
+    "validity": "적정",
+    "approvedDate": "2026-11-09",
+    "verifyDue": "2026-11-30",
+    "_vdAuto": "2026-11-30",
+    "vlots": [
+     {
+      "lot": "A1",
+      "date": "2026-11-20",
+      "insp": "500",
+      "ng": "0"
+     },
+     {
+      "lot": "A2",
+      "date": "2026-11-25",
+      "insp": "500",
+      "ng": ""
+     },
+     {
+      "lot": "A3",
+      "date": "2026-12-01",
+      "insp": "1,000",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e3",
+   "data": {
+    "id": "e3",
+    "no": "QNCN-2026-103",
+    "issueDate": "2026-11-02",
+    "supplierId": "s1",
+    "title": "검증 LOT 부족",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-02",
+    "requestDate": "2026-11-02",
+    "dueDate": "2026-11-07",
+    "replyDate": "2026-11-06",
+    "validity": "적정",
+    "approvedDate": "2026-11-06",
+    "vlots": [
+     {
+      "lot": "B1",
+      "date": "2026-11-20",
+      "insp": "100",
+      "ng": "0"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e4",
+   "data": {
+    "id": "e4",
+    "no": "QNCN-2026-104",
+    "issueDate": "2026-11-10",
+    "supplierId": "s2",
+    "title": "평가 있음",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-10",
+    "requestDate": "2026-11-10",
+    "dueDate": "2026-11-17",
+    "replyDate": "2026-11-16",
+    "validity": "",
+    "evals": [
+     {
+      "id": "v1",
+      "type": "8D 보고서",
+      "date": "2026-11-17",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     },
+     {
+      "id": "v2",
+      "type": "8D 보고서",
+      "date": "2026-11-20",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 0,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e5",
+   "data": {
+    "id": "e5",
+    "no": "QNCN-2026-105",
+    "issueDate": "2026-11-12",
+    "supplierId": "s2",
+    "title": "재제출 대기",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-12",
+    "requestDate": "2026-11-12",
+    "dueDate": "2026-11-19",
+    "replyDate": "2026-11-18",
+    "validity": "보완요청",
+    "resubs": [
+     {
+      "date": "2026-12-01",
+      "at": "2026-12-01T01:00:00.000Z"
+     }
+    ],
+    "resubPending": {
+     "date": "2026-12-01",
+     "evalId": "w1"
+    },
+    "evals": [
+     {
+      "id": "w1",
+      "type": "8D 보고서",
+      "date": "2026-11-19",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e6",
+   "data": {
+    "id": "e6",
+    "no": "QNCN-2026-106",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "title": "감사 지적",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "basis": "공정 감사",
+    "auditDate": "2026-11-28",
+    "auditType": "특별 감사",
+    "auditRef": "PA-14",
+    "finding": "\n온도 기록 누락",
+    "notifyDate": "2026-12-01",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-08",
+    "defectDesc": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e7",
+   "data": {
+    "id": "e7",
+    "no": "NCR-2612-004",
+    "issueDate": "2026-12-03",
+    "supplierId": "s3",
+    "title": "번호 시험",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-12-03"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e8",
+   "data": {
+    "id": "e8",
+    "no": "NCR-2611-009",
+    "issueDate": "2026-11-30",
+    "supplierId": "s3",
+    "title": "지난달 번호",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-11-30",
+    "dueDate": "2026-12-05",
+    "penalty": 1.5,
+    "ppmVal": "abc",
+    "lotQty": "ALL"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e9",
+   "data": {
+    "id": "e9",
+    "no": "QNCN-2026-109",
+    "issueDate": "2026-11-20",
+    "supplierId": "s2",
+    "title": "통보일 없이 회신",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-11-20",
+    "dueDate": "2026-11-27",
+    "replyDate": "2026-11-26"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e10",
+   "data": {
+    "id": "e10",
+    "no": "QNCN-2026-110",
+    "issueDate": "2026-11-21",
+    "supplierId": "s2",
+    "title": "평가 승인 · 회신일 없음",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-21",
+    "requestDate": "2026-11-21",
+    "dueDate": "2026-11-28",
+    "evals": [
+     {
+      "id": "u1",
+      "type": "8D 보고서",
+      "date": "2026-11-27",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e11",
+   "data": {
+    "id": "e11",
+    "no": "QNCN-2026-111",
+    "issueDate": "2026-11-12",
+    "supplierId": "s2",
+    "title": "재제출분 평가 끝",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-12",
+    "requestDate": "2026-11-12",
+    "dueDate": "2026-11-19",
+    "replyDate": "2026-11-18",
+    "validity": "보완요청",
+    "resubPending": {
+     "date": "2026-12-01",
+     "evalId": "w0"
+    },
+    "evals": [
+     {
+      "id": "w0",
+      "type": "8D 보고서",
+      "date": "2026-11-19",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     },
+     {
+      "id": "w1",
+      "type": "8D 보고서",
+      "date": "2026-12-03",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 1,
+       "d5": 1,
+       "d6": 1,
+       "d7": 0.5,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e12",
+   "data": {
+    "id": "e12",
+    "no": "QNCN-2026-112",
+    "issueDate": "2026-11-01",
+    "supplierId": "s3",
+    "title": "검증 기한 자동",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-01",
+    "requestDate": "2026-11-01",
+    "dueDate": "2026-11-08",
+    "verifyDue": "2026-11-22"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e13",
+   "data": {
+    "id": "e13",
+    "no": "QNCN-2026-113",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "title": "FAR 만 있는 NCR",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-12-01",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-08",
+    "far": {
+     "reqDate": "2026-12-02",
+     "due": "2026-12-09",
+     "summary": "절단면 버 확인",
+     "sampleQty": "3 EA"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e14",
+   "data": {
+    "id": "e14",
+    "no": "NCR-2612-005",
+    "issueDate": "2026-11-28",
+    "supplierId": "s3",
+    "title": "다른 달에 쓴 번호",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-28",
+    "requestDate": "2026-11-28",
+    "dueDate": "2026-12-03"
+   }
+  }
+ ]
+}

@@ -120,25 +120,12 @@ def test_list_cells_show_rules(env):
     assert page.proxy.index(0, UN.C_LINKS).data(UN.SORT_ROLE) >= page.proxy.index(page.proxy.rowCount() - 1, UN.C_LINKS).data(UN.SORT_ROLE)
 
 
-def test_detail_is_read_only_and_shows_steps(env):
+def test_double_click_opens_window_status_cell_opens_log(env):
     db = env["db"]
     page = UN.NcrPage(db, env["writer"])
-    before = json.dumps(db.by_id("ncrs", "z1"), ensure_ascii=False, sort_keys=True)
-    seen = []
+    seen, opened = [], []
     page.open_log = lambda nid: seen.append(nid)
-    dlg = page.open_detail("z1")
-    assert [x["l"] for x in dlg.steps] == ["발행", "협력사 통보", "D3 봉쇄", "대책서 회신", "대책 승인", "유효성 검증", "종결"]
-    assert len(dlg.step_labels) == 7 and "D+7 초과" in dlg.step_labels[3].text()
-    assert dlg.values["repeatOf"] == "QNCN-2026-001" and dlg.values["dueDate"] == "2026-12-08" and dlg.links.rowCount() == 1
-    assert dlg.links.item(0, 0).text() == db.by_id("defects", "d4")["date"]
-    assert "보기 전용" in dlg.windowTitle()
-    assert json.dumps(db.by_id("ncrs", "z1"), ensure_ascii=False, sort_keys=True) == before
-    info = UN.NcrDetail(db, "z2")
-    assert [x["l"] for x in info.steps] == ["발행", "협력사 통보", "종결"] and not info.log_btn.isVisibleTo(info)
-    assert page.open_detail("없는 번호") is None
-    # 두 번 누르면 상세, 상태 칸을 누르면 기록
-    opened = []
-    page.open_detail = lambda nid: opened.append(nid)
+    page.open_form = lambda nid, mode=None: opened.append(nid)
     page.status.setCurrentIndex(page.status.findData(""))
     r = _row(page, "z1")
     page.table.doubleClicked.emit(page.proxy.index(r, UN.C_NO))
@@ -146,6 +133,8 @@ def test_detail_is_read_only_and_shows_steps(env):
     assert opened == ["z1"] and seen == []
     page._clicked(page.proxy.index(r, UN.C_ST))
     assert seen == ["z1"]
+    page.add_btn.click()
+    assert opened == ["z1", None]
 
 
 def test_ncr_log_add_edit_move_void_delete(env):
