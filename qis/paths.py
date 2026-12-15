@@ -30,17 +30,41 @@ def user_data_dir() -> Path:
     return (Path(base) / APP_NAME).resolve()
 
 
-def db_path(data_dir: Path) -> Path:
-    """qis.json 의 db_url 이 sqlite:///경로 면 그 파일, 아니면 데이터 폴더의 qis.db (v6 과 같은 규칙)."""
+class ConfigError(Exception):
+    """qis.json 또는 db_url 이 잘못됨 — v6 과 같이 열지 않는다 (다른 파일에 저장하지 않게)."""
+
+
+def read_qis_json(data_dir: Path) -> dict:
+    """데이터 폴더의 qis.json (없으면 {}). 읽을 수 없거나 형식이 틀리면 ConfigError (v6 load_config 도 여기서 멈춤)."""
     import json
-    cfg = Path(data_dir) / "qis.json"
-    url = ""
-    if cfg.exists():
-        try:
-            url = (json.loads(cfg.read_text(encoding="utf-8")).get("db_url") or "").strip()
-        except (OSError, ValueError):
-            url = ""
-    if url.startswith("sqlite:///") and len(url) > len("sqlite:///"):
+    f = Path(data_dir) / "qis.json"
+    if not f.exists():
+        return {}
+    try:
+        v = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        raise ConfigError(f"설정 파일을 읽을 수 없습니다: {f} ({e})") from e
+    except ValueError as e:
+        raise ConfigError(f"설정 파일(qis.json)의 형식이 올바르지 않습니다: {f} — {e}") from e
+    if not isinstance(v, dict):
+        raise ConfigError(f"설정 파일(qis.json)의 형식이 올바르지 않습니다: {f} — {{ … }} 모양이어야 합니다")
+    return v
+
+
+def db_path(data_dir: Path) -> Path:
+    """DB 파일 — v6 db.parse_db_url 과 같은 규칙.
+    db_url 비움 · sqlite · sqlite:// · sqlite:/// → 데이터 폴더의 qis.db / sqlite:///경로 → 그 파일 (상대 경로는 데이터 폴더 기준).
+    그 밖의 모양은 ConfigError. 환경변수 QIS_DB_URL 이 있으면 qis.json 보다 앞선다 (v6 config.load_config 와 같음)."""
+    url = str(read_qis_json(data_dir).get("db_url") or "").strip()
+    env = os.environ.get("QIS_DB_URL")
+    if env is not None:
+        url = env.strip()
+    if not url or url in ("sqlite", "sqlite://", "sqlite:///"):
+        return Path(data_dir) / DB_NAME
+    if url.startswith("sqlite:///"):
         p = Path(url[len("sqlite:///"):])
         return p if p.is_absolute() else Path(data_dir) / p
-    return Path(data_dir) / DB_NAME
+    if url.startswith(("postgresql://", "postgres://")):
+        raise ConfigError("PostgreSQL은 더 이상 지원하지 않습니다 — qis.json 의 db_url 을 비우면 SQLite(qis.db)를 씁니다")
+    raise ConfigError(f"db_url 형식을 알 수 없습니다: {url} — 비워 두면 SQLite(qis.db)를 씁니다 "
+                      "(다른 파일은 sqlite:///경로 로 적습니다)")

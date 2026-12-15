@@ -14,7 +14,7 @@ from pathlib import Path
 from . import __version__
 from .db import DBError, Store
 from .lock import AlreadyRunning, InstanceLock
-from .paths import db_path, user_data_dir
+from .paths import ConfigError, db_path, user_data_dir
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,7 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         lock.acquire()
         store = Store(db_path(data))
-    except (AlreadyRunning, DBError) as e:
+    except (AlreadyRunning, DBError, ConfigError) as e:
+        lock.release()
         result["error"] = str(e)
         if a.selftest:
             Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")

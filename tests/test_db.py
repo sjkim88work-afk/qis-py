@@ -61,3 +61,23 @@ def test_lock_blocks_second_instance(tmp_path):
         InstanceLock(tmp_path).acquire()
     a.release()
     InstanceLock(tmp_path).acquire().release()
+
+
+def test_bad_config_stops_like_v6(data_dir, tmp_path):
+    """잘못된 db_url · 깨진 qis.json — v6 과 같이 열지 않음 (다른 파일을 열어 거기에 저장하지 않게)."""
+    from qis.__main__ import main
+    from qis.paths import ConfigError
+    cfg = data_dir / "qis.json"
+    for text, msg in ((json.dumps({"db_url": "D:/share/qis.db"}), "db_url 형식"),
+                      (json.dumps({"db_url": "postgresql://x/y"}), "PostgreSQL"),
+                      ("{ 깨진 json", "형식이 올바르지 않습니다"),
+                      ("[1, 2]", "형식이 올바르지 않습니다")):
+        cfg.write_text(text, encoding="utf-8")
+        with pytest.raises(ConfigError, match=msg):
+            db_path(data_dir)
+        out = tmp_path / "st.json"
+        assert main(["--data", str(data_dir), "--selftest", str(out)]) == 1
+        assert msg in json.loads(out.read_text(encoding="utf-8"))["error"]
+    for ok in ("", "sqlite", "sqlite://", "sqlite:///"):
+        cfg.write_text(json.dumps({"db_url": ok}), encoding="utf-8")
+        assert db_path(data_dir) == data_dir / "qis.db"
