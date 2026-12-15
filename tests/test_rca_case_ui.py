@@ -368,14 +368,17 @@ def test_contain_table(env):
     assert _rec(data, "cases", cid)["Contain"] == keep[:1] + keep[2:]
 
 
-def test_bump_and_close(env):
+def test_bump_and_close(env, monkeypatch):
     db, data = env["db"], env["data"]
     cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
     dlg = UC.CaseDialog(db, env["writer"], cid)
     dlg.b_bump.click()
     assert _rec(data, "cases", cid)["RecheckDate"] == "2026-12-17" and dlg.w["RecheckDate"].iso() == "2026-12-17"
+    from qis.ui.pages import ncr_print as UP
+    asked = []
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or "")      # 저장할 곳을 묻고 취소 (6단계-가4)
     dlg.btns["report"].click()
-    assert env["boxes"][-1][:2] == ("information", "8D 보고서")
+    assert asked == [f"8D_{db.by_id('cases', cid)['CaseNo']}.pdf"]
     dlg.b_close.click()
     assert dlg.result() == 1                                  # 저장한 것이 있으면 부른 화면이 다시 그림
 

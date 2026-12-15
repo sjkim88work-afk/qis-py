@@ -3,7 +3,7 @@ editIssue · saveIssue · issDetailHTML · issRoute · issAfterDefect · issReop
 
 창은 칸 값(글자)만 다루고, 저장할 묶음은 여기서 만든다 (db 는 바꾸지 않음 — 저장한 뒤 Db.put). 결과가 v6.1 과 같은지는
 tests/test_issue_form_golden.py.
-아직 없는 것: 사진 붙이기 (있던 사진은 그대로 둠), 처리 방향의 'RCA 요청' (RCA 화면 — 6단계) · '신속대응' (4단계-다).
+아직 없는 것: 사진 붙이기 (있던 사진은 그대로 둠), '신속대응' (4단계-다). 처리 방향의 'RCA 요청' 은 qis/domain/rca_new.py (6단계-가4).
 """
 from __future__ import annotations
 

@@ -161,11 +161,13 @@ def test_dash_go_and_not_yet(env):
                     ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None),
                     ("prog", {"late": True}), ("prog", None), ("case", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로, RCA 목록 (6단계-가1)
     for a, what in ((("dashGo", "copq"), "COPQ"), (("go", "insp", "due"), "정기검사"),
-                    (("czFromDefect", "x"), "RCA 만들기"), (("editInsp", None, {"partNo": "X"}), "정기검사")):
+                    (("editInsp", None, {"partNo": "X"}), "정기검사")):
         boxes.clear()
         p.run(a)
         assert boxes and boxes[0][1] == what and "아직 없습니다" in boxes[0][2], a
     assert len(navs) == 9
+    boxes.clear()
+    assert p.run(("czFromDefect", "x")) is False and not boxes          # RCA 요청 (6단계-가4) — 없는 불량이면 아무것도 안 함
     from qis.ui.pages.rca_case import CaseDialog  # RCA 건 창 (6단계-가2a)
     cid = env["db"].c["cases"][0]["id"]
     assert isinstance(p.run(("openCase", "rca", cid)), CaseDialog) and isinstance(p.run(("czOpenCase", cid, "actions")), CaseDialog)

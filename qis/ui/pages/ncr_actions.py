@@ -152,8 +152,10 @@ class Actions:
                 self.notify(f"RCA {t['case'].get('CaseNo') or ''} 에 이 NCR 을 연결했습니다 (연결 불량의 RCA)")
         elif k == "none":
             QMessageBox.information(self.parent, "RCA", t["message"])
-        elif k == "new":
-            QMessageBox.information(self.parent, "RCA", "새 RCA 만들기는 RCA 화면과 함께 만듭니다 (6단계). 지금은 v6.1 에서 ‘RCA 요청’을 쓰세요.")
+        elif k == "new" and self.can():
+            from .rca_new import from_ncr
+            if from_ncr(self.parent, self.db, self.writer, nid, notify=self.notify):
+                self.refresh()
         return k
 
 
