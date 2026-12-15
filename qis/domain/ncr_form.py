@@ -225,6 +225,7 @@ class NcrForm:
     sev: dict | None = None                         # 연결 불량 중 가장 높은 심각도 (권장 대응)
     prev: dict = field(default_factory=dict)        # data-prev (발행일 · 통보일의 바로 전 값)
     mode: str = "issue"
+    book: object = None                             # 새 NCR 의 진행 기록 (저장 전 — 창을 저장할 때 함께). 이미 있는 NCR 은 None (기록은 바로 저장)
     other: bool = False                             # 기록 밖에서 바꾼 것이 있음 (v6 tl.other · mfDirty)
 
 
@@ -310,6 +311,8 @@ def open_ncr(db: Db, nid: str | None = None, preset: dict | None = None, mode: s
                 excl=list(n.get("photoExcl") or []), evals=copy.deepcopy(n.get("evals") or []),
                 docs={k: list(n.get(k) or []) for k in ("concDocs", "noticeDocs", "replyDocs")}, far=n.get("far"),
                 sev=sv[0] if sv else None, prev={"issueDate": values["issueDate"], "notifyDate": values["notifyDate"]})
+    if not nid:
+        f.book = G.new_book(db, "ncr", {**n, "id": "", "defectIds": f.links})
     apply_req_type(db, f, False)
     m = mode or mode_default(n, nid)
     f.mode = "issue" if (m not in NCR_MODES or (m == "reply" and f.values["reqType"] == "단순 통보")) else m
@@ -317,7 +320,7 @@ def open_ncr(db: Db, nid: str | None = None, preset: dict | None = None, mode: s
 
 
 def tabs_of(f: NcrForm) -> list[str]:
-    return [k for k in NCR_MODES[f.mode]["tabs"] if k != "d" or f.nid]
+    return list(NCR_MODES[f.mode]["tabs"])      # 새 NCR 도 진행 기록을 씀 (창을 저장할 때 함께 저장)
 
 
 # ---- 칸을 바꿀 때 (v6 의 oninput · onchange) ----
@@ -612,9 +615,18 @@ def _err(msg: str, tab: str) -> Saved:
     return Saved(error=msg, tab=tab)
 
 
-def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = None) -> Saved:
+def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = None, draft: dict | None = None,
+             log_id: str | None = None) -> Saved:
+    """draft: 진행 기록 칸에 쓰던 값 (있으면 이 기록도 함께 저장 — v6 tlPushDraft). 확인에 걸리면 아무것도 저장하지 않음."""
     now = now or now_iso()
     today, S, nid = db.today, db.settings, f.nid
+    book = f.book if f.book is not None else (G.open_book(db, "ncr", nid) if nid else None)
+    logs = list(book.own) if book else []
+    if draft is not None:
+        x, err = G.draft_entry(db, book or G.new_book(db, "ncr", {}), **draft, now=now, new_id=log_id)
+        if err:
+            return _err(err, "d")
+        logs.append(x)
     o = gather(f)
     old = db.by_id("ncrs", nid) if nid else None
     was_closed = bool(old) and R.ncr_status(old) == "종결"
@@ -706,8 +718,7 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
         if d and d.get("ncrId") != n["id"]:
             d["ncrId"] = n["id"]
             touch(d)
-    book = G.open_book(db, "ncr", nid) if nid else None      # 진행 기록 (이미 따로 저장된 것 — v6 tlCommit)
-    n["logs"] = [{k: v for k, v in x.items() if k not in ("_new", "_dirty")} for x in book.own] if book else []
+    n["logs"] = [{k: v for k, v in x.items() if k not in ("_new", "_dirty")} for x in logs]      # v6 tlCommit
     n["defectIds"] = list(f.links)
     n["stock"] = [x for x in f.stock if truthy(x.get("loc")) or truthy(x.get("stocked")) or truthy(x.get("ng"))]
     for k in ("concDocs", "noticeDocs", "replyDocs"):

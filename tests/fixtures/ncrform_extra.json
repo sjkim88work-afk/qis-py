@@ -550,6 +550,215 @@
     "requestDate": "2026-11-28",
     "dueDate": "2026-12-03"
    }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s9",
+   "data": {
+    "id": "s9",
+    "name": "세진테크",
+    "code": "SJ",
+    "contacts": [
+     {
+      "id": "k1",
+      "role": "영업 담당",
+      "name": "오영업",
+      "email": "sales@sj.test",
+      "primary": true,
+      "active": true
+     },
+     {
+      "id": "k2",
+      "role": "품질 담당",
+      "name": "박품질",
+      "email": "qa@sj.test",
+      "primary": false,
+      "active": true
+     }
+    ],
+    "contactLog": []
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e15",
+   "data": {
+    "id": "e15",
+    "no": "QNCN-2026-115",
+    "issueDate": "2026-12-12",
+    "supplierId": "s3",
+    "title": "단순 통보 미통보",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": ""
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e16",
+   "data": {
+    "id": "e16",
+    "no": "QNCN-2026-116",
+    "issueDate": "2026-11-15",
+    "supplierId": "s2",
+    "title": "보완요청 (평가 있음)",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-15",
+    "requestDate": "2026-11-15",
+    "dueDate": "2026-11-22",
+    "replyDate": "2026-11-21",
+    "validity": "보완요청",
+    "resubs": [
+     {
+      "date": "2026-11-30",
+      "at": "2026-11-30T01:00:00.000Z"
+     }
+    ],
+    "evals": [
+     {
+      "id": "z1",
+      "type": "8D 보고서",
+      "date": "2026-11-22",
+      "by": "홍길동",
+      "sc": {
+       "d1": 1,
+       "d2": 1,
+       "d3": 1,
+       "d4": 0.5,
+       "d5": 0.5,
+       "d6": 0.5,
+       "d7": 1,
+       "d8": 1
+      },
+      "cm": {}
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e17",
+   "data": {
+    "id": "e17",
+    "no": "QNCN-2026-117",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "title": "보완요청 (평가 없음)",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-16",
+    "requestDate": "2026-11-16",
+    "dueDate": "2026-11-21",
+    "replyDate": "2026-11-20",
+    "validity": "보완요청"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e18",
+   "data": {
+    "id": "e18",
+    "no": "QNCN-2026-118",
+    "issueDate": "2026-11-25",
+    "supplierId": "s9",
+    "partNo": "QP-S9",
+    "partName": "GEAR",
+    "title": "회신 지연",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-25",
+    "requestDate": "2026-11-25",
+    "dueDate": "2026-12-02",
+    "logs": [
+     {
+      "id": "nn1",
+      "date": "2026-12-05",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "전화",
+      "text": "독촉",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-05T01:00:00.000Z",
+      "nudge": true
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e19",
+   "data": {
+    "id": "e19",
+    "no": "QNCN-2026-119",
+    "issueDate": "2026-10-01",
+    "supplierId": "s1",
+    "title": "검증 무효",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-10-01",
+    "requestDate": "2026-10-01",
+    "dueDate": "2026-10-06",
+    "replyDate": "2026-10-05",
+    "validity": "적정",
+    "approvedDate": "2026-10-07",
+    "verifyDue": "2026-10-28",
+    "_vdAuto": "2026-10-28",
+    "verifyDate": "2026-11-10",
+    "verifyResult": "무효(재발)",
+    "vlots": [
+     {
+      "lot": "C1",
+      "date": "2026-11-01",
+      "insp": "100",
+      "ng": "4"
+     }
+    ]
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e21",
+   "data": {
+    "id": "e21",
+    "no": "QNCN-2026-121",
+    "issueDate": "2026-12-02",
+    "supplierId": "s1",
+    "title": "RCA 사건의 불량",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d11"
+    ],
+    "notifyDate": "2026-12-02",
+    "requestDate": "2026-12-02",
+    "dueDate": "2026-12-09"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e22",
+   "data": {
+    "id": "e22",
+    "no": "QNCN-2026-122",
+    "issueDate": "2026-12-08",
+    "supplierId": "s1",
+    "title": "D3 기한 손으로",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "",
+    "requestDate": "2026-12-08",
+    "dueDate": "2026-12-15",
+    "d3Due": "2026-12-12"
+   }
   }
  ]
 }

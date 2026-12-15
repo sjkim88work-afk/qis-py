@@ -29,16 +29,20 @@ _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 class LogDialog(QDialog):
     def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
-                 kind: str = "defect"):
-        """kind: 'defect'(불량) · 'ncr'(NCR). did = 그 기록의 번호(id)."""
+                 kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None):
+        """kind: 'defect'(불량) · 'ncr'(NCR). did = 그 기록의 번호(id).
+        book: 아직 저장하지 않은 새 건의 기록 (G.new_book) — 이때는 바로 저장하지 않고 창(새 NCR)을 저장할 때 함께 저장한다.
+        on_deferred: 그런 기록을 바꿨을 때 부를 함수 (창에 '저장하지 않은 값' 표시)."""
         super().__init__(parent)
         self.db, self.writer, self.notify, self.did, self.kind = db, writer, notify or (lambda m: None), did, kind
         self.coll = "defects" if kind == "defect" else "ncrs"
-        self.book = G.open_book(db, kind, did)
-        self.ro = writer is None or self.book is None
+        self.book = book if book is not None else G.open_book(db, kind, did)
+        self.deferred = book is not None and book.obj is not None
+        self.on_deferred = on_deferred or (lambda: None)
+        self.ro = (writer is None and not self.deferred) or self.book is None
         self.changed = False              # 하나라도 저장했는지 (닫을 때 목록을 다시 그리려고)
         self.mode: tuple | None = None    # ("add",) · ("edit", i) · ("void", i)
-        d = db.by_id(self.coll, did) or {}
+        d = (self.book.obj if self.deferred else db.by_id(self.coll, did)) or {}
         who = sup_name(db, d.get('supplierId')) or '-'
         self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
         self.resize(980, 800)
@@ -123,7 +127,7 @@ class LogDialog(QDialog):
         v.addWidget(self.form)
         close = QHBoxLayout()
         close.addStretch(1)
-        cb = QPushButton("닫기")
+        cb = self.b_close = QPushButton("닫기")
         cb.clicked.connect(self.accept if not self.ro else self.reject)
         close.addWidget(cb)
         v.addLayout(close)
@@ -134,7 +138,7 @@ class LogDialog(QDialog):
     # ---- 보이기 ----
     def _head_ncr(self) -> str:
         from ...domain import ncr_list as NL
-        db, n = self.db, self.db.by_id("ncrs", self.did) or {}
+        db, n = self.db, (self.book.obj if self.deferred else self.db.by_id("ncrs", self.did)) or {}
         st = R.ncr_status(n)
         bits = [badge(st, NL.ST_CLS.get(st, "mut")), badge(str(n.get("reqType") or "8D 보고서"), "mut"),
                 badge(f"연결 불량 {len(n.get('defectIds') or [])}건", "mut")]
@@ -264,6 +268,12 @@ class LogDialog(QDialog):
             self.e_reason.setPlaceholderText("예: 다른 건 기록을 잘못 입력")
         self._sel()
 
+    def draft(self) -> dict | None:
+        """쓰는 칸(새 기록)에 쓰던 값 — 없으면 None (v6 tlDraftHas: 내용 · 결과 · 상대방)."""
+        if self.mode != ("add",) or not any(x.strip() for x in (self.e_text.toPlainText(), self.e_result.toPlainText(), self.e_party.text())):
+            return None
+        return self._values()
+
     def _values(self) -> dict:
         band = self.e_band.currentData()
         t = self.e_time.text().strip()
@@ -315,6 +325,10 @@ class LogDialog(QDialog):
             QMessageBox.warning(self, "저장 전 확인", b.error)
             self._reload()
             return False
+        if self.deferred:                 # 새 건 — 창을 저장할 때 함께 저장 (v6 tlPersist 가 저장하지 않음)
+            self.refresh()
+            self.on_deferred()
+            return True
         if not b.changes and not b.message:
             return False
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(self.coll, self.did))
@@ -329,5 +343,8 @@ class LogDialog(QDialog):
         return True
 
     def _reload(self) -> None:
+        if self.deferred:
+            self.refresh()
+            return
         self.book = G.open_book(self.db, self.kind, self.did)
         self.refresh()

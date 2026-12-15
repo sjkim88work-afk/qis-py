@@ -1,7 +1,7 @@
 """NCR 발행 · 수정 창 장면 — tools/make_ncrform_golden.py (v6.1 화면) 와 tests/test_ncr_form_golden.py 가 함께 씀.
 
 조작: ["open", id, mode] · ["preset", {...}] · ["fromDefect", 불량 id, [묶을 불량], [물음에 답: true · false · 'alt']]
-      · ["set", 칸, 값] · ["stock", [줄]] (재고 현황 표를 통째로) · ["link", 불량 id] · ["unlink", 불량 id] · ["fillReq"] · ["log", 내용] (진행 기록 — 바로 저장) · ["save"]
+      · ["draft", 내용] (진행 기록 칸에 쓰기만) · ["cancel"] (창 닫기) · ["set", 칸, 값] · ["stock", [줄]] (재고 현황 표를 통째로) · ["link", 불량 id] · ["unlink", 불량 id] · ["fillReq"] · ["log", 내용] (진행 기록 — 바로 저장) · ["save"]
 """
 TODAY = "2026-12-15"
 NOW = "2026-12-15T09:00:00.000Z"
@@ -66,6 +66,13 @@ CASES = [
     {"name": "수정 — e1 손으로 쓴 요구사항은 요구 유형을 바꿔도 남음", "ops": [["open", "e1", None], ["set", "requirements", "직접 쓴 요구"],
                                                          ["set", "reqType", "간이 대책서"], S]},
     {"name": "수정 — e7 단순 통보 기본 문구 넣고 8D 로 (문구 지움)", "ops": [["open", "e7", None], ["fillReq"], ["set", "reqType", "8D 보고서"], S]},
+    {"name": "기록 — e1 쓰던 기록 + 창 저장 (한 번에)", "ops": [["open", "e1", None], ["set", "title", "바꾼 제목"], ["draft", "쓰던 기록"], S]},
+    {"name": "기록 — e1 쓰던 기록 + 확인에 걸림 + 닫기 (아무것도 저장 안 됨)", "ops": [["open", "e1", None], ["draft", "쓰던 기록"], ["set", "issueDate", ""], S,
+                                                                ["cancel"]]},
+    {"name": "기록 — e1 쓰던 기록의 날짜가 내일 (창 저장 안 됨)", "ops": [["open", "e1", None], ["set", "title", "x"], ["draft", "내일 기록", "2026-12-16"], S, ["cancel"]]},
+    {"name": "기록 — 새 NCR 에 기록을 먼저 쓰고 발행 (함께 저장)", "ops": [["open", None, None], ["set", "supplierId", "s1"], ["log", "현장 확인"],
+                                                         ["draft", "쓰던 두번째"], S]},
+    {"name": "수정 — e2 승인을 보완요청으로 (승인일 지움)", "ops": [["open", "e2", None], ["set", "validity", "보완요청"], S]},
 ]
 DOCNO = [  # (형식, 초기화, 날짜)
     ("", "", "2026-12-15"), ("", "", "2026-11-20"), ("QNCN-{YYYY}-{SEQ3}", "", "2026-12-15"), ("QNCN-{YYYY}-{SEQ3}", "month", "2026-12-15"),

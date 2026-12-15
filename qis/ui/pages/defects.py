@@ -440,9 +440,8 @@ class DefectsPage(QWidget):
         return dlg
 
     def open_ncr(self, nid: str):
-        from .ncr_form import NcrDialog
-        dlg = NcrDialog(self.db, self.writer, nid, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
-        dlg.exec()
+        from .ncr_form import open_ncr_window
+        dlg = open_ncr_window(self, self.db, self.writer, nid, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
         if dlg.changed:
             self.refresh()
         return dlg

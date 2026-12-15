@@ -56,6 +56,19 @@ SCENE = r"""async (c) => {
     }
     else if (k === 'set') { const el = $('#mf')[op[1]]; el.value = op[2]; fire(el); }
     else if (k === 'stock') { curStock = JSON.parse(JSON.stringify(op[1])); renderStock(); }
+    else if (k === 'draft') {
+      ncrTab('d'); lgOpen();
+      const el = $('#lgText'); el.value = op[1]; fire(el);
+      if (op[2]) { const d = $('#lgAtD'); d.value = op[2]; fire(d); }
+    }
+    else if (k === 'cancel') {
+      T.length = 0;
+      await closeModal();
+      await wait(300);
+      clearTimeout(srvTimer);
+      out.cancelChanges = JSON.parse(JSON.stringify(srvCollect().map((x) => ({ coll: x.coll, id: x.id, data: x.data }))));
+      out.closed = !$('#mf');
+    }
     else if (k === 'link') { curLinks.push(op[1]); refreshLinks(); }
     else if (k === 'unlink') { curLinks = curLinks.filter((x) => x !== op[1]); refreshLinks(); }
     else if (k === 'fillReq') fillReq();
@@ -75,7 +88,7 @@ SCENE = r"""async (c) => {
       await wait(1100);
       out.notes = [...T.slice(1), ...O];
       clearTimeout(srvTimer);
-      out.changes = srvCollect().map((x) => ({ coll: x.coll, id: x.id, data: x.data }));
+      out.changes = JSON.parse(JSON.stringify(srvCollect().map((x) => ({ coll: x.coll, id: x.id, data: x.data }))));
     }
   }
   return JSON.parse(JSON.stringify(out));

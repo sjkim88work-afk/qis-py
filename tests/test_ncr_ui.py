@@ -202,3 +202,38 @@ def test_main_window_has_ncr_page(env):
     w.go("ncr")
     pg = w.stack.currentWidget()
     assert isinstance(pg, UN.NcrPage) and pg.db is w.db and pg.proxy.rowCount() > 0
+
+
+def test_list_quick_actions(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    page = UN.NcrPage(db, w)
+    asked = []
+    page.actions.ask = lambda t, b, ok, alt="": asked.append(t) or True
+    page.status.setCurrentIndex(page.status.findData(""))
+    r2 = _row(page, "z2")
+    assert "통보 완료" in page.buttons("z2")
+    page._clicked(page.proxy.index(r2, UN.C_NOTIFY))
+    assert asked[-1] == "협력사에 통보했나요?" and _rec(data, "z2")["notifyDate"] == TODAY
+    assert "통보 완료" in page.status_msg.text() and "통보 완료" not in page.buttons("z2")
+    # 독촉 기록 (회신 전)
+    assert "독촉 기록" in [x[0] for x in page.menu_items("z1")]
+    assert not page.actions.nudge("z1", {"text": "  "}) and env["boxes"][-1][2] == "내용을 입력하세요"
+    assert page.actions.nudge("z1", {"text": "회신 요청 통화"})
+    lg = _rec(data, "z1")["logs"][-1]
+    assert lg["nudge"] is True and lg["text"] == "회신 요청 통화" and lg["method"] == "전화"
+    # 회신 접수 (대책요청) — 회신 화면 열기를 고르면 저장 없이 창
+    opened = []
+    page.open_form = lambda nid, mode=None: opened.append((nid, mode))
+    page.actions.open_form = page.open_form
+    page.actions.ask = lambda t, b, ok, alt="": asked.append(t) or "alt"
+    page._clicked(page.proxy.index(_row(page, "z1"), UN.C_REPLY))
+    assert opened == [("z1", "reply")] and not _rec(data, "z1").get("replyDate")
+    page.actions.ask = lambda t, b, ok, alt="": asked.append(t) or True
+    page._clicked(page.proxy.index(_row(page, "z1"), UN.C_REPLY))
+    assert asked[-1] == f"QNCN-2026-101 대책서 회신을 오늘({TODAY}) 접수할까요?" and _rec(data, "z1")["replyDate"] == TODAY
+    # 차림표 · 독촉 기록
+    labels = [x[0] for x in page.menu_items("z1")]
+    assert "독촉 기록" not in labels and labels[-1] == "진행 기록"
+    assert "독촉 기록" not in [x[0] for x in page.menu_items("z2")]             # 단순 통보는 회신이 없음
+    ro = UN.NcrPage(db, None, "시험")
+    assert all(x.startswith("열기") or x == "진행 기록" for x, _ in ro.menu_items("z2")) and not ro.actions.notify_done("z2")

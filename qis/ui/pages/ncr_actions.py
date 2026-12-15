@@ -1,0 +1,179 @@
+"""NCR 빠른 처리 화면 — 묻고(v6 askConfirm) · 저장하고 · 알림. 규칙은 qis/domain/ncr_actions.py (v6.1 과 같음 — tests/test_ncr_actions_golden.py).
+
+목록(NcrPage)과 NCR 창(NcrDialog)이 같이 쓴다. ask 를 바꿔 끼우면 시험에서 물음에 답할 수 있다.
+"""
+from __future__ import annotations
+
+from typing import Callable
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+                               QVBoxLayout)
+
+from ...domain import Db
+from ...domain import logs as G
+from ...domain import ncr_actions as A
+from .defect_form import save_changes
+
+
+def ask_box(parent, title: str, body: str, ok: str, alt: str = ""):
+    """확인 · (다른 길) · 취소 — 돌려줌: True · 'alt' · False."""
+    m = QMessageBox(QMessageBox.Question, title, body, parent=parent)
+    b_ok = m.addButton(ok, QMessageBox.AcceptRole)
+    b_alt = m.addButton(alt, QMessageBox.ActionRole) if alt else None
+    m.addButton("취소", QMessageBox.RejectRole)
+    m.exec()
+    c = m.clickedButton()
+    return True if c is b_ok else ("alt" if alt and c is b_alt else False)
+
+
+class Actions:
+    """빠른 처리 묶음. after(nid, mode) = 처리 뒤 창을 열 때 (회신 화면 열기 · 재대책 뒤 회신 화면)."""
+
+    def __init__(self, parent, db: Db, writer, notify: Callable[[str], None], refresh: Callable[[], None],
+                 open_form: Callable[[str, str], object] | None = None, ask=None):
+        self.parent, self.db, self.writer, self.notify, self.refresh = parent, db, writer, notify, refresh
+        self.open_form = open_form or (lambda nid, mode: None)
+        self.ask = ask or (lambda title, body, ok, alt="": ask_box(parent, title, body, ok, alt))
+
+    def _save(self, b, nid: str, main: bool = True) -> bool:
+        if b.error:
+            QMessageBox.warning(self.parent, "저장 전 확인", b.error)
+            return False
+        if not b.changes:
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("ncrs", nid) if main else None)
+        if not ok:
+            QMessageBox.critical(self.parent, "저장하지 못했습니다", err)
+            return False
+        self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        if warns:
+            QMessageBox.information(self.parent, "저장 알림", "\n".join(warns))
+        self.refresh()
+        return True
+
+    def can(self) -> bool:
+        return self.writer is not None
+
+    def notify_done(self, nid: str) -> bool:
+        n = self.db.by_id("ncrs", nid)
+        if not n or not self.can():
+            return False
+        from ...domain.progress import sup_name
+        if not self.ask(A.question(self.db, "notify", nid), f"{n.get('no')} · {sup_name(self.db, n.get('supplierId'))}\n\n"
+                        f"오늘({self.db.today}) 날짜로 통보 완료를 기록하고, 대책 요청일 · 회신 기한을 다시 계산합니다.", "통보 완료"):
+            return False
+        return self._save(A.quick_notify(self.db, nid), nid)
+
+    def reply(self, nid: str) -> bool:
+        """회신 접수 (회신이 있고 보완요청이면 재회신 접수)."""
+        n = self.db.by_id("ncrs", nid)
+        q = A.question(self.db, "reply", nid) if n else ""
+        if not q or not self.can():
+            return False
+        resub = bool(n.get("replyDate"))
+        body = ("재회신 접수일만 기록합니다. 상태가 ‘대책서 검토’로 바뀝니다. 대책서 파일 첨부와 재제출 평가는 NCR의 ‘협력사 회신’ 화면에서 이어서 합니다."
+                if resub else "회신일만 기록합니다. 대책서 파일 첨부와 평가는 NCR의 ‘협력사 회신’ 화면에서 이어서 합니다.")
+        r = self.ask(q, body, "재회신 접수" if resub else "회신 접수", "회신 화면 열기")
+        if r == "alt":
+            self.open_form(nid, "reply")
+            return False
+        if not r:
+            return False
+        return self._save(A.quick_reply(self.db, nid), nid)
+
+    def nudge(self, nid: str, values: dict | None = None) -> bool:
+        """독촉 기록 — 창에서 방법 · 상대 · 내용을 고르고 저장 (values 를 주면 창 없이: 시험용)."""
+        if not self.db.by_id("ncrs", nid) or not self.can():
+            return False
+        d = A.nudge_defaults(self.db, nid)
+        mail = False
+        if values is None:
+            dlg = NudgeDialog(self.parent, self.db, nid, d)
+            if not dlg.exec():
+                return False
+            values, mail = dlg.values(), dlg.mail.isChecked() if dlg.mail else False
+        v = {**d, **values}
+        b = A.nudge(self.db, nid, v["method"], v["party"], v["text"])
+        if b.error:
+            QMessageBox.warning(self.parent, "저장 전 확인", b.error)
+            return False
+        ok = self._save(b, nid)
+        if ok and mail:
+            m = A.nudge_mail(self.db, nid)
+            if m:
+                q = QUrl(f"mailto:{m[0]}")
+                from urllib.parse import quote
+                q.setQuery(f"subject={quote(m[1])}&body={quote(m[2])}")
+                QDesktopServices.openUrl(q)
+        return ok
+
+    def rework(self, nid: str) -> bool:
+        q = A.question(self.db, "rework", nid)
+        if not q or not self.can():
+            return False
+        if not self.ask(q, "· 이번 검증 결과(무효)와 검증 LOT는 이력으로 남깁니다\n· 대책서 회신 · 승인을 비우고 오늘 날짜로 대책서를 다시 요청합니다\n"
+                           "· 에스컬레이션 횟수에 계속 포함됩니다", "재대책 요청"):
+            return False
+        return self._save(A.rework(self.db, nid), nid)
+
+    def delete(self, nid: str) -> bool:
+        q = A.question(self.db, "delete", nid)
+        if not q or not self.can():
+            return False
+        if not self.ask(q, "\n".join(A.delete_info(self.db, nid)) + "\n\n삭제하면 되돌릴 수 없습니다. 첨부 파일은 남겨 둡니다.", "삭제"):
+            return False
+        return self._save(A.delete_ncr(self.db, nid), nid)
+
+    def rca(self, nid: str) -> str:
+        """RCA 요청 · 열기. 돌려줌: 한 일 (open · link · none · new · '')."""
+        t = A.rca_target(self.db, nid)
+        k = t.get("kind", "")
+        if k == "open":
+            QMessageBox.information(self.parent, "RCA", f"이 NCR 은 RCA {t['case'].get('CaseNo') or ''} 에 연결돼 있습니다. RCA 화면은 아직 파이썬판에 없습니다 — v6.1 에서 여세요.")
+        elif k == "link" and self.can():
+            if self._save(A.rca_link(self.db, nid), nid):
+                self.notify(f"RCA {t['case'].get('CaseNo') or ''} 에 이 NCR 을 연결했습니다 (연결 불량의 RCA)")
+        elif k == "none":
+            QMessageBox.information(self.parent, "RCA", t["message"])
+        elif k == "new":
+            QMessageBox.information(self.parent, "RCA", "새 RCA 만들기는 RCA 화면과 함께 만듭니다 (6단계). 지금은 v6.1 에서 ‘RCA 요청’을 쓰세요.")
+        return k
+
+
+class NudgeDialog(QDialog):
+    def __init__(self, parent, db: Db, nid: str, d: dict):
+        super().__init__(parent)
+        n = db.by_id("ncrs", nid) or {}
+        self.setWindowTitle(f"{n.get('no')} 회신 독촉")
+        v = QVBoxLayout(self)
+        f = QFormLayout()
+        self.method = QComboBox()
+        for m in G.LOG_METHODS:
+            self.method.addItem(m, m)
+        self.method.setCurrentIndex(max(0, self.method.findData(d["method"])))
+        self.party = QLineEdit(d["party"])
+        self.text = QPlainTextEdit(d["text"])
+        self.text.setFixedHeight(70)
+        f.addRow("방법", self.method)
+        f.addRow("상대 (협력사 담당)", self.party)
+        f.addRow("내용", self.text)
+        v.addLayout(f)
+        self.mail = None
+        if d["email"]:
+            self.mail = QCheckBox(f"저장 후 메일 초안 열기 ({d['email']})")
+            self.mail.setChecked(True)
+            v.addWidget(self.mail)
+        else:
+            v.addWidget(QLabel("협력사 기준정보에 담당자 메일이 없어 메일 초안은 열지 않습니다.", objectName="muted"))
+        v.addWidget(QLabel("진행 기록에 ‘협력사 연락’으로 남고, 대시보드에 독촉 횟수가 표시됩니다.", objectName="muted"))
+        bb = QDialogButtonBox()
+        bb.addButton("독촉 기록", QDialogButtonBox.AcceptRole)
+        bb.addButton("취소", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def values(self) -> dict:
+        return {"method": self.method.currentData(), "party": self.party.text(), "text": self.text.toPlainText()}

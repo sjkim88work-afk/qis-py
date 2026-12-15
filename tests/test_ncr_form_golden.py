@@ -51,7 +51,7 @@ def real(chs, new_id=None, base=None):
 def run(case):
     """장면을 이 프로그램으로 돌림. 돌려줌: 비교할 값들."""
     db = db0()
-    f, out = None, {"asked": None, "open": None}
+    f, out, pending = None, {"asked": None, "open": None}, None
     for op in case["ops"]:
         k = op[0]
         if k == "open":
@@ -89,14 +89,18 @@ def run(case):
             F.unlink(f, op[1])
         elif k == "fillReq":
             F.fill_req(db, f)
+        elif k == "draft":
+            pending = {**G_.draft_defaults(db), "text": op[1], **({"date": op[2]} if len(op) > 2 else {})}
+        elif k == "cancel":
+            pass                                  # 창 닫기 — 저장하지 않음
         elif k == "log":
-            b = G_.open_book(db, "ncr", f.nid)
+            b = f.book if f.nid is None else G_.open_book(db, "ncr", f.nid)
             got = G_.add_log(db, b, **{**G_.draft_defaults(db), "text": op[1]}, now=G["now"], new_id="NEW")
             out["logChanges"], out["logToast"] = got.changes, got.message
             for c, i, d in got.changes:          # 저장된 것으로 (화면의 save_changes 와 같음)
                 db.put(c, d, i)
         elif k == "save":
-            r = F.save_ncr(db, f, now=G["now"], new_id="NEW")
+            r = F.save_ncr(db, f, now=G["now"], new_id="NEW", draft=pending, log_id="NEW")
             out["save"] = r
     return db, f, out
 
@@ -124,7 +128,10 @@ def test_ncr_form_same_as_v6(case):
         assert sorted(gl) == sorted(wl)
         for k in wl:
             assert gl[k] == wl[k], k
-        assert wl[("ncrs", "e1")]["title"] == BASE[("ncrs", "e1")]["title"]      # 기록만 저장 — 고치던 제목은 그대로
+        if ("ncrs", "e1") in wl:
+            assert wl[("ncrs", "e1")]["title"] == BASE[("ncrs", "e1")]["title"]      # 기록만 저장 — 고치던 제목은 그대로
+    if want.get("cancelChanges") is not None:
+        assert real([(c["coll"], c["id"], c["data"]) for c in want["cancelChanges"]]) == {}     # 닫으면 아무것도 저장 안 됨
     if "ret" not in want:
         return
     r = got["save"]
