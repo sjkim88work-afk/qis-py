@@ -394,6 +394,10 @@ class DefectsPage(QWidget):
             act.triggered.connect(lambda: self.open_cost(rid))
         elif kind == "log":
             act.triggered.connect(lambda: self.open_log(rid))
+        elif kind == "ncr":
+            act.triggered.connect(lambda: self.open_ncr(rid))
+        elif kind == "ncr_new":
+            act.triggered.connect(lambda: self.new_ncr(rid))
         else:
             act.setEnabled(False)
             act.setText(act.text() + "  (준비 중 — v6.1 에서)")
@@ -433,6 +437,22 @@ class DefectsPage(QWidget):
         if dlg.changed:
             self.refresh()
             self.inv_view.refresh()
+        return dlg
+
+    def open_ncr(self, nid: str):
+        from .ncr_form import NcrDialog
+        dlg = NcrDialog(self.db, self.writer, nid, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        if dlg.changed:
+            self.refresh()
+        return dlg
+
+    def new_ncr(self, did: str):
+        """불량에서 NCR 발행 (v6 ncrFromDefect)."""
+        from .ncr_form import issue_from_defect
+        dlg = issue_from_defect(self, self.db, self.writer, did, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self.refresh()
         return dlg
 
     def open_form(self, rid: str | None):

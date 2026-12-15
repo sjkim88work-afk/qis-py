@@ -1,0 +1,73 @@
+"""NCR 발행 · 수정 창 장면 — tools/make_ncrform_golden.py (v6.1 화면) 와 tests/test_ncr_form_golden.py 가 함께 씀.
+
+조작: ["open", id, mode] · ["preset", {...}] · ["fromDefect", 불량 id, [묶을 불량], [물음에 답: true · false · 'alt']]
+      · ["set", 칸, 값] · ["stock", [줄]] (재고 현황 표를 통째로) · ["link", 불량 id] · ["unlink", 불량 id] · ["fillReq"] · ["log", 내용] (진행 기록 — 바로 저장) · ["save"]
+"""
+TODAY = "2026-12-15"
+NOW = "2026-12-15T09:00:00.000Z"
+
+S = ["save"]
+CASES = [
+    {"name": "발행 — x1 불량에서 (FAR · 봉쇄 표 · 재고 · 권장 대응)", "ops": [["fromDefect", "x1", [], []], S]},
+    {"name": "발행 — x1 + x2 묶음 · 간이 대책서 · 통보 완료", "ops": [["fromDefect", "x1", ["x2"], []], ["set", "reqType", "간이 대책서"],
+                                                     ["set", "notifyYN", "통보 완료"], S]},
+    {"name": "발행 — x1 요구사항 기본 문구 (유출 · FAR · 현장 감사)", "ops": [["fromDefect", "x1", [], []], ["set", "siteAudit", "요청"], ["fillReq"], S]},
+    {"name": "발행 — x3: 같은 품번 진행 중 NCR → 새 NCR", "ops": [["fromDefect", "x3", [], ["alt"]], S]},
+    {"name": "발행 — x3: 같은 품번 진행 중 NCR → 그 NCR 에 연결", "ops": [["fromDefect", "x3", [], [True]], S]},
+    {"name": "발행 — x3: 물음에서 취소", "ops": [["fromDefect", "x3", [], [False]]]},
+    {"name": "발행 — d11 (원인 품번 없음 · RCA 사건에 묶임)", "ops": [["fromDefect", "d11", [], [True, True, True]], S]},
+    {"name": "발행 — 빈 창 · 공정 감사 · 협력사 없음 → 확인", "ops": [["open", None, None], ["set", "reqType", "단순 통보"], ["set", "basis", "공정 감사"],
+                                                       ["set", "title", "감사"], S]},
+    {"name": "발행 — 빈 창 · 공정 감사 (요구 유형 8D 로)", "ops": [["open", None, None], ["set", "reqType", "단순 통보"], ["set", "basis", "공정 감사"],
+                                                    ["set", "supplierId", "s1"], ["set", "auditDate", "2026-12-14"], ["set", "finding", "  작업표준 미준수 "],
+                                                    ["set", "ppmVal", "99"], S]},
+    {"name": "발행 — PPM 초과 미리 채움", "ops": [["preset", {"supplierId": "s2", "basis": "PPM 초과", "reqType": "8D 보고서", "ppmFrom": "2026-09",
+                                                        "ppmTo": "2026-11", "ppmVal": 1830, "ppmTarget": 500, "ppmDetail": "2026-09: 1,900 PPM",
+                                                        "title": "PPM 목표 초과 (2026-09~2026-11, 기준 500 PPM)"}], S]},
+    {"name": "발행 — 빈 창 · 발행일 바꿈 · 통보일 · 단순 통보", "ops": [["open", None, None], ["set", "supplierId", "s3"], ["set", "issueDate", "2026-12-10"],
+                                                         ["set", "notifyDate", "2026-12-11"], ["set", "reqType", "단순 통보"], ["set", "partNo", "QP-10299"], S]},
+    {"name": "수정 — e1 통보일 넣기 (요청 · 기한 · D3 다시 계산)", "ops": [["open", "e1", None], ["set", "notifyDate", "2026-12-09"], S]},
+    {"name": "수정 — e1 발행일 바꿈 (통보 전)", "ops": [["open", "e1", None], ["set", "issueDate", "2026-12-04"], S]},
+    {"name": "수정 — e1 요청일 · 단순 통보로", "ops": [["open", "e1", None], ["set", "requestDate", "2026-12-07"], ["set", "reqType", "단순 통보"], S]},
+    {"name": "수정 — e1 통보 여부 → 통보 완료 → 미통보", "ops": [["open", "e1", "issue"], ["set", "notifyYN", "통보 완료"], ["set", "notifyYN", "미통보"], S]},
+    {"name": "확인 — 발행일 없음", "ops": [["open", "e1", None], ["set", "issueDate", ""], S]},
+    {"name": "확인 — 통보일이 발행일보다 빠름", "ops": [["open", "e1", None], ["set", "notifyDate", "2026-12-01"], S]},
+    {"name": "확인 — 회신일이 발행일보다 빠름", "ops": [["open", "e1", "reply"], ["set", "replyDate", "2026-12-01"], S]},
+    {"name": "확인 — 검증일이 회신일보다 빠름", "ops": [["open", "e2", None], ["set", "verifyDate", "2026-11-05"], S]},
+    {"name": "확인 — 같은 번호", "ops": [["open", "e1", None], ["set", "no", " QNCN-2026-102 "], S]},
+    {"name": "확인 — 재발 번호가 자기 번호", "ops": [["open", "e1", None], ["set", "repeatOf", "QNCN-2026-101"], S]},
+    {"name": "확인 — 회신 없이 적정", "ops": [["open", "e1", "reply"], ["set", "validity", "적정"], S]},
+    {"name": "수정 — e1 회신 · 적정 (승인일 · 검증 기한)", "ops": [["open", "e1", "reply"], ["set", "replyDate", "2026-12-11"], ["set", "validity", "적정"],
+                                                   ["set", "d1", "팀: 품질 3명"], ["set", "d3Date", "2026-12-07"], S]},
+    {"name": "종결 — e2 유효 (검증 LOT 3 합격 · 연결 불량 안내)", "ops": [["open", "e2", None], ["set", "verifyResult", "유효"], ["set", "penalty", "2"], S]},
+    {"name": "확인 — e3 유효 (검증 LOT 부족)", "ops": [["open", "e3", None], ["set", "verifyResult", "유효"], S]},
+    {"name": "수정 — e3 무효(재발) · 특채 승인 (문서 없음 안내)", "ops": [["open", "e3", None], ["set", "verifyResult", "무효(재발)"],
+                                                        ["set", "verifyDate", "2026-12-14"], ["set", "concession", "특채 승인"], S]},
+    {"name": "수정 — e4 평가 결과로 타당성 맞춤", "ops": [["open", "e4", None], ["set", "validity", "적정"], S]},
+    {"name": "수정 — e5 재제출 대기 (그대로 저장)", "ops": [["open", "e5", None], S]},
+    {"name": "수정 — e6 근거를 불량으로 (근거 값은 남음 · 감사 칸은 비움)", "ops": [["open", "e6", None], ["set", "basis", "불량"], S]},
+    {"name": "수정 — n3 연결 해제 d6 · 연결 d9", "ops": [["open", "n3", "issue"], ["unlink", "d6"], ["link", "d9"], S]},
+    {"name": "수정 — e8 그대로 저장 (번호 · 숫자 칸 · 감점)", "ops": [["open", "e8", None], S]},
+    {"name": "수정 — n1 (단순 통보) 그대로 저장", "ops": [["open", "n1", None], S]},
+    {"name": "수정 — n2 그대로 저장", "ops": [["open", "n2", None], S]},
+    {"name": "기록 — e1 제목을 바꾼 채 기록만 저장 (제목은 저장 안 됨)", "ops": [["open", "e1", None], ["set", "title", "바꾼 제목"], ["log", "협력사 방문"]]},
+    {"name": "기록 — e1 기록 저장 뒤 창 저장 (둘 다 남음)", "ops": [["open", "e1", None], ["set", "title", "바꾼 제목"], ["log", "협력사 방문"], S]},
+    {"name": "수정 — e9 통보일 없이 회신 (통보 완료 → 오늘)", "ops": [["open", "e9", "issue"], S]},
+    {"name": "수정 — e1 요청일 · 기한 비움 (발행일 · 기한 다시)", "ops": [["open", "e1", None], ["set", "requestDate", ""], ["set", "dueDate", ""], S]},
+    {"name": "수정 — e1 단순 통보 뒤 D3 칸에 값 (저장 때 비움)", "ops": [["open", "e1", None], ["set", "reqType", "단순 통보"],
+                                                       ["set", "d3Due", "2026-12-20"], ["set", "d3Date", "2026-12-10"], S]},
+    {"name": "수정 — e10 회신일 없이 적정 (승인 평가 있음)", "ops": [["open", "e10", None], ["set", "validity", "적정"], S]},
+    {"name": "수정 — e1 재고 현황 (빈 줄은 뺌)", "ops": [["open", "e1", None], ["stock", [{"loc": "W/H", "stocked": "100", "ng": ""},
+                                                                              {"loc": "", "stocked": "", "ng": ""}, {"loc": "", "stocked": "", "ng": "3"}]], S]},
+    {"name": "수정 — e11 재제출분 평가 끝 (재제출 대기 지움)", "ops": [["open", "e11", None], S]},
+    {"name": "수정 — e12 회신 · 적정 (자동 검증 기한 다시)", "ops": [["open", "e12", "reply"], ["set", "replyDate", "2026-11-07"], ["set", "validity", "적정"], S]},
+    {"name": "수정 — e13 FAR 만 있는 NCR 에 x2 연결 (FAR 를 불량에 옮김)", "ops": [["open", "e13", None], ["link", "x2"], S]},
+    {"name": "수정 — e1 기본 문구 넣고 요구 유형 바꿈 (문구 지움)", "ops": [["open", "e1", None], ["fillReq"], ["set", "reqType", "간이 대책서"], S]},
+    {"name": "수정 — e1 손으로 쓴 요구사항은 요구 유형을 바꿔도 남음", "ops": [["open", "e1", None], ["set", "requirements", "직접 쓴 요구"],
+                                                         ["set", "reqType", "간이 대책서"], S]},
+    {"name": "수정 — e7 단순 통보 기본 문구 넣고 8D 로 (문구 지움)", "ops": [["open", "e7", None], ["fillReq"], ["set", "reqType", "8D 보고서"], S]},
+]
+DOCNO = [  # (형식, 초기화, 날짜)
+    ("", "", "2026-12-15"), ("", "", "2026-11-20"), ("QNCN-{YYYY}-{SEQ3}", "", "2026-12-15"), ("QNCN-{YYYY}-{SEQ3}", "month", "2026-12-15"),
+    ("Q{YY}{MM}{DD}", "", "2026-12-03"), ("N-{SEQ2}", "none", "2026-12-15"), ("NCR-{YY}{MM}-{SEQ3}", "none", "2026-12-15"),
+]
