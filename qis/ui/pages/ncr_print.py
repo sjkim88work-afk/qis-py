@@ -1,4 +1,4 @@
-"""NCR 통보서 · 8D 보고서를 PDF 파일로 저장 — v6.1 과 같은 HTML (qis/domain/ncr_print.py) 을 QtWebEngine 으로 PDF 로 (qis/ui/report_pdf.py).
+"""NCR 통보서 · 8D 보고서 (그리고 대시보드 주간 · 월간 보고 — save_report) 를 PDF 파일로 저장 — v6.1 과 같은 HTML (qis/domain/ncr_print.py) 을 QtWebEngine 으로 PDF 로 (qis/ui/report_pdf.py).
 
 v6.1 은 HTML 을 새 창에 띄워 인쇄 창에서 'PDF로 저장'을 고르게 한다. 이 프로그램은 저장할 곳을 묻고 PDF 를 바로 쓴 뒤, 열어 볼지 묻는다.
 파일 이름은 v6 과 같게 (NCR_번호 · 8D_번호) 끝만 .pdf. ask_path · ask_open 을 바꿔 끼우면 시험에서 창 없이 쓸 수 있다.
@@ -61,6 +61,22 @@ def _save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None]
         return ""
     if r["toast"]:
         notify(r["toast"])
+    return _write(parent, r, notify)
+
+
+def save_report(parent, build: Callable[[], dict], notify: Callable[[str], None] = lambda m: None) -> str:
+    """다른 보고 (대시보드 주간 · 월간 보고 등): build() → {html, fname, margin_mm} 를 같은 방법으로 PDF 로. 돌려줌: 저장한 경로 ('' = 취소 · 실패)."""
+    if _busy[0]:
+        return ""
+    _busy[0] = True
+    try:
+        return _write(parent, build(), notify)
+    finally:
+        _busy[0] = False
+
+
+def _write(parent, r: dict, notify: Callable[[str], None]) -> str:
+    """저장할 곳을 묻고 HTML → PDF, 열어 볼지 물음."""
     path = ask_path(parent, default_path(r["fname"]))
     if not path:
         return ""
