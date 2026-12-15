@@ -16,6 +16,7 @@ from ..db import Store
 from ..domain import Db
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
+from .pages.ncrs import NcrPage
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("dash", "대시보드")]),
@@ -29,6 +30,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "dash": lambda s, w: DashboardPage(s, w.go),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
+    "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
 }
 
 

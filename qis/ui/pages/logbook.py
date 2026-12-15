@@ -1,4 +1,5 @@
-"""불량 진행 기록 창 — v6.1 openLog (실행 기록: 추가 · 수정(이력) · 취소 처리 · 삭제 · 같은 날 순서 바꿈, 자동 기록 · NCR · 이슈 기록 함께 보기).
+"""진행 기록 창 — 불량(v6.1 openLog) · NCR(v6.1 NCR 창 안의 '조사 · 진행 기록').
+실행 기록: 추가 · 수정(이력) · 취소 처리 · 삭제 · 같은 날 순서 바꿈, 자동 기록 · NCR · 이슈 기록 함께 보기.
 
 기록은 v6 처럼 할 때마다 바로 저장한다. 순서 · 저장할 기록은 qis/domain/logs.py (v6.1 과 같음 — tests/test_costlog_golden.py).
 아직 없는 것: 증빙 첨부(사진 · 문서) 붙이기, 기록 출력. 있던 증빙은 그대로 둔다.
@@ -27,15 +28,19 @@ _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class LogDialog(QDialog):
-    def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = ""):
+    def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
+                 kind: str = "defect"):
+        """kind: 'defect'(불량) · 'ncr'(NCR). did = 그 기록의 번호(id)."""
         super().__init__(parent)
-        self.db, self.writer, self.notify, self.did = db, writer, notify or (lambda m: None), did
-        self.book = G.open_book(db, "defect", did)
+        self.db, self.writer, self.notify, self.did, self.kind = db, writer, notify or (lambda m: None), did, kind
+        self.coll = "defects" if kind == "defect" else "ncrs"
+        self.book = G.open_book(db, kind, did)
         self.ro = writer is None or self.book is None
         self.changed = False              # 하나라도 저장했는지 (닫을 때 목록을 다시 그리려고)
         self.mode: tuple | None = None    # ("add",) · ("edit", i) · ("void", i)
-        d = db.by_id("defects", did) or {}
-        self.setWindowTitle(f"불량 진행 — {def_label(d)} ({sup_name(db, d.get('supplierId')) or '-'})")
+        d = db.by_id(self.coll, did) or {}
+        who = sup_name(db, d.get('supplierId')) or '-'
+        self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
         self.resize(980, 800)
         v = QVBoxLayout(self)
         if writer is None:
@@ -127,7 +132,24 @@ class LogDialog(QDialog):
         self._mode(("add",) if (not self.ro and self.book is not None and not self.book.own) else None)
 
     # ---- 보이기 ----
+    def _head_ncr(self) -> str:
+        from ...domain import ncr_list as NL
+        db, n = self.db, self.db.by_id("ncrs", self.did) or {}
+        st = R.ncr_status(n)
+        bits = [badge(st, NL.ST_CLS.get(st, "mut")), badge(str(n.get("reqType") or "8D 보고서"), "mut"),
+                badge(f"연결 불량 {len(n.get('defectIds') or [])}건", "mut")]
+        fs = R.far_state(db, n)
+        if fs:
+            bits.append(badge(f"FAR {fs}", NL.FAR_CLS[fs]))
+        for lab, key in (("회신 기한", "dueDate"), ("회신일", "replyDate"), ("유효성 기한", "verifyDue")):
+            if n.get(key):
+                bits.append(badge(f"{lab} {n[key]}", "mut"))
+        return (f"<b>{escape(str(n.get('no') or ''))}</b> {escape(str(n.get('title') or ''))}<br><span style='color:#5B6577'>부품</span> "
+                f"{escape(str(n.get('partNo') or '-'))} {escape(str(n.get('partName') or ''))}<br>" + " &nbsp;".join(bits))
+
     def _head(self) -> str:
+        if self.kind == "ncr":
+            return self._head_ncr()
         db, d = self.db, self.db.by_id("defects", self.did) or {}
         sv = R.sev_of(db, d)
         st, vf, _ = L.stage_badges(db, d)
@@ -295,7 +317,7 @@ class LogDialog(QDialog):
             return False
         if not b.changes and not b.message:
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.did))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(self.coll, self.did))
         self._reload()
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
@@ -307,5 +329,5 @@ class LogDialog(QDialog):
         return True
 
     def _reload(self) -> None:
-        self.book = G.open_book(self.db, "defect", self.did)
+        self.book = G.open_book(self.db, self.kind, self.did)
         self.refresh()
