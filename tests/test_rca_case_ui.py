@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton
+from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
 from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
 from test_rca_case_golden import SETS, TODAY
 from test_write_golden import base_db
@@ -18,6 +18,7 @@ from test_write_golden import base_db
 from qis.db import Store
 from qis.domain import Db
 from qis.domain import rca_case as C
+from qis.domain import rca_link as L
 from qis.paths import db_path
 from qis.ui.pages import issue_form as IF
 from qis.ui.pages import rca_case as UC
@@ -115,16 +116,24 @@ def _count_sync(env):
     return calls
 
 
+def _settle():
+    """미뤄 둔 다시 그리기 (칸을 벗어나며 저장한 뒤) 까지 끝냄."""
+    for _ in range(3):
+        QApplication.processEvents()
+
+
 def _type(w, text):
     w.setFocus()
     w.setText(text)
     w.setModified(True)
     w.editingFinished.emit()
+    _settle()
 
 
 def _pick(cb, val):
     cb.setCurrentIndex(cb.findData(val))
     cb.activated.emit(cb.currentIndex())
+    _settle()
 
 
 def test_draws_domain_values(env):
@@ -138,10 +147,17 @@ def test_draws_domain_values(env):
         assert [b.text() for b in dlg.btns.values()] == [b["t"] for b in h["btns"]]
         assert (_val(dlg.w["Ball"]), _val(dlg.w["NextAction"]), _val(dlg.w["RecheckDate"])) == (h["ball"], h["next"], h["recheck"])
         assert len(dlg.stage_btns) == len(h["stages"]) and dlg.gate_box is None
-        assert list(dlg.tab_btns) == [t["id"] for t in h["tabs"] if t["id"] != "hist"]
+        assert list(dlg.tab_btns) == [t["id"] for t in h["tabs"]]
         for tab in dlg.tab_btns:
             dlg.tab_btns[tab].click()
             assert dlg.tab == tab and dlg.tab_btns[tab].isChecked()
+            if tab == "hist":
+                rows = L.hist_rows(db, c)
+                assert dlg.htable.rowCount() == max(1, len(rows))
+                for i, x in enumerate(rows):
+                    assert (dlg.htable.item(i, 2).text(), dlg.htable.item(i, 3).text()) == (x["text"], x["src"])
+                    assert dlg.htable.item(i, 0).text().startswith(x["date"])
+                continue
             b = C.body(db, c, tab, False)
             if tab == "actions":
                 assert dlg.atable.rowCount() == len(b["rows"])
@@ -191,8 +207,9 @@ def test_set_field_saves_to_file(env):
     assert _rec(data, "cases", cid)["CauseOccur"] == "금형 마모"
     dlg.tab_btns["basic"].click()
     sv = dlg.w["SevS"]
-    _pick(sv, sv.itemData(sv.count() - 1))
-    assert _rec(data, "cases", cid)["SevS"] == sv.itemData(sv.count() - 1) == db.by_id("cases", cid)["SevS"]
+    last = sv.itemData(sv.count() - 1)
+    _pick(sv, last)
+    assert _rec(data, "cases", cid)["SevS"] == last == db.by_id("cases", cid)["SevS"] == dlg.w["SevS"].currentData()
     before = _rec(data, "cases", cid)
     calls = _count_sync(env)
     _type(dlg.w["NextAction"], before["NextAction"])          # 바뀐 것이 없으면 저장하지 않음
@@ -395,3 +412,199 @@ def test_refused_save_keeps_file_and_memory(env, monkeypatch):
 def test_open_missing_case(env):
     assert UC.open_case_window(None, env["db"], env["writer"], "없음") is None
     assert env["boxes"][-1] == ("information", "RCA", "이 RCA를 찾을 수 없습니다")
+
+
+def _show(w):
+    w.show()
+    w.activateWindow()
+    QTest.qWaitForWindowActive(w, 2000)
+    _settle()
+
+
+def _click(w):
+    """칸을 마우스로 누름 (누르는 동안 앞 칸이 저장됨)."""
+    QTest.mouseClick(w, Qt.LeftButton, pos=w.rect().center())
+
+
+@pytest.mark.parametrize("tab, a, b", [("cause", "CauseOccur", "CauseEscape"), ("basic", "NextAction", "Title"), ("basic", "Title", "Description")])
+def test_click_next_field_keeps_focus_and_typing(env, tab, a, b):
+    """검토 (PR #26): 칸 A 에 쓰고 칸 B 를 누르면 A 가 저장되고, 다시 그린 뒤에도 B 에 포커스 · B 에 쓰는 글이 남음 (v6 czSoft · czFkey)."""
+    db, data = env["db"], env["data"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid, tab=tab)
+    _show(dlg)
+    calls = _count_sync(env)
+    wa = dlg.w[a]
+    _click(wa)
+    QTest.keyClicks(wa, "AB")
+    _click(dlg.w[b])                                          # A 를 벗어남 → 저장 (다시 그리기는 미룸)
+    QTest.keyClicks(QApplication.focusWidget(), "typed")      # 다시 그리기 전에 B 에 씀
+    _settle()
+    assert len(calls) == 1 and "AB" in str(_rec(data, "cases", cid)[a])
+    fw = QApplication.focusWidget()
+    assert fw is dlg.w[b] or (fw is not None and dlg.w[b].isAncestorOf(fw)), (a, b, fw)
+    txt = dlg.w[b].toPlainText() if isinstance(dlg.w[b], UC._Area) else dlg.w[b].text()
+    assert "typed" in txt and "typed" not in str(_rec(data, "cases", cid).get(b))          # B 는 아직 저장 전 (벗어날 때 저장)
+    QTest.keyClicks(QApplication.focusWidget(), "2")
+    _click(dlg.w[a])
+    _settle()
+    assert len(calls) == 2 and "typed2" in str(_rec(data, "cases", cid)[b])
+    fw = QApplication.focusWidget()
+    assert fw is dlg.w[a] or dlg.w[a].isAncestorOf(fw), (fw.property("fkey"), fw.text() if isinstance(fw, QLineEdit) else "", fw.isVisible())
+    dlg.close()
+
+
+def test_click_next_action_cell_keeps_focus(env):
+    """조치 표에서도 — 조치 내용을 쓰고 담당자 칸을 누르면 담당자 칸에 포커스 · 글이 남음."""
+    db, data = env["db"], env["data"]
+    cid = next(c["id"] for c in db.c["cases"] if any(a.get("CaseId") == c["id"] for a in db.c["actions"]))
+    aid = next(a["id"] for a in db.c["actions"] if a.get("CaseId") == cid)
+    dlg = UC.CaseDialog(db, env["writer"], cid, tab="actions")
+    _show(dlg)
+    cell = lambda f: next(w for w in dlg.atable.findChildren(QLineEdit) if w.property("fkey") == f"act:{aid}:{f}")
+    calls = _count_sync(env)
+    _click(cell("Title"))
+    QTest.keyClicks(cell("Title"), "X")
+    _click(cell("Assignee"))
+    QTest.keyClicks(QApplication.focusWidget(), "Kim")
+    _settle()
+    assert len(calls) == 1 and _rec(data, "actions", aid)["Title"].endswith("X")
+    assert QApplication.focusWidget() is cell("Assignee") and cell("Assignee").text().endswith("Kim")
+    dlg.close()
+
+
+def test_unchanged_field_does_not_save_or_redraw(env, monkeypatch):
+    """값이 그대로인 칸을 벗어나거나 (한 줄 · 날짜 달력 + 칸 떠나기 · 빈 기본 항목) 하면 저장도 다시 그리기도 하지 않음 (v6 change 이벤트는 값이 바뀔 때만)."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중" and C.ghost_rows(db, c))
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    _show(dlg)
+    calls = _count_sync(env)
+    n = []
+    real = dlg.refresh
+    monkeypatch.setattr(dlg, "refresh", lambda: n.append(1) or real())
+    dlg.later.fn = dlg.refresh
+    e = dlg.w["NextAction"]
+    e.setFocus()
+    e.setModified(True)
+    e.editingFinished.emit()                                   # 고치지 않고 벗어남
+    _settle()
+    assert calls == [] and n == []
+    d = dlg.w["RecheckDate"]
+    d.set_iso("2026-12-21")
+    d.calendarWidget().clicked.emit(d.date())
+    d.editingFinished.emit()
+    _settle()
+    assert len(calls) == 1 and len(n) == 1                     # 달력을 누르고 칸을 떠나도 저장 · 다시 그리기는 한 번
+    dlg.go_tab("actions")
+    n.clear()
+    g = next(w for w in dlg.atable.findChildren(QLineEdit) if str(w.property("fkey")).startswith("ghost:"))
+    g.setText("   ")
+    g.editingFinished.emit()
+    _settle()
+    assert len(calls) == 1 and n == []
+    assert not dlg.ghost(str(g.property("fkey"))[6:], "  ", "")
+    _settle()
+    assert len(calls) == 1 and n == []
+    dlg.close()
+
+
+def _count_refresh(dlg, monkeypatch):
+    n, real = [], dlg.refresh
+    monkeypatch.setattr(dlg, "refresh", lambda: n.append(1) or real())
+    dlg.later.fn = dlg.refresh
+    return n
+
+
+@pytest.mark.parametrize("tab, a, b", [("cause", "CauseOccur", "CauseEscape"), ("basic", "NextAction", "Title")])
+def test_redraw_waits_for_mouse_release(env, monkeypatch, tab, a, b):
+    """칸 A 를 벗어나며 저장해도, B 를 누르고 있는 동안은 다시 그리지 않음 — 손을 뗀 뒤에 (v6 czMouse · czPending)."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid, tab=tab)
+    _show(dlg)
+    calls = _count_sync(env)
+    n = _count_refresh(dlg, monkeypatch)
+    wa, wb = dlg.w[a], dlg.w[b]
+    _click(wa)
+    QTest.keyClicks(wa, "AB")
+    QTest.mousePress(wb, Qt.LeftButton, pos=wb.rect().center())
+    assert len(calls) == 1 and n == []                        # 저장은 바로, 다시 그리기는 미룸
+    _settle()
+    assert n == [] and dlg.w[b] is wb                          # 누르고 있는 동안은 그대로
+    QTest.mouseRelease(wb, Qt.LeftButton, pos=wb.rect().center())
+    _settle()
+    assert len(n) == 1 and dlg.w[b] is not wb
+    fw = QApplication.focusWidget()
+    assert fw is dlg.w[b] or (fw is not None and dlg.w[b].isAncestorOf(fw))
+    dlg.close()
+
+
+def test_action_cell_redraw_waits_for_mouse_release(env, monkeypatch):
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if any(a.get("CaseId") == c["id"] for a in db.c["actions"]))
+    aid = next(a["id"] for a in db.c["actions"] if a.get("CaseId") == cid)
+    dlg = UC.CaseDialog(db, env["writer"], cid, tab="actions")
+    _show(dlg)
+    cell = lambda f: next(w for w in dlg.atable.findChildren(QLineEdit) if w.property("fkey") == f"act:{aid}:{f}")
+    calls = _count_sync(env)
+    n = _count_refresh(dlg, monkeypatch)
+    _click(cell("Title"))
+    QTest.keyClicks(cell("Title"), "X")
+    b = cell("Assignee")
+    QTest.mousePress(b, Qt.LeftButton, pos=b.rect().center())
+    _settle()
+    assert len(calls) == 1 and n == []
+    QTest.mouseRelease(b, Qt.LeftButton, pos=b.rect().center())
+    _settle()
+    assert len(n) == 1 and QApplication.focusWidget() is cell("Assignee")
+    dlg.close()
+
+
+def test_retire_blocks_signals():
+    """다시 그려서 바뀐 옛 칸은 신호를 끊음 — 옛 칸이 포커스를 잃거나 사라져도 저장하지 않음."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    box = QWidget()
+    lay = QVBoxLayout(box)
+    e = QLineEdit()
+    lay.addWidget(e)
+    got = []
+    e.editingFinished.connect(lambda: got.append(1))
+    later = []
+    UC.retire(box, later)
+    e.editingFinished.emit()
+    assert got == [] and later == [box]
+    box2 = QWidget()
+    UC.retire(box2)
+    assert box2.isHidden()
+
+
+def test_no_save_while_drawing(env, monkeypatch):
+    """다시 그리는 동안 (옛 칸이 포커스를 잃음) 에는 칸 · 조치 · 봉쇄 표 · 기본 항목 모두 저장하지 않음."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    got = []
+    monkeypatch.setattr(dlg, "apply", lambda *a, **k: got.append(a) or True)
+    monkeypatch.setattr(UC.C, "ct_edit", lambda *a: "ct")
+    dlg._drawing = True
+    aid = next((a["id"] for a in db.c["actions"]), "x")
+    assert not dlg.set("NextAction", "zz")
+    assert not dlg.act_set(aid, "Title", "zz")
+    assert not dlg.ct(lambda c: None)
+    assert not dlg.ghost("발생대책", "zz", "")
+    assert got == []
+    dlg._drawing = False
+    assert dlg.ct(lambda c: None) and got == [("ct",)]
+    dlg.close()
+
+
+def test_redraw_shows_new_head_and_tabs_at_once(env):
+    """새 머리 · 탭 줄은 바로 보임 (다음 이벤트를 기다리면 그 사이 포커스를 줄 곳이 없음)."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    _show(dlg)
+    dlg.refresh()
+    assert dlg.headbox.isVisible() and dlg.tabbox.isVisible() and dlg.body_box.isVisible()
+    dlg.close()

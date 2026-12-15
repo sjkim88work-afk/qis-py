@@ -320,7 +320,9 @@ class RcaPage(ActRunner, QWidget):
 
     def _draw_acts(self) -> None:
         """조치 표 — RCA 창의 조치 탭과 같은 칸 (v6 czActRow). 칸을 고치면 바로 저장, RCA 번호를 누르면 그 RCA 의 조치 탭."""
-        from .rca_case import _Wheel, act_table
+        from .rca_case import _Wheel, act_table, focus_restore, focus_state, retire
+        if hasattr(self, "later"):
+            self.later.pending = False
         db = self.db
         for k, b in self.act_tabs.items():
             b.setChecked(k == self.act_f)
@@ -331,13 +333,24 @@ class RcaPage(ActRunner, QWidget):
             self._wheel = _Wheel(self)
         t = act_table(self, rows, True, self.ro, self._wheel, self.act_set, self.del_act, lambda *a: None,
                       lambda cid: self.run(("czOpenCase", cid, "actions")))
-        self.apv.replaceWidget(self.atable, t)
-        self.atable.hide()                   # 옛 표는 나중에 지움 (지금 신호를 보내고 있는 칸일 수 있으므로)
-        self.atable.deleteLater()
-        self.atable = t
+        st = focus_state(self.atable)
+        self._drawing = True
+        try:
+            self.apv.replaceWidget(self.atable, t)
+            t.show()
+            old, self.atable = self.atable, t
+            retire(old, [])                      # 옛 표는 신호를 끊고 (지금 신호를 보내고 있는 칸일 수 있으므로) 나중에 지움
+            if st:
+                focus_restore([t], st)           # 다시 그린 뒤 같은 칸에 포커스 · 쓰던 글 (v6 czSoft)
+            old.hide()
+            old.deleteLater()
+        finally:
+            self._drawing = False
 
     def act_set(self, aid: str, f: str, v) -> bool:
-        return self._apply(C.act_set(self.db, aid, f, v), ("actions", aid))
+        if getattr(self, "_drawing", False):        # 옛 표가 사라지며 포커스를 잃은 것 — 저장하지 않음 (쓰던 글은 새 표로 옮김)
+            return False
+        return self._apply(C.act_set(self.db, aid, f, v), ("actions", aid), soft=True)
 
     def del_act(self, aid: str) -> bool:
         from .issue_form import _confirm
@@ -348,17 +361,22 @@ class RcaPage(ActRunner, QWidget):
             return False
         return self._apply(C.del_act(self.db, aid), ("actions", aid))
 
-    def _apply(self, d, main) -> bool:
-        """하는 일의 결과를 저장 (다른 화면과 같은 save_changes) 하고 다시 그림."""
+    def _apply(self, d, main, soft: bool = False) -> bool:
+        """하는 일의 결과를 저장 (다른 화면과 같은 save_changes) 하고 다시 그림.
+        soft: 칸을 벗어나며 저장한 경우 — 다시 그리기를 미룸 (RCA 창과 같이, 지금 누른 칸이 사라지지 않게)."""
         if self.ro or not d.changes:
             return False
+        if soft and not hasattr(self, "later"):
+            from .rca_case import Later
+            self.later = Later(self.refresh, self)
+        redraw = self.later.request if soft else self.refresh
         ok, err, side = save_changes(self.db, self.writer, d.changes, main=main)
         if not ok:
             QMessageBox.warning(self, "저장하지 못했습니다", err)
-            self.refresh()
+            redraw()
             return False
         self.note(d.toast + ("" if not side else ("\n" if d.toast else "") + "\n".join(side)))
-        self.refresh()
+        redraw()
         return True
 
     # ---- CSV ----
