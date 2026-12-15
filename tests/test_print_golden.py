@@ -97,7 +97,8 @@ def test_pdf_reads_no_local_files(qapp, tmp_path):
     data = "data:image/png;base64," + base64.b64encode(bytes(ba)).decode()
     size = {}
     for k, src in (("none", ""), ("file", png.as_uri()), ("data", data)):
-        html = f"<!DOCTYPE html><html><body><p>사진</p>{f'<img src=\"{src}\" width=300>' if src else ''}</body></html>"
+        img = '<img src="' + src + '" width=300>' if src else ""
+        html = "<!DOCTYPE html><html><body><p>사진</p>" + img + "</body></html>"
         ok, err = html_to_pdf(html, tmp_path / f"{k}.pdf", 11)
         assert ok, err
         size[k] = (tmp_path / f"{k}.pdf").stat().st_size
