@@ -3,7 +3,7 @@
 왼쪽: 끝나지 않은 건 (RCA · NCR · 불량 · 정기검사) 한 줄씩 — 진행 중 · 지연 · 정체 · 끝난 건, 종류 · 협력사 · 담당 · 검색으로 거름 (300건까지).
 오른쪽: 고른 건의 전체 이력 — 이슈 · 불량 · FAR · NCR · RCA 단계와 기록을 날짜 순으로. 출처를 누르면 그 창이 열림 (기록은 거기서 씀).
 목록 · 이력의 글은 qis/domain/prog.py 가 만든다 (v6.1 과 같은 결과 — tests/test_prog_golden.py). 누르면 하는 일은 qis/ui/acts.py.
-A3 보고서 · 이력 출력은 아직 없음 (5단계-라 · 그 뒤).
+'A3 보고서' (건이 종결된 뒤) · '이력 출력' 은 v6 과 같은 HTML 을 PDF 로 저장 (qis/domain/a3.py).
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeade
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
+from ...domain import a3 as A
 from ...domain import prog as PG
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
@@ -126,6 +127,15 @@ class ProgPage(ActRunner, QWidget):
         self.h_sub = QLabel(objectName="muted")
         hd.addWidget(self.h_sub)
         hd.addStretch(1)
+        self.h_a3 = QPushButton("A3 보고서")
+        self.h_a3.clicked.connect(self.a3_report)
+        hd.addWidget(self.h_a3)
+        self.h_a3_why = QLabel(objectName="muted")
+        self.h_a3_why.setStyleSheet("font-size:12px")
+        hd.addWidget(self.h_a3_why)
+        self.h_print = QPushButton("이력 출력", toolTip="이 건의 전체 이력만 PDF 로 저장 (목록 · 조건 줄은 빼고)")
+        self.h_print.clicked.connect(self.print_hist)
+        hd.addWidget(self.h_print)
         self.h_open = QPushButton()
         self.h_open.clicked.connect(lambda: self.run(self.hs.open_) if self.hs else None)
         hd.addWidget(self.h_open)
@@ -267,6 +277,11 @@ class ProgPage(ActRunner, QWidget):
         self.h_title.setText(h.h)
         self.h_sub.setText(h.sub)
         self.h_open.setText(h.open_t)
+        why = A.a3_ready(self.db, PG.prog_bundle(self.db, c["kind"], c["id"]))     # A3 는 건이 종결된 뒤에만 (v6 a3Ready)
+        self.h_a3.setEnabled(not why)
+        self.h_a3.setToolTip(why or "경영진 보고용 한 장 (A3 가로)")
+        self.h_a3_why.setText(why)
+        self.h_a3_why.setVisible(bool(why))
         for lay in (self.flow, self.kbtns):
             while lay.count():
                 it = lay.takeAt(0)
@@ -319,6 +334,28 @@ class ProgPage(ActRunner, QWidget):
         ev.resizeColumnsToContents()
         ev.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         ev.resizeRowsToContents()
+
+    # ---- 출력 (PDF) ----
+    def a3_report(self) -> str:
+        """A3 보고서 (v6 a3Report) — v6 과 같은 HTML 을 A3 가로 PDF 로. 돌려줌: 저장한 경로 ('' = 없음 · 취소)."""
+        c = self.lst.sel if self.lst else None
+        if not c or A.a3_ready(self.db, PG.prog_bundle(self.db, c["kind"], c["id"])):
+            return ""
+        from ...files import reader
+        from .ncr_print import save_report
+        r = A.a3_html(self.db, A.a3_kind(c["kind"]), c["id"], reader(self.db.data_dir))
+        if not r["html"]:
+            self.note(r["toast"])
+            return ""
+        return save_report(self, lambda: r, self.note)
+
+    def print_hist(self) -> str:
+        """이력 출력 (v6 progPrint) — 오른쪽 전체 이력만 (지금 보기 · 자동 기록 설정 그대로) PDF 로."""
+        c = self.lst.sel if self.lst else None
+        if not c:
+            return ""
+        from .ncr_print import save_report
+        return save_report(self, lambda: A.hist_print_html(self.db, c, self.f), self.note)
 
     def note(self, t: str) -> None:
         self.status_msg.setText(t)

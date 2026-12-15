@@ -18,6 +18,7 @@ from .. import __version__
 from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
+from . import nav as prog_nav
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 from .pages.issues import IssuePage
@@ -119,6 +120,7 @@ class MainWindow(QMainWindow):
         h.addWidget(scroll)
         h.addWidget(self.stack, 1)
         self.setCentralWidget(root)
+        prog_nav.PROG_OPEN[:] = [self._prog_open]               # 창의 '전체 이력 · A3 보고서' → 진행 현황 (v6 progOpen)
         self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.go("dash")
 
@@ -137,6 +139,12 @@ class MainWindow(QMainWindow):
             page.refresh()
         self.refresh_badges()
 
+    def _prog_open(self, kind: str, rid) -> None:
+        """다른 창에서 진행 현황의 그 건 전체 이력 열기 (v6 progOpen — 거르기를 풀고 고름, 끝난 건이면 '끝난 건' 보기)."""
+        page = self.stack.widget(self.index["prog"])
+        page.open_case(kind, rid)
+        self.go("prog")
+
     def _saved(self, colls: set) -> None:
         """저장 뒤: 메뉴 숫자를 다시 셈. 월간 검토 의견 (reviews) 만 저장했으면 숫자와 상관없으니 건너뜀 (입력 중 0.5초마다 저장 — 큰 DB 에서 멈칫하지 않게)."""
         if colls and colls <= NO_BADGE_COLLS:
@@ -151,6 +159,8 @@ class MainWindow(QMainWindow):
             if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):
                 e.ignore()
                 return
+        if self._prog_open in prog_nav.PROG_OPEN:         # 닫힌 창으로는 열지 않음
+            prog_nav.PROG_OPEN.remove(self._prog_open)
         super().closeEvent(e)
 
     def refresh_badges(self) -> None:

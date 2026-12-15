@@ -87,6 +87,10 @@ class NcrDialog(QDialog):
         self.b_8d = QPushButton("8D 출력", toolTip="8D 보고서를 PDF 파일로 저장 (저장하지 않은 바꾼 값이 있으면 먼저 저장)")
         self.b_8d.clicked.connect(self.print_8d)
         foot.addWidget(self.b_8d)
+        from .. import nav
+        self.b_hist = QPushButton(nav.LABEL, toolTip=nav.TIP)      # v6 ncrFoot: 회신 화면이 아니면 (A3 는 진행 현황의 전체 이력에서, 건 종결 뒤)
+        self.b_hist.clicked.connect(self.open_hist)
+        foot.addWidget(self.b_hist)
         self.b_cancel = QPushButton("취소")
         self.b_cancel.clicked.connect(self.reject)
         foot.addWidget(self.b_cancel)
@@ -402,6 +406,8 @@ class NcrDialog(QDialog):
         self.b_del.setVisible(bool(f.nid) and f.mode == "issue" and not self.ro)
         self.b_rca.setVisible(bool(f.nid))
         self.b_8d.setVisible(bool(f.nid) and f.mode == "verify")                       # v6 ncrFoot: 8D 출력은 검증 · 종결 화면
+        from .. import nav
+        self.b_hist.setVisible(bool(f.nid) and f.mode != "reply" and nav.available())
         self.b_notice.setVisible(f.mode == "issue" and (not self.ro or bool(f.nid)))     # 통보서는 발행 · 통보 화면 (보기 전용은 저장 없이)
         if f.nid:
             from ...domain.ncr_actions import rca_label
@@ -568,6 +574,13 @@ class NcrDialog(QDialog):
             self.changed = True
             self._refresh(reload_fields=False)
         return k
+
+    def open_hist(self) -> bool:
+        """'전체 이력 · A3 보고서' (v6 progOpen('ncr', id)) — 창을 닫고 진행 현황에서 이 건을 엶. 고치던 내용이 있으면 먼저 물음."""
+        from .. import nav
+        if not self.f.nid:
+            return False
+        return nav.leave_and_open(self, "ncr", self.f.nid, self.dirty_now(), self.reject)
 
     # ---- 출력 (v6 ncrFoot: '저장 후 통보서 출력' · '8D 출력') ----
     def _printing(self, fn) -> str:
