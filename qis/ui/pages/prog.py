@@ -1,0 +1,324 @@
+"""진행 현황 — v6.1 renderProg · progHistHTML (qis-desktop 6fe15b7 13-progress.js).
+
+왼쪽: 끝나지 않은 건 (RCA · NCR · 불량 · 정기검사) 한 줄씩 — 진행 중 · 지연 · 정체 · 끝난 건, 종류 · 협력사 · 담당 · 검색으로 거름 (300건까지).
+오른쪽: 고른 건의 전체 이력 — 이슈 · 불량 · FAR · NCR · RCA 단계와 기록을 날짜 순으로. 출처를 누르면 그 창이 열림 (기록은 거기서 씀).
+목록 · 이력의 글은 qis/domain/prog.py 가 만든다 (v6.1 과 같은 결과 — tests/test_prog_golden.py). 누르면 하는 일은 qis/ui/acts.py.
+A3 보고서 · 이력 출력은 아직 없음 (5단계-라 · 그 뒤).
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSplitter,
+                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ...domain import Db
+from ...domain import prog as PG
+from ..acts import ActRunner
+from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..theme import T
+from ..widgets import page, panel, toolbar
+
+DONE_COL = {True: T["sub"], False: T["pri"]}
+
+
+def _due_html(due: dict) -> str:
+    if due.get("cls"):
+        return badge(due["t"], due["cls"])
+    return muted(due["t"]) if due["t"] == "-" else f"<span style='font-family:monospace'>{escape(due['t'])}</span>"
+
+
+def _table(cols: list[str]) -> QTableWidget:
+    t = QTableWidget(0, len(cols))
+    t.setHorizontalHeaderLabels(cols)
+    t.verticalHeader().hide()
+    t.setEditTriggers(QTableWidget.NoEditTriggers)
+    t.setWordWrap(True)
+    return t
+
+
+class ProgPage(ActRunner, QWidget):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav: Callable[[str, dict | None], object] | None = None):
+        super().__init__(objectName="page")
+        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.ro = writer is None
+        self.nav = nav or (lambda key, filt=None: None)
+        self.f = PG.ProgFilter()
+        self.lst: PG.ProgList | None = None
+        self.hs: PG.Hist | None = None
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        w, v = page()
+        outer.addWidget(w)
+        top = QHBoxLayout()
+        top.addWidget(QLabel("<b style='font-size:20px'>진행 현황</b>"))
+        top.addWidget(QLabel("끝나지 않은 건 한 줄씩 — 누르면 이슈부터 RCA 까지 전체 이력", objectName="muted"))
+        top.addStretch(1)
+        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        top.addWidget(self.status_msg, 1)
+        v.addLayout(top)
+
+        tb, th = toolbar()
+        self.chips: list[QPushButton] = []
+        for i in range(4):
+            b = QPushButton(checkable=True)
+            b.clicked.connect(lambda _=False, i=i: self.chip(i))
+            th.addWidget(b)
+            self.chips.append(b)
+        self.kind = QComboBox()
+        for val, lab in PG.KINDS:
+            self.kind.addItem(lab, val)
+        self.kind.currentIndexChanged.connect(lambda _: self._set(kind=self.kind.currentData()))
+        th.addWidget(self.kind)
+        self.sup = QComboBox()
+        self.sup.currentIndexChanged.connect(lambda _: self._set(sup=self.sup.currentData()))
+        th.addWidget(self.sup)
+        self.owner = QComboBox()
+        self.owner.currentIndexChanged.connect(lambda _: self._set(owner=self.owner.currentData()))
+        th.addWidget(self.owner)
+        self.q = QLineEdit(placeholderText="검색 (부품 · 번호 · 협력사)")
+        self.q.setFixedWidth(220)
+        self._deb = QTimer(self, singleShot=True, interval=200)
+        self._deb.timeout.connect(lambda: self._set(q=self.q.text()))
+        self.q.textChanged.connect(lambda _: self._deb.start())
+        th.addWidget(self.q)
+        th.addStretch(1)
+        v.addWidget(tb)
+
+        sp = QSplitter(Qt.Horizontal)
+        lbox, lv = panel()
+        self.table = _table(["건", "협력사", "지금 단계", "기한"])
+        self.table.setItemDelegateForColumn(3, HtmlDelegate(self.table))
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SingleSelection)
+        self.table.cellClicked.connect(self._row_clicked)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        lv.addWidget(self.table, 1)
+        self.help = QLabel(objectName="muted", wordWrap=True)
+        self.help.setContentsMargins(12, 8, 12, 8)
+        lv.addWidget(self.help)
+        sp.addWidget(lbox)
+        rbox, self.rv = panel()
+        self.rbox = rbox
+        sp.addWidget(rbox)
+        sp.setStretchFactor(0, 5)
+        sp.setStretchFactor(1, 6)
+        v.addWidget(sp, 1)
+        self._build_hist()
+        self.refresh()
+
+    # ---- 오른쪽 칸 (한 번 만들고 글만 바꿈) ----
+    def _build_hist(self) -> None:
+        rv = self.rv
+        self.no_sel = QLabel(PG.NO_SEL, objectName="muted", alignment=Qt.AlignCenter)
+        self.no_sel.setContentsMargins(16, 40, 16, 40)
+        rv.addWidget(self.no_sel)
+        self.hbody = QWidget()
+        hv = QVBoxLayout(self.hbody)
+        hv.setContentsMargins(12, 10, 12, 8)
+        hd = QHBoxLayout()
+        self.h_title = QLabel(textFormat=Qt.PlainText)
+        self.h_title.setStyleSheet("font-weight:600;font-size:15px")
+        hd.addWidget(self.h_title)
+        self.h_sub = QLabel(objectName="muted")
+        hd.addWidget(self.h_sub)
+        hd.addStretch(1)
+        self.h_open = QPushButton()
+        self.h_open.clicked.connect(lambda: self.run(self.hs.open_) if self.hs else None)
+        hd.addWidget(self.h_open)
+        self.h_close = QPushButton("닫기")
+        self.h_close.clicked.connect(self.close_hist)
+        hd.addWidget(self.h_close)
+        hv.addLayout(hd)
+        self.flow = QHBoxLayout()
+        self.flow.setSpacing(6)
+        hv.addLayout(self.flow)
+        kb = QHBoxLayout()
+        kb.addWidget(QLabel("보기", objectName="muted"))
+        self.kbtns = QHBoxLayout()
+        kb.addLayout(self.kbtns)
+        kb.addStretch(1)
+        self.hauto = QCheckBox("자동 기록 포함", checked=True)
+        self.hauto.toggled.connect(lambda on: self._set(hauto=on))
+        kb.addWidget(self.hauto)
+        hv.addLayout(kb)
+        self.ev = _table(["일자", "구분", "내용", "출처", "기록자"])
+        self.ev.setSelectionMode(QTableWidget.NoSelection)
+        self.ev.setFocusPolicy(Qt.NoFocus)
+        self.ev.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        hv.addWidget(self.ev, 1)
+        hv.addWidget(QLabel(PG.HIST_HELP, objectName="muted", wordWrap=True))
+        self.rv.addWidget(self.hbody, 1)
+
+    # ---- 거르기 ----
+    def _set(self, **kw) -> None:
+        self.f = replace(self.f, **kw)
+        self.refresh()
+
+    def chip(self, i: int) -> None:
+        """진행 중 · 지연 · 정체 · 끝난 건 (v6 chip onclick)."""
+        f = self.f
+        if i == 0:
+            self.f = replace(f, late="", stale="", done=False)
+        elif i == 1:
+            self.f = replace(f, late="" if f.late else "1", stale="", done=False)
+        elif i == 2:
+            self.f = replace(f, stale="" if f.stale else "14", late="", done=False)
+        else:
+            self.f = replace(f, done=not f.done, late="", stale="", sel=None)
+        self.refresh()
+
+    def apply_filter(self, filt: dict) -> None:
+        """대시보드에서 (v6 dashGo('late')) — 지연 건만."""
+        if filt.get("late"):
+            self.f = PG.late_filter(self.f)
+        self.refresh()
+
+    def open_case(self, kind: str, rid) -> None:
+        """다른 곳에서 이 건의 전체 이력 열기 (v6 progOpen) — 거르기를 풀고 그 건을 고름."""
+        self.f = PG.prog_open(self.db, self.f, kind, rid)
+        self.refresh()
+
+    def select(self, kind: str, rid) -> None:
+        """줄 누름 (v6 progSel) — 같은 건을 다시 누르면 닫음. 보기는 '전체' 로."""
+        same = self.f.sel is not None and self.f.sel[1] == rid
+        self._set(sel=None if same else (kind, rid), hk="")
+
+    def close_hist(self) -> None:
+        self._set(sel=None, hk="")
+
+    def _row_clicked(self, r: int, _c: int) -> None:
+        if self.lst and r < len(self.lst.rows):
+            c = self.lst.rows[r]
+            self.select(c["kind"], c["id"])
+
+    @staticmethod
+    def _fill_combo(cb: QComboBox, items: list[tuple[str, str]], cur: str) -> None:
+        cb.blockSignals(True)
+        cb.clear()
+        for val, lab in items:
+            cb.addItem(lab, val)
+        cb.setCurrentIndex(max(0, cb.findData(cur)))
+        cb.blockSignals(False)
+
+    # ---- 그리기 ----
+    def refresh(self) -> None:
+        db, f = self.db, self.f
+        L = self.lst = PG.prog_list(db, f)
+        for b, (t, n, on) in zip(self.chips, L.chips):
+            b.setText(f"{t} {n}".rstrip())
+            b.setChecked(on)
+        self.kind.blockSignals(True)
+        self.kind.setCurrentIndex(max(0, self.kind.findData(f.kind)))
+        self.kind.blockSignals(False)
+        self._fill_combo(self.sup, [("", "전체 협력사")] + PG.sup_options(db), f.sup)
+        self._fill_combo(self.owner, [("", "전체 담당")] + [(o, o) for o in L.owners], f.owner)
+        if self.q.text() != f.q:
+            self.q.blockSignals(True)
+            self.q.setText(f.q)
+            self.q.blockSignals(False)
+        self.table.setHorizontalHeaderItem(3, QTableWidgetItem("끝난 날" if f.done else "기한"))
+        t = self.table
+        t.clearSpans()
+        t.setRowCount(0)
+        if not L.rows:
+            t.setRowCount(1)
+            it = QTableWidgetItem(L.empty)
+            it.setTextAlignment(Qt.AlignCenter)
+            it.setFlags(Qt.ItemIsEnabled)
+            t.setItem(0, 0, it)
+            t.setSpan(0, 0, 1, 4)
+        else:
+            t.setRowCount(len(L.rows))
+        selc = L.sel
+        for i, c in enumerate(L.rows):
+            x = PG.row_cells(db, c)
+            for col, txt in enumerate((x["name"], x["sup"], x["st"])):
+                it = QTableWidgetItem(txt)
+                it.setToolTip(x["title"])
+                if col == 0:
+                    fn = it.font()
+                    fn.setBold(True)
+                    it.setFont(fn)
+                t.setItem(i, col, it)
+            it = QTableWidgetItem()
+            it.setData(HTML_ROLE, _due_html(x["due"]))
+            it.setToolTip(x["due"].get("title") or x["due_title"] or x["title"])
+            t.setItem(i, 3, it)
+            if selc and selc["id"] == c["id"]:
+                t.selectRow(i)
+        if not (selc and any(selc["id"] == c["id"] for c in L.rows)):
+            t.clearSelection()
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.help.setText(L.help)
+        self._hist(selc)
+
+    def _hist(self, c: dict | None) -> None:
+        self.no_sel.setVisible(c is None)
+        self.hbody.setVisible(c is not None)
+        self.hs = None
+        if c is None:
+            return
+        h = self.hs = PG.hist(self.db, c, self.f)
+        self.h_title.setText(h.h)
+        self.h_sub.setText(h.sub)
+        self.h_open.setText(h.open_t)
+        for lay in (self.flow, self.kbtns):
+            while lay.count():
+                it = lay.takeAt(0)
+                wd = it.widget()
+                if wd:
+                    wd.setParent(None)         # 바로 떼어 냄 (다시 그릴 때 옛 단추가 남지 않게)
+                    wd.deleteLater()
+        for k, done, t in h.flow:
+            lab = QLabel(f"<b>{escape(k)}</b> <span style='color:{DONE_COL[done]}'>{'끝남' if done else '진행 중'}</span><br>"
+                         f"<small>{escape(t)}</small>", textFormat=Qt.RichText)
+            lab.setToolTip(t)
+            lab.setFrameShape(QFrame.StyledPanel)
+            lab.setContentsMargins(8, 4, 8, 4)
+            self.flow.addWidget(lab)
+        self.flow.addStretch(1)
+        for k in h.kinds:
+            b = QPushButton(k or "전체", checkable=True)
+            b.setChecked(self.f.hk == k)
+            b.clicked.connect(lambda _=False, k=k: self._set(hk=k))
+            self.kbtns.addWidget(b)
+        self.hauto.blockSignals(True)
+        self.hauto.setChecked(self.f.hauto)
+        self.hauto.blockSignals(False)
+        ev = self.ev
+        ev.clearSpans()
+        ev.setRowCount(0)
+        if not h.events:
+            ev.setRowCount(1)
+            it = QTableWidgetItem("조건에 맞는 기록이 없습니다.")
+            it.setTextAlignment(Qt.AlignCenter)
+            ev.setItem(0, 0, it)
+            ev.setSpan(0, 0, 1, 5)
+        else:
+            ev.setRowCount(len(h.events))
+        for i, e in enumerate(h.events):
+            x = PG.event_cells(e)
+            ev.setItem(i, 0, QTableWidgetItem(x["date"]))
+            it = QTableWidgetItem(x["kind"])
+            fn = it.font()
+            fn.setBold(True)
+            it.setFont(fn)
+            ev.setItem(i, 1, it)
+            ev.setItem(i, 2, QTableWidgetItem(x["text"] + (f"  (첨부 {x['att']})" if x["att"] else "")))
+            lab = QLabel(f"<a href='#' style='color:{T['pri']}'>{escape(x['src'])}</a>", textFormat=Qt.RichText)
+            lab.setToolTip("누르면 열림")
+            lab.setContentsMargins(4, 0, 4, 0)
+            lab.linkActivated.connect(lambda _, a=e["open"]: self.run(a))
+            ev.setCellWidget(i, 3, lab)
+            ev.setItem(i, 4, QTableWidgetItem(x["by"]))
+        ev.resizeColumnsToContents()
+        ev.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        ev.resizeRowsToContents()
+
+    def note(self, t: str) -> None:
+        self.status_msg.setText(t)

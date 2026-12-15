@@ -23,6 +23,7 @@ from .pages.defects import DefectsPage
 from .pages.issues import IssuePage
 from .pages.qrqcs import QrqcPage
 from .pages.ncrs import NcrPage
+from .pages.prog import ProgPage
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("dash", "대시보드")]),
@@ -49,6 +50,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
     "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
+    "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
 }
 
 

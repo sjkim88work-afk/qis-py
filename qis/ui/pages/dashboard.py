@@ -3,7 +3,7 @@
 
 숫자 · 줄 · 글은 qis/domain/dash.py · dash_report.py 가 만든다 (v6.1 과 같은 결과 — tests/test_dash_golden.py · test_dashrep_golden.py).
 이 화면은 그리고, 누르면 하는 일 (Act = v6 onclick 의 함수 이름 · 인자) 을 이 프로그램의 창 · 화면으로 잇는다 (run).
-아직 없는 화면 (RCA · 정기검사 · 진행 현황 · COPQ · 협력사 품질 등) 은 안내만 한다.
+누르면 하는 일은 qis/ui/acts.py (진행 현황과 같이 씀). 아직 없는 화면 (RCA · 정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from ...domain import Db
 from ...domain import dash as D
 from ...domain import dash_report as DR
 from ..rich import HTML_ROLE, HtmlDelegate, badge
+from ..acts import NOT_YET, ActRunner  # noqa: F401 (NOT_YET: 예전 자리)
 from ..theme import T
 from ..widgets import page, panel
 from .issues import KPI_COL, Kpi
@@ -73,8 +74,6 @@ def _week_memo(parent) -> dict | None:
 REV_ASK = _rev_ask              # 시험에서 바꿔 끼움
 WEEK_MEMO = _week_memo
 
-NOT_YET = {"case": "RCA", "insp": "정기검사", "prog": "진행 현황", "copq": "COPQ", "sup": "협력사 품질", "kpi": "KPI", "master": "기준정보",
-           "data": "설정 · 백업"}
 
 
 class Tile(Kpi):
@@ -123,7 +122,7 @@ def _link(t: str, i: int) -> str:
     return f"<a href='{i}' style='color:{T['ink']};text-decoration:underline'>{escape(t)}</a>"
 
 
-class DashboardPage(QWidget):
+class DashboardPage(ActRunner, QWidget):
     def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav: Callable[[str, dict | None], object] | None = None):
         """nav(화면, 거르기) — 주 창의 메뉴 이동 (거르기를 건 채로)."""
         super().__init__(objectName="page")
@@ -153,7 +152,10 @@ class DashboardPage(QWidget):
         self.month = QDateEdit(calendarPopup=True)
         self.month.setDisplayFormat("yyyy-MM")
         self.month.setDate(QDate.fromString(db.today, "yyyy-MM-dd"))
-        self.month.dateChanged.connect(lambda _: self._month_changed())
+        # 칸에서 숫자를 치는 동안 (예: 연도 2 → 20 → 202 → 2025) 은 바뀔 때마다 옮기지 않고, 다 고친 뒤 (Enter · 다른 곳 누름) 한 번만 —
+        # 저장이 거부될 때 '저장하지 못했습니다' 물음이 여러 번 뜨지 않게 (PR #22 검토). 달력 · 프로그램에서 바꾼 것은 바로.
+        self.month.dateChanged.connect(lambda _: None if self.month.hasFocus() else self._month_changed())
+        self.month.editingFinished.connect(self._month_changed)
         top.addWidget(self.month)
         top.addStretch(1)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
@@ -339,7 +341,10 @@ class DashboardPage(QWidget):
         return ok_all
 
     def _month_changed(self) -> None:
-        """기준월을 바꿈 — 쓰던 검토 의견을 먼저 저장. 저장하지 못하면 물음: 계속 고치기 (달을 되돌림) · 버리기."""
+        """기준월을 바꿈 — 쓰던 검토 의견을 먼저 저장. 저장하지 못하면 물음: 계속 고치기 (달을 되돌림) · 버리기.
+        보이는 달 그대로면 (칸을 눌렀다 떠나기만 함 · 친 뒤 같은 달) 아무것도 하지 않음."""
+        if self.m() == self._rev_shown:
+            return
         if not self.rev_flush():
             old = self._rev_shown
             if REV_ASK(self, old):
@@ -521,127 +526,5 @@ class DashboardPage(QWidget):
         self.show_all = (not self.show_all) if on is None or on is False else True
         self._todo()
 
-    # ---- 누르면 하는 일 (v6 onclick) ----
-    def _done(self, changed: bool) -> None:
-        if changed:
-            self.refresh()
-
-    def _not_yet(self, what: str) -> None:
-        QMessageBox.information(self, what, f"{what} 화면은 파이썬판에 아직 없습니다 — v6.1 에서 여세요.")
-
-    def run(self, a) -> object:
-        """Act (함수 이름, 인자…) 를 이 프로그램의 창 · 화면으로."""
-        if not a:
-            return None
-        fn, args = a[0], list(a[1:])
-        db, w, rr, note = self.db, self.writer, self.readonly_reason, self.status_msg.setText
-        if fn == "go":
-            key = args[0]
-            if key in NOT_YET:
-                return self._not_yet(NOT_YET[key])
-            return self.nav(key, {"ipf": args[1]} if len(args) > 1 else None)
-        if fn == "dashGo":
-            key, filt = D.dash_go(args[0], self.m())
-            if key in NOT_YET:
-                return self._not_yet(NOT_YET[key])
-            return self.nav(key, filt)
-        if fn in ("editDefect", "openLog", "openCost", "editInv", "editIca", "ncrFromDefect") and args and not db.by_id("defects", args[0]):
-            return None
-        if fn == "editDefect":
-            from .defect_form import DefectForm
-            dlg = DefectForm(db, w, args[0] if args else None, parent=self, notify=note, readonly_reason=rr)
-            dlg.exec()
-            self._done(dlg.saved_any or dlg.saved_id is not None)
-            return dlg
-        if fn == "openLog":
-            from .logbook import LogDialog
-            dlg = LogDialog(db, w, args[0], parent=self, notify=note, readonly_reason=rr)
-            dlg.exec()
-            self._done(dlg.changed)
-            return dlg
-        if fn == "openCost":
-            from .cost import CostDialog
-            dlg = CostDialog(db, w, args[0], parent=self, notify=note, readonly_reason=rr)
-            self._done(bool(dlg.exec()))
-            return dlg
-        if fn == "editInv":
-            from .inv import InvDialog
-            dlg = InvDialog(db, w, args[0], stage=args[2] if len(args) > 2 else "", parent=self, notify=note, readonly_reason=rr)
-            self._done(bool(dlg.exec()))
-            return dlg
-        if fn == "editIca":
-            from .ica import IcaDialog
-            while True:                   # 재대책 뒤에는 v6 처럼 창을 다시 엶
-                dlg = IcaDialog(db, w, args[0], parent=self, notify=note, readonly_reason=rr)
-                ok = dlg.exec()
-                self._done(bool(ok))
-                if not (ok and dlg.reopen):
-                    return dlg
-        if fn == "ncrFromDefect":
-            from .ncr_form import issue_from_defect
-            dlg = issue_from_defect(self, db, w, args[0], notify=note, readonly_reason=rr)
-            self._done(dlg is not None and dlg.changed)
-            return dlg
-        if fn == "editNcr":
-            from .ncr_form import open_ncr_window
-            if not db.by_id("ncrs", args[0]):
-                return None
-            mode = args[2] if len(args) > 2 and args[2] else None        # v6 editNcr(id, preset, mode) — 'issue' (발행 · 통보) · 'verify' (검증)
-            dlg = open_ncr_window(self, db, w, args[0], mode=mode, notify=note, readonly_reason=rr)
-            self._done(dlg.changed)
-            return dlg
-        if fn in ("ncrQuickNotify", "ncrNudge", "ncrQuickReply"):
-            from .ncr_actions import Actions
-            ac = Actions(self, db, w, note, self.refresh, open_form=lambda nid, mode: self.run(("editNcr", nid, None, mode)))
-            return {"ncrQuickNotify": ac.notify_done, "ncrNudge": ac.nudge, "ncrQuickReply": ac.reply}[fn](args[0])
-        if fn == "ppmScarIssue":
-            from ...domain.ppm import ppm_scar_preset
-            from .ncr_form import NcrDialog
-            p = ppm_scar_preset(db, args[0])
-            if not p:
-                return None
-            dlg = NcrDialog(db, w, None, parent=self, notify=note, readonly_reason=rr, preset=p)
-            dlg.exec()
-            self._done(dlg.changed)
-            return dlg
-        if fn == "issOpen":
-            from .issue_form import open_issue
-            dlg = open_issue(self, db, w, args[0], notify=note, readonly_reason=rr)
-            self._done(dlg is not None and dlg.changed)
-            return dlg
-        if fn == "editIssue":
-            from .issue_form import IssueFormDialog, open_issue
-            dlg = IssueFormDialog(db, w, None, parent=self, notify=note)
-            dlg.exec()
-            if dlg.saved_id:
-                self.refresh()
-                if dlg.open_after:
-                    open_issue(self, db, w, dlg.saved_id, notify=note, readonly_reason=rr)
-                    self.refresh()
-            return dlg
-        if fn == "qqOpen":
-            from .qrqc_form import open_qrqc
-            dlg = open_qrqc(self, db, w, args[0], notify=note, readonly_reason=rr, crit=args[1] if len(args) > 1 else "")
-            self._done(dlg is not None and dlg.changed)
-            return dlg
-        if fn == "editQrqc":
-            from .qrqc_form import QrqcFormDialog, open_qrqc
-            dlg = QrqcFormDialog(db, w, None, parent=self, notify=note)
-            dlg.exec()
-            self._done(dlg.saved_any)
-            if dlg.saved_id:
-                open_qrqc(self, db, w, dlg.saved_id, notify=note, readonly_reason=rr)
-                self.refresh()
-            return dlg
-        if fn == "openCase":
-            kind, rid = args
-            if kind == "ncr":
-                return self.run(("editNcr", rid))
-            if kind == "defect":
-                return self.run(("openLog", rid))
-            return self._not_yet("RCA" if kind == "rca" else "정기검사")
-        if fn in ("czOpenCase", "czFromDefect"):
-            return self._not_yet("RCA")
-        if fn in ("inspHistory", "editInsp", "inspModelCycles"):
-            return self._not_yet("정기검사")
-        return None
+    def note(self, t: str) -> None:
+        self.status_msg.setText(t)

@@ -154,16 +154,20 @@ def test_dash_go_and_not_yet(env):
     p.run(("dashGo", "replyLate"))
     p.run(("dashGo", "inv"))
     p.run(("go", "defect"))
+    p.run(("dashGo", "late"))
+    p.run(("go", "prog"))
     assert navs == [("defect", {"from": "2026-12-01", "to": "2026-12-31"}), ("defect", {"from": "2026-12-01", "to": "2026-12-31", "sev": "A"}),
-                    ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None)]
-    for a, what in ((("dashGo", "late"), "진행 현황"), (("dashGo", "copq"), "COPQ"), (("go", "case"), "RCA"), (("go", "insp", "due"), "정기검사"),
+                    ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None),
+                    ("prog", {"late": True}), ("prog", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로
+    for a, what in ((("dashGo", "copq"), "COPQ"), (("go", "case"), "RCA"), (("go", "insp", "due"), "정기검사"),
                     (("openCase", "rca", "hc1"), "RCA"), (("czOpenCase", "x"), "RCA"), (("editInsp", None, {"partNo": "X"}), "정기검사")):
         boxes.clear()
         p.run(a)
         assert boxes and boxes[0][1] == what and "아직 없습니다" in boxes[0][2], a
-    assert len(navs) == 6
-    p.late_btn.click()          # 지연 N → 진행 현황 (아직 없음)
-    assert boxes[-1][1] == "진행 현황"
+    assert len(navs) == 8
+    p.late_btn.click()          # 지연 N → 진행 현황 (지연 건만)
+    p.prog_btn.click()
+    assert navs[8:] == [("prog", {"late": True}), ("prog", None)]
 
 
 def test_tiles_and_group_buttons_click(env):

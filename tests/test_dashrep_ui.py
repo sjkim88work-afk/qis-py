@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QMessageBox
 
 from qis.domain import dash_report as DR
@@ -162,6 +163,30 @@ def test_review_pending_per_month(env, monkeypatch):
     assert p.rev_flush() and DR.get_review(db, "2026-11") is None
     r = DR.get_review(db, "2026-12")
     assert r["issues"] == "12월 특이사항" and r["opinion"] == "12월 의견"
+
+
+def test_month_typing_asks_once(env, monkeypatch):
+    """기준월 칸에 치는 동안에는 옮기지 않고, 다 고친 뒤 (editingFinished) 한 번만 — 저장 거부 물음이 여러 번 뜨지 않음 (PR #22 검토)."""
+    from qis.ui.pages import dashboard as UD
+    p = _page(env)
+
+    class No:
+        def sync(self, ch):
+            return {"results": [{"ok": False, "message": "권한 없음"} for _ in ch]}
+    p.writer = No()
+    p.rev_issues.setPlainText("12월 글")
+    asked = []
+    monkeypatch.setattr(UD, "REV_ASK", lambda parent, m: asked.append(m) or True)
+    monkeypatch.setattr(p.month, "hasFocus", lambda: True)          # 칸에서 치는 중
+    for mo in (1, 10, 11):                                         # 치는 동안 바뀌는 달들
+        p.month.setDate(QDate(2026, mo, 1))
+    assert asked == [] and p._rev_shown == "2026-12" and p.rev_issues.toPlainText() == "12월 글"
+    p.month.editingFinished.emit()                                 # 다 고침 → 한 번만 묻고 옮김
+    assert asked == ["2026-12"] and p._rev_shown == "2026-11"
+    p.rev_issues.setPlainText("11월 글")                            # 저장 거부 — 쓰던 글이 남음
+    assert p.rev_unsaved()
+    p.month.editingFinished.emit()                                 # 칸을 떠나기만 함 (같은 달) — 묻지 않음
+    assert asked == ["2026-12"] and p._rev_shown == "2026-11"
 
 
 def test_month_report_warns_when_review_refused(env, monkeypatch, tmp_path):
