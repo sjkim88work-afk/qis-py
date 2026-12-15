@@ -1,0 +1,136 @@
+{
+ "records": [
+  {
+   "coll": "ncrs",
+   "id": "nL",
+   "data": {
+    "id": "nL",
+    "no": "QNCN-2026-091",
+    "issueDate": "2026-12-01",
+    "supplierId": "s1",
+    "partNo": "QP-K1",
+    "partName": "KNOB",
+    "title": "기록 시험",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "k5"
+    ],
+    "notifyDate": "2026-12-01",
+    "notifyMethod": "메일",
+    "requestDate": "2026-12-01",
+    "dueDate": "2026-12-10",
+    "basis": "불량",
+    "logs": [
+     {
+      "id": "m1",
+      "date": "2026-12-04",
+      "time": "09:00",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "통보 확인 전화",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m2",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "오후",
+      "kind": "회의·보고",
+      "party": "",
+      "method": "",
+      "text": "대책 회의",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m3",
+      "date": "2026-12-04",
+      "time": "",
+      "band": "",
+      "kind": "조치 실시",
+      "party": "",
+      "method": "",
+      "text": "시료 전달",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-04T03:00:00.000Z"
+     },
+     {
+      "id": "m4",
+      "date": "2026-12-11",
+      "time": "",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "회신 독촉",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-11T03:00:00.000Z",
+      "nudge": true
+     },
+     {
+      "id": "m5",
+      "date": "2026-12-02",
+      "time": "11:00",
+      "band": "",
+      "kind": "협력사 연락",
+      "party": "",
+      "method": "",
+      "text": "잘못 쓴 기록",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-02T03:00:00.000Z",
+      "void": {
+       "at": "2026-12-03T01:00:00.000Z",
+       "by": "홍길동",
+       "reason": "다른 건"
+      }
+     },
+     {
+      "id": "m6",
+      "date": "2026-12-08",
+      "time": "15:00",
+      "band": "",
+      "kind": "측정·시험",
+      "party": "",
+      "method": "",
+      "text": "측정",
+      "result": "",
+      "photos": [],
+      "by": "홍길동",
+      "at": "2026-12-09T01:00:00.000Z",
+      "editedAt": "2026-12-09T02:00:00.000Z",
+      "hist": [
+       {
+        "at": "2026-12-09T02:00:00.000Z",
+        "by": "홍길동",
+        "reason": "수치 정정",
+        "date": "2026-12-08",
+        "time": "15:00",
+        "band": "",
+        "kind": "측정·시험",
+        "party": "",
+        "method": "",
+        "text": "측정 (정정 전)",
+        "result": "",
+        "photos": []
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
