@@ -37,6 +37,7 @@ class NcrDialog(QDialog):
         self.f = form or F.open_ncr(db, nid, preset, mode)
         self.nid = self.f.nid
         self.saved_id: str | None = None
+        self.reopen = ""                     # 닫은 뒤 다시 열 화면 (재대책 요청 → 회신)
         self.changed = False                 # 무엇이든 저장했는지 (닫은 뒤 목록을 다시 그리려고)
         self._ready = False
         self.w: dict[str, QWidget] = {}
@@ -67,7 +68,15 @@ class NcrDialog(QDialog):
         self._build_b()
         self._build_c()
         self._build_d()
+        from .ncr_actions import Actions
+        self.actions = Actions(self, db, writer, self.notify, lambda: None)
         foot = QHBoxLayout()
+        self.b_del = QPushButton("삭제")
+        self.b_del.clicked.connect(self.delete)
+        foot.addWidget(self.b_del)
+        self.b_rca = QPushButton("RCA 요청")
+        self.b_rca.clicked.connect(self.rca)
+        foot.addWidget(self.b_rca)
         self.dirty = QLabel("", objectName="muted")
         foot.addWidget(self.dirty, 1)
         self.b_cancel = QPushButton("취소")
@@ -269,6 +278,16 @@ class NcrDialog(QDialog):
         self.vf_info = QLabel("단순 통보는 유효성 검증이 필요 없습니다. 협력사에 통보하면 종결합니다. 같은 불량이 재발했을 때만 검증일과 결과 ‘무효(재발)’을 입력하세요.",
                               wordWrap=True)
         g.addWidget(self.vf_info, 1, 0, 1, 3)
+        self.rework_box = QWidget()
+        rh = QHBoxLayout(self.rework_box)
+        rh.setContentsMargins(0, 0, 0, 0)
+        rh.addWidget(QLabel("검증 결과 <b>무효(재발)</b> — 대책이 효과가 없었습니다. 이번 검증 기록은 이력으로 남습니다.", wordWrap=True), 1)
+        self.b_rework = QPushButton("재대책 요청")
+        self.b_rework.clicked.connect(self.rework)
+        rh.addWidget(self.b_rework)
+        g.addWidget(self.rework_box, 4, 0, 1, 3)
+        self.vf_hist = QLabel("", objectName="muted", wordWrap=True)
+        g.addWidget(self.vf_hist, 5, 0, 1, 3)
         self._put(g, 2, 0, f"유효성 검증 기한 (승인+{self.db.settings.get('verifyDays')}일)", "verifyDue")
         self._put(g, 2, 1, "유효성 검증일", "verifyDate")
         self._put(g, 2, 2, "검증 결과", "verifyResult")
@@ -285,12 +304,16 @@ class NcrDialog(QDialog):
 
     def _build_d(self):
         lay = self._page("d")
-        self.logw = None
+        from .logbook import LogDialog
         if self.nid:
-            from .logbook import LogDialog
             self.logw = LogDialog(self.db, self.writer, self.nid, parent=self, notify=self._log_saved, kind="ncr")
-            self.logw.setWindowFlags(Qt.Widget)
-            lay.addWidget(self.logw)
+        else:                               # 새 NCR — 기록은 창을 저장(발행)할 때 함께 저장 (v6 과 같음)
+            self.logw = LogDialog(self.db, None if self.ro else self.writer, None, parent=self, kind="ncr", book=self.f.book,
+                                  on_deferred=self._other)
+            self.logw.ro = self.ro
+        self.logw.setWindowFlags(Qt.Widget)
+        self.logw.b_close.hide()             # 창 안에 넣은 것 — 닫기는 NCR 창이 함
+        lay.addWidget(self.logw)
 
     # ---- 값 ↔ 화면 ----
     def set(self, key: str, value, reload: bool = True) -> None:
@@ -360,6 +383,15 @@ class NcrDialog(QDialog):
         self._banner()
         self._track()
         self.dirty.setText("저장하지 않은 바꾼 값이 있습니다 — 진행 기록과 달리 다른 칸은 '저장'을 눌러야 저장됩니다" if f.other else "")
+        rec = db.by_id("ncrs", f.nid) if f.nid else None
+        self.rework_box.setVisible(bool(rec) and R.vf_ng(rec.get("verifyResult")) and not self.ro)       # v6: 연 때의 기록 기준
+        hist = (rec or {}).get("verifyHist") or []
+        self.vf_hist.setText("이전 검증 이력: " + " · ".join(f"{i + 1}차 {h.get('date') or ''} {h.get('result') or ''}" for i, h in enumerate(hist)) if hist else "")
+        self.b_del.setVisible(bool(f.nid) and f.mode == "issue" and not self.ro)
+        self.b_rca.setVisible(bool(f.nid))
+        if f.nid:
+            from ...domain.ncr_actions import rca_label
+            self.b_rca.setText(rca_label(db, f.nid))
         title = f"NCR {f.values['no'] or ''} — {F.NCR_MODES[f.mode]['t']}" if f.nid else "NCR 발행"
         self.setWindowTitle(title + (" (보기 전용)" if self.ro else ""))
 
@@ -484,16 +516,46 @@ class NcrDialog(QDialog):
         self.notify(msg)
         self._refresh(reload_fields=False)
 
+    # ---- 삭제 · 재대책 · RCA (v6 delNcr · ncrRework · czFromNcr) ----
+    def _leave_ok(self) -> bool:
+        """저장하지 않은 바꾼 값이 있으면 버리고 갈지 물음."""
+        if not self.f.other:
+            return True
+        return QMessageBox.question(self, "저장하지 않은 변경이 있습니다", "먼저 저장하려면 '아니요'를 누른 뒤 저장하세요. 저장하지 않고 계속할까요?") == QMessageBox.Yes
+
+    def delete(self) -> bool:
+        if self.ro or not self.f.nid:
+            return False
+        if self.actions.delete(self.f.nid):
+            self.changed = True
+            self.accept()
+            return True
+        return False
+
+    def rework(self) -> bool:
+        if self.ro or not self.f.nid or not self._leave_ok():
+            return False
+        if self.actions.rework(self.f.nid):
+            self.changed, self.saved_id, self.reopen = True, self.f.nid, "reply"
+            self.accept()
+            return True
+        return False
+
+    def rca(self) -> str:
+        if not self.f.nid:
+            return ""
+        k = self.actions.rca(self.f.nid)
+        if k == "link":
+            self.changed = True
+            self._refresh(reload_fields=False)
+        return k
+
     # ---- 저장 ----
     def save(self) -> bool:
         if self.ro:
             return False
-        lw = self.logw
-        if lw is not None and lw.mode == ("add",) and lw.e_text.toPlainText().strip():     # 진행 기록에 쓰던 내용도 함께 (v6 tlPushDraft)
-            if not lw.commit():
-                self.go_tab("d")
-                return False
-        r = F.save_ncr(self.db, self.f)
+        draft = self.logw.draft() if self.logw is not None else None      # 진행 기록에 쓰던 내용도 함께 — 한 번에 저장 (v6 tlPushDraft)
+        r = F.save_ncr(self.db, self.f, draft=draft)
         if r.error:
             self.go_tab(r.tab)
             QMessageBox.warning(self, "저장 전 확인", r.error)
@@ -503,7 +565,11 @@ class NcrDialog(QDialog):
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id, self.changed = r.nid, True
-        self.notify(" · ".join(x for x in (r.message, *r.notes, *warns) if x))
+        msg = r.message
+        saved = self.db.by_id("ncrs", r.nid) or {}
+        if r.record and saved.get("no") and saved["no"] != r.record.get("no"):      # 저장 규칙이 번호를 다시 매김 — 저장된 번호로 알림
+            msg = msg.replace(str(r.record.get("no")), str(saved["no"]), 1) + f" — 번호가 {saved['no']}(으)로 정해졌습니다"
+        self.notify(" · ".join(x for x in (msg, *r.notes, *warns) if x))
         if r.notes or warns:
             QMessageBox.information(self, "저장 알림", "\n".join([*r.notes, *warns]))
         self.accept()
@@ -549,4 +615,17 @@ def _ask(title: str, body: str, ok: str, alt: bool):
     m.exec()
     c = m.clickedButton()
     return True if c is b_ok else ("alt" if alt and c is b_alt else False)
+
+
+def open_ncr_window(parent, db: Db, writer, nid: str | None, mode: str | None = None, notify=None, readonly_reason: str = "") -> NcrDialog:
+    """NCR 창을 열고 닫힐 때까지 기다림. 재대책 요청 뒤에는 v6 처럼 회신 화면으로 다시 엶. 돌려줌: 마지막 창 (changed 는 하나라도 저장했는지)."""
+    any_change = False
+    while True:
+        dlg = NcrDialog(db, writer, nid, parent=parent, notify=notify, readonly_reason=readonly_reason, mode=mode)
+        dlg.exec()
+        any_change = any_change or dlg.changed
+        if not dlg.reopen:
+            dlg.changed = any_change
+            return dlg
+        nid, mode = dlg.saved_id or nid, dlg.reopen
 

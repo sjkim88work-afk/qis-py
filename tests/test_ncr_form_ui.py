@@ -13,7 +13,7 @@ from test_ncr_ui import TODAY, env  # noqa: F401  (같은 시험 데이터)
 
 def _rec(data, coll, rid):
     c = sqlite3.connect(str(data / "qis.db"))
-    r = c.execute("SELECT data FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
+    r = c.execute("SELECT data FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone()
     c.close()
     return json.loads(r[0]) if r else None
 
@@ -35,7 +35,7 @@ def test_open_from_list_in_stage_view(env):
     z3 = page.open_form("z3")
     assert z3.f.mode == "verify" and "종결" in z3.banner.text()
     new = page.open_form(None)
-    assert new.windowTitle() == "NCR 발행" and _tabs(new) == ["a", "n", "t"] and new.logw is None
+    assert new.windowTitle() == "NCR 발행" and _tabs(new) == ["a", "n", "t", "d"] and new.logw.deferred
 
 
 def test_log_saves_now_but_fields_wait_for_window_save(env):
@@ -156,3 +156,99 @@ def test_table_edits_mark_unsaved_and_save(env):
     assert dlg.save()
     n = _rec(data, "ncrs", "z1")
     assert n["stock"][0]["stocked"] == "76,000EA" and n["vlots"][0]["lot"] == "L-1" and n["contain"][0]["target"] == "500"
+
+
+class _Count:
+    """Writer 를 감싸 저장 횟수를 셈."""
+
+    def __init__(self, w, renumber: str = ""):
+        self.w, self.calls, self.renumber = w, 0, renumber
+
+    def sync(self, changes):
+        self.calls += 1
+        if self.renumber:
+            changes = [{**c, "data": {**c["data"], "no": self.renumber}} if c["coll"] == "ncrs" and c["data"] else c for c in changes]
+        r = self.w.sync(changes)
+        if self.renumber:
+            for c, x in zip(changes, r["results"]):
+                if c["coll"] == "ncrs":
+                    x["data"] = c["data"]
+        return r
+
+
+def test_log_draft_saved_with_window_in_one_save(env):
+    db, data = env["db"], env["data"]
+    w = _Count(env["writer"])
+    dlg = UF.NcrDialog(db, w, "z1")
+    dlg.set("title", "고친 제목")
+    dlg.logw._act("add")
+    dlg.logw.e_text.setPlainText("쓰던 기록")
+    assert dlg.save() and w.calls == 1                                          # 기록 + 칸을 한 번에 (v6 과 같음)
+    n = _rec(data, "ncrs", "z1")
+    assert n["title"] == "고친 제목" and n["logs"][-1]["text"] == "쓰던 기록"
+
+
+def test_log_draft_with_check_failure_writes_nothing(env):
+    db, data = env["db"], env["data"]
+    w = _Count(env["writer"])
+    before = _rec(data, "ncrs", "z1")
+    dlg = UF.NcrDialog(db, w, "z1")
+    dlg.logw._act("add")
+    dlg.logw.e_text.setPlainText("쓰던 기록")
+    dlg.set("issueDate", "")
+    assert not dlg.save() and w.calls == 0 and env["boxes"][-1][2] == "발행일을 입력하세요"
+    dlg.reject()
+    assert _rec(data, "ncrs", "z1") == before and len(db.by_id("ncrs", "z1")["logs"]) == 2
+    dlg2 = UF.NcrDialog(db, w, "z1")                                            # 기록의 날짜가 내일이면 기록 탭으로 · 저장 안 함
+    dlg2.logw._act("add")
+    dlg2.logw.e_text.setPlainText("내일 기록")
+    dlg2.logw.e_date.set_iso("2026-12-16")
+    assert not dlg2.save() and w.calls == 0 and UF.TAB_KEYS[dlg2.tabs.currentIndex()] == "d"
+
+
+def test_new_ncr_logs_wait_for_issue(env):
+    db, data = env["db"], env["data"]
+    w = _Count(env["writer"])
+    dlg = UF.NcrDialog(db, w, None)
+    lw = dlg.logw
+    assert lw.deferred and lw.mode == ("add",) and not dlg.f.other
+    lw.e_text.setPlainText("현장 확인")
+    assert lw.commit() and w.calls == 0 and dlg.f.other                          # 저장하지 않고 창에 둠
+    assert [x["text"] for x in dlg.f.book.own] == ["현장 확인"] and any(x.get("text") == "현장 확인" for x in lw.rows)
+    lw._act("add")
+    lw.e_text.setPlainText("두번째")
+    dlg.set("supplierId", "s3")
+    assert dlg.save() and w.calls == 1
+    assert [x["text"] for x in _rec(data, "ncrs", dlg.saved_id)["logs"]] == ["현장 확인", "두번째"]
+
+
+def test_renumbered_ncr_notice_shows_saved_number(env):
+    db = env["db"]
+    seen = []
+    w = _Count(env["writer"], renumber="NCR-9999-001")
+    dlg = UF.NcrDialog(db, w, None, notify=seen.append)
+    dlg.set("supplierId", "s3")
+    assert dlg.save()
+    assert db.by_id("ncrs", dlg.saved_id)["no"] == "NCR-9999-001"
+    assert seen[-1].startswith("NCR-9999-001 저장됨") and "NCR-9999-001(으)로 정해졌습니다" in seen[-1]
+
+
+def test_window_delete_rework_rca(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    asked = []
+    # 검증 무효 NCR 을 하나 만들어 둠
+    n = {**db.by_id("ncrs", "z3"), "id": "z9", "no": "QNCN-2026-109", "verifyResult": "무효(재발)", "verifyDate": "2026-12-05"}
+    assert w.save("ncrs", "z9", n)["ok"]
+    db.put("ncrs", n)
+    dlg = UF.NcrDialog(db, w, "z9")
+    assert dlg.f.mode == "verify" and dlg.rework_box.isVisibleTo(dlg) and not dlg.b_del.isVisibleTo(dlg)
+    dlg.actions.ask = lambda t, b, ok, alt="": asked.append(t) or True
+    assert dlg.rework() and dlg.reopen == "reply" and asked[-1] == "QNCN-2026-109 재대책을 요청할까요?"
+    r = _rec(data, "ncrs", "z9")
+    assert r["replyDate"] == "" and r["requestDate"] == TODAY and r["verifyHist"][0]["result"] == "무효(재발)"
+    again = UF.NcrDialog(db, w, "z9", mode="issue")
+    again.actions.ask = lambda *a: True
+    assert again.b_del.isVisibleTo(again) and again.rca() == "none" and "연결된 불량이 없는" in env["boxes"][-1][2]
+    assert again.delete() and _rec(data, "ncrs", "z9") is None and db.by_id("ncrs", "z9") is None
+    z1 = UF.NcrDialog(db, w, "z1")
+    assert z1.rca() == "new" and "6단계" in env["boxes"][-1][2] and z1.b_rca.text() == "RCA 요청"

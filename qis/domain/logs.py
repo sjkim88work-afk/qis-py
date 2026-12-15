@@ -208,6 +208,7 @@ class LogBook:
     own: list                 # 이 건의 기록 (고칠 수 있는 사본)
     hide_auto: bool = False
     me: str = ""
+    obj: dict | None = None   # 아직 저장하지 않은 새 건 (새 NCR) — 기록은 창을 저장할 때 함께 저장 (v6 tlPersist 가 저장하지 않음)
 
 
 def open_book(db: Db, kind: str, oid: str) -> LogBook | None:
@@ -218,7 +219,15 @@ def open_book(db: Db, kind: str, oid: str) -> LogBook | None:
     return LogBook(kind=kind, oid=oid, own=[log_norm(l) for l in copy.deepcopy(_logs(o))], me=owners[0] if owners else "")
 
 
+def new_book(db: Db, kind: str, obj: dict) -> LogBook:
+    """아직 저장하지 않은 새 건의 기록 (새 NCR 창)."""
+    owners = db.settings.get("owners") or []
+    return LogBook(kind=kind, oid="", own=[], me=owners[0] if owners else "", obj=obj)
+
+
 def _obj(db: Db, b: LogBook):
+    if b.obj is not None:
+        return b.obj
     return db.by_id("defects" if b.kind == "defect" else "ncrs", b.oid)
 
 
@@ -246,7 +255,10 @@ def dtp(date: str, band: str, time: str) -> tuple[str, str]:
 
 
 def _persist(db: Db, b: LogBook, now: str, msg: str) -> Built:
-    """v6 tlPersist: 기록을 대상에 넣고 바로 저장할 묶음을 만듦 (db 는 바꾸지 않음)."""
+    """v6 tlPersist: 기록을 대상에 넣고 바로 저장할 묶음을 만듦 (db 는 바꾸지 않음).
+    아직 저장하지 않은 새 건이면 묶음 없이 돌려줌 — 기록은 b.own 에 남아 창을 저장할 때 함께 저장 (v6 도 같음)."""
+    if b.obj is not None:
+        return Built(record=b.obj, message="")
     coll = "defects" if b.kind == "defect" else "ncrs"
     o = copy.deepcopy(_obj(db, b))
     o["logs"] = [{k: v for k, v in x.items() if k not in ("_new", "_dirty")} for x in b.own]
@@ -263,16 +275,25 @@ def _persist(db: Db, b: LogBook, now: str, msg: str) -> Built:
 def add_log(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
             now: str | None = None, new_id: str | None = None) -> Built:
     now = now or now_iso()
+    x, err = draft_entry(db, b, date, band, time, kind, party, method, text, result, now, new_id)
+    if err:
+        return Built(error=err)
+    b.own.append(x)
+    return _persist(db, b, now, "기록을 저장했습니다")
+
+
+def draft_entry(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
+                now: str, new_id: str | None = None) -> tuple[dict | None, str]:
+    """쓰는 칸의 값 → 새 기록 (v6 tlPushDraft). 돌려줌: (기록, '') 또는 (None, 확인 문구)."""
     t = js_trim(text)
     if not t:
-        return Built(error=f"{TEXT_LABEL}을 입력하세요")
+        return None, f"{TEXT_LABEL}을 입력하세요"
     at, bnd = dtp(date, band, time)
     d = at[:10] or db.today
     if d > db.today:
-        return Built(error="실행일은 오늘 이후일 수 없습니다. 실제로 한 일만 기록합니다.")
-    b.own.append({"id": new_id or uid(), "date": d, "time": at[11:16], "band": bnd, "kind": kind, "party": js_trim(party), "method": method,
-                  "text": t, "result": js_trim(result), "photos": [], "by": b.me, "at": now})
-    return _persist(db, b, now, "기록을 저장했습니다")
+        return None, "실행일은 오늘 이후일 수 없습니다. 실제로 한 일만 기록합니다."
+    return ({"id": new_id or uid(), "date": d, "time": at[11:16], "band": bnd, "kind": kind, "party": js_trim(party), "method": method,
+             "text": t, "result": js_trim(result), "photos": [], "by": b.me, "at": now}, "")
 
 
 def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,

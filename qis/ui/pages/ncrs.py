@@ -2,9 +2,12 @@
 
 칸의 글 · 색 · 지연 줄 · 단계는 qis/domain/ncr_list.py 가 만든다 (v6.1 과 같은 결과 — tests/test_ncr_list_golden.py).
 두 번 누르면 NCR 창 (ncr_form.py — 목록의 처음 화면: 발행 정보 · 회신 · 검증). 상태 칸을 누르면 진행 기록 창 (바로 저장).
-아직 없는 것: 목록의 빠른 단추(통보 완료 · 회신 접수 · 재회신 접수 · 독촉), 인쇄 — 다음 단계.
+빠른 처리 (ncr_actions.py): 통보 칸 → 통보 완료, 회신일 칸 → 회신 접수 · 재회신 접수, 줄의 오른쪽 단추 차림표 → 창 열기 · 독촉 기록 · 진행 기록.
+아직 없는 것: 인쇄 — 3단계-다.
 """
 from __future__ import annotations
+
+from typing import Callable
 
 from html import escape
 
@@ -158,8 +161,12 @@ class NcrPage(QWidget):
         hh.setStretchLastSection(True)
         self.table.doubleClicked.connect(lambda ix: self.open_form(ix.data(ID_ROLE)))
         self.table.clicked.connect(self._clicked)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._menu)
         pv.addWidget(self.table, 1)
         v.addWidget(box, 1)
+        from .ncr_actions import Actions
+        self.actions = Actions(self, db, writer, self.status_msg.setText, self.refresh, open_form=lambda nid, mode: self.open_form(nid, mode))
         self.refresh()
 
     def current_filter(self) -> N.NcrFilter:
@@ -177,17 +184,53 @@ class NcrPage(QWidget):
         self.count.setText(f"{len(rows)}/{len(self.db.ncrs)}건")
 
     def _clicked(self, index: QModelIndex):
+        """상태 칸 → 진행 기록, 통보 칸의 '통보 완료' · 회신일 칸의 '회신 접수' · '재회신 접수' (v6 칸 안의 단추)."""
         nid = index.data(ID_ROLE)
+        btns = self.buttons(nid)
         if index.column() == C_ST:
             self.open_log(nid)
+        elif index.column() == C_NOTIFY and "통보 완료" in btns:
+            self.actions.notify_done(nid)
+        elif index.column() == C_REPLY and ("회신 접수" in btns or "재회신 접수" in btns):
+            self.actions.reply(nid)
+
+    def buttons(self, nid: str) -> list[str]:
+        n = self.db.by_id("ncrs", nid)
+        return N.cells(self.db, n)["buttons"] if n else []
+
+    def menu_items(self, nid: str) -> list[tuple[str, Callable]]:
+        """줄의 차림표 (오른쪽 단추): 창 열기 · 빠른 처리 · 진행 기록."""
+        n = self.db.by_id("ncrs", nid)
+        if not n:
+            return []
+        b, ok = self.buttons(nid), self.writer is not None
+        out = [(f"열기 — {MODE_KO[m]}", (lambda m=m: self.open_form(nid, m))) for m in ("issue", "reply", "verify")
+               if MODE_KO[m] in b]
+        if ok:
+            out += [(x, (lambda x=x: self.actions.notify_done(nid) if x == "통보 완료" else self.actions.reply(nid)))
+                    for x in ("통보 완료", "회신 접수", "재회신 접수") if x in b]
+            if n.get("reqType") != "단순 통보" and not n.get("replyDate"):
+                out.append(("독촉 기록", lambda: self.actions.nudge(nid)))
+        out.append(("진행 기록", lambda: self.open_log(nid)))
+        return out
+
+    def _menu(self, pos) -> None:
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QMenu
+        ix = self.table.indexAt(pos)
+        if not ix.isValid():
+            return
+        m = QMenu(self)
+        for lab, fn in self.menu_items(ix.data(ID_ROLE)):
+            m.addAction(lab).triggered.connect(fn)
+        m.exec(QCursor.pos())
 
     def open_form(self, nid: str | None, mode: str | None = None):
         """NCR 창 — nid 가 없으면 새 NCR 발행."""
-        from .ncr_form import NcrDialog
+        from .ncr_form import open_ncr_window
         if nid and not self.db.by_id("ncrs", nid):
             return None
-        dlg = NcrDialog(self.db, self.writer, nid, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason, mode=mode)
-        dlg.exec()
+        dlg = open_ncr_window(self, self.db, self.writer, nid, mode, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
         if dlg.changed:
             self.refresh()
         return dlg
