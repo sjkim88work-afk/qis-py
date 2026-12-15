@@ -26,11 +26,12 @@ PORT = 8797
 JS = r"""(recs) => {
   const raw = {};
   for (const r of recs) {
-    if (r.coll === 'doc') { if (r.id === 'settings') raw.settings = r.data; continue; }
+    if (r.coll === 'doc') { if (r.id === 'settings' || r.id === 'bom') raw[r.id] = JSON.parse(JSON.stringify(r.data)); continue; }
     (raw[r.coll] = raw[r.coll] || []).push(JSON.parse(JSON.stringify(r.data)));
   }
   db = migrate(raw);
-  sevMemo = null;
+  if (raw.bom) db.bom = migrate({ bom: raw.bom }).bom;
+  sevMemo = null; pcMemo = null; _bomIx = null; _bpIx = null;
   const pick = (o, ks) => { const x = {}; ks.forEach((k) => { if (o && k in o) x[k] = o[k]; }); return x; };
   const S = {};
   ['ncrRepeat','ncrQty','repeatWindow','sevA','sevB','reply8D','replySimple','replyDays','verifyDays','ntfDays','escCount',
@@ -51,7 +52,14 @@ JS = r"""(recs) => {
       flags: ncrFlags(n), verify: verifyInfo(n), rejects: ncrRejects(n), esc: ncrEsc(n), farState: farState(n),
       typeDays: typeDays(n.reqType),
       evals: (n.evals || []).map((e) => ({ score: evalScore(e), done: evalDone(e), verdict: evalVerdict(e) })) }));
-  return { settings: S, defects, ncrs };
+  const pc = (all) => progCases(all).map((c) => ({ kind: c.kind, id: c.id, title: c.title, sub: c.sub, sup: c.sup, grade: c.grade,
+      status: c.status, owner: c.owner, last: c.last, next: c.next, flags: c.flags, stale: c.stale, late: c.late }));
+  const prog = { mine: pc(false), all: pc(true), noRca: pc('noRca') };
+  const owns = { defects: db.defects.filter((d) => czOwns(d, 'defect')).map((d) => d.id),
+                 ncrs: db.ncrs.filter((n) => czOwns(n, 'ncr')).map((n) => n.id) };
+  const insp = db.parts.map((p) => ({ id: p.id, cycle: inspCycleOf(p), models: inspModelsOf(p), label: inspModelLabel(p),
+      state: inspCycleOf(p) > 0 ? inspState(p) : null, due: inspDue(p), next: inspNext(p) }));
+  return { settings: S, defects, ncrs, prog, owns, insp };
 }"""
 
 

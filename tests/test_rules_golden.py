@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from qis.domain import Db, rules as R
+from qis.domain import Db, progress as P, rules as R
 
 GOLD = json.loads((Path(__file__).parent / "golden" / "rules_v61.json").read_text(encoding="utf-8"))
 SETS = {s["name"]: s for s in GOLD["sets"]}
@@ -79,6 +79,32 @@ def test_same_as_v6(name):
     assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])
 
 
+PROG_KEYS = ("kind", "id", "title", "sub", "sup", "grade", "status", "owner", "last", "next", "flags", "stale", "late")
+
+
+@pytest.mark.parametrize("name", list(SETS))
+def test_progress_same_as_v6(name):
+    """진행 현황 건 목록 (RCA 소유 제외 · 전체 · RCA 빼고) · RCA 소유 · 정기검사 판정."""
+    g = SETS[name]
+    db = Db.from_records(g["records"], today=GOLD["today"])
+    out, errs = g["out"], []
+    for mode, arg in (("mine", False), ("all", True), ("noRca", "noRca")):
+        want = out["prog"][mode]
+        got = [{k: c.get(k) for k in PROG_KEYS} for c in P.prog_cases(db, arg)]
+        assert [(c["kind"], c["id"]) for c in got] == [(c["kind"], c.get("id")) for c in want], mode
+        for w, c in zip(want, got):
+            errs += _diff(f"진행({mode}) {c['kind']}", c["id"], {k: w.get(k) for k in PROG_KEYS}, c)
+    assert [d["id"] for d in db.defects if P.cz_owns(db, d, "defect")] == out["owns"]["defects"]
+    assert [n["id"] for n in db.ncrs if P.cz_owns(db, n, "ncr")] == out["owns"]["ncrs"]
+    for w in out["insp"]:
+        p = db.by_id("parts", w["id"])
+        cyc = P.insp_cycle_of(db, p)
+        got = {"cycle": cyc, "models": P.insp_models_of(db, p), "label": P.insp_model_label(db, p),
+               "state": P.insp_state(db, p) if cyc > 0 else None, "due": P.insp_due(db, p), "next": P.insp_next(db, p)}
+        errs += _diff("정기검사", w["id"], {k: v for k, v in w.items() if k != "id"}, got)
+    assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])
+
+
 def test_golden_covers_cases():
     """골든 데이터가 여러 경우를 덮는지 — 데이터를 줄이다 시험이 약해지지 않게."""
     defs = [d for s in GOLD["sets"] for d in s["out"]["defects"]]
@@ -88,4 +114,8 @@ def test_golden_covers_cases():
     assert {d["sev"]["grade"] for d in defs} == {"A", "B", "C"}
     assert {n["status"] for n in ncrs} >= {"종결", "대책요청", "대책서 검토", "승인(검증대기)", "미통보", "검증 무효", "보완요청"}
     assert {e["verdict"] for n in ncrs for e in n["evals"]} >= {"", "승인", "보완요청", "반려"}
-    assert any(d["sev"]["rp"]["re"] for d in defs) or True  # 재발(대책 후)은 드묾 — 있으면 좋음
+    assert any(d["sev"]["rp"]["re"] for d in defs)
+    prog = [c for s in GOLD["sets"] for c in s["out"]["prog"]["all"]]
+    assert {c["kind"] for c in prog} == {"ncr", "defect", "rca", "insp"}
+    assert sum(bool(c["late"]) for c in prog) >= 50 and any(len(c["late"]) > 1 for c in prog)
+    assert {x["state"] for s in GOLD["sets"] for x in s["out"]["insp"]} >= {"none", "ng", "ok", "soon", "late"}
