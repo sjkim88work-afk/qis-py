@@ -41,6 +41,7 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
         add("suppliers", s, {"id": s, "name": f"협력사{s}", "code": s.upper()})
     add("doc", "settings", {"owners": ["홍길동"], "inspCycles": {"A1": 6, "B2": 12, "C3": "x"}, **(settings or {})})
     _masters(rnd, add, sups)
+    _receipts(rnd, add, sups)
 
     cases = []
     for i in range(n_case):
@@ -59,6 +60,15 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
             c["Analyses"] = [{"updatedAt": _d(TODAY, rnd, -40, 0) + "T03:00:00Z"}]
         if rnd.random() < 0.3:
             c["NcrId"] = "n_later"
+        r = rnd.random()
+        if r < 0.3:
+            c["Contain"] = _ct_rows(rnd)
+        elif r < 0.5:
+            c["QtyStock"], c["QtyCustomer"] = pick([100, "", "1,000"]), pick([None, 5, " "])
+        for k3 in ("FMEA", "CP", "WS", "Insp"):
+            if rnd.random() < 0.5:
+                c[k3 + "Update"] = pick(["", "필요", "완료", "해당없음"])
+                c[k3 + "Rev"] = pick(["", "R3"])
         for k in range(rnd.randint(0, 3)):
             a = {"id": f"a{i}_{k}", "CaseId": c["id"], "ActionStatus": pick(["대기", "진행", "완료", "취소"]),
                  "Title": pick(["조치", ""]), "Category": pick(["봉쇄", "발생대책", ""])}
@@ -193,6 +203,12 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
                              else {"recvDate": _d(TODAY, rnd, -10, 0)})}
         if rnd.random() < 0.08:
             d["issueId"] = "i1"
+        if rnd.random() < 0.3:
+            d["contain"] = _ct_rows(rnd)
+        if rnd.random() < 0.2:
+            d["containment"] = pick(["창고 격리", ""])
+        if isinstance(d.get("ica"), dict) and rnd.random() < 0.6:
+            d["ica"].update(_sd_docs(rnd))
         if rnd.random() < 0.35:
             n = pick(ncrs)
             d["ncrId"] = n["id"]
@@ -206,6 +222,10 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
             n["logs"] = [{"date": _d(n.get("issueDate") or TODAY, rnd, 0, 30), "text": "통화"}]
         if rnd.random() < 0.2:
             n["resubs"] = [{"date": _d(TODAY, rnd, -20, 0)}]
+        if rnd.random() < 0.3:
+            n["contain"] = _ct_rows(rnd)
+        if rnd.random() < 0.1:
+            n["basis"] = "PPM 초과"
         for e in n.get("evals", []):
             if rnd.random() < 0.6:
                 e["date"] = _d(TODAY, rnd, -30, 0)
@@ -247,3 +267,47 @@ def _masters(rnd: random.Random, add, sups) -> None:
             if r["result"] == "불합격" and rnd.random() < 0.6:
                 r["defectId"] = f"d{rnd.randint(0, 150)}"
             add("inspections", r["id"], r)
+
+
+def _ct_rows(rnd: random.Random) -> list[dict]:
+    """봉쇄 줄 — 숫자 · 쉼표 · 'EA' 붙은 글자 · 빈 칸 · 빈 줄을 섞음."""
+    pick = rnd.choice
+    vals = [0, 12, 300, "1,200", "30EA", "15 개", "", None, "x", 2.5]
+    out = []
+    for loc in rnd.sample(["당사 재고", "생산 라인", "협력사 재고", "이송 중", ""], rnd.randint(1, 4)):
+        r = {"loc": loc, "target": pick(vals), "sorted": pick(vals), "ng": pick(vals), "act": pick(["", "선별", "폐기"]),
+             "done": pick(["", "2026-12-01"])}
+        if rnd.random() < 0.2:
+            r = {"loc": loc}
+        out.append(r)
+    return out
+
+
+def _sd_docs(rnd: random.Random) -> dict:
+    """사내 대책의 표준화 문서 — 새 형식(docs) · 예전 체크(std) 섞음."""
+    pick = rnd.choice
+    if rnd.random() < 0.25:
+        return {"std": {k: pick([True, False]) for k in ("fmea", "cp", "ws", "insp") if rnd.random() < 0.7}}
+    docs = {}
+    for k in ("fmea", "cp", "ws", "insp"):
+        if rnd.random() < 0.8:
+            docs[k] = {"st": pick(["", "필요", "완료", "해당없음", "완료"]), "rev": pick(["", "R2"]), "date": pick(["", "2026-11-30"])}
+    return {"docs": docs, "docNA": pick(["", "  ", "변경 없음"])}
+
+
+def _receipts(rnd: random.Random, add, sups) -> None:
+    """입고 — 월 합계와 내역 줄 (같은 달에 내역 줄이 있으면 월 합계는 무시됨). s1 은 입고가 적어 PPM 이 높음."""
+    months = [f"2025-{m:02d}" for m in (11, 12)] + [f"2026-{m:02d}" for m in range(1, 13)]
+    k = 0
+    for sid in sups:
+        base = 200 if sid == "s1" else rnd.choice([20000, 60000, 150000])
+        for m in months:
+            if rnd.random() < 0.1:
+                continue
+            k += 1
+            add("receipts", f"rc{k}", {"id": f"rc{k}", "supplierId": sid, "month": m, "qty": rnd.choice([base, str(base), base // 2])})
+            if rnd.random() < 0.3:
+                for j in range(rnd.randint(1, 3)):
+                    k += 1
+                    add("receipts", f"rc{k}", {"id": f"rc{k}", "kind": "line", "supplierId": sid, "month": m,
+                                               "qty": rnd.choice([base // 3, "", "x", base])})

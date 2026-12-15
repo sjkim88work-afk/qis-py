@@ -59,7 +59,25 @@ JS = r"""(recs) => {
                  ncrs: db.ncrs.filter((n) => czOwns(n, 'ncr')).map((n) => n.id) };
   const insp = db.parts.map((p) => ({ id: p.id, cycle: inspCycleOf(p), models: inspModelsOf(p), label: inspModelLabel(p),
       state: inspCycleOf(p) > 0 ? inspState(p) : null, due: inspDue(p), next: inspNext(p) }));
-  return { settings: S, defects, ncrs, prog, owns, insp };
+  const cont = {
+    defects: db.defects.map((d) => { const o = defContain(d); return { id: d.id, rows: o.rows, fromNcr: o.fromNcr, text: defContainText(d),
+      sum: ctSumText(o.rows), sd: d.ica ? sdOf(d.ica) : null, sdMsg: d.ica ? sdValidMsg(sdOf(d.ica), d.ica.docNA) : null,
+      sdText: d.ica ? sdText(sdOf(d.ica), d.ica.docNA) : null, sdAny: d.ica ? sdAny(sdOf(d.ica)) : null }; }),
+    cases: db.cases.map((c) => ({ id: c.id, own: czCtOwn(c), linked: czCtLinked(c), all: czCtAll(c), sum: ctSumText(czCtAll(c)),
+      sd: sdOfCase(c), sdMsg: sdValidMsg(sdOfCase(c), c.DocNA), sdText: sdText(sdOfCase(c), c.DocNA) })),
+  };
+  const ms = lastMonths(today().slice(0, 7), 14);
+  const ppm = {
+    months: db.suppliers.map((s) => ({ id: s.id, rows: ms.map((m) => supMonthPpm(s.id, m)),
+      range: [ppmRange(s.id, ms[0], ms[13]), ppmRange(s.id, '2026-09', '2026-11'), ppmRange(s.id, '2026-11', '2026-09'), ppmRange(s.id, '2026-12', '2027-02')],
+      rcvRange: rcvSumRange(s.id, '2026-01', '2026-06') })),
+    recs: ppmScarRecs().map((r) => ({ id: r.s.id, rows: r.rows, from: r.from, to: r.to })),
+    presets: db.suppliers.map((s) => ppmScarPreset(s.id)),
+    qty: db.defects.map((d) => [d.id, ppmCounts(d), ppmQty(d), shareOf(d)]),
+    txt: [null, 0, 1.5, 2.5, 1234567.89].map(ppmTxt),
+    lastMonths: [lastMonths('2026-01', 3), lastMonths('2026-12', 1)], nextMonth: ['2026-12', '2026-01'].map(nextMonth),
+  };
+  return { settings: S, defects, ncrs, prog, owns, insp, cont, ppm };
 }"""
 
 
