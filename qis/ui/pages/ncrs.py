@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
 from ...domain import Db
+from ...domain import ncr_actions as A
 from ...domain import ncr_list as N
 from ...domain.js import or_
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
@@ -110,6 +111,13 @@ class NcrPage(QWidget):
         self.status_msg = QLabel(objectName="muted")
         self.status_msg.setWordWrap(True)
         top.addWidget(self.status_msg, 2)
+        self.offer_btn = QPushButton()               # 안내와 함께 고를 수 있는 일 (v6 offerAction — 12초 뒤 숨김)
+        self.offer_btn.hide()
+        self.offer_btn.clicked.connect(self._offer_go)
+        self._offer_fn = None
+        self._offer_timer = QTimer(self, singleShot=True, interval=12000)
+        self._offer_timer.timeout.connect(self.offer_btn.hide)
+        top.addWidget(self.offer_btn)
         v.addLayout(top)
         box, pv = panel()
         bar, bh = toolbar()
@@ -166,7 +174,8 @@ class NcrPage(QWidget):
         pv.addWidget(self.table, 1)
         v.addWidget(box, 1)
         from .ncr_actions import Actions
-        self.actions = Actions(self, db, writer, self.status_msg.setText, self.refresh, open_form=lambda nid, mode: self.open_form(nid, mode))
+        self.actions = Actions(self, db, writer, self.status_msg.setText, self.refresh, open_form=lambda nid, mode: self.open_form(nid, mode),
+                               offer=self.offer)
         self.refresh()
 
     def current_filter(self) -> N.NcrFilter:
@@ -209,7 +218,7 @@ class NcrPage(QWidget):
         if ok:
             out += [(x, (lambda x=x: self.actions.notify_done(nid) if x == "통보 완료" else self.actions.reply(nid)))
                     for x in ("통보 완료", "회신 접수", "재회신 접수") if x in b]
-            if n.get("reqType") != "단순 통보" and not n.get("replyDate"):
+            if A.can_nudge(self.db, nid):                 # v6 대시보드와 같이 회신 지연 건에만
                 out.append(("독촉 기록", lambda: self.actions.nudge(nid)))
         out.append(("진행 기록", lambda: self.open_log(nid)))
         return out
@@ -224,6 +233,20 @@ class NcrPage(QWidget):
         for lab, fn in self.menu_items(ix.data(ID_ROLE)):
             m.addAction(lab).triggered.connect(fn)
         m.exec(QCursor.pos())
+
+    def offer(self, label: str, fn: Callable[[], object]) -> None:
+        """안내 옆에 단추 하나 (v6 offerAction) — 누르면 fn, 12초 뒤 사라짐."""
+        self.offer_btn.setText(label)
+        self._offer_fn = fn
+        self.offer_btn.show()
+        self._offer_timer.start()
+
+    def _offer_go(self) -> None:
+        fn, self._offer_fn = self._offer_fn, None
+        self.offer_btn.hide()
+        self._offer_timer.stop()
+        if fn:
+            fn()
 
     def open_form(self, nid: str | None, mode: str | None = None):
         """NCR 창 — nid 가 없으면 새 NCR 발행."""

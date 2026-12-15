@@ -617,11 +617,14 @@ def _err(msg: str, tab: str) -> Saved:
 
 def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = None, draft: dict | None = None,
              log_id: str | None = None) -> Saved:
-    """draft: 진행 기록 칸에 쓰던 값 (있으면 이 기록도 함께 저장 — v6 tlPushDraft). 확인에 걸리면 아무것도 저장하지 않음."""
+    """draft: 진행 기록 칸에 쓰던 값 (내용이 있으면 이 기록도 함께 저장 — v6 tlPushDraft). 확인에 걸리면 아무것도 저장하지 않음.
+    v6 saveNcr 은 내용(lgText)이 있을 때만 기록을 함께 저장한다 — 상대방 · 결과만 쓴 기록은 버리고 창은 저장한다."""
     now = now or now_iso()
     today, S, nid = db.today, db.settings, f.nid
     book = f.book if f.book is not None else (G.open_book(db, "ncr", nid) if nid else None)
     logs = list(book.own) if book else []
+    if draft is not None and not js_trim(str(draft.get("text") or "")):
+        draft = None
     if draft is not None:
         x, err = G.draft_entry(db, book or G.new_book(db, "ncr", {}), **draft, now=now, new_id=log_id)
         if err:

@@ -518,8 +518,10 @@ class NcrDialog(QDialog):
 
     # ---- 삭제 · 재대책 · RCA (v6 delNcr · ncrRework · czFromNcr) ----
     def _leave_ok(self) -> bool:
-        """저장하지 않은 바꾼 값이 있으면 버리고 갈지 물음."""
-        if not self.f.other:
+        """저장하지 않은 바꾼 값이 있으면 버리고 갈지 물음.
+        v6 mfDirty 와 같게: 다른 칸의 바꾼 값(tl.other), 쓰던 기록(tlDraftHas — 내용 · 결과 · 상대방), 고치는 중인 기록(tl.edit)."""
+        lw = self.logw
+        if not (self.f.other or (lw is not None and (lw.draft() is not None or lw.editing()))):
             return True
         return QMessageBox.question(self, "저장하지 않은 변경이 있습니다", "먼저 저장하려면 '아니요'를 누른 뒤 저장하세요. 저장하지 않고 계속할까요?") == QMessageBox.Yes
 
@@ -554,7 +556,7 @@ class NcrDialog(QDialog):
     def save(self) -> bool:
         if self.ro:
             return False
-        draft = self.logw.draft() if self.logw is not None else None      # 진행 기록에 쓰던 내용도 함께 — 한 번에 저장 (v6 tlPushDraft)
+        draft = self.logw.draft() if self.logw is not None else None      # 진행 기록에 쓰던 내용도 함께 — 한 번에 저장 (v6 tlPushDraft · 내용이 있을 때만)
         r = F.save_ncr(self.db, self.f, draft=draft)
         if r.error:
             self.go_tab(r.tab)

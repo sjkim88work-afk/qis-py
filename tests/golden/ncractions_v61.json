@@ -1,5 +1,5 @@
 {
- "source": "qis-desktop 6fe15b7",
+ "source": "qis-desktop 9dc1bfc",
  "today": "2026-12-15",
  "now": "2026-12-15T09:00:00.000Z",
  "base": [
@@ -1272,6 +1272,137 @@
    }
   },
   {
+   "coll": "ncrs",
+   "id": "e23",
+   "data": {
+    "id": "e23",
+    "no": "QNCN-2026-123",
+    "issueDate": "2026-11-20",
+    "supplierId": "s10",
+    "partNo": "QP-OL",
+    "partName": "BRACKET",
+    "title": "옛 형식 협력사 회신 지연",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-20",
+    "requestDate": "2026-11-20",
+    "dueDate": "2026-11-27"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e24",
+   "data": {
+    "id": "e24",
+    "no": "QNCN-2026-124",
+    "issueDate": "2026-11-28",
+    "supplierId": "s11",
+    "title": "전화만 있는 협력사 회신 지연",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-11-28",
+    "requestDate": "2026-11-28",
+    "dueDate": "2026-12-03"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e25",
+   "data": {
+    "id": "e25",
+    "no": "QNCN-2026-125",
+    "issueDate": "2026-11-20",
+    "supplierId": "s1",
+    "title": "RCA 로 관리 중 회신 지연",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "caseId": "c4",
+    "notifyDate": "2026-11-20",
+    "requestDate": "2026-11-20",
+    "dueDate": "2026-11-27"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "e26",
+   "data": {
+    "id": "e26",
+    "no": "QNCN-2026-126",
+    "issueDate": "2026-10-01",
+    "supplierId": "s1",
+    "title": "회신일 없이 종결",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [],
+    "notifyDate": "2026-10-01",
+    "requestDate": "2026-10-01",
+    "dueDate": "2026-10-08",
+    "verifyDate": "2026-12-01",
+    "verifyResult": "유효"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s10",
+   "data": {
+    "id": "s10",
+    "name": "옛형식정공",
+    "code": "OL",
+    "contact": " 김담당 ",
+    "phone": "010-1111-2222",
+    "email": "kim@old.test",
+    "contacts": [
+     {
+      "id": "mxoh0o007oa9k0x",
+      "role": "품질 담당",
+      "name": "김담당",
+      "dept": "",
+      "phone": "010-1111-2222",
+      "mobile": "",
+      "email": "kim@old.test",
+      "primary": true,
+      "active": true,
+      "since": "",
+      "until": "",
+      "note": ""
+     }
+    ],
+    "contactLog": []
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s11",
+   "data": {
+    "id": "s11",
+    "name": "전화만산업",
+    "code": "PH",
+    "contact": "",
+    "phone": " 02-333-4444 ",
+    "email": "",
+    "contacts": [
+     {
+      "id": "mxoh0o00m1nrf3u",
+      "role": "품질 담당",
+      "name": "(이름 미입력)",
+      "dept": "",
+      "phone": " 02-333-4444 ",
+      "mobile": "",
+      "email": "",
+      "primary": true,
+      "active": true,
+      "since": "",
+      "until": "",
+      "note": ""
+     }
+    ],
+    "contactLog": []
+   }
+  },
+  {
    "coll": "defects",
    "id": "d3",
    "data": {
@@ -1551,7 +1682,7 @@
     "disposition": "선별",
     "costs": [
      {
-      "id": "mxoh0o00qxu1us6",
+      "id": "mxoh0o00v34f5f4",
       "date": "2026-08-01",
       "cat": "선별",
       "amt": 1000,
@@ -1559,7 +1690,7 @@
       "memo": "이전 입력분"
      },
      {
-      "id": "mxoh0o007crosw6",
+      "id": "mxoh0o00pfodr5m",
       "date": "2026-08-01",
       "cat": "기타",
       "amt": 50,
@@ -1611,7 +1742,7 @@
     "delivDate": "2026-03-05",
     "costs": [
      {
-      "id": "mxoh0o00v0hzufj",
+      "id": "mxoh0o00bsus61z",
       "date": "2026-08-02",
       "cat": "재작업",
       "amt": 70,
@@ -2311,6 +2442,7 @@
     "QNCN-2026-101 통보 완료 (2026-12-15) — 대책서 회신 기한 2026-12-22 · 통보 방법은 발행 정보의 ‘③ 협력사 통보’ 탭에서 기록"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2363,6 +2495,7 @@
     "NCR-2611-009 통보 완료 (2026-12-15) — 대책서 회신 기한 2026-12-20 · 통보 방법은 발행 정보의 ‘③ 협력사 통보’ 탭에서 기록"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2398,6 +2531,7 @@
     "QNCN-2026-115 통보 완료 (2026-12-15) · 통보 방법은 발행 정보의 ‘③ 협력사 통보’ 탭에서 기록"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2427,6 +2561,7 @@
     "QNCN-2026-109 통보 완료 (2026-12-15) — 대책서 회신 기한 2026-11-27 · 통보 방법은 발행 정보의 ‘③ 협력사 통보’ 탭에서 기록"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2459,6 +2594,7 @@
     "QNCN-2026-122 통보 완료 (2026-12-15) — 대책서 회신 기한 2026-12-22 · 통보 방법은 발행 정보의 ‘③ 협력사 통보’ 탭에서 기록"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2490,6 +2626,9 @@
    "toasts": [],
    "offers": [
     "QNCN-2026-001 회신 접수 (2026-12-15) — 대책서 승인 기한 2026-12-18"
+   ],
+   "offerLabels": [
+    "지금 평가하기"
    ],
    "changes": [
     {
@@ -2553,6 +2692,9 @@
    "toasts": [],
    "offers": [
     "QNCN-2026-116 보완 대책서 재회신 접수 (2026-12-15)"
+   ],
+   "offerLabels": [
+    "지금 평가하기"
    ],
    "changes": [
     {
@@ -2620,6 +2762,9 @@
    "offers": [
     "QNCN-2026-117 보완 대책서 재회신 접수 (2026-12-15)"
    ],
+   "offerLabels": [
+    "지금 평가하기"
+   ],
    "changes": [
     {
      "coll": "ncrs",
@@ -2655,6 +2800,7 @@
    "asked": [],
    "toasts": [],
    "offers": [],
+   "offerLabels": [],
    "changes": []
   },
   {
@@ -2670,6 +2816,7 @@
     "QNCN-2026-001 독촉을 기록했습니다."
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2694,7 +2841,7 @@
       "notifyDate": "2026-10-02",
       "logs": [
        {
-        "id": "mxoh0o00v9wdzo3",
+        "id": "mxoh0o00cjp26cz",
         "date": "2026-12-15",
         "kind": "협력사 연락",
         "party": "",
@@ -2726,6 +2873,7 @@
     "QNCN-2026-118 독촉을 기록했습니다."
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2759,7 +2907,7 @@
         "nudge": true
        },
        {
-        "id": "mxoh0o00t1k3jtc",
+        "id": "mxoh0o008jkzcx3",
         "date": "2026-12-15",
         "kind": "협력사 연락",
         "party": "박품질 과장",
@@ -2791,7 +2939,149 @@
     "내용을 입력하세요"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": []
+  },
+  {
+   "name": "독촉 — e23 예전 형식 협력사 (contact · email 칸, contacts 없음)",
+   "form": {
+    "method": "메일",
+    "party": "김담당",
+    "text": "대책서 회신 독촉 — 회신 기한 2026-11-27 · 18일 경과",
+    "mail": true
+   },
+   "asked": [],
+   "toasts": [
+    "QNCN-2026-123 독촉을 기록했습니다."
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "e23",
+     "data": {
+      "id": "e23",
+      "no": "QNCN-2026-123",
+      "issueDate": "2026-11-20",
+      "supplierId": "s10",
+      "partNo": "QP-OL",
+      "partName": "BRACKET",
+      "title": "옛 형식 협력사 회신 지연",
+      "reqType": "8D 보고서",
+      "owner": "홍길동",
+      "defectIds": [],
+      "notifyDate": "2026-11-20",
+      "requestDate": "2026-11-20",
+      "dueDate": "2026-11-27",
+      "logs": [
+       {
+        "id": "mxoh0o00p08rt5t",
+        "date": "2026-12-15",
+        "kind": "협력사 연락",
+        "party": "김담당",
+        "method": "메일",
+        "text": "대책서 회신 독촉 — 회신 기한 2026-11-27 · 18일 경과",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "nudge": true
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "독촉 — e24 예전 형식 협력사 (전화만 → 이름 미입력)",
+   "form": {
+    "method": "전화",
+    "party": "(이름 미입력)",
+    "text": "대책서 회신 독촉 — 회신 기한 2026-12-03 · 12일 경과",
+    "mail": false
+   },
+   "asked": [],
+   "toasts": [
+    "QNCN-2026-124 독촉을 기록했습니다."
+   ],
+   "offers": [],
+   "offerLabels": [],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "e24",
+     "data": {
+      "id": "e24",
+      "no": "QNCN-2026-124",
+      "issueDate": "2026-11-28",
+      "supplierId": "s11",
+      "title": "전화만 있는 협력사 회신 지연",
+      "reqType": "간이 대책서",
+      "owner": "홍길동",
+      "defectIds": [],
+      "notifyDate": "2026-11-28",
+      "requestDate": "2026-11-28",
+      "dueDate": "2026-12-03",
+      "logs": [
+       {
+        "id": "mxoh0o00avlnxtx",
+        "date": "2026-12-15",
+        "kind": "협력사 연락",
+        "party": "(이름 미입력)",
+        "method": "전화",
+        "text": "대책서 회신 독촉 — 회신 기한 2026-12-03 · 12일 경과",
+        "result": "",
+        "photos": [],
+        "by": "홍길동",
+        "at": "2026-12-15T09:00:00.000Z",
+        "nudge": true
+       }
+      ],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "회신 접수 — e23 (지금 평가하기)",
+   "asked": [
+    "QNCN-2026-123 대책서 회신을 오늘(2026-12-15) 접수할까요?"
+   ],
+   "toasts": [],
+   "offers": [
+    "QNCN-2026-123 회신 접수 (2026-12-15) — 대책서 승인 기한 2026-12-18"
+   ],
+   "offerLabels": [
+    "지금 평가하기"
+   ],
+   "changes": [
+    {
+     "coll": "ncrs",
+     "id": "e23",
+     "data": {
+      "id": "e23",
+      "no": "QNCN-2026-123",
+      "issueDate": "2026-11-20",
+      "supplierId": "s10",
+      "partNo": "QP-OL",
+      "partName": "BRACKET",
+      "title": "옛 형식 협력사 회신 지연",
+      "reqType": "8D 보고서",
+      "owner": "홍길동",
+      "defectIds": [],
+      "notifyDate": "2026-11-20",
+      "requestDate": "2026-11-20",
+      "dueDate": "2026-11-27",
+      "replyDate": "2026-12-15",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
   },
   {
    "name": "재대책 요청 — e19",
@@ -2802,6 +3092,7 @@
     "QNCN-2026-119 재대책 요청 — 회신 기한 2026-12-20"
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2852,6 +3143,7 @@
    "asked": [],
    "toasts": [],
    "offers": [],
+   "offerLabels": [],
    "changes": []
   },
   {
@@ -2863,6 +3155,7 @@
    "offers": [
     "QNCN-2026-001을(를) 삭제했습니다"
    ],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "defects",
@@ -2942,6 +3235,7 @@
    "offers": [
     "QNCN-2026-101을(를) 삭제했습니다"
    ],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -2955,6 +3249,7 @@
    "asked": [],
    "toasts": [],
    "offers": [],
+   "offerLabels": [],
    "changes": [
     {
      "coll": "ncrs",
@@ -3010,6 +3305,7 @@
     "연결된 불량이 없는 NCR입니다. NCR에 불량을 먼저 연결하거나 RCA를 직접 등록하세요."
    ],
    "offers": [],
+   "offerLabels": [],
    "changes": []
   },
   {
@@ -3019,7 +3315,23 @@
    ],
    "toasts": [],
    "offers": [],
+   "offerLabels": [],
    "changes": []
   }
+ ],
+ "nudgeIds": [
+  "n2",
+  "n3",
+  "n4",
+  "nL",
+  "e6",
+  "e10",
+  "e12",
+  "e13",
+  "e14",
+  "e18",
+  "e21",
+  "e23",
+  "e24"
  ]
 }

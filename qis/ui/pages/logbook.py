@@ -269,10 +269,15 @@ class LogDialog(QDialog):
         self._sel()
 
     def draft(self) -> dict | None:
-        """쓰는 칸(새 기록)에 쓰던 값 — 없으면 None (v6 tlDraftHas: 내용 · 결과 · 상대방)."""
+        """쓰는 칸(새 기록)에 쓰던 값 — 없으면 None (v6 tlDraftHas: 내용 · 결과 · 상대방).
+        창을 저장할 때 함께 저장하는 것은 내용이 있을 때뿐이다 (v6 saveNcr — ncr_form.save_ncr 이 거름)."""
         if self.mode != ("add",) or not any(x.strip() for x in (self.e_text.toPlainText(), self.e_result.toPlainText(), self.e_party.text())):
             return None
         return self._values()
+
+    def editing(self) -> bool:
+        """저장한 기록을 고치는 중 (v6 tl.edit != null)."""
+        return bool(self.mode) and self.mode[0] == "edit"
 
     def _values(self) -> dict:
         band = self.e_band.currentData()

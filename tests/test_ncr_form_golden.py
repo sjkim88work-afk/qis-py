@@ -91,6 +91,8 @@ def run(case):
             F.fill_req(db, f)
         elif k == "draft":
             pending = {**G_.draft_defaults(db), "text": op[1], **({"date": op[2]} if len(op) > 2 else {})}
+        elif k == "draftv":
+            pending = {**G_.draft_defaults(db), **op[1]}
         elif k == "cancel":
             pass                                  # 창 닫기 — 저장하지 않음
         elif k == "log":

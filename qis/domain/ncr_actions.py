@@ -13,7 +13,7 @@ from .js import add_days, diff_days, js_trim, num, or_, truthy
 from .model import Db, type_days
 from .ncr_form import d3_default_due, latest_eval
 from .ncr_list import nudge_logs
-from .progress import sup_name
+from .progress import cz_owns, sup_name
 
 def _touch(x: dict, now: str) -> None:
     x["updatedAt"] = now
@@ -21,11 +21,14 @@ def _touch(x: dict, now: str) -> None:
         x["createdAt"] = now
 
 
-def _finish(db: Db, colls: dict, n: dict, now: str, msg: str) -> Built:
+EVAL_NOW = "지금 평가하기"          # 회신 접수 · 재회신 접수 뒤 v6 offerAction 의 단추 — NCR 회신 화면을 엶
+
+
+def _finish(db: Db, colls: dict, n: dict, now: str, msg: str, action: str = "") -> Built:
     _touch(n, now)
     _after_save(db, colls, db.today, now)
     n = next(x for x in colls["ncrs"] if x.get("id") == n["id"])
-    return Built(changes=_changed(db, colls), record=n, message=msg)
+    return Built(changes=_changed(db, colls), record=n, message=msg, action=action)
 
 
 def _open(db: Db, nid: str):
@@ -69,7 +72,7 @@ def quick_reply(db: Db, nid: str, now: str | None = None) -> Built:
     colls, n = _open(db, nid)
     n["replyDate"] = db.today
     msg = f"{n.get('no')} 회신 접수 ({n['replyDate']}) — 대책서 승인 기한 {add_days(n['replyDate'], or_(num(db.settings.get('approveDays')), 3))}"
-    return _finish(db, colls, n, now, msg)
+    return _finish(db, colls, n, now, msg, EVAL_NOW)
 
 
 def resub_receive(db: Db, nid: str, now: str | None = None) -> Built:
@@ -85,7 +88,7 @@ def resub_receive(db: Db, nid: str, now: str | None = None) -> Built:
     else:
         n["validity"] = ""
         n.pop("resubPending", None)
-    return _finish(db, colls, n, now, f"{n.get('no')} 보완 대책서 재회신 접수 ({db.today})")
+    return _finish(db, colls, n, now, f"{n.get('no')} 보완 대책서 재회신 접수 ({db.today})", EVAL_NOW)
 
 
 def contact(db: Db, n: dict) -> dict | None:
@@ -101,6 +104,13 @@ def contact(db: Db, n: dict) -> dict | None:
     a = [c for c in cs if isinstance(c, dict) and c.get("active") is not False]
     return (next((c for c in a if c.get("role") == "품질 담당" and c.get("primary")), None) or next((c for c in a if c.get("role") == "품질 담당"), None)
             or next((c for c in a if c.get("primary")), None) or (a[0] if a else None))
+
+
+def can_nudge(db: Db, nid: str) -> bool:
+    """독촉 기록을 보일 NCR — v6 은 대시보드의 '회신지연' 줄에만 독촉 단추가 있다:
+    종결 전 · 대책서 회신 지연(ncrFlags.replyLate) · RCA 로 관리하지 않는 NCR (14-dashboard: replyLate.filter(own))."""
+    n = db.by_id("ncrs", nid)
+    return bool(n) and R.ncr_status(n) != "종결" and bool(R.ncr_flags(db, n)["replyLate"]) and not cz_owns(db, n, "ncr")
 
 
 def nudge_defaults(db: Db, nid: str) -> dict:

@@ -231,9 +231,17 @@ def test_list_quick_actions(env):
     page.actions.ask = lambda t, b, ok, alt="": asked.append(t) or True
     page._clicked(page.proxy.index(_row(page, "z1"), UN.C_REPLY))
     assert asked[-1] == f"QNCN-2026-101 대책서 회신을 오늘({TODAY}) 접수할까요?" and _rec(data, "z1")["replyDate"] == TODAY
+    assert page.offer_btn.isVisibleTo(page) and page.offer_btn.text() == "지금 평가하기"      # v6 offerAction
+    page.offer_btn.click()
+    assert opened[-1] == ("z1", "reply") and not page.offer_btn.isVisibleTo(page)
     # 차림표 · 독촉 기록
     labels = [x[0] for x in page.menu_items("z1")]
     assert "독촉 기록" not in labels and labels[-1] == "진행 기록"
     assert "독촉 기록" not in [x[0] for x in page.menu_items("z2")]             # 단순 통보는 회신이 없음
+    # 독촉 기록은 v6 대시보드처럼 회신 지연 건에만 (기한 전이면 없음)
+    z4 = {**NCRS[0], "id": "z4", "no": "QNCN-2026-104", "dueDate": "2026-12-20", "logs": []}
+    assert w.save("ncrs", "z4", z4)["ok"]
+    db.put("ncrs", z4)
+    assert "독촉 기록" not in [x[0] for x in page.menu_items("z4")]
     ro = UN.NcrPage(db, None, "시험")
     assert all(x.startswith("열기") or x == "진행 기록" for x, _ in ro.menu_items("z2")) and not ro.actions.notify_done("z2")
