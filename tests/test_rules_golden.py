@@ -119,3 +119,47 @@ def test_golden_covers_cases():
     assert {c["kind"] for c in prog} == {"ncr", "defect", "rca", "insp"}
     assert sum(bool(c["late"]) for c in prog) >= 50 and any(len(c["late"]) > 1 for c in prog)
     assert {x["state"] for s in GOLD["sets"] for x in s["out"]["insp"]} >= {"none", "ng", "ok", "soon", "late"}
+
+
+@pytest.mark.parametrize("name", list(SETS))
+def test_contain_ppm_same_as_v6(name):
+    """봉쇄 표 · 표준화 문서 · 입고 · PPM · PPM 초과 협력사."""
+    from qis.domain import contain as K, ppm as M
+    from qis.domain.js import truthy
+    g = SETS[name]
+    db = Db.from_records(g["records"], today=GOLD["today"])
+    out, errs = g["out"], []
+    for w in out["cont"]["defects"]:
+        d = db.by_id("defects", w["id"])
+        o, ic = K.def_contain(db, d), d.get("ica")
+        has_ic = truthy(ic)  # 빈 {} 도 참 (JavaScript 와 같게)
+        sd = K.sd_of(ic) if has_ic else None
+        got = {"rows": o["rows"], "fromNcr": o["fromNcr"], "text": K.def_contain_text(db, d), "sum": K.ct_sum_text(o["rows"]),
+               "sd": sd, "sdMsg": K.sd_valid_msg(sd, ic.get("docNA")) if has_ic else None,
+               "sdText": K.sd_text(sd, ic.get("docNA")) if has_ic else None, "sdAny": K.sd_any(sd) if has_ic else None}
+        errs += _diff("불량 봉쇄", w["id"], {k: v for k, v in w.items() if k != "id"}, got)
+    for w in out["cont"]["cases"]:
+        c = db.by_id("cases", w["id"])
+        sd = K.sd_of_case(c)
+        got = {"own": K.cz_ct_own(c), "linked": K.cz_ct_linked(db, c), "all": K.cz_ct_all(db, c), "sum": K.ct_sum_text(K.cz_ct_all(db, c)),
+               "sd": sd, "sdMsg": K.sd_valid_msg(sd, c.get("DocNA")), "sdText": K.sd_text(sd, c.get("DocNA"))}
+        errs += _diff("RCA 봉쇄", w["id"], {k: v for k, v in w.items() if k != "id"}, got)
+    P_ = out["ppm"]
+    ms = M.last_months(GOLD["today"][:7], 14)
+    for w in P_["months"]:
+        sid = w["id"]
+        got = {"rows": [M.sup_month_ppm(db, sid, m) for m in ms],
+               "range": [M.ppm_range(db, sid, ms[0], ms[13]), M.ppm_range(db, sid, "2026-09", "2026-11"),
+                         M.ppm_range(db, sid, "2026-11", "2026-09"), M.ppm_range(db, sid, "2026-12", "2027-02")],
+               "rcvRange": M.rcv_sum_range(db, sid, "2026-01", "2026-06")}
+        errs += _diff("PPM", sid, {k: v for k, v in w.items() if k != "id"}, got)
+    recs = [{"id": r["s"]["id"], "rows": r["rows"], "from": r["from"], "to": r["to"]} for r in M.ppm_scar_recs(db)]
+    errs += _diff("PPM 초과", "-", {"recs": P_["recs"], "presets": P_["presets"]},
+                  {"recs": recs, "presets": [M.ppm_scar_preset(db, sp["id"]) for sp in db.c["suppliers"]]})
+    errs += _diff("PPM 수량", "-", {"qty": P_["qty"]},
+                  {"qty": [[d["id"], M.ppm_counts(d), M.ppm_qty(db, d), M.share_of(d)] for d in db.defects]})
+    errs += _diff("PPM 도구", "-", {k: P_[k] for k in ("txt", "lastMonths", "nextMonth")},
+                  {"txt": [M.ppm_txt(v) for v in (None, 0, 1.5, 2.5, 1234567.89)],
+                   "lastMonths": [M.last_months("2026-01", 3), M.last_months("2026-12", 1)],
+                   "nextMonth": [M.next_month(m) for m in ("2026-12", "2026-01")]})
+    assert not errs, f"{len(errs)}건 다름 (앞 30건):\n" + "\n".join(errs[:30])
