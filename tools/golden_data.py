@@ -19,6 +19,14 @@ EVAL8 = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"]
 EVALS = ["s1", "s2", "s3", "s4"]
 
 
+def source(desk) -> str:
+    """골든의 출처 글 — 저장소 이름 (qis-desktop · qis-server) 과 커밋. v6.1 은 qis-desktop (태그 v6.1.0 = 6fe15b7)."""
+    import subprocess
+    from pathlib import Path
+    rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
+    return f"{Path(desk).resolve().name} {rev}"
+
+
 def _d(base: str, rnd: random.Random, lo: int, hi: int) -> str:
     return (date.fromisoformat(base) + timedelta(days=rnd.randint(lo, hi))).isoformat()
 
