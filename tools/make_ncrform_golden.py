@@ -1,6 +1,6 @@
-"""NCR 발행 · 수정 창 골든 — v6.1 NCR 창(editNcr · ncrFromDefect)에 같은 조작을 한 결과 (qis-desktop · 크롬 필요).
+"""NCR 발행 · 수정 창 골든 — v6.1 NCR 창(editNcr · ncrFromDefect)에 같은 조작을 한 결과 (qis-server · 크롬 필요).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrform_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrform_golden.py /경로/qis-server
 
 장면마다: 창을 연 직후의 칸 값(FormData 그대로) · 꺼진 칸 · 처음 화면, 물음(askConfirm), 저장 결과(안내 · 서버로 보내는 묶음 · 늦게 뜨는 안내),
 진행 기록을 바로 저장할 때의 묶음. 그리고 문서 번호(genDocNo) 몇 가지.
@@ -65,6 +65,36 @@ SCENE = r"""async (c) => {
       ncrTab('d'); lgOpen();
       const ID = { text: 'lgText', party: 'lgParty', result: 'lgResult', date: 'lgAtD' };
       for (const [kk, v] of Object.entries(op[1])) { const el = $('#' + ID[kk]); el.value = v; fire(el); }
+    }
+    else if (k.startsWith('ev')) {     // 대책서 평가 — 화면의 단추 · 칸을 그대로 누르고 씀
+      const b = $('#evalBox'), btn = (t) => [...b.querySelectorAll('button')].find((x) => x.textContent.trim() === t);
+      const row = (kk) => b.querySelectorAll('tbody tr')[evItems(curEvals[curEvIdx]).findIndex((it) => it.k === kk)];
+      if (k === 'evAdd') (btn('대책서 평가 시작') || btn('+ 재제출 평가')).click();
+      else if (k === 'evClick') row(op[1]).querySelectorAll('button.evb')[op[2]].click();
+      else if (k === 'evIdx') b.querySelector('.row').querySelectorAll('button')[op[1]].click();
+      else if (k === 'evCm') { const el = row(op[1]).querySelector('input'); el.value = op[2]; fire(el); }
+      else if (k === 'evSet') {
+        const el = op[1] === 'date' ? b.querySelector('.row input[type=date]') : op[1] === 'by' ? b.querySelector('.row input[list=dlOwners]')
+          : b.querySelector('tfoot tr:last-child input');
+        el.value = op[2]; fire(el);
+      }
+      else if (k === 'evDel') { answers = [op[1]]; A.length = 0; btn('이 회차 삭제').click(); await wait(60); out.evAsked = [...A]; }
+      else if (k === 'evView') {
+        let v;
+        if (!b.querySelector('table')) v = { msg: b.querySelector('.muted').textContent, start: !!b.querySelector('button') };
+        else {
+          const r0 = b.querySelector('.row');
+          v = { tabs: [...r0.querySelectorAll('button')].map((x) => x.textContent.trim()), cur: curEvIdx,
+                date: r0.querySelector('input[type=date]').value, by: r0.querySelector('input[list=dlOwners]').value,
+                rows: [...b.querySelectorAll('tbody tr')].map((tr) => ({ t: tr.children[0].textContent, w: tr.children[1].textContent,
+                  c: tr.children[2].textContent, on: [...tr.querySelectorAll('button.evb')].findIndex((x) => /\bon\d/.test(x.className)),
+                  score: tr.children[4].textContent, ph: tr.querySelector('input').placeholder, cm: tr.querySelector('input').value,
+                  must: !!tr.querySelector('.bg.bad') })),
+                total: b.querySelector('tfoot td.n').textContent, foot: b.querySelector('tfoot tr td:last-child').textContent.trim(),
+                note: b.querySelector('tfoot tr:last-child input').value, rule: b.querySelector('tfoot .muted').textContent };
+        }
+        (out.evViews = out.evViews || []).push(v);
+      }
     }
     else if (k === 'cancel') {
       T.length = 0;
@@ -156,7 +186,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ncrform_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out, "docno": docno},
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out, "docno": docno},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개 · 번호 {docno}")
     for o in out:

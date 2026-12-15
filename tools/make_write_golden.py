@@ -1,6 +1,6 @@
-"""v6.1 이 실제로 저장한 결과로 저장 골든 만들기 — qis-desktop 저장소가 있어야 함 (CI 에서는 돌리지 않음).
+"""v6.1 이 실제로 저장한 결과로 저장 골든 만들기 — qis-server 저장소가 있어야 함 (CI 에서는 돌리지 않음).
 
-  python tools/make_write_golden.py /경로/qis-desktop
+  python tools/make_write_golden.py /경로/qis-server
 
 1. v6.1 로 새 DB 를 만들고 시험 데이터(tests/fixtures/sample_v6.json)를 v6 저장으로 넣음 → tests/golden/write_base.sql
 2. 그 DB 사본에 tests/write_dump.SCRIPT 를 v6.1 Store.sync 로 차례로 저장 (warn · enforce 두 방식)
@@ -96,7 +96,7 @@ def main(desktop: str) -> int:
         users = {"names": USER_NAMES, "state": write_dump.dump(ud / "qis.db")}
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "write_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "user": USER, "today": write_dump.TODAY, "modes": modes,
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "user": USER, "today": write_dump.TODAY, "modes": modes,
                                "users": users}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     print(f"썼습니다: {dst} — " + ", ".join(f"{m}: 단계 {len(v['steps'])} · 기록 {len(v['state']['records'])} · 이력 {len(v['state']['audit'])}"

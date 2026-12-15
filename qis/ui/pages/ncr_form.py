@@ -3,7 +3,8 @@
 칸 값 · 칸을 바꿀 때 함께 바뀌는 값 · 저장할 묶음은 qis/domain/ncr_form.py (v6.1 과 같음 — tests/test_ncr_form_golden.py).
 진행 기록 탭은 불량의 진행 기록 창을 그대로 넣은 것이다. 기록은 할 때마다 바로 저장하고(기록만 바뀜),
 다른 칸의 바꾼 값은 이 창의 '저장'에서만 저장한다 (v6 과 같음). 저장하지 않은 바꾼 값이 있으면 아래에 표시한다.
-아직 없는 것: 첨부 파일 붙이기 · 사진 고르기, 대책서 평가 입력, 통보서 · 8D 출력, 삭제 — 다음 단계.
+협력사 회신 화면의 대책서 평가 입력은 ncr_eval.py (평가는 창의 '저장'에서 함께 저장).
+아직 없는 것: 첨부 파일 붙이기 · 사진 고르기, 통보서 · 8D 출력 — 다음 단계.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from ...domain.progress import sup_name
 from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
+from .ncr_eval import EvalBox
 
 TAB_KEYS = [k for k, _ in F.NCR_TABS]
 
@@ -252,9 +254,11 @@ class NcrDialog(QDialog):
             holder.setLayout(box)
             self.d8_lab[key + "_w"] = holder
             g.addWidget(holder, 4 + i, 0, 1, 3)
-        self.evals = QLabel("", objectName="muted", wordWrap=True)
-        g.addWidget(self.evals, 13, 0, 1, 3)
-        self._page("r").addStretch(1)
+        lay = self._page("r")
+        lay.addWidget(QLabel("<b>대책서 평가 (점검 기준·점수)</b> <span style='font-size:12px;color:#5B6577'>— 항목별 미흡/부분/충족 → 총점·판정 자동</span>"))
+        self.evalbox = EvalBox(self.db, self.f, self._other, readonly=self.ro)
+        lay.addWidget(self.evalbox)
+        lay.addStretch(1)
 
     def _build_b(self):
         g = self._grid("b")
@@ -376,9 +380,7 @@ class NcrDialog(QDialog):
         old = db.by_id("ncrs", f.nid) if f.nid else None
         self.resub.setText(f"보완 대책서 재회신 접수 <b>{escape(str(old['resubPending'].get('date') or ''))}</b> — 재제출 평가를 마치고 저장하면 결과가 반영됩니다."
                            if old and isinstance(old.get("resubPending"), dict) else "")
-        ev = [e for e in f.evals if R.eval_done(e)]
-        self.evals.setText((f"대책서 평가 {len(f.evals)}회 — 마지막: {R.eval_score(ev[-1])}점 {R.eval_verdict(db, ev[-1])}" if ev else
-                            "대책서 평가 없음") + " · 평가 입력은 다음 단계에서 만듭니다 (지금은 v6.1 에서).")
+        self.evalbox.render()
         self._links()
         self._banner()
         self._track()

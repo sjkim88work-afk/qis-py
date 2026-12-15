@@ -234,6 +234,11 @@ def test_list_quick_actions(env):
     assert page.offer_btn.isVisibleTo(page) and page.offer_btn.text() == "지금 평가하기"      # v6 offerAction
     page.offer_btn.click()
     assert opened[-1] == ("z1", "reply") and not page.offer_btn.isVisibleTo(page)
+    page.offer("지금 평가하기", lambda: opened.append("앞 NCR"))               # 검토 후속: 다른 빠른 처리를 하면 앞 NCR 의 단추는 숨김
+    page.actions.ask = lambda t, b, ok, alt="": False
+    page.actions.notify_done("z2")
+    assert not page.offer_btn.isVisibleTo(page) and page._offer_fn is None
+    page.actions.ask = lambda t, b, ok, alt="": asked.append(t) or True
     # 차림표 · 독촉 기록
     labels = [x[0] for x in page.menu_items("z1")]
     assert "독촉 기록" not in labels and labels[-1] == "진행 기록"

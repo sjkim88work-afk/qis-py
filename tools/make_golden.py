@@ -1,6 +1,6 @@
-"""v6 규칙으로 정답(골든) 만들기 — qis-desktop 저장소와 크롬이 있어야 함 (CI 에서는 돌리지 않음).
+"""v6 규칙으로 정답(골든) 만들기 — qis-server 저장소와 크롬이 있어야 함 (CI 에서는 돌리지 않음).
 
-  python tools/make_golden.py /경로/qis-desktop
+  python tools/make_golden.py /경로/qis-server
 
 v6 서버를 빈 데이터로 띄우고, 헤드리스 크롬에서 날짜를 TODAY 로 고정한 뒤
 화면 안의 db 를 tools/golden_data.py 의 기록으로 바꾸고(migrate 포함) v6 규칙 함수를 불러 결과를 적는다.
@@ -144,7 +144,7 @@ def main(desktop: str) -> int:
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "rules_v61.json"
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(json.dumps({"today": golden_data.TODAY, "source": f"qis-desktop {rev}", "sets": out}, ensure_ascii=False),
+    dst.write_text(json.dumps({"today": golden_data.TODAY, "source": f"qis-server {rev}", "sets": out}, ensure_ascii=False),
                    encoding="utf-8")
     print(f"썼습니다: {dst} ({dst.stat().st_size:,} 바이트) — " +
           ", ".join(f"{s['name']}: 불량 {len(s['out']['defects'])} · NCR {len(s['out']['ncrs'])}" for s in out))

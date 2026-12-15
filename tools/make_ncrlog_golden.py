@@ -1,6 +1,6 @@
-"""NCR 진행 기록 골든 — v6.1 의 NCR 창(editNcr) 안 '조사 · 진행 기록'에 같은 조작을 한 결과 (qis-desktop · 크롬 필요).
+"""NCR 진행 기록 골든 — v6.1 의 NCR 창(editNcr) 안 '조사 · 진행 기록'에 같은 조작을 한 결과 (qis-server · 크롬 필요).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrlog_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrlog_golden.py /경로/qis-server
 
 v6 은 이미 저장된 NCR 의 기록을 할 때마다 바로 저장한다 (tlPersist) — 그때 서버로 보내는 묶음과 안내 글을 적는다.
 조작 순서 · 화면 스크립트는 make_costlog_golden.py 의 것을 그대로 쓰고, 여는 창만 NCR 창으로 바꾼다.
@@ -84,7 +84,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ncrlog_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out, "lists": view},
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out, "lists": view},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개")
     for o in out:

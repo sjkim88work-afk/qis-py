@@ -220,6 +220,7 @@ class NcrForm:
     vlots: list = field(default_factory=list)       # 검증 LOT (curVLots)
     excl: list = field(default_factory=list)        # 통보서에서 뺀 사진 (curExcl)
     evals: list = field(default_factory=list)       # 대책서 평가 (curEvals)
+    ev_idx: int = 0                                 # 보고 있는 평가 회차 (curEvIdx — 열 때는 마지막 회차)
     docs: dict = field(default_factory=dict)        # 첨부: concDocs · noticeDocs · replyDocs (붙이기는 아직 없음 — 있던 것은 그대로)
     far: dict | None = None                         # 위쪽 FAR 요약 (보기만)
     sev: dict | None = None                         # 연결 불량 중 가장 높은 심각도 (권장 대응)
@@ -311,6 +312,7 @@ def open_ncr(db: Db, nid: str | None = None, preset: dict | None = None, mode: s
                 excl=list(n.get("photoExcl") or []), evals=copy.deepcopy(n.get("evals") or []),
                 docs={k: list(n.get(k) or []) for k in ("concDocs", "noticeDocs", "replyDocs")}, far=n.get("far"),
                 sev=sv[0] if sv else None, prev={"issueDate": values["issueDate"], "notifyDate": values["notifyDate"]})
+    f.ev_idx = max(0, len(f.evals) - 1)
     if not nid:
         f.book = G.new_book(db, "ncr", {**n, "id": "", "defectIds": f.links})
     apply_req_type(db, f, False)

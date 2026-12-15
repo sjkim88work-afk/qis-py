@@ -1,6 +1,6 @@
-"""귀책 조사(FAR) 골든 — v6.1 화면의 FAR 창 · '귀책 조사 중' 목록 (qis-desktop · 크롬이 있어야 함, CI 에서는 돌리지 않음).
+"""귀책 조사(FAR) 골든 — v6.1 화면의 FAR 창 · '귀책 조사 중' 목록 (qis-server · 크롬이 있어야 함, CI 에서는 돌리지 않음).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_inv_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_inv_golden.py /경로/qis-server
 
 순서는 make_form_golden.py 와 같음 (시험 데이터 = sample_v6 + form_extra + inv_extra).
 장면마다 editInv 창에 입력을 넣고 saveInv 를 부름 → 서버로 보낼 묶음 · 안내 글. 목록은 보기 · 검색어마다 줄 · 칸 글 · 숫자.
@@ -146,7 +146,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "inv_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": inv_cases.TODAY, "now": inv_cases.NOW, "base": base,
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": inv_cases.TODAY, "now": inv_cases.NOW, "base": base,
                                "cases": out, "list": lists}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개")
     for o in out:

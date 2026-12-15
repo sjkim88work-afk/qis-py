@@ -1,6 +1,6 @@
-"""사내 대책 창 골든 — v6.1 화면의 사내 대책 창 (editIca · saveIca · icaRework) (qis-desktop · 크롬이 있어야 함, CI 에서는 돌리지 않음).
+"""사내 대책 창 골든 — v6.1 화면의 사내 대책 창 (editIca · saveIca · icaRework) (qis-server · 크롬이 있어야 함, CI 에서는 돌리지 않음).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_ica_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_ica_golden.py /경로/qis-server
 
 순서는 make_form_golden.py 와 같음 (시험 데이터 = sample_v6 + form_extra + ica_extra).
 장면마다 editInv 창에 입력을 넣고 saveInv 를 부름 → 서버로 보낼 묶음 · 안내 글. 목록은 보기 · 검색어마다 줄 · 칸 글 · 숫자.
@@ -123,7 +123,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ica_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": ica_cases.TODAY, "now": ica_cases.NOW, "base": base,
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": ica_cases.TODAY, "now": ica_cases.NOW, "base": base,
                                "cases": out}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개")
     for o in out:
