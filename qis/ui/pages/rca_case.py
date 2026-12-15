@@ -4,7 +4,8 @@
 연결 요약 (NCR · 불량 · 심각도 · 비용 · 사내 분석), 단계 줄 (다음 단계를 누르면 남은 조건), 공 · 다음 행동 · 재확인일 · '2일 뒤 다시 보기'.
 탭: 기본 · 격리·처분 (봉쇄 표) · 원인분석 · FAR 회신 · 대책·검증 · 조치 · 표준화·종결 (표준화 문서 표).
 칸은 v6 처럼 칸을 벗어나면 (고르기는 고르면) 바로 저장한다. 보이는 값 · 하는 일은 qis/domain/rca_case.py (v6.1 과 같은 결과 — 골든).
-연결 불량 · NCR 고치기 · 귀책 판정 · 이력 탭 (6단계-가2b) · 분석 도구 (가3) · 8D 보고서 · 삭제 (가4) 는 아직 안내만.
+기본 탭 위에 연결 불량 · NCR (연결 · 해제 · NCR 발행), 원인분석 탭에 귀책 판정, 이력 탭 — qis/domain/rca_link.py (6단계-가2b).
+분석 도구 (가3) · 8D 보고서 · 삭제 (가4) 는 아직 안내만.
 """
 from __future__ import annotations
 
@@ -110,32 +111,59 @@ def _ask_body(q: dict) -> str:
 
 
 class Later(QObject):
-    """다시 그리기를 미룸 (v6 czSoft) — 마우스를 누르고 있으면 뗄 때까지, 아니면 지금 처리 중인 일 (포커스 옮기기 등) 이 끝난 뒤."""
+    """다시 그리기를 미룸 (v6 czSoft) — 마우스를 누르고 있으면 뗄 때까지, 고르기 목록 · 달력이 열려 있으면 닫힐 때까지,
+    아니면 지금 처리 중인 일 (포커스 옮기기 등) 이 끝난 뒤. 열린 목록을 다시 그리면 목록이 닫히고 포커스가 없어짐."""
 
     def __init__(self, fn: Callable[[], None], parent: QObject):
         super().__init__(parent)
-        self.fn, self.pending, self.waiting = fn, False, False
+        self.fn, self.pending, self.waiting = fn, False, None
+
+    @staticmethod
+    def busy() -> bool:
+        return QApplication.mouseButtons() != Qt.NoButton or QApplication.activePopupWidget() is not None
 
     def request(self) -> None:
         self.pending = True
-        if QApplication.mouseButtons() != Qt.NoButton:
-            if not self.waiting:
-                QApplication.instance().installEventFilter(self)
-                self.waiting = True
+        if self.waiting is not None:
             return
-        QTimer.singleShot(0, self, self.run)
+        pop = QApplication.activePopupWidget()
+        if pop is not None:                       # 목록 · 달력이 닫힐 때
+            self.waiting = pop
+            pop.installEventFilter(self)
+            pop.destroyed.connect(self._resume)
+        elif QApplication.mouseButtons() != Qt.NoButton:
+            self.waiting = QApplication.instance()
+            self.waiting.installEventFilter(self)
+        else:
+            QTimer.singleShot(0, self, self.run)
 
     def eventFilter(self, o, e):
-        if self.waiting and e.type() == QEvent.MouseButtonRelease:
-            QApplication.instance().removeEventFilter(self)
-            self.waiting = False
-            QTimer.singleShot(0, self, self.run)
+        w = self.waiting
+        if w is QApplication.instance():
+            done = e.type() == QEvent.MouseButtonRelease
+        else:
+            done = o is w and e.type() == QEvent.Hide
+        if done:
+            self._resume()
         return False
 
+    def _resume(self, *_) -> None:
+        if self.waiting is not None:
+            try:
+                self.waiting.removeEventFilter(self)
+            except RuntimeError:                  # 목록이 이미 지워짐
+                pass
+            self.waiting = None
+        QTimer.singleShot(0, self, self.run)
+
     def run(self) -> None:
-        if self.pending:
-            self.pending = False
-            self.fn()
+        if not self.pending:
+            return
+        if self.busy():                           # 손을 뗐더니 목록이 열림 (고르기 상자를 누름) — 다시 기다림
+            self.request()
+            return
+        self.pending = False
+        self.fn()
 
 
 def retire(old: QWidget, later: list | None = None) -> None:
@@ -162,10 +190,8 @@ def _fkey(w: QWidget | None, root: QWidget):
 def focus_state(root: QWidget) -> dict | None:
     """지금 포커스가 있는 칸 (fkey) 과 쓰던 글 · 커서 (v6 czFkey)."""
     fw = QApplication.focusWidget()
-    if fw is None or not root.isAncestorOf(fw):
-        return None
-    w, k = _fkey(fw, root)
-    if not k:
+    w, k = _fkey(fw, root)                 # 고르기 목록 · 달력이 열려 있으면 포커스는 그 (다른 창의) 목록에 있음 — 부모를 따라 칸을 찾음
+    if not k or not root.isAncestorOf(w):
         return None
     st = {"k": k}
     if isinstance(w, QLineEdit):
@@ -283,7 +309,7 @@ class CaseDialog(ActRunner, QDialog):
         foot.addWidget(self.b_close)
         self.b_save = QPushButton("저장", objectName="primary")
         self.b_save.clicked.connect(self.save_close)
-        if not (not self.ro):
+        if self.ro:
             self.b_save.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         foot.addWidget(self.b_save)
         v.addLayout(foot)
@@ -546,7 +572,7 @@ class CaseDialog(ActRunner, QDialog):
                 if not (nav.available()):
                     q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
             if b["act"] in ("stagePrev", "reopen", "stageNext"):
-                if not (not self.ro):
+                if self.ro:
                     q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
             r1.addWidget(q)
             self.btns[b["act"]] = q
@@ -595,7 +621,7 @@ class CaseDialog(ActRunner, QDialog):
         fl.addWidget(rd)
         bp = QPushButton("2일 뒤 다시 보기", toolTip="재확인일을 오늘부터 2일 뒤로 옮깁니다. 목표 종결일은 그대로입니다")
         bp.clicked.connect(self.bump)
-        if not (not self.ro):
+        if self.ro:
             bp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         self.b_bump = bp
         fl.addWidget(bp)
@@ -732,7 +758,7 @@ class CaseDialog(ActRunner, QDialog):
         elif t == "button":
             inp = QPushButton("＋ 수입검사기준 개정 · 검사 강화 조치 등록")
             inp.clicked.connect(self.esc_acts)
-            if not (not ro):
+            if ro:
                 inp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         else:
             txt = escape(f.get("calc") or "")
@@ -924,7 +950,7 @@ class CaseDialog(ActRunner, QDialog):
             inner.hide()
         head.toggled.connect(lambda on: (inner.setVisible(on), head.setText(("▾ " if on else "▸ ") + o["summary"])))
         bv.addWidget(inner)
-        self.v_box, self.v_head = box, head
+        self.v_box, self.v_head, self.v_inner = box, head, inner
         v.addWidget(box)
 
     def _hist(self, v: QVBoxLayout) -> None:
@@ -968,7 +994,7 @@ class CaseDialog(ActRunner, QDialog):
         bar.addWidget(QLabel(b["intro"], objectName="muted", wordWrap=True), 1)
         add = QPushButton("+ 조치 추가", objectName="primary")
         add.clicked.connect(self.add_act)
-        if not (not self.ro):
+        if self.ro:
             add.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         self.b_add = add
         bar.addWidget(add)
@@ -1027,7 +1053,7 @@ def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObjec
         t.setCellWidget(i, o + 5, _date(r["DoneDate"], lambda val, aid=aid: on_set(aid, "DoneDate", val), ro))
         t.setCellWidget(i, o + 6, _combo(r["stOpts"], r["ActionStatus"], lambda val, aid=aid: on_set(aid, "ActionStatus", val), ro, wheel))
         x = QPushButton("✕", toolTip="삭제")
-        if not (not ro):
+        if ro:
             x.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         x.clicked.connect(lambda _=False, aid=aid: on_del(aid))
         t.setCellWidget(i, o + 7, x)

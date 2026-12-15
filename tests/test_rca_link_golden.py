@@ -145,3 +145,20 @@ def test_golden_covers():
     assert any(x["link"].get("ncr") for x in v) and any("candN" in x["link"] for x in v) and any(x["link"]["none"] for x in v)
     assert any(x["verdict"] and x["verdict"]["done"] for x in v) and any(x["verdict"] and not x["verdict"]["done"] for x in v)
     assert any(r["est"] for x in v for r in x["hist"]["rows"] if "est" in r)
+
+
+def test_link_ncr_keeps_defect_of_other_case():
+    """v6 linkNcr: NCR 의 불량 중 RCA 가 없는 것만 함께 연결 (d && !d.caseId) — 다른 RCA 에 연결된 불량은 그대로 (골든 기록에는 없는 경우)."""
+    db = mkdb("기본")
+    c0, c1 = db.by_id("cases", "c0"), db.by_id("cases", "c1")
+    nid = L.link_box(db, c0)["candN"][0][0]
+    n = db.by_id("ncrs", nid)
+    other = c1["DefectIds"][0]
+    db.by_id("defects", other)["caseId"] = "c1"
+    own = list(n.get("defectIds") or [])
+    assert own
+    n["defectIds"] = own + [other]
+    d = L.link_ncr(db, "c0", nid, now=NOW)
+    post = _post(db, d)
+    assert other not in post["cases"]["c0"]["DefectIds"] and post["defects"][other]["caseId"] == "c1"
+    assert all(i in post["cases"]["c0"]["DefectIds"] and post["defects"][i]["caseId"] == "c0" for i in own if not db.by_id("defects", i).get("caseId"))

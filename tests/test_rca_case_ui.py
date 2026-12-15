@@ -8,7 +8,7 @@ import json
 import sqlite3
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
 from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
@@ -607,4 +607,70 @@ def test_redraw_shows_new_head_and_tabs_at_once(env):
     _show(dlg)
     dlg.refresh()
     assert dlg.headbox.isVisible() and dlg.tabbox.isVisible() and dlg.body_box.isVisible()
+    dlg.close()
+
+
+def test_redraw_waits_while_combo_popup_open(env, monkeypatch):
+    """검토 (PR #26): 칸에 쓰고 고르기 상자 (상태) 를 누르면 목록이 열림 — 목록이 열려 있는 동안은 다시 그리지 않고 (목록이 닫히고 포커스가 없어짐),
+    닫힌 뒤에 다시 그려 같은 고르기 상자에 포커스."""
+    db, data = env["db"], env["data"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    _show(dlg)
+    calls = _count_sync(env)
+    n = _count_refresh(dlg, monkeypatch)
+    a, st = dlg.w["NextAction"], dlg.w["Status"]
+    _click(a)
+    QTest.keyClicks(a, "AB")
+    _click(st)                                                 # 목록이 열림
+    _settle()
+    pop = QApplication.activePopupWidget()
+    assert pop is not None and pop.isVisible() and st.view().isVisible()
+    assert len(calls) == 1 and "AB" in _rec(data, "cases", cid)["NextAction"] and n == []
+    assert dlg.w["Status"] is st and QApplication.focusWidget() is not None
+    st.hidePopup()                                             # 고르지 않고 닫음
+    _settle()
+    assert len(n) == 1 and dlg.w["Status"] is not st and QApplication.activePopupWidget() is None
+    assert QApplication.focusWidget() is dlg.w["Status"]
+    dlg.close()
+
+
+def test_redraw_waits_while_calendar_open(env, monkeypatch):
+    """날짜 칸의 달력도 — 열려 있는 동안은 다시 그리지 않음."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    _show(dlg)
+    calls = _count_sync(env)
+    n = _count_refresh(dlg, monkeypatch)
+    a, d = dlg.w["NextAction"], dlg.w["RecheckDate"]
+    _click(a)
+    QTest.keyClicks(a, "AB")
+    QTest.mouseClick(d, Qt.LeftButton, pos=d.rect().center() + QPoint(d.width() // 2 - 6, 0))       # 오른쪽 단추 → 달력
+    _settle()
+    pop = QApplication.activePopupWidget()
+    assert pop is not None and d.calendarWidget().isVisible()
+    assert len(calls) == 1 and n == [] and dlg.w["RecheckDate"] is d
+    pop.hide()
+    _settle()
+    assert len(n) == 1 and dlg.w["RecheckDate"] is not d
+    assert QApplication.focusWidget() is dlg.w["RecheckDate"] or dlg.w["RecheckDate"].isAncestorOf(QApplication.focusWidget())
+    dlg.close()
+
+
+def test_focus_state_through_popup(env):
+    """목록이 열려 포커스가 다른 창 (목록) 에 있어도 그 고르기 상자의 칸 이름을 찾음."""
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if c.get("Status") == "진행중")
+    dlg = UC.CaseDialog(db, env["writer"], cid)
+    _show(dlg)
+    st = dlg.w["Status"]
+    _click(st)
+    _settle()
+    assert QApplication.activePopupWidget() is not None and not dlg.isAncestorOf(QApplication.focusWidget())
+    assert UC.focus_state(dlg) == {"k": "Status"}
+    st.hidePopup()
+    other = QLineEdit()
+    other.setProperty("fkey", "Status")                       # 이 창 밖의 같은 이름 칸은 아님
+    assert UC.focus_state(other) is None
     dlg.close()

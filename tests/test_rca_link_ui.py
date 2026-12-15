@@ -23,7 +23,7 @@ from qis.ui.pages import rca_case as UC
 from qis.write import Writer
 
 
-def _load(tmp_path):
+def _load(tmp_path, name="기본"):
     data = tmp_path / "data"
     base_db(data)
     c = sqlite3.connect(str(data / "qis.db"))
@@ -32,15 +32,15 @@ def _load(tmp_path):
     c.commit()
     c.close()
     w0 = Writer(data, rules_mode="off", today=TODAY, backup=False)
-    r = w0.sync([{"coll": x["coll"], "id": x["id"], "data": x["data"]} for x in RECS["기본"]])
+    r = w0.sync([{"coll": x["coll"], "id": x["id"], "data": x["data"]} for x in RECS[name]])
     assert all(x.get("ok") for x in r["results"])
     w0.close()
     return data
 
 
 @pytest.fixture
-def env(tmp_path, boxes):  # noqa: F811
-    data = _load(tmp_path)
+def env(tmp_path, boxes, request):  # noqa: F811
+    data = _load(tmp_path, getattr(request, "param", "기본"))
     w = Writer(data, today=TODAY, backup=False)
     store = Store(db_path(data))
     db = Db.from_store(store, today=TODAY, lock=True)
@@ -113,6 +113,7 @@ def test_draws_link_and_verdict(env):
             assert [(k, cb.isChecked()) for k, cb in dlg.v_checks.items()] == [(r["id"], r["on"]) for r in v["rows"]]
             assert all(b.isEnabled() != v["noCause"] for k, b in dlg.v_btns.items() if k != "원인 불명")
             assert dlg.v_head.isChecked() == v["open"] and dlg.v_head.text().endswith(v["summary"])
+            assert dlg.v_inner.isHidden() != v["open"]
         dlg.close()
 
 
@@ -144,6 +145,7 @@ def test_add_defect_placeholder_does_nothing(env):
     calls = _count_sync(env)
     _btn(dlg.body_box, "추가").click()
     assert calls == [] and not dlg.changed
+    assert not dlg.link_def("") and not dlg.link_ncr("") and calls == []
 
 
 def test_link_and_unlink_ncr(env):
@@ -247,8 +249,9 @@ def test_verdict_in_house_no_offer(env, issue):
     _same(env, exp)
     assert len(env["asks"]) == 1 and issue == []
     assert dlg.v_box is not None and not dlg.v_head.isChecked()       # 모두 판정 → 접힘
+    assert dlg.v_inner.isHidden()
     dlg.v_head.click()
-    assert dlg.v_head.isChecked() and dlg.v_head.text().startswith("▾")
+    assert dlg.v_head.isChecked() and dlg.v_head.text().startswith("▾") and not dlg.v_inner.isHidden()
 
 
 def test_no_cause_disables_verdict(env):
@@ -258,7 +261,7 @@ def test_no_cause_disables_verdict(env):
     assert all(not dlg.v_btns[k].isEnabled() for k in ("사내", "협력사", "공동"))
 
 
-def test_readonly_hides_link_and_verdict_buttons(env):
+def test_readonly_hides_link_and_verdict_buttons(env, issue):
     db = env["db"]
     c = db.c["cases"][0]
     dlg = UC.CaseDialog(db, None, c["id"])
@@ -269,7 +272,8 @@ def test_readonly_hides_link_and_verdict_buttons(env):
     assert not dlg.verdict("사내") and not dlg.link_def(c["DefectIds"][0])
     c5 = next(x for x in db.c["cases"] if x.get("NcrId"))
     dlg5 = UC.CaseDialog(db, None, c5["id"])
-    assert dlg5.b_unlink_ncr.isHidden() and dlg5.issue_ncr() is None
+    assert dlg5.b_unlink_ncr.isHidden()
+    assert UC.CaseDialog(db, None, c["id"]).issue_ncr() is None and issue == []
 
 
 def test_refused_save_keeps_file_and_memory(env, monkeypatch):
@@ -301,3 +305,17 @@ def test_hist_tab(env, monkeypatch):
     _settle()
     assert dlg.tab == "hist" and dlg.htable.rowCount() == len(rows) + 1
     assert any(isinstance(w, QLabel) and w.text() == L.HIST_BAR for w in dlg.body_box.findChildren(QLabel))
+
+
+@pytest.mark.parametrize("env", ["묶음"], indirect=True)
+def test_verdict_offer_bundles_defects(env, issue):
+    """같은 협력사 불량 여럿을 판정하면 'NCR 발행' 은 한 NCR 로 묶음 (첫 불량 + 나머지)."""
+    db = env["db"]
+    c = db.c["cases"][0]
+    dlg = UC.CaseDialog(db, env["writer"], c["id"], tab="cause")
+    ids = [k for k, cb in dlg.v_checks.items() if cb.isChecked()]
+    off = L.ncr_offer(db, ids, "협력사")
+    assert off["extra"]
+    dlg.v_btns["협력사"].click()
+    _settle()
+    assert issue == [(off["first"], off["extra"])]
