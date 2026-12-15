@@ -1,0 +1,174 @@
+{
+ "note": "귀책 조사(FAR) 골든 전용 추가 기록 — form_extra.json 다음에 넣음",
+ "records": [
+  {
+   "coll": "defects",
+   "id": "d13",
+   "data": {
+    "id": "d13",
+    "date": "2026-10-01",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "HOUSING",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 5,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "farReq": "2026-10-02",
+     "farDue": "2026-10-09"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d14",
+   "data": {
+    "id": "d14",
+    "date": "2026-12-01",
+    "source": "출하검사",
+    "fgNo": "QF-9",
+    "fgName": "DOOR",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "farReq": "2026-12-02",
+     "farDue": "2026-12-09",
+     "farRecv": "2026-12-08",
+     "farResult": "베어링 소음 재현",
+     "farVerdict": "협력사 귀책 인정"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d15",
+   "data": {
+    "id": "d15",
+    "date": "2026-11-02",
+    "source": "고객(클레임)",
+    "partNo": "QP-40002",
+    "supplierId": "s2",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "verdict": "원인 불명",
+     "verdictDate": "2026-12-03",
+     "basis": "재현 안 됨"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d16",
+   "data": {
+    "id": "d16",
+    "date": "2026-11-19",
+    "source": "공정",
+    "partNo": "QP-40003",
+    "partName": "SHAFT",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n5",
+    "inv": {
+     "farReq": "2026-11-20",
+     "farDue": "2026-11-27",
+     "farPurpose": "재현 시험"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n5",
+   "data": {
+    "id": "n5",
+    "no": "QNCN-2026-005",
+    "issueDate": "2026-11-21",
+    "supplierId": "s2",
+    "partNo": "QP-40003",
+    "partName": "SHAFT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d16"
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d17",
+   "data": {
+    "id": "d17",
+    "date": "2026-12-10",
+    "source": "공정",
+    "type": "이물",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c2"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c2",
+   "data": {
+    "id": "c2",
+    "CaseNo": "RCA-2026-002",
+    "Title": "이물 FAR",
+    "Status": "진행중",
+    "Stage": "접수",
+    "Response": "FAR",
+    "DefectIds": [
+     "d17"
+    ],
+    "Created": "2026-12-10"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d18",
+   "data": {
+    "id": "d18",
+    "date": "2026-12-12",
+    "source": "공정",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "rca": "재현 확인"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d19",
+   "data": {
+    "id": "d19",
+    "date": "2026-11-05",
+    "source": "공정",
+    "type": "포장불량",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "doneDate": "2026-11-06"
+   }
+  }
+ ]
+}

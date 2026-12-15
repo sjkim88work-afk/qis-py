@@ -1,0 +1,6189 @@
+{
+ "source": "qis-desktop 6fe15b7",
+ "today": "2026-12-15",
+ "now": "2026-12-15T09:00:00.000Z",
+ "base": [
+  {
+   "coll": "suppliers",
+   "id": "s1",
+   "data": {
+    "id": "s1",
+    "name": "한빛정밀",
+    "code": "E1",
+    "items": "힌지"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s2",
+   "data": {
+    "id": "s2",
+    "name": "Nordwind Automotive GmbH",
+    "code": "AH",
+    "items": "힌지 어셈블리"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s3",
+   "data": {
+    "id": "s3",
+    "name": "대성스프링",
+    "code": "SG",
+    "items": "스프링"
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "p1",
+   "data": {
+    "id": "p1",
+    "partNo": "QP-10299",
+    "name": "SPRING CLIP",
+    "supplierId": "s3",
+    "model": "C/O"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d1",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d1",
+    "date": "2026-10-21",
+    "source": "수입검사",
+    "partNo": "QP-20305",
+    "partName": "HINGE ASSY-RR DR LWR LH",
+    "model": "RX",
+    "supplierId": "s1",
+    "type": "외관(스크래치)",
+    "qty": 10,
+    "disposition": "선별",
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d2",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d2",
+    "date": "2026-10-20",
+    "source": "수입검사",
+    "type": "치수",
+    "qty": 0,
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d5",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d5",
+    "date": "2026-10-12",
+    "source": "고객(클레임)",
+    "partNo": "P-77",
+    "partName": "도어 체커",
+    "supplierId": "s3",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정"
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs1",
+   "data": {
+    "id": "rs1",
+    "supplierId": "s1",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs2",
+   "data": {
+    "id": "rs2",
+    "supplierId": "s2",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs3",
+   "data": {
+    "id": "rs3",
+    "supplierId": "s3",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "r1",
+   "data": {
+    "id": "r1",
+    "kind": "line",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "date": "2026-11-20",
+    "month": "2026-11",
+    "qty": 500,
+    "docNo": "TX-1",
+    "seq": 2,
+    "unit": "EA"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d10",
+   "data": {
+    "id": "d10",
+    "date": "2026-11-20",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "ica": {
+     "level": "8D",
+     "d4": "원인 분석 중",
+     "due": "2026-12-01",
+     "std": {}
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d11",
+   "data": {
+    "id": "d11",
+    "date": "2026-11-21",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 60,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c1"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d12",
+   "data": {
+    "id": "d12",
+    "date": "2026-11-25",
+    "source": "공정",
+    "partNo": "QP-30003",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 3,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "share": "40"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d13",
+   "data": {
+    "id": "d13",
+    "date": "2026-10-01",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "HOUSING",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 5,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "farReq": "2026-10-02",
+     "farDue": "2026-10-09"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d14",
+   "data": {
+    "id": "d14",
+    "date": "2026-12-01",
+    "source": "출하검사",
+    "fgNo": "QF-9",
+    "fgName": "DOOR",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "farReq": "2026-12-02",
+     "farDue": "2026-12-09",
+     "farRecv": "2026-12-08",
+     "farResult": "베어링 소음 재현",
+     "farVerdict": "협력사 귀책 인정"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d15",
+   "data": {
+    "id": "d15",
+    "date": "2026-11-02",
+    "source": "고객(클레임)",
+    "partNo": "QP-40002",
+    "supplierId": "s2",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "verdict": "원인 불명",
+     "verdictDate": "2026-12-03",
+     "basis": "재현 안 됨"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d17",
+   "data": {
+    "id": "d17",
+    "date": "2026-12-10",
+    "source": "공정",
+    "type": "이물",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c2"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d18",
+   "data": {
+    "id": "d18",
+    "date": "2026-12-12",
+    "source": "공정",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "rca": "재현 확인"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d3",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d3",
+    "date": "2026-10-15",
+    "source": "출하검사",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "fgNo": "QF-55017",
+    "model": "MX1",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 0,
+    "disposition": "선별",
+    "resp": "협력사",
+    "ncrId": "n1",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 6,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d4",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d4",
+    "date": "2026-10-02",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "fgNo": "QF-55020",
+    "model": "C/O",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 12,
+    "disposition": "반품",
+    "resp": "협력사",
+    "ncrId": "n2",
+    "costs": [
+     {
+      "id": "c1",
+      "date": "2026-10-03",
+      "cat": "선별",
+      "amt": 610000
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-10-05",
+     "reqAmt": 610000,
+     "recvDate": "2026-10-20",
+     "recvAmt": 610000
+    },
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 3,
+      "repeat": 2
+     },
+     "score": 10,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d6",
+   "data": {
+    "id": "d6",
+    "date": "2026-11-10",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 4,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "share": 150,
+     "farReq": "2026-11-11",
+     "farDue": "2026-11-18",
+     "verdict": "공동"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d7",
+   "data": {
+    "id": "d7",
+    "date": "2026-11-12",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "farReq": "2026-11-05",
+     "farDue": "2026-11-12",
+     "farRecv": "2026-11-10"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d8",
+   "data": {
+    "id": "d8",
+    "date": "2026-11-15",
+    "source": "출하검사",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n4",
+    "inv": {
+     "farReq": "2026-11-16",
+     "farDue": "2026-11-23"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d9",
+   "data": {
+    "id": "d9",
+    "date": "2026-09-01",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "status": "완료",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 6,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d16",
+   "data": {
+    "id": "d16",
+    "date": "2026-11-19",
+    "source": "공정",
+    "partNo": "QP-40003",
+    "partName": "SHAFT",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n5",
+    "inv": {
+     "farReq": "2026-11-20",
+     "farDue": "2026-11-27",
+     "farPurpose": "재현 시험"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 9,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d19",
+   "data": {
+    "id": "d19",
+    "date": "2026-11-05",
+    "source": "공정",
+    "type": "포장불량",
+    "qty": 1,
+    "resp": "미정",
+    "owner": "홍길동",
+    "photos": [],
+    "doneDate": "2026-11-06",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 2,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n1",
+   "data": {
+    "id": "n1",
+    "no": "QNCN-2026-002",
+    "issueDate": "2026-10-15",
+    "supplierId": "s2",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "title": "외관 스크래치",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "verifyDue": "2026-11-15",
+    "defectIds": [
+     "d3"
+    ],
+    "notifyDate": "2026-10-15"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n2",
+   "data": {
+    "id": "n2",
+    "no": "QNCN-2026-001",
+    "issueDate": "2026-10-02",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수 불량",
+    "reqType": "8D 보고서",
+    "requestDate": "2026-10-02",
+    "dueDate": "2026-10-09",
+    "d3Due": "2026-10-03",
+    "owner": "홍길동",
+    "verifyDue": "2026-10-23",
+    "defectIds": [
+     "d4"
+    ],
+    "notifyDate": "2026-10-02"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n3",
+   "data": {
+    "id": "n3",
+    "no": "QNCN-2026-003",
+    "issueDate": "2026-11-13",
+    "supplierId": "s1",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "title": "이물",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d6",
+     "d7"
+    ],
+    "notifyDate": "2026-11-13",
+    "requestDate": "2026-11-13",
+    "dueDate": "2026-11-20",
+    "far": {
+     "src": "d6",
+     "reqDate": "2026-11-11",
+     "due": "2026-11-18",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n4",
+   "data": {
+    "id": "n4",
+    "no": "QNCN-2026-004",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d8"
+    ],
+    "notifyDate": "2026-11-16",
+    "requestDate": "2026-11-16",
+    "dueDate": "2026-11-21",
+    "far": {
+     "src": "d8",
+     "reqDate": "2026-11-16",
+     "due": "2026-11-23",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n5",
+   "data": {
+    "id": "n5",
+    "no": "QNCN-2026-005",
+    "issueDate": "2026-11-21",
+    "supplierId": "s2",
+    "partNo": "QP-40003",
+    "partName": "SHAFT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d16"
+    ],
+    "notifyDate": "2026-11-21",
+    "requestDate": "2026-11-21",
+    "dueDate": "2026-11-28",
+    "far": {
+     "src": "d16",
+     "reqDate": "2026-11-20",
+     "due": "2026-11-27",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "재현 시험",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c1",
+   "data": {
+    "id": "c1",
+    "CaseNo": "RCA-2026-001",
+    "Title": "이물 원인",
+    "Status": "진행중",
+    "Stage": "원인분석",
+    "DefectIds": [
+     "d11"
+    ],
+    "Created": "2026-11-21",
+    "DefectQty": "60",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c2",
+   "data": {
+    "id": "c2",
+    "CaseNo": "RCA-2026-002",
+    "Title": "이물 FAR",
+    "Status": "진행중",
+    "Stage": "접수",
+    "Response": "FAR",
+    "DefectIds": [
+     "d17"
+    ],
+    "Created": "2026-12-10",
+    "DefectQty": "1",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "settings",
+   "data": {
+    "defectTypes": [
+     "치수",
+     "외관(스크래치)",
+     "외관(찍힘/변형)",
+     "이물",
+     "녹/부식",
+     "기능불량",
+     "소음/NVH",
+     "오삽/혼입",
+     "누락/결품",
+     "포장불량",
+     "기타"
+    ],
+    "sources": [
+     "수입검사",
+     "공정",
+     "출하검사",
+     "고객(클레임)"
+    ],
+    "inspCycles": {},
+    "dispositions": [
+     "반품",
+     "선별",
+     "재작업",
+     "특채",
+     "폐기"
+    ],
+    "owners": [
+     "홍길동"
+    ],
+    "ncrRepeat": 3,
+    "ncrQty": 50,
+    "repeatWindow": 90,
+    "requestDays": 2,
+    "replyDays": 7,
+    "verifyDays": 21,
+    "approveDays": 3,
+    "rcaT3": 45,
+    "rcaT2": 30,
+    "rcaT1": 20,
+    "rcaT0": 10,
+    "verifyLots": 3,
+    "shareNoMaster": 1,
+    "farDays": 5,
+    "ntfDays": 30,
+    "laborRate": 30000,
+    "fx": {
+     "USD": 1400,
+     "EUR": 1610,
+     "CNY": 195,
+     "JPY": 9.3,
+     "MXN": 75,
+     "INR": 16.5,
+     "VND": 0.055
+    },
+    "fxDate": "",
+    "gradeA": 100,
+    "gradeB": 500,
+    "gradeC": 1000,
+    "photoMax": 1600,
+    "photoQ": 80,
+    "ppmJoint": 1,
+    "photoOrig": 0,
+    "company": "",
+    "dept": "",
+    "logo": "",
+    "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+    "issuerPhone": "",
+    "issuerEmail": "",
+    "approver": "",
+    "signs": {},
+    "evalPass": 80,
+    "evalCond": 60,
+    "sevA": 12,
+    "sevB": 8,
+    "reply8D": 7,
+    "replySimple": 5,
+    "d3Days": 1,
+    "escCount": 2,
+    "ppmScar": 1000,
+    "ppmScarMonths": 3,
+    "kpi": {},
+    "impactMap": {
+     "치수": 3,
+     "외관(스크래치)": 1,
+     "외관(찍힘/변형)": 2,
+     "이물": 2,
+     "녹/부식": 2,
+     "기능불량": 3,
+     "소음/NVH": 3,
+     "오삽/혼입": 3,
+     "누락/결품": 3,
+     "포장불량": 1,
+     "기타": 2
+    }
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "bom",
+   "data": {
+    "updatedAt": "",
+    "rows": [],
+    "fg": {}
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "요청 — d5 FAR 요청 (회신 기한 자동 · 항목 · 시료 · 비용 통보)",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": [],
+      "inv": {
+       "farReq": "2026-12-14",
+       "farDue": "2026-12-21",
+       "farPurpose": "귀책 판정",
+       "sample": "3EA 택배",
+       "farShipDate": "",
+       "farShipRef": "",
+       "costNotice": true,
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "farItems": [
+        "외관 관찰",
+        "치수 측정"
+       ],
+       "photoExcl": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "회신 — d13 FAR 회신 · 협력사 판정 · 검토",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "2026-12-12",
+       "farVerdict": "귀책 불인정",
+       "farReview": "수용",
+       "farResult": "경도 정상, 사용 조건 문제",
+       "farNote": "추가 자료 요청",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 — d14 협력사 (원인 품번 → 협력사 자동)",
+   "ret": true,
+   "toast": "귀책 판정: 협력사 → NCR 발행 단계",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "협력사",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farReview": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "협력사",
+       "verdictDate": "2026-12-15",
+       "share": "",
+       "basis": "FAR 인정",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "model": "C/O",
+      "supplierId": "s3",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 — d14 사내",
+   "ret": true,
+   "toast": "귀책 판정: 사내 → 사내 대책 단계",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farReview": "",
+       "farNote": "",
+       "rca": "조립 토크 과다",
+       "verdict": "사내",
+       "verdictDate": "2026-12-15",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 — d14 공동 40%",
+   "ret": true,
+   "toast": "귀책 판정: 공동 → 분담·NCR 단계",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farReview": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "공동",
+       "verdictDate": "2026-12-15",
+       "share": 40,
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 — d14 공동 150% → 100",
+   "ret": true,
+   "toast": "귀책 판정: 공동 → 분담·NCR 단계",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farReview": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "공동",
+       "verdictDate": "2026-12-15",
+       "share": 100,
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "확인 — d14 공동 비율 없음",
+   "ret": false,
+   "toast": "공동 귀책은 협력사 부담 비율을 입력하세요",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 — d13 원인 불명 · 판정일 직접",
+   "ret": true,
+   "toast": "귀책 판정: 원인 불명 → 완료 처리",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-11",
+       "share": "",
+       "basis": "사내 부담",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 취소 — d6 공동 → 비움 (귀책 미정으로)",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d6",
+     "data": {
+      "id": "d6",
+      "date": "2026-11-10",
+      "source": "공정",
+      "partNo": "QP-30001",
+      "partName": "BRACKET",
+      "supplierId": "s1",
+      "type": "이물",
+      "qty": 4,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "ncrId": "n3",
+      "inv": {
+       "share": 100,
+       "farReq": "2026-11-11",
+       "farDue": "2026-11-18",
+       "verdict": "",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdictDate": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "sevLock": {
+       "f": {
+        "impact": 2,
+        "stage": 2,
+        "scope": 2,
+        "repeat": 1
+       },
+       "score": 7,
+       "forced": [],
+       "auto": "C",
+       "rn": 1,
+       "at": "2026-12-15"
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "판정 취소 — d15 원인 불명 → 비움",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "",
+       "verdictDate": "",
+       "basis": "재현 안 됨",
+       "farReq": "",
+       "farDue": "",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "share": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "FAR 맞춤 chInv — d16 요청 목적 비움 (NCR far 에서 되돌림)",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d16",
+     "data": {
+      "id": "d16",
+      "date": "2026-11-19",
+      "source": "공정",
+      "partNo": "QP-40003",
+      "partName": "SHAFT",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 2,
+      "resp": "협력사",
+      "owner": "홍길동",
+      "photos": [],
+      "ncrId": "n5",
+      "inv": {
+       "farReq": "2026-11-20",
+       "farDue": "2026-11-27",
+       "farPurpose": "재현 시험",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "sevLock": {
+       "f": {
+        "impact": 3,
+        "stage": 2,
+        "scope": 2,
+        "repeat": 2
+       },
+       "score": 9,
+       "forced": [],
+       "auto": "B",
+       "rn": 2,
+       "at": "2026-12-15"
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "RCA FAR 발행일 — d17 요청",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": [],
+      "inv": {
+       "farReq": "2026-12-11",
+       "farDue": "2026-12-18",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c2",
+     "data": {
+      "id": "c2",
+      "CaseNo": "RCA-2026-002",
+      "Title": "이물 FAR",
+      "Status": "진행중",
+      "Stage": "접수",
+      "Response": "FAR",
+      "DefectIds": [
+       "d17"
+      ],
+      "Created": "2026-12-10",
+      "DefectQty": "1",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "FARIssueDate": "2026-12-11"
+     }
+    }
+   ]
+  },
+  {
+   "name": "원인 협력사만 바꿈 — d18",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인",
+       "farReq": "",
+       "farDue": "",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farRecv": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "supplierId": "s2",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "요청 — d7 요청일 바꿈 → 회신 기한 다시 (영업일)",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d7",
+     "data": {
+      "id": "d7",
+      "date": "2026-11-12",
+      "source": "공정",
+      "partNo": "QP-30001",
+      "partName": "BRACKET",
+      "supplierId": "s1",
+      "type": "이물",
+      "qty": 2,
+      "resp": "협력사",
+      "owner": "홍길동",
+      "photos": [],
+      "ncrId": "n3",
+      "inv": {
+       "farReq": "2026-11-06",
+       "farDue": "2026-11-13",
+       "farRecv": "2026-11-10",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "",
+       "farShipRef": "",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "sevLock": {
+       "f": {
+        "impact": 2,
+        "stage": 2,
+        "scope": 2,
+        "repeat": 2
+       },
+       "score": 8,
+       "forced": [],
+       "auto": "B",
+       "rn": 2,
+       "at": "2026-12-15"
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "요청 — d7 (NCR 연결) 회신 기한 직접",
+   "ret": true,
+   "toast": "귀책 조사를 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d7",
+     "data": {
+      "id": "d7",
+      "date": "2026-11-12",
+      "source": "공정",
+      "partNo": "QP-30001",
+      "partName": "BRACKET",
+      "supplierId": "s1",
+      "type": "이물",
+      "qty": 2,
+      "resp": "협력사",
+      "owner": "홍길동",
+      "photos": [],
+      "ncrId": "n3",
+      "inv": {
+       "farReq": "2026-11-05",
+       "farDue": "2026-11-30",
+       "farRecv": "2026-11-10",
+       "farPurpose": "",
+       "sample": "",
+       "farShipDate": "2026-11-06",
+       "farShipRef": "CJ-123",
+       "farVerdict": "",
+       "farReview": "",
+       "farResult": "",
+       "farNote": "",
+       "rca": "",
+       "verdict": "",
+       "verdictDate": "",
+       "share": "",
+       "basis": "",
+       "costNotice": false,
+       "farItems": [],
+       "photoExcl": []
+      },
+      "costs": [],
+      "sevLock": {
+       "f": {
+        "impact": 2,
+        "stage": 2,
+        "scope": 2,
+        "repeat": 2
+       },
+       "score": 8,
+       "forced": [],
+       "auto": "B",
+       "rn": 2,
+       "at": "2026-12-15"
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d13",
+     "data": {
+      "id": "d13",
+      "date": "2026-10-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "HOUSING",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 5,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-10-02",
+       "farDue": "2026-10-09"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d14",
+     "data": {
+      "id": "d14",
+      "date": "2026-12-01",
+      "source": "출하검사",
+      "fgNo": "QF-9",
+      "fgName": "DOOR",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "farReq": "2026-12-02",
+       "farDue": "2026-12-09",
+       "farRecv": "2026-12-08",
+       "farResult": "베어링 소음 재현",
+       "farVerdict": "협력사 귀책 인정"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d15",
+     "data": {
+      "id": "d15",
+      "date": "2026-11-02",
+      "source": "고객(클레임)",
+      "partNo": "QP-40002",
+      "supplierId": "s2",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "verdict": "원인 불명",
+       "verdictDate": "2026-12-03",
+       "basis": "재현 안 됨"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d17",
+     "data": {
+      "id": "d17",
+      "date": "2026-12-10",
+      "source": "공정",
+      "type": "이물",
+      "qty": 1,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c2",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d18",
+     "data": {
+      "id": "d18",
+      "date": "2026-12-12",
+      "source": "공정",
+      "type": "외관(스크래치)",
+      "qty": 2,
+      "resp": "미정",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "rca": "재현 확인"
+      },
+      "costs": []
+     }
+    }
+   ]
+  }
+ ],
+ "list": {
+  "views": [
+   {
+    "status": "open",
+    "q": "",
+    "rows": [
+     {
+      "id": "d18",
+      "cells": [
+       "2026-12-12",
+       "- \n외관(스크래치) · 공정 C",
+       "미지정",
+       "2",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "메모",
+       "-",
+       "2027-01-11 D-27"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d17",
+      "cells": [
+       "2026-12-10",
+       "- \n이물 · 공정 C",
+       "미지정",
+       "1",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "RCA RCA-2026-002\n접수",
+       "-",
+       "2027-01-09 D-25"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d14",
+      "cells": [
+       "2026-12-01",
+       "QF-9 DOOR\n소음/NVH · 출하검사 B",
+       "미지정",
+       "3",
+       "귀책 판정 대기",
+       "2026-12-02",
+       "2026-12-08",
+       "-",
+       "-",
+       "2026-12-31 D-16"
+      ],
+      "cls": "inf",
+      "next": "judge"
+     },
+     {
+      "id": "d5",
+      "cells": [
+       "2026-10-12",
+       "P-77 도어 체커\n소음/NVH · 고객(클레임) A",
+       "대성스프링",
+       "3",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "-",
+       "-",
+       "2026-11-11 D+34"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "open",
+    "q": "qp",
+    "rows": [
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "open",
+    "q": "공동",
+    "rows": []
+   },
+   {
+    "status": "open",
+    "q": "협력사s2",
+    "rows": []
+   },
+   {
+    "status": "late",
+    "q": "",
+    "rows": [
+     {
+      "id": "d5",
+      "cells": [
+       "2026-10-12",
+       "P-77 도어 체커\n소음/NVH · 고객(클레임) A",
+       "대성스프링",
+       "3",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "-",
+       "-",
+       "2026-11-11 D+34"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "late",
+    "q": "qp",
+    "rows": [
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "late",
+    "q": "공동",
+    "rows": []
+   },
+   {
+    "status": "late",
+    "q": "협력사s2",
+    "rows": []
+   },
+   {
+    "status": "done",
+    "q": "",
+    "rows": [
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d15",
+      "cells": [
+       "2026-11-02",
+       "QP-40002 \n기능불량 · 고객(클레임) A",
+       "Nordwind Automotive GmbH",
+       "1",
+       "판정 완료",
+       "-",
+       "-",
+       "-",
+       "원인 불명\n2026-12-03",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     }
+    ]
+   },
+   {
+    "status": "done",
+    "q": "qp",
+    "rows": [
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d15",
+      "cells": [
+       "2026-11-02",
+       "QP-40002 \n기능불량 · 고객(클레임) A",
+       "Nordwind Automotive GmbH",
+       "1",
+       "판정 완료",
+       "-",
+       "-",
+       "-",
+       "원인 불명\n2026-12-03",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     }
+    ]
+   },
+   {
+    "status": "done",
+    "q": "공동",
+    "rows": [
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     }
+    ]
+   },
+   {
+    "status": "done",
+    "q": "협력사s2",
+    "rows": []
+   },
+   {
+    "status": "all",
+    "q": "",
+    "rows": [
+     {
+      "id": "d18",
+      "cells": [
+       "2026-12-12",
+       "- \n외관(스크래치) · 공정 C",
+       "미지정",
+       "2",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "메모",
+       "-",
+       "2027-01-11 D-27"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d17",
+      "cells": [
+       "2026-12-10",
+       "- \n이물 · 공정 C",
+       "미지정",
+       "1",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "RCA RCA-2026-002\n접수",
+       "-",
+       "2027-01-09 D-25"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d14",
+      "cells": [
+       "2026-12-01",
+       "QF-9 DOOR\n소음/NVH · 출하검사 B",
+       "미지정",
+       "3",
+       "귀책 판정 대기",
+       "2026-12-02",
+       "2026-12-08",
+       "-",
+       "-",
+       "2026-12-31 D-16"
+      ],
+      "cls": "inf",
+      "next": "judge"
+     },
+     {
+      "id": "d12",
+      "cells": [
+       "2026-11-25",
+       "QP-30003 \n치수 · 공정 B",
+       "Nordwind Automotive GmbH",
+       "3",
+       "조사 종료",
+       "-",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d16",
+      "cells": [
+       "2026-11-19",
+       "QP-40003 SHAFT\n치수 · 공정 B",
+       "Nordwind Automotive GmbH",
+       "2",
+       "조사 종료",
+       "2026-11-20\n2026-11-27 D+18",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d8",
+      "cells": [
+       "2026-11-15",
+       "QP-30002 PIN\n치수 · 출하검사 B",
+       "Nordwind Automotive GmbH",
+       "1",
+       "조사 종료",
+       "2026-11-16\n2026-11-23 D+22",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d7",
+      "cells": [
+       "2026-11-12",
+       "QP-30001 BRACKET\n이물 · 공정 B",
+       "한빛정밀",
+       "2",
+       "조사 종료",
+       "2026-11-05",
+       "2026-11-10",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d19",
+      "cells": [
+       "2026-11-05",
+       "- \n포장불량 · 공정 C",
+       "미지정",
+       "1",
+       "조사 종료",
+       "-",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d15",
+      "cells": [
+       "2026-11-02",
+       "QP-40002 \n기능불량 · 고객(클레임) A",
+       "Nordwind Automotive GmbH",
+       "1",
+       "판정 완료",
+       "-",
+       "-",
+       "-",
+       "원인 불명\n2026-12-03",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d5",
+      "cells": [
+       "2026-10-12",
+       "P-77 도어 체커\n소음/NVH · 고객(클레임) A",
+       "대성스프링",
+       "3",
+       "귀책 조사 (FAR 요청 전)",
+       "-",
+       "-",
+       "-",
+       "-",
+       "2026-11-11 D+34"
+      ],
+      "cls": "warn",
+      "next": "req"
+     },
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "all",
+    "q": "qp",
+    "rows": [
+     {
+      "id": "d12",
+      "cells": [
+       "2026-11-25",
+       "QP-30003 \n치수 · 공정 B",
+       "Nordwind Automotive GmbH",
+       "3",
+       "조사 종료",
+       "-",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d16",
+      "cells": [
+       "2026-11-19",
+       "QP-40003 SHAFT\n치수 · 공정 B",
+       "Nordwind Automotive GmbH",
+       "2",
+       "조사 종료",
+       "2026-11-20\n2026-11-27 D+18",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d8",
+      "cells": [
+       "2026-11-15",
+       "QP-30002 PIN\n치수 · 출하검사 B",
+       "Nordwind Automotive GmbH",
+       "1",
+       "조사 종료",
+       "2026-11-16\n2026-11-23 D+22",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d7",
+      "cells": [
+       "2026-11-12",
+       "QP-30001 BRACKET\n이물 · 공정 B",
+       "한빛정밀",
+       "2",
+       "조사 종료",
+       "2026-11-05",
+       "2026-11-10",
+       "-",
+       "-",
+       "-"
+      ],
+      "cls": "mut",
+      "next": ""
+     },
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d15",
+      "cells": [
+       "2026-11-02",
+       "QP-40002 \n기능불량 · 고객(클레임) A",
+       "Nordwind Automotive GmbH",
+       "1",
+       "판정 완료",
+       "-",
+       "-",
+       "-",
+       "원인 불명\n2026-12-03",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     },
+     {
+      "id": "d13",
+      "cells": [
+       "2026-10-01",
+       "QP-40001 HOUSING\n치수 · 공정 B",
+       "한빛정밀",
+       "5",
+       "FAR 회신 지연 D+67",
+       "2026-10-02\n2026-10-09 D+67",
+       "-",
+       "-",
+       "-",
+       "2026-10-31 D+45"
+      ],
+      "cls": "bad",
+      "next": "reply"
+     }
+    ]
+   },
+   {
+    "status": "all",
+    "q": "공동",
+    "rows": [
+     {
+      "id": "d6",
+      "cells": [
+       "2026-11-10",
+       "QP-30001 BRACKET\n이물 · 공정 C",
+       "한빛정밀",
+       "4",
+       "판정 완료",
+       "2026-11-11\n2026-11-18 D+27",
+       "-",
+       "-",
+       "공동 150%\n",
+       "-"
+      ],
+      "cls": "ok",
+      "next": ""
+     }
+    ]
+   },
+   {
+    "status": "all",
+    "q": "협력사s2",
+    "rows": []
+   }
+  ],
+  "kpis": {
+   "open": 5,
+   "pre": 3,
+   "late": 1,
+   "judge": 1,
+   "ntf": 2,
+   "doneM": 1,
+   "chipLate": 2,
+   "chipDone": 2,
+   "all": 12,
+   "lateN": 2
+  },
+  "steps": [
+   {
+    "id": "d5",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록10-12"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": " late",
+      "text": "귀책 판정기한 11-11 초과"
+     }
+    ]
+   },
+   {
+    "id": "d6",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-10"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청11-11"
+     },
+     {
+      "cls": "cur late",
+      "text": "FAR 회신기한 11-18 초과"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "past",
+      "text": "귀책 판정–"
+     }
+    ]
+   },
+   {
+    "id": "d7",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-12"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청11-05"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 회신11-10"
+     },
+     {
+      "cls": "cur",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": " late",
+      "text": "귀책 판정기한 12-12 초과"
+     }
+    ]
+   },
+   {
+    "id": "d8",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-15"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청11-16"
+     },
+     {
+      "cls": "cur late",
+      "text": "FAR 회신기한 11-23 초과"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 12-15"
+     }
+    ]
+   },
+   {
+    "id": "d12",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-25"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 12-25"
+     }
+    ]
+   },
+   {
+    "id": "d13",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록10-01"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청10-02"
+     },
+     {
+      "cls": "cur late",
+      "text": "FAR 회신기한 10-09 초과"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": " late",
+      "text": "귀책 판정기한 10-31 초과"
+     }
+    ]
+   },
+   {
+    "id": "d14",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록12-01"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청12-02"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 회신12-08"
+     },
+     {
+      "cls": "cur",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 12-31"
+     }
+    ]
+   },
+   {
+    "id": "d15",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-02"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "past",
+      "text": "귀책 판정12-03"
+     }
+    ]
+   },
+   {
+    "id": "d16",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-19"
+     },
+     {
+      "cls": "past",
+      "text": "FAR 요청11-20"
+     },
+     {
+      "cls": "cur late",
+      "text": "FAR 회신기한 11-27 초과"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 12-19"
+     }
+    ]
+   },
+   {
+    "id": "d17",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록12-10"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "past",
+      "text": "사내 분석RCA-2026-002"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 01-09"
+     }
+    ]
+   },
+   {
+    "id": "d18",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록12-12"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "past",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": "",
+      "text": "귀책 판정기한 01-11"
+     }
+    ]
+   },
+   {
+    "id": "d19",
+    "steps": [
+     {
+      "cls": "past",
+      "text": "불량 등록11-05"
+     },
+     {
+      "cls": "cur",
+      "text": "FAR 요청–"
+     },
+     {
+      "cls": "",
+      "text": "FAR 회신–"
+     },
+     {
+      "cls": "",
+      "text": "사내 분석–"
+     },
+     {
+      "cls": " late",
+      "text": "귀책 판정기한 12-05 초과"
+     }
+    ]
+   }
+  ]
+ }
+}

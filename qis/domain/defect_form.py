@@ -20,6 +20,7 @@ from . import rules as R
 from .js import add_days, js_trim, locale_num, num, or_, s, truthy
 from .model import Db, type_days
 from .far import far_sync_all
+from .rca_sync import cz_sync_all
 from .progress import bom_fg_model
 
 # 입력 칸 (v6 창의 순서 — FormData 순서와 같음)
@@ -451,10 +452,11 @@ def _work_copy(db: Db) -> dict:
 
 
 def _after_save(db: Db, colls: dict, today: str, now: str) -> None:
-    """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll(그 안의 farSyncAll). RCA 동기화(czSyncCase)는 아직 없음."""
+    """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll (farSyncAll → 모든 RCA 사건 czSyncCase)."""
     locked = lock_sev(db, colls["defects"], today)
     colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
     far_sync_all(colls, now)
+    cz_sync_all(colls, today, now)
 
 
 def _changed(db: Db, colls: dict) -> list:
