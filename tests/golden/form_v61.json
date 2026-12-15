@@ -198,6 +198,34 @@
    }
   },
   {
+   "coll": "ncrs",
+   "id": "n6",
+   "data": {
+    "id": "n6",
+    "no": "QNCN-2026-006",
+    "issueDate": "2026-09-11",
+    "supplierId": "s1",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "notifyDate": "2026-09-11",
+    "requestDate": "2026-09-11",
+    "dueDate": "2026-09-18",
+    "replyDate": "2026-09-17",
+    "validity": "적정",
+    "approvedDate": "2026-09-18",
+    "verifyDue": "2026-10-09",
+    "verifyDate": "2026-10-08",
+    "verifyResult": "유효",
+    "d4": "열처리 조건 이탈",
+    "defectIds": [
+     "d20"
+    ]
+   }
+  },
+  {
    "coll": "defects",
    "id": "d3",
    "data": {
@@ -223,12 +251,12 @@
       "impact": 1,
       "stage": 3,
       "scope": 1,
-      "repeat": 1
+      "repeat": 2
      },
-     "score": 6,
+     "score": 7,
      "forced": [],
      "auto": "C",
-     "rn": 1,
+     "rn": 2,
      "at": "2026-12-15"
     }
    }
@@ -426,6 +454,141 @@
    }
   },
   {
+   "coll": "defects",
+   "id": "d20",
+   "data": {
+    "id": "d20",
+    "date": "2026-09-10",
+    "source": "수입검사",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 4,
+    "disposition": "반품",
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n6",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d21",
+   "data": {
+    "id": "d21",
+    "date": "2026-08-01",
+    "source": "수입검사",
+    "partNo": "QP-50002",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "hours": 2,
+    "doneDate": "2026-08-05",
+    "disposition": "선별",
+    "costs": [
+     {
+      "id": "mxoh0o00817z34a",
+      "date": "2026-08-01",
+      "cat": "선별",
+      "amt": 1000,
+      "basis": "2h × 인건비",
+      "memo": "이전 입력분"
+     },
+     {
+      "id": "mxoh0o006qx38sn",
+      "date": "2026-08-01",
+      "cat": "기타",
+      "amt": 50,
+      "basis": "",
+      "memo": "이전 입력분"
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-08-01",
+     "reqAmt": 300,
+     "recvDate": "2026-08-01",
+     "recvAmt": 300,
+     "method": "입금",
+     "memo": "이전 입력분"
+    },
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d22",
+   "data": {
+    "id": "d22",
+    "date": "2026-08-02",
+    "source": "수입검사",
+    "partNo": "QP-50003",
+    "supplierId": "s2",
+    "type": "이물",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "lot": " 2026.3.5 ",
+    "hours": "1.5",
+    "doneDate": "2026-08-06",
+    "disposition": "반품",
+    "delivDate": "2026-03-05",
+    "costs": [
+     {
+      "id": "mxoh0o00ch5ypk7",
+      "date": "2026-08-02",
+      "cat": "재작업",
+      "amt": 70,
+      "basis": "1.5h × 인건비",
+      "memo": "이전 입력분"
+     }
+    ],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
    "coll": "ncrs",
    "id": "n1",
    "data": {
@@ -564,6 +727,57 @@
    }
   },
   {
+   "coll": "cases",
+   "id": "c3",
+   "data": {
+    "id": "c3",
+    "CaseNo": "RCA-2026-003",
+    "Title": "스프링 치수",
+    "Status": "진행중",
+    "Stage": "대책",
+    "NcrId": "n2",
+    "DefectIds": [
+     "d4"
+    ],
+    "Created": "2026-10-03",
+    "DefectQty": "12",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "발행",
+    "Ball": "나",
+    "NextAction": "예전 행동",
+    "RecheckDate": "2026-10-01",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c4",
+   "data": {
+    "id": "c4",
+    "CaseNo": "RCA-2026-004",
+    "Title": "너트 치수",
+    "Status": "진행중",
+    "Stage": "효과검증",
+    "NcrId": "n6",
+    "DefectIds": [
+     "d20"
+    ],
+    "Created": "2026-09-12",
+    "DefectQty": "4",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "승인(검증대기)",
+    "Ball": "",
+    "NextAction": "",
+    "RecheckDate": "",
+    "VerifyResult": "미검증",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
    "coll": "doc",
    "id": "settings",
    "data": {
@@ -677,7 +891,7 @@
  "cases": [
   {
    "name": "새 불량 — 공정 · 품번 자동 채움 · 새 담당자",
-   "ret": "mxoh0o00xjqq1et",
+   "ret": "mxoh0o008lf3esy",
    "toast": "심각도 B (9점) → 귀책 조사 (FAR 요청 전)",
    "changes": [
     {
@@ -831,9 +1045,9 @@
     },
     {
      "coll": "defects",
-     "id": "mxoh0o00xjqq1et",
+     "id": "mxoh0o008lf3esy",
      "data": {
-      "id": "mxoh0o00xjqq1et",
+      "id": "mxoh0o008lf3esy",
       "date": "2026-12-01",
       "source": "공정",
       "model": "C/O",
@@ -870,6 +1084,60 @@
       "photos": [],
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     },
     {
@@ -978,7 +1246,7 @@
   },
   {
    "name": "새 불량 — 수입검사 · 수동 A · 특별특성 · 영향도 직접",
-   "ret": "mxoh0o009ntf56q",
+   "ret": "mxoh0o00e93qowm",
    "toast": "심각도 A (10점) → 처리 대기",
    "changes": [
     {
@@ -1132,9 +1400,9 @@
     },
     {
      "coll": "defects",
-     "id": "mxoh0o009ntf56q",
+     "id": "mxoh0o00e93qowm",
      "data": {
-      "id": "mxoh0o009ntf56q",
+      "id": "mxoh0o00e93qowm",
       "date": "2026-12-10",
       "source": "수입검사",
       "model": "",
@@ -1171,12 +1439,66 @@
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
   {
    "name": "새 불량 — 고객 · 귀책 사내 (사내 대책 자동)",
-   "ret": "mxoh0o00pbl4j8w",
+   "ret": "mxoh0o00alf2296",
    "toast": "심각도 A (9점) → 처리 대기",
    "changes": [
     {
@@ -1330,9 +1652,9 @@
     },
     {
      "coll": "defects",
-     "id": "mxoh0o00pbl4j8w",
+     "id": "mxoh0o00alf2296",
      "data": {
-      "id": "mxoh0o00pbl4j8w",
+      "id": "mxoh0o00alf2296",
       "date": "2026-12-05",
       "source": "고객(클레임)",
       "model": "",
@@ -1370,13 +1692,67 @@
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
   {
    "name": "새 불량 — 귀책 공동 · 완성품 · 납품일자",
-   "ret": "mxoh0o00ia4i33h",
-   "toast": "심각도 B (9점) → 처리 대기",
+   "ret": "mxoh0o00sac80cl",
+   "toast": "심각도 B (10점) → 처리 대기",
    "changes": [
     {
      "coll": "suppliers",
@@ -1529,9 +1905,9 @@
     },
     {
      "coll": "defects",
-     "id": "mxoh0o00ia4i33h",
+     "id": "mxoh0o00sac80cl",
      "data": {
-      "id": "mxoh0o00ia4i33h",
+      "id": "mxoh0o00sac80cl",
       "date": "2026-11-30",
       "source": "출하검사",
       "model": "",
@@ -1568,6 +1944,60 @@
       "photos": [],
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -1742,6 +2172,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -1920,6 +2404,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -2119,6 +2657,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -2241,12 +2833,12 @@
         "impact": 1,
         "stage": 3,
         "scope": 1,
-        "repeat": 1
+        "repeat": 2
        },
-       "score": 6,
+       "score": 7,
        "forced": [],
        "auto": "C",
-       "rn": 1,
+       "rn": 2,
        "at": "2026-12-15"
       }
      }
@@ -2325,6 +2917,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -2554,6 +3200,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -2740,6 +3440,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -2912,6 +3666,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -3141,6 +3949,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "60",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -3319,6 +4181,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -3535,6 +4451,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -3713,6 +4683,60 @@
       },
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -3922,6 +4946,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -4100,6 +5178,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -4315,12 +5447,66 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
   {
    "name": "새 불량 — 입고 연결 (LOT · 입고수량)",
-   "ret": "mxoh0o00gfya0nv",
+   "ret": "mxoh0o00fpd1n1x",
    "toast": "심각도 B (8점) → 처리 대기",
    "changes": [
     {
@@ -4474,9 +5660,9 @@
     },
     {
      "coll": "defects",
-     "id": "mxoh0o00gfya0nv",
+     "id": "mxoh0o00fpd1n1x",
      "data": {
-      "id": "mxoh0o00gfya0nv",
+      "id": "mxoh0o00fpd1n1x",
       "date": "2026-12-02",
       "source": "수입검사",
       "model": "C/O",
@@ -4510,6 +5696,814 @@
       "photos": [],
       "updatedAt": "2026-12-15T09:00:00.000Z",
       "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    }
+   ]
+  },
+  {
+   "name": "수정 — d11 (RCA 연결) 수량 · 처분 → RCA DefectQty · Disposition",
+   "ret": "d11",
+   "toast": "심각도 B (9점) → RCA 원인분석",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 75,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": [],
+      "model": "",
+      "fgNo": "",
+      "fgName": "",
+      "fgQty": "",
+      "partNo": "",
+      "partName": "",
+      "supplierId": "",
+      "delivDate": "",
+      "rcvId": "",
+      "inspQty": "",
+      "spec": "",
+      "actual": "",
+      "desc": "",
+      "containment": "",
+      "disposition": "재작업",
+      "escJudge": "",
+      "doneDate": "",
+      "contain": [],
+      "sev": {
+       "special": false
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c1",
+     "data": {
+      "id": "c1",
+      "CaseNo": "RCA-2026-001",
+      "Title": "이물 원인",
+      "Status": "진행중",
+      "Stage": "원인분석",
+      "DefectIds": [
+       "d11"
+      ],
+      "Created": "2026-11-21",
+      "DefectQty": "75",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "Disposition": "재작업"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    }
+   ]
+  },
+  {
+   "name": "수정 — d1 봉쇄 표 고침 (쉼표 · EA · 빈 줄)",
+   "ret": "d1",
+   "toast": "심각도 C (6점) → 처리 중",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": [],
+      "fgNo": "",
+      "fgName": "",
+      "fgQty": "",
+      "delivDate": "",
+      "rcvId": "",
+      "spec": "",
+      "actual": "",
+      "desc": "",
+      "containment": "",
+      "escJudge": "",
+      "doneDate": "",
+      "contain": [
+       {
+        "loc": "당사 재고",
+        "target": "1,200",
+        "sorted": "300EA",
+        "ng": "5",
+        "act": "선별",
+        "done": ""
+       },
+       {
+        "loc": "협력사 재고",
+        "target": "50",
+        "sorted": "",
+        "ng": "",
+        "act": "",
+        "done": "2026-12-10"
+       }
+      ],
+      "sev": {
+       "special": false
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    }
+   ]
+  },
+  {
+   "name": "새 불량 — 봉쇄 표 기본 줄에 입력",
+   "ret": "mxoh0o00cwaurna",
+   "toast": "심각도 C (7점) → 처리 대기",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "mxoh0o00cwaurna",
+     "data": {
+      "id": "mxoh0o00cwaurna",
+      "date": "2026-12-03",
+      "source": "수입검사",
+      "model": "",
+      "owner": "홍길동",
+      "fgNo": "",
+      "fgName": "",
+      "fgQty": "",
+      "partNo": "",
+      "partName": "",
+      "supplierId": "",
+      "delivDate": "",
+      "rcvId": "",
+      "type": "치수",
+      "qty": 2,
+      "inspQty": "",
+      "spec": "",
+      "actual": "",
+      "desc": "",
+      "containment": "",
+      "disposition": "",
+      "resp": "협력사",
+      "escJudge": "",
+      "doneDate": "",
+      "contain": [
+       {
+        "loc": "당사 재고",
+        "target": "10",
+        "sorted": "10",
+        "ng": "1",
+        "act": "선별 중",
+        "done": ""
+       }
+      ],
+      "sev": {
+       "special": false
+      },
+      "costs": [],
+      "ncrId": "",
+      "photos": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -4667,6 +6661,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -4822,6 +6870,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -4979,6 +7081,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -5134,6 +7290,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     }
    ]
@@ -5291,6 +7501,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   },
@@ -5447,6 +7711,60 @@
       },
       "costs": []
      }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
     }
    ]
   }
@@ -5581,6 +7899,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     },
     {
@@ -5763,6 +8135,60 @@
      }
     },
     {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    },
+    {
      "coll": "defects",
      "id": "d3",
      "data": null
@@ -5919,6 +8345,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     },
     {
@@ -6083,6 +8563,57 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "",
+      "DefectIds": [],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     },
     {
@@ -6288,6 +8819,60 @@
      }
     },
     {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    },
+    {
      "coll": "defects",
      "id": "d6",
      "data": null
@@ -6469,6 +9054,60 @@
      }
     },
     {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    },
+    {
      "coll": "defects",
      "id": "d8",
      "data": null
@@ -6628,6 +9267,60 @@
      }
     },
     {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
+     }
+    },
+    {
      "coll": "defects",
      "id": "d11",
      "data": null
@@ -6768,6 +9461,60 @@
        "share": "40"
       },
       "costs": []
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c3",
+     "data": {
+      "id": "c3",
+      "CaseNo": "RCA-2026-003",
+      "Title": "스프링 치수",
+      "Status": "진행중",
+      "Stage": "대책",
+      "NcrId": "n2",
+      "DefectIds": [
+       "d4"
+      ],
+      "Created": "2026-10-03",
+      "DefectQty": "12",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "대책요청",
+      "Ball": "협력사",
+      "NextAction": "협력사 대책서 회신 확인",
+      "RecheckDate": "2026-10-09",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "cases",
+     "id": "c4",
+     "data": {
+      "id": "c4",
+      "CaseNo": "RCA-2026-004",
+      "Title": "너트 치수",
+      "Status": "진행중",
+      "Stage": "효과검증",
+      "NcrId": "n6",
+      "DefectIds": [
+       "d20"
+      ],
+      "Created": "2026-09-12",
+      "DefectQty": "4",
+      "Disposition": "반품",
+      "RcaScope": "없음",
+      "_ncrSt": "종결",
+      "Ball": "나",
+      "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+      "RecheckDate": "2026-12-15",
+      "VerifyResult": "합격",
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+      "VerifyEnd": "2026-10-08",
+      "Recurred": "없음"
      }
     },
     {

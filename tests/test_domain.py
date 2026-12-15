@@ -80,3 +80,22 @@ def test_js_trim_and_number_fields():
         f.values[k] = v
     b = F.build(db, f, now="2026-12-15T00:00:00.000Z", new_id="x1")
     assert not b.error and (b.record["qty"], b.record["inspQty"], b.record["fgQty"]) == ("", "", 3)
+
+
+def test_read_cleanup_lot_and_legacy_costs():
+    """v6 migrate: LOT 칸의 날짜 → 납품일자, 예전 비용 칸 → costs, 예전 회수액 → claim."""
+    recs = [{"coll": "defects", "id": i, "data": {"id": i, "date": "2026-10-01", **x}} for i, x in (
+        ("a", {"lot": " 2026.3.5 "}), ("b", {"lot": "20260412"}), ("c", {"lot": "2026-02-30"}), ("d", {"lot": "LOT-7"}),
+        ("e", {"lot": "2026-01-02", "delivDate": "2025-12-31"}), ("f", {"lot": 20260101}),
+        ("g", {"c_sort": "1000", "c_scrap": 0, "c_other": 50, "hours": 2.0, "recovered": "300"}),
+        ("h", {"c_rework": 70, "hours": "1.5", "claim": {"reqAmt": 9}, "recovered": 5}))]
+    db = Db.from_records(recs, today="2026-12-15")
+    by = {d["id"]: d for d in db.defects}
+    assert [by[k].get("delivDate") for k in "abcdef"] == ["2026-03-05", "2026-04-12", None, None, "2025-12-31", "2026-01-01"]
+    g = by["g"]
+    assert [(c["cat"], c["amt"], c["basis"]) for c in g["costs"]] == [("선별", 1000, "2h × 인건비"), ("기타", 50, "")]
+    assert all(c["memo"] == "이전 입력분" and c["date"] == "2026-10-01" for c in g["costs"])
+    assert "c_sort" not in g and "recovered" not in g
+    assert g["claim"] == {"reqDate": "2026-10-01", "reqAmt": 300, "recvDate": "2026-10-01", "recvAmt": 300, "method": "입금", "memo": "이전 입력분"}
+    h = by["h"]
+    assert h["costs"][0]["basis"] == "1.5h × 인건비" and h["claim"] == {"reqAmt": 9} and "recovered" not in h

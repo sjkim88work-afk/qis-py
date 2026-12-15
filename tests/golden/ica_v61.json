@@ -1,0 +1,9089 @@
+{
+ "source": "qis-desktop 6fe15b7",
+ "today": "2026-12-15",
+ "now": "2026-12-15T09:00:00.000Z",
+ "base": [
+  {
+   "coll": "suppliers",
+   "id": "s1",
+   "data": {
+    "id": "s1",
+    "name": "한빛정밀",
+    "code": "E1",
+    "items": "힌지"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s2",
+   "data": {
+    "id": "s2",
+    "name": "Nordwind Automotive GmbH",
+    "code": "AH",
+    "items": "힌지 어셈블리"
+   }
+  },
+  {
+   "coll": "suppliers",
+   "id": "s3",
+   "data": {
+    "id": "s3",
+    "name": "대성스프링",
+    "code": "SG",
+    "items": "스프링"
+   }
+  },
+  {
+   "coll": "parts",
+   "id": "p1",
+   "data": {
+    "id": "p1",
+    "partNo": "QP-10299",
+    "name": "SPRING CLIP",
+    "supplierId": "s3",
+    "model": "C/O"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d1",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d1",
+    "date": "2026-10-21",
+    "source": "수입검사",
+    "partNo": "QP-20305",
+    "partName": "HINGE ASSY-RR DR LWR LH",
+    "model": "RX",
+    "supplierId": "s1",
+    "type": "외관(스크래치)",
+    "qty": 10,
+    "disposition": "선별",
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d2",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d2",
+    "date": "2026-10-20",
+    "source": "수입검사",
+    "type": "치수",
+    "qty": 0,
+    "resp": "협력사"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d5",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d5",
+    "date": "2026-10-12",
+    "source": "고객(클레임)",
+    "partNo": "P-77",
+    "partName": "도어 체커",
+    "supplierId": "s3",
+    "type": "소음/NVH",
+    "qty": 3,
+    "resp": "미정"
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs1",
+   "data": {
+    "id": "rs1",
+    "supplierId": "s1",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs2",
+   "data": {
+    "id": "rs2",
+    "supplierId": "s2",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "rs3",
+   "data": {
+    "id": "rs3",
+    "supplierId": "s3",
+    "month": "2026-10",
+    "qty": 5000
+   }
+  },
+  {
+   "coll": "receipts",
+   "id": "r1",
+   "data": {
+    "id": "r1",
+    "kind": "line",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "date": "2026-11-20",
+    "month": "2026-11",
+    "qty": 500,
+    "docNo": "TX-1",
+    "seq": 2,
+    "unit": "EA"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d10",
+   "data": {
+    "id": "d10",
+    "date": "2026-11-20",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 1,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "ica": {
+     "level": "8D",
+     "d4": "원인 분석 중",
+     "due": "2026-12-01",
+     "std": {}
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d11",
+   "data": {
+    "id": "d11",
+    "date": "2026-11-21",
+    "source": "공정",
+    "type": "기능불량",
+    "qty": 60,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "caseId": "c1"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d12",
+   "data": {
+    "id": "d12",
+    "date": "2026-11-25",
+    "source": "공정",
+    "partNo": "QP-30003",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 3,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "inv": {
+     "share": "40"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n6",
+   "data": {
+    "id": "n6",
+    "no": "QNCN-2026-006",
+    "issueDate": "2026-09-11",
+    "supplierId": "s1",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "notifyDate": "2026-09-11",
+    "requestDate": "2026-09-11",
+    "dueDate": "2026-09-18",
+    "replyDate": "2026-09-17",
+    "validity": "적정",
+    "approvedDate": "2026-09-18",
+    "verifyDue": "2026-10-09",
+    "verifyDate": "2026-10-08",
+    "verifyResult": "유효",
+    "d4": "열처리 조건 이탈",
+    "defectIds": [
+     "d20"
+    ]
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "i1",
+   "data": {
+    "id": "i1",
+    "date": "2026-12-01",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "COVER",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 3,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "i2",
+   "data": {
+    "id": "i2",
+    "date": "2026-12-02",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "COVER",
+    "supplierId": "s1",
+    "type": "기능불량",
+    "qty": 60,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별",
+    "ica": {
+     "level": "8D",
+     "d4": "지그 마모",
+     "d5": "지그 교체",
+     "due": "2026-12-05",
+     "doneDate": "2026-12-06",
+     "verifyDue": "2026-12-27",
+     "verifyDate": "2026-12-12",
+     "verifyResult": "무효(재발)",
+     "docs": {
+      "fmea": {
+       "st": "완료",
+       "rev": "R3",
+       "date": "2026-12-05"
+      },
+      "cp": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      },
+      "ws": {
+       "st": "해당없음",
+       "rev": "",
+       "date": ""
+      },
+      "insp": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      }
+     },
+     "docNA": "작업 변경 없음",
+     "std": {
+      "fmea": true,
+      "cp": true,
+      "insp": true
+     },
+     "vlots": [
+      {
+       "lot": "L1",
+       "date": "2026-12-08",
+       "insp": "100",
+       "ng": "0"
+      },
+      {
+       "lot": "L2",
+       "date": "2026-12-10",
+       "insp": 50,
+       "ng": 2
+      }
+     ],
+     "verifyHist": [
+      {
+       "date": "2026-11-30",
+       "result": "무효(재발)",
+       "vlots": [],
+       "doneDate": "2026-11-28",
+       "at": "2026-12-01"
+      }
+     ],
+     "memo": "모르는 칸"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "i3",
+   "data": {
+    "id": "i3",
+    "date": "2026-10-05",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "COVER",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 3,
+    "resp": "사내",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별",
+    "ica": {
+     "level": "간이 대책",
+     "d4": "작업자 실수\r\n재교육 필요",
+     "std": {
+      "fmea": true,
+      "ws": false
+     },
+     "verifyResult": "보류"
+    },
+    "inv": {
+     "verdict": "사내",
+     "verdictDate": "2026-10-08"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "i4",
+   "data": {
+    "id": "i4",
+    "date": "2026-12-03",
+    "source": "공정",
+    "partNo": "QP-40001",
+    "partName": "COVER",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 3,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "disposition": "선별",
+    "inv": {
+     "share": 50,
+     "verdict": "공동",
+     "verdictDate": "2026-12-04"
+    },
+    "ica": {
+     "doneDate": "2026-12-05",
+     "verifyResult": "유효",
+     "verifyDate": "2026-12-10",
+     "verifyDue": "2026-12-26",
+     "docs": {
+      "fmea": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      },
+      "cp": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      },
+      "ws": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      },
+      "insp": {
+       "st": "완료",
+       "rev": "",
+       "date": ""
+      }
+     },
+     "vlots": [
+      {
+       "lot": "A",
+       "date": "",
+       "insp": "10",
+       "ng": "1"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d3",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d3",
+    "date": "2026-10-15",
+    "source": "출하검사",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "fgNo": "QF-55017",
+    "model": "MX1",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 0,
+    "disposition": "선별",
+    "resp": "협력사",
+    "ncrId": "n1",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 2
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d4",
+   "data": {
+    "photos": [],
+    "owner": "홍길동",
+    "inspQty": 100,
+    "id": "d4",
+    "date": "2026-10-02",
+    "source": "공정",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "fgNo": "QF-55020",
+    "model": "C/O",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 12,
+    "disposition": "반품",
+    "resp": "협력사",
+    "ncrId": "n2",
+    "costs": [
+     {
+      "id": "c1",
+      "date": "2026-10-03",
+      "cat": "선별",
+      "amt": 610000
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-10-05",
+     "reqAmt": 610000,
+     "recvDate": "2026-10-20",
+     "recvAmt": 610000
+    },
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 2,
+      "scope": 3,
+      "repeat": 2
+     },
+     "score": 10,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d6",
+   "data": {
+    "id": "d6",
+    "date": "2026-11-10",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 4,
+    "resp": "공동",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "share": 150,
+     "farReq": "2026-11-11",
+     "farDue": "2026-11-18",
+     "verdict": "공동"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d7",
+   "data": {
+    "id": "d7",
+    "date": "2026-11-12",
+    "source": "공정",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "supplierId": "s1",
+    "type": "이물",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n3",
+    "inv": {
+     "farReq": "2026-11-05",
+     "farDue": "2026-11-12",
+     "farRecv": "2026-11-10"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 2,
+      "scope": 2,
+      "repeat": 2
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 2,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d8",
+   "data": {
+    "id": "d8",
+    "date": "2026-11-15",
+    "source": "출하검사",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "supplierId": "s2",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n4",
+    "inv": {
+     "farReq": "2026-11-16",
+     "farDue": "2026-11-23"
+    },
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 3,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 8,
+     "forced": [],
+     "auto": "B",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d9",
+   "data": {
+    "id": "d9",
+    "date": "2026-09-01",
+    "source": "수입검사",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "supplierId": "s3",
+    "type": "치수",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "status": "완료",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 6,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d20",
+   "data": {
+    "id": "d20",
+    "date": "2026-09-10",
+    "source": "수입검사",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 4,
+    "disposition": "반품",
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n6",
+    "costs": [],
+    "sevLock": {
+     "f": {
+      "impact": 3,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 7,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d21",
+   "data": {
+    "id": "d21",
+    "date": "2026-08-01",
+    "source": "수입검사",
+    "partNo": "QP-50002",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "hours": 2,
+    "doneDate": "2026-08-05",
+    "disposition": "선별",
+    "costs": [
+     {
+      "id": "mxoh0o004z90hwm",
+      "date": "2026-08-01",
+      "cat": "선별",
+      "amt": 1000,
+      "basis": "2h × 인건비",
+      "memo": "이전 입력분"
+     },
+     {
+      "id": "mxoh0o00srw12ch",
+      "date": "2026-08-01",
+      "cat": "기타",
+      "amt": 50,
+      "basis": "",
+      "memo": "이전 입력분"
+     }
+    ],
+    "claim": {
+     "reqDate": "2026-08-01",
+     "reqAmt": 300,
+     "recvDate": "2026-08-01",
+     "recvAmt": 300,
+     "method": "입금",
+     "memo": "이전 입력분"
+    },
+    "sevLock": {
+     "f": {
+      "impact": 1,
+      "stage": 1,
+      "scope": 2,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d22",
+   "data": {
+    "id": "d22",
+    "date": "2026-08-02",
+    "source": "수입검사",
+    "partNo": "QP-50003",
+    "supplierId": "s2",
+    "type": "이물",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "lot": " 2026.3.5 ",
+    "hours": "1.5",
+    "doneDate": "2026-08-06",
+    "disposition": "반품",
+    "delivDate": "2026-03-05",
+    "costs": [
+     {
+      "id": "mxoh0o002o3jscs",
+      "date": "2026-08-02",
+      "cat": "재작업",
+      "amt": 70,
+      "basis": "1.5h × 인건비",
+      "memo": "이전 입력분"
+     }
+    ],
+    "sevLock": {
+     "f": {
+      "impact": 2,
+      "stage": 1,
+      "scope": 1,
+      "repeat": 1
+     },
+     "score": 5,
+     "forced": [],
+     "auto": "C",
+     "rn": 1,
+     "at": "2026-12-15"
+    }
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n1",
+   "data": {
+    "id": "n1",
+    "no": "QNCN-2026-002",
+    "issueDate": "2026-10-15",
+    "supplierId": "s2",
+    "partNo": "QP-20410",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "title": "외관 스크래치",
+    "reqType": "단순 통보",
+    "owner": "홍길동",
+    "verifyDue": "2026-11-15",
+    "defectIds": [
+     "d3"
+    ],
+    "notifyDate": "2026-10-15"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n2",
+   "data": {
+    "id": "n2",
+    "no": "QNCN-2026-001",
+    "issueDate": "2026-10-02",
+    "supplierId": "s3",
+    "partNo": "QP-10299",
+    "partName": "SPRING CLIP",
+    "title": "치수 불량",
+    "reqType": "8D 보고서",
+    "requestDate": "2026-10-02",
+    "dueDate": "2026-10-09",
+    "d3Due": "2026-10-03",
+    "owner": "홍길동",
+    "verifyDue": "2026-10-23",
+    "defectIds": [
+     "d4"
+    ],
+    "notifyDate": "2026-10-02"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n3",
+   "data": {
+    "id": "n3",
+    "no": "QNCN-2026-003",
+    "issueDate": "2026-11-13",
+    "supplierId": "s1",
+    "partNo": "QP-30001",
+    "partName": "BRACKET",
+    "title": "이물",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d6",
+     "d7"
+    ],
+    "notifyDate": "2026-11-13",
+    "requestDate": "2026-11-13",
+    "dueDate": "2026-11-20",
+    "far": {
+     "src": "d6",
+     "reqDate": "2026-11-11",
+     "due": "2026-11-18",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n4",
+   "data": {
+    "id": "n4",
+    "no": "QNCN-2026-004",
+    "issueDate": "2026-11-16",
+    "supplierId": "s2",
+    "partNo": "QP-30002",
+    "partName": "PIN",
+    "title": "치수",
+    "reqType": "간이 대책서",
+    "owner": "홍길동",
+    "defectIds": [
+     "d8"
+    ],
+    "notifyDate": "2026-11-16",
+    "requestDate": "2026-11-16",
+    "dueDate": "2026-11-21",
+    "far": {
+     "src": "d8",
+     "reqDate": "2026-11-16",
+     "due": "2026-11-23",
+     "replyDate": "",
+     "sampleQty": "",
+     "summary": "",
+     "purpose": "",
+     "items": [],
+     "shipDate": "",
+     "shipRef": "",
+     "verdict": "",
+     "review": "",
+     "note": ""
+    },
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c1",
+   "data": {
+    "id": "c1",
+    "CaseNo": "RCA-2026-001",
+    "Title": "이물 원인",
+    "Status": "진행중",
+    "Stage": "원인분석",
+    "DefectIds": [
+     "d11"
+    ],
+    "Created": "2026-11-21",
+    "DefectQty": "60",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c3",
+   "data": {
+    "id": "c3",
+    "CaseNo": "RCA-2026-003",
+    "Title": "스프링 치수",
+    "Status": "진행중",
+    "Stage": "대책",
+    "NcrId": "n2",
+    "DefectIds": [
+     "d4"
+    ],
+    "Created": "2026-10-03",
+    "DefectQty": "12",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "대책요청",
+    "Ball": "협력사",
+    "NextAction": "협력사 대책서 회신 확인",
+    "RecheckDate": "2026-10-09",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c4",
+   "data": {
+    "id": "c4",
+    "CaseNo": "RCA-2026-004",
+    "Title": "너트 치수",
+    "Status": "진행중",
+    "Stage": "효과검증",
+    "NcrId": "n6",
+    "DefectIds": [
+     "d20"
+    ],
+    "Created": "2026-09-12",
+    "DefectQty": "4",
+    "Disposition": "반품",
+    "RcaScope": "없음",
+    "_ncrSt": "종결",
+    "Ball": "나",
+    "NextAction": "NCR 유효성 검증 완료 — RCA 단계 마무리",
+    "RecheckDate": "2026-12-15",
+    "CauseOccur": "[NCR 대책서] 열처리 조건 이탈",
+    "VerifyResult": "합격",
+    "VerifyEnd": "2026-10-08",
+    "Recurred": "없음",
+    "updatedAt": "2026-12-15T09:00:00.000Z",
+    "createdAt": "2026-12-15T09:00:00.000Z"
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "settings",
+   "data": {
+    "defectTypes": [
+     "치수",
+     "외관(스크래치)",
+     "외관(찍힘/변형)",
+     "이물",
+     "녹/부식",
+     "기능불량",
+     "소음/NVH",
+     "오삽/혼입",
+     "누락/결품",
+     "포장불량",
+     "기타"
+    ],
+    "sources": [
+     "수입검사",
+     "공정",
+     "출하검사",
+     "고객(클레임)"
+    ],
+    "inspCycles": {},
+    "dispositions": [
+     "반품",
+     "선별",
+     "재작업",
+     "특채",
+     "폐기"
+    ],
+    "owners": [
+     "홍길동"
+    ],
+    "ncrRepeat": 3,
+    "ncrQty": 50,
+    "repeatWindow": 90,
+    "requestDays": 2,
+    "replyDays": 7,
+    "verifyDays": 21,
+    "approveDays": 3,
+    "rcaT3": 45,
+    "rcaT2": 30,
+    "rcaT1": 20,
+    "rcaT0": 10,
+    "verifyLots": 3,
+    "shareNoMaster": 1,
+    "farDays": 5,
+    "ntfDays": 30,
+    "laborRate": 30000,
+    "fx": {
+     "USD": 1400,
+     "EUR": 1610,
+     "CNY": 195,
+     "JPY": 9.3,
+     "MXN": 75,
+     "INR": 16.5,
+     "VND": 0.055
+    },
+    "fxDate": "",
+    "gradeA": 100,
+    "gradeB": 500,
+    "gradeC": 1000,
+    "photoMax": 1600,
+    "photoQ": 80,
+    "ppmJoint": 1,
+    "photoOrig": 0,
+    "company": "",
+    "dept": "",
+    "logo": "",
+    "ncrFormat": "NCR-{YY}{MM}-{SEQ3}",
+    "issuerPhone": "",
+    "issuerEmail": "",
+    "approver": "",
+    "signs": {},
+    "evalPass": 80,
+    "evalCond": 60,
+    "sevA": 12,
+    "sevB": 8,
+    "reply8D": 7,
+    "replySimple": 5,
+    "d3Days": 1,
+    "escCount": 2,
+    "ppmScar": 1000,
+    "ppmScarMonths": 3,
+    "kpi": {},
+    "impactMap": {
+     "치수": 3,
+     "외관(스크래치)": 1,
+     "외관(찍힘/변형)": 2,
+     "이물": 2,
+     "녹/부식": 2,
+     "기능불량": 3,
+     "소음/NVH": 3,
+     "오삽/혼입": 3,
+     "누락/결품": 3,
+     "포장불량": 1,
+     "기타": 2
+    }
+   }
+  },
+  {
+   "coll": "doc",
+   "id": "bom",
+   "data": {
+    "updatedAt": "",
+    "rows": [],
+    "fg": {}
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "저장 — i1 글만 (수준 손대지 않음 → level 없음 · 기한 자동)",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "due": "2026-12-06",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "치수 편차\n지그 유격",
+       "d5": "지그 보수",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i1 수준 8D 직접 고름 · 기한 직접",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "8D",
+       "due": "2026-12-20",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "품질 · 생산",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i1 기록만 (기한 자동 없음)",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "불필요(기록만)",
+       "due": "",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "확인 — i1 완료일인데 표준화 문서 판정 남음",
+   "ret": false,
+   "toast": "사내 대책 완료 전에 — 표준화 문서의 갱신 판정이 남았습니다: 관리계획서 (CP) · 작업표준 · 검사기준 (완료 또는 해당 없음)",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "확인 — i1 해당 없음인데 사유 없음",
+   "ret": false,
+   "toast": "사내 대책 완료 전에 — 표준화 문서가 ‘해당 없음’ 이면 사유를 적으세요",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "완료 — i1 문서 4개 · 개정번호 · 사유 (검증 기한 자동)",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-12-31",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "Rev.07",
+         "date": "2026-12-09"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "due": "2026-12-06",
+       "doneDate": "2026-12-10",
+       "verifyDue": "2026-12-31",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "완료 — i1 기록만이면 문서 확인 안 함",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-12-31",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "불필요(기록만)",
+       "due": "",
+       "doneDate": "2026-12-10",
+       "verifyDue": "2026-12-31",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "완료 — i3 (2026-11-22 전 불량) 문서 없이 완료 · 예전 체크 · 목록에 없는 검증 결과",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-11-10",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "std": {
+        "fmea": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "간이 대책",
+       "due": "2026-10-13",
+       "doneDate": "2026-10-20",
+       "verifyDue": "2026-11-10",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "작업자 실수\n재교육 필요",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "보류",
+    "d4": "작업자 실수\n재교육 필요",
+    "due": "",
+    "docs": [
+     "완료",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i3 그대로 (줄바꿈 · 예전 체크 → 문서 표 · 판정일 기준 기한)",
+   "ret": false,
+   "toast": "대책 완료일을 먼저 입력하세요 — 대책을 완료한 뒤에 유효성을 검증합니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "보류",
+    "d4": "작업자 실수\n재교육 필요",
+    "due": "",
+    "docs": [
+     "완료",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i3 검증 결과 비움 (줄바꿈 · 예전 체크 → 문서 표 · 판정일 기준 기한)",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "std": {
+        "fmea": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "간이 대책",
+       "due": "2026-10-13",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "작업자 실수\n재교육 필요",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "보류",
+    "d4": "작업자 실수\n재교육 필요",
+    "due": "",
+    "docs": [
+     "완료",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "확인 — i1 검증 결과만 (완료일 없음)",
+   "ret": false,
+   "toast": "대책 완료일을 먼저 입력하세요 — 대책을 완료한 뒤에 유효성을 검증합니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "확인 — i1 검증일이 완료일보다 빠름",
+   "ret": false,
+   "toast": "유효성 검증일이 대책 완료일 (2026-12-10) 보다 빠릅니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "확인 — i1 유효인데 불합격 LOT",
+   "ret": false,
+   "toast": "검증 LOT에 불합격 1건이 있어 ‘유효’로 할 수 없습니다 — ‘무효(재발)’을 검토하세요",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "검증 — i1 유효 (합격 LOT · 빈 줄 빼기 · 검증일 자동)",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-12-31",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": [],
+      "ica": {
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "ws": true,
+        "insp": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "due": "2026-12-06",
+       "doneDate": "2026-12-10",
+       "verifyDue": "2026-12-31",
+       "verifyDate": "2026-12-15",
+       "verifyResult": "유효",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-11",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "",
+         "date": "2026-12-12",
+         "insp": "",
+         "ng": ""
+        },
+        {
+         "lot": "",
+         "date": "",
+         "insp": "",
+         "ng": "0"
+        }
+       ]
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i4 이미 유효 (불합격 LOT 가 있어도 다시 묻지 않음)",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-12-26",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "ws": true,
+        "insp": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "due": "2026-12-09",
+       "doneDate": "2026-12-05",
+       "verifyDue": "2026-12-26",
+       "verifyDate": "2026-12-10",
+       "verifyResult": "유효",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "",
+       "d5": "교육",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "유효",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "완료",
+     "완료",
+     "완료",
+     "완료"
+    ],
+    "vlots": [
+     {
+      "lot": "A",
+      "date": "",
+      "insp": "10",
+      "ng": "1"
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "저장 — i2 무효(재발) 그대로 (이력 · 검증 LOT 이어 받음 · 모르는 칸은 사라짐)",
+   "ret": true,
+   "toast": "사내 대책 완료 — 유효성 검증 기한 2026-12-27",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "level": "8D",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "d6": "효과 미흡",
+       "d7": "",
+       "d8": "",
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ]
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "8D",
+    "verifyResult": "무효(재발)",
+    "d4": "지그 마모",
+    "due": "2026-12-05",
+    "docs": [
+     "완료",
+     "완료",
+     "해당없음",
+     "완료"
+    ],
+    "vlots": [
+     {
+      "lot": "L1",
+      "date": "2026-12-08",
+      "insp": "100",
+      "ng": "0"
+     },
+     {
+      "lot": "L2",
+      "date": "2026-12-10",
+      "insp": 50,
+      "ng": 2
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  },
+  {
+   "name": "재대책 — i2 (검증 기록을 이력으로 · 완료일 비움 · 기한 다시)",
+   "ret": true,
+   "toast": "사내 대책을 다시 시작했습니다 — 대책 기한 2026-12-22",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-22",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        },
+        {
+         "date": "2026-12-12",
+         "result": "무효(재발)",
+         "vlots": [
+          {
+           "lot": "L1",
+           "date": "2026-12-08",
+           "insp": "100",
+           "ng": "0"
+          },
+          {
+           "lot": "L2",
+           "date": "2026-12-10",
+           "insp": 50,
+           "ng": 2
+          }
+         ],
+         "doneDate": "2026-12-06",
+         "at": "2026-12-15"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "재대책 — i4 (무효가 아니면 아무것도 안 함)",
+   "ret": false,
+   "toast": "",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "저장 — d10 (8D 진행 중 · 기한 있음)",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "8D",
+       "due": "2026-12-01",
+       "doneDate": "",
+       "verifyDue": "2026-12-31",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "원인 분석 중",
+       "d5": "금형 수정",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "costs": [],
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "8D",
+    "verifyResult": "",
+    "d4": "원인 분석 중",
+    "due": "2026-12-01",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "불필요(기록만)"
+   }
+  },
+  {
+   "name": "저장 — d12 공동 귀책의 사내 몫",
+   "ret": true,
+   "toast": "사내 대책을 저장했습니다",
+   "changes": [
+    {
+     "coll": "suppliers",
+     "id": "s1",
+     "data": {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s2",
+     "data": {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "suppliers",
+     "id": "s3",
+     "data": {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링",
+      "contacts": [],
+      "contactLog": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d1",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d2",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d5",
+     "data": {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d10",
+     "data": {
+      "id": "d10",
+      "date": "2026-11-20",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 1,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "ica": {
+       "level": "8D",
+       "d4": "원인 분석 중",
+       "due": "2026-12-01",
+       "std": {}
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d11",
+     "data": {
+      "id": "d11",
+      "date": "2026-11-21",
+      "source": "공정",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "caseId": "c1",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "d12",
+     "data": {
+      "id": "d12",
+      "date": "2026-11-25",
+      "source": "공정",
+      "partNo": "QP-30003",
+      "supplierId": "s2",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "inv": {
+       "share": "40"
+      },
+      "costs": [],
+      "ica": {
+       "std": {},
+       "docs": {
+        "fmea": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "",
+       "level": "간이 대책",
+       "due": "2026-11-30",
+       "doneDate": "",
+       "verifyDue": "",
+       "verifyDate": "",
+       "verifyResult": "",
+       "d1": "",
+       "d2": "",
+       "d3": "",
+       "d4": "검사 누락",
+       "d5": "",
+       "d6": "",
+       "d7": "",
+       "d8": "",
+       "vlots": []
+      },
+      "updatedAt": "2026-12-15T09:00:00.000Z",
+      "createdAt": "2026-12-15T09:00:00.000Z"
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i1",
+     "data": {
+      "id": "i1",
+      "date": "2026-12-01",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i2",
+     "data": {
+      "id": "i2",
+      "date": "2026-12-02",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "기능불량",
+      "qty": 60,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "8D",
+       "d4": "지그 마모",
+       "d5": "지그 교체",
+       "due": "2026-12-05",
+       "doneDate": "2026-12-06",
+       "verifyDue": "2026-12-27",
+       "verifyDate": "2026-12-12",
+       "verifyResult": "무효(재발)",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "R3",
+         "date": "2026-12-05"
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "해당없음",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "docNA": "작업 변경 없음",
+       "std": {
+        "fmea": true,
+        "cp": true,
+        "insp": true
+       },
+       "vlots": [
+        {
+         "lot": "L1",
+         "date": "2026-12-08",
+         "insp": "100",
+         "ng": "0"
+        },
+        {
+         "lot": "L2",
+         "date": "2026-12-10",
+         "insp": 50,
+         "ng": 2
+        }
+       ],
+       "verifyHist": [
+        {
+         "date": "2026-11-30",
+         "result": "무효(재발)",
+         "vlots": [],
+         "doneDate": "2026-11-28",
+         "at": "2026-12-01"
+        }
+       ],
+       "memo": "모르는 칸"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i3",
+     "data": {
+      "id": "i3",
+      "date": "2026-10-05",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "사내",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "ica": {
+       "level": "간이 대책",
+       "d4": "작업자 실수\r\n재교육 필요",
+       "std": {
+        "fmea": true,
+        "ws": false
+       },
+       "verifyResult": "보류"
+      },
+      "inv": {
+       "verdict": "사내",
+       "verdictDate": "2026-10-08"
+      },
+      "costs": []
+     }
+    },
+    {
+     "coll": "defects",
+     "id": "i4",
+     "data": {
+      "id": "i4",
+      "date": "2026-12-03",
+      "source": "공정",
+      "partNo": "QP-40001",
+      "partName": "COVER",
+      "supplierId": "s1",
+      "type": "치수",
+      "qty": 3,
+      "resp": "공동",
+      "owner": "홍길동",
+      "photos": [],
+      "disposition": "선별",
+      "inv": {
+       "share": 50,
+       "verdict": "공동",
+       "verdictDate": "2026-12-04"
+      },
+      "ica": {
+       "doneDate": "2026-12-05",
+       "verifyResult": "유효",
+       "verifyDate": "2026-12-10",
+       "verifyDue": "2026-12-26",
+       "docs": {
+        "fmea": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "cp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "ws": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        },
+        "insp": {
+         "st": "완료",
+         "rev": "",
+         "date": ""
+        }
+       },
+       "vlots": [
+        {
+         "lot": "A",
+         "date": "",
+         "insp": "10",
+         "ng": "1"
+        }
+       ]
+      },
+      "costs": []
+     }
+    }
+   ],
+   "shown": {
+    "level": "간이 대책",
+    "verifyResult": "",
+    "d4": "",
+    "due": "",
+    "docs": [
+     "",
+     "",
+     "",
+     ""
+    ],
+    "vlots": [
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     },
+     {
+      "lot": "",
+      "date": "",
+      "insp": "",
+      "ng": ""
+     }
+    ],
+    "auto": "간이 대책"
+   }
+  }
+ ]
+}

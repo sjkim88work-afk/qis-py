@@ -313,7 +313,11 @@ class InvDialog(QDialog):
             r += 1
         cs = R.def_case(db, d)
         g.addWidget(QLabel("사내 분석 메모" + (f" — RCA {cs.get('CaseNo')} · {cs.get('Stage') or ''} 에서 관리" if cs else "")), r, 0, 1, 3)
-        g.addWidget(self._text("rca", "예: 동일 LOT 재현시험 3/3 재현, 조립 토크 정상 범위 확인"), r + 1, 0, 1, 3)
+        rca = self._text("rca", "예: 동일 LOT 재현시험 3/3 재현, 조립 토크 정상 범위 확인")
+        if cs:                      # RCA 로 관리하는 불량: v6 은 이 메모를 숨은 칸으로 둠 → 여기서 고치지 않음
+            rca.setReadOnly(True)
+            rca.setToolTip("RCA 에서 관리하는 건이라 이 창에서는 고치지 않습니다")
+        g.addWidget(rca, r + 1, 0, 1, 3)
         g.addWidget(QLabel("귀책 판정"), r + 2, 0)
         g.addWidget(self._combo("verdict"), r + 3, 0)
         g.addWidget(QLabel("판정일"), r + 2, 1)
@@ -334,6 +338,11 @@ class InvDialog(QDialog):
         g.addWidget(self._line("basis"), r + 7, 0, 1, 3)
         g.addWidget(QLabel("판정하면 불량의 귀책이 바뀝니다 — 협력사: 원인 부품 지정 후 NCR 발행 · 사내: 사내 대책·RCA · "
                            "공동: 분담 비율로 구상 · 원인 불명: 완료 처리 (재발 시 재조사).", objectName="muted"), r + 8, 0, 1, 3)
+        self.hint = QLabel("", objectName="warnNote")     # 창 안의 안내 (v6 toast): 협력사 귀책인데 원인 품번이 없음
+        self.hint.setStyleSheet("color:#9A5B00;font-weight:600")
+        self.hint.setWordWrap(True)
+        self.hint.setVisible(False)
+        g.addWidget(self.hint, r + 9, 0, 1, 3)
         self._share_vis()
         self.v.addStretch(1)
 
@@ -364,6 +373,10 @@ class InvDialog(QDialog):
             self._share_vis()
         if hint:
             self.notify(hint)
+        if k in ("verdict", "cause_part"):
+            need = self.f.values.get("verdict") == "협력사" and not self.f.cause_part.strip()
+            self.hint.setText("협력사 귀책 — 원인 품번을 지정해야 NCR을 발행할 수 있습니다" if need else "")
+            self.hint.setVisible(need)
 
     def save(self) -> bool:
         if self.ro:

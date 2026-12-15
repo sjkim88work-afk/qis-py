@@ -381,6 +381,8 @@ class DefectsPage(QWidget):
         kind, rid = target
         if kind == "far":
             act.triggered.connect(lambda: self.open_inv(rid, ""))
+        elif kind == "ica":
+            act.triggered.connect(lambda: self.open_ica(rid))
         else:
             act.setEnabled(False)
             act.setText(act.text() + "  (준비 중 — v6.1 에서)")
@@ -393,6 +395,18 @@ class DefectsPage(QWidget):
             self.refresh()
             self.inv_view.refresh()
         return dlg
+
+    def open_ica(self, did: str):
+        from .ica import IcaDialog
+        while True:                       # 재대책 뒤에는 v6 처럼 창을 다시 엶
+            dlg = IcaDialog(self.db, self.writer, did, parent=self, notify=self.status_msg.setText,
+                            readonly_reason=self.readonly_reason)
+            ok = dlg.exec()
+            if ok:
+                self.refresh()
+                self.inv_view.refresh()
+            if not (ok and dlg.reopen):
+                return dlg
 
     def open_form(self, rid: str | None):
         from .defect_form import DefectForm
