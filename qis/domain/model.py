@@ -103,15 +103,25 @@ def _migrate_defect(x: dict) -> None:
             iv["basis"] = h.get("basis")
 
 
+def normalize_bom(b) -> dict:
+    """BOM 문서 = {updatedAt, fg:{제품품번:{…}}, rows:[…]} (v6 migrate 와 같은 정리)."""
+    if not isinstance(b, dict) or not isinstance(b.get("rows"), list):
+        b = {"updatedAt": "", "rows": []}
+    if not isinstance(b.get("fg"), dict):
+        b["fg"] = {}
+    return b
+
+
 class Db:
     """한 번 읽은 기록 묶음. 규칙 함수는 이 객체와 기록(dict)을 받는다.
 
     today: 규칙이 쓰는 '오늘' (시험에서 고정하려고 따로 둠).
     """
 
-    def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None):
+    def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None):
         self.c = colls
         self.settings = settings
+        self.bom = normalize_bom(bom)
         self.today = today or date.today().isoformat()
         self._by_id: dict[str, dict[str, dict]] = {}
         self._memo: dict[str, dict] = {}
@@ -121,12 +131,14 @@ class Db:
     def from_records(cls, records, today: str | None = None) -> "Db":
         """records = [{coll, id, data}, …] (Store.records 결과나 시험 데이터)."""
         colls: dict[str, list[dict]] = {k: [] for k in COLLS}
-        settings_raw = None
+        settings_raw = bom = None
         for r in records:
             coll, data = r["coll"], r["data"]
             if coll == "doc":
                 if r.get("id") == "settings":
                     settings_raw = data
+                elif r.get("id") == "bom":
+                    bom = copy.deepcopy(data)
                 continue
             if isinstance(data, dict):
                 colls.setdefault(coll, []).append(copy.deepcopy(data))
@@ -135,7 +147,7 @@ class Db:
             _migrate_ncr(n, S)
         for d in colls["defects"]:
             _migrate_defect(d)
-        return cls(colls, S, today)
+        return cls(colls, S, today, bom)
 
     @classmethod
     def from_store(cls, store, today: str | None = None) -> "Db":
@@ -143,6 +155,9 @@ class Db:
         for coll in COLLS:
             recs += [{"coll": coll, "id": x.get("id"), "data": x} for x in store.records(coll)]
         recs.append({"coll": "doc", "id": "settings", "data": store.settings()})
+        bom = store.doc("bom")
+        if bom is not None:
+            recs.append({"coll": "doc", "id": "bom", "data": bom})
         return cls.from_records(recs, today)
 
     # ---- 찾기 ----

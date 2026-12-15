@@ -124,3 +124,54 @@ def add_biz(s, n) -> str:
 def s(v) -> str:
     """비교용 글자 — None 은 ''."""
     return "" if v is None else str(v)
+
+
+def add_months(s_, n) -> str:
+    """addMonths — 그 달에 같은 날이 없으면 말일 (1-31 + 1개월 = 2-28)."""
+    if not truthy(s_):
+        return ""
+    import calendar
+    d = _d(s_)
+    m = d.month - 1 + int(number(n) or 0)
+    y, m = d.year + m // 12, m % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1])).isoformat()
+
+
+def js_str(v) -> str:
+    """글자 틀(`${v}`)에 넣었을 때의 JavaScript 글자. 없는 값은 'undefined'."""
+    if v is None:
+        return "undefined"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float):
+        if math.isnan(v):
+            return "NaN"
+        if v == int(v) and abs(v) < 1e21:
+            return str(int(v))
+        return repr(v)
+    return str(v)
+
+
+def locale_num(x) -> str:
+    """Number.toLocaleString() (en-US): 천 단위 쉼표, 소수는 3자리까지 (반올림)."""
+    from decimal import ROUND_HALF_UP, Decimal
+    q = Decimal(str(x)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    neg = q < 0
+    i, _, f = f"{abs(q):f}".partition(".")
+    f = f.rstrip("0")
+    out = f"{int(i):,}" + (f".{f}" if f else "")
+    return ("-" if neg and out != "0" else "") + out
+
+
+_NFKC_STRIP = __import__("re").compile(r"[\s\-_.·‐-―]")
+
+
+def mkey(v) -> str:
+    """품번 비교 열쇠 — 전각 · 대소문자 · 공백 · 하이픈 · 점 차이를 없앰 (v6 mkey)."""
+    import unicodedata
+    return _NFKC_STRIP.sub("", unicodedata.normalize("NFKC", "" if v is None else str(v)).upper())
+
+
+def has(v) -> bool:
+    """v6 has(): 값이 있고 공백만이 아님."""
+    return v is not None and str(v).strip() != ""

@@ -39,12 +39,34 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
 
     for s in sups:
         add("suppliers", s, {"id": s, "name": f"협력사{s}", "code": s.upper()})
-    add("doc", "settings", {"owners": ["홍길동"], **(settings or {})})
+    add("doc", "settings", {"owners": ["홍길동"], "inspCycles": {"A1": 6, "B2": 12, "C3": "x"}, **(settings or {})})
+    _masters(rnd, add, sups)
 
     cases = []
     for i in range(n_case):
         st = pick(["진행중", "진행중", "종결", "보류"])
-        c = {"id": f"c{i}", "Status": st, "Stage": "종결" if st == "종결" else pick(STAGES[:-1]), "Title": f"RCA {i}"}
+        c = {"id": f"c{i}", "Status": st, "Stage": "종결" if st == "종결" else pick(STAGES[:-1]), "Title": pick([f"RCA {i}", ""]),
+             "CaseNo": f"RCA-{i:03d}", "SupplierId": pick(sups + [""]), "Owner": pick(["홍길동", "", "김철수"]),
+             "Ball": pick(["사내", "협력사", ""]), "Tier": pick(["TIER 0", "TIER 1", "TIER 2", "TIER 3", "", None]),
+             "Created": _d(TODAY, rnd, -90, -1) if rnd.random() < 0.9 else "", "DefectIds": []}
+        if rnd.random() < 0.3:
+            c["TargetClose"] = pick([_d(TODAY, rnd, -20, 30), "  "])
+        if rnd.random() < 0.3:
+            c["RecheckDate"] = _d(TODAY, rnd, -10, 20)
+            if rnd.random() < 0.5:
+                c["NextAction"] = "샘플 재측정"
+        if rnd.random() < 0.3:
+            c["Analyses"] = [{"updatedAt": _d(TODAY, rnd, -40, 0) + "T03:00:00Z"}]
+        if rnd.random() < 0.3:
+            c["NcrId"] = "n_later"
+        for k in range(rnd.randint(0, 3)):
+            a = {"id": f"a{i}_{k}", "CaseId": c["id"], "ActionStatus": pick(["대기", "진행", "완료", "취소"]),
+                 "Title": pick(["조치", ""]), "Category": pick(["봉쇄", "발생대책", ""])}
+            if rnd.random() < 0.7:
+                a["DueDate"] = _d(TODAY, rnd, -20, 20)
+            if a["ActionStatus"] == "완료":
+                a["DoneDate"] = _d(TODAY, rnd, -30, 0)
+            add("actions", a["id"], a)
         cases.append(c)
         add("cases", c["id"], c)
 
@@ -156,6 +178,21 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
             d["escJudge"] = pick(["", "샘플링 한계", "검사 항목 아님", "검사 누락·오판정"])
         if rnd.random() < 0.12:
             d["caseId"] = pick(cases)["id"] if rnd.random() < 0.9 else "c_없음"
+        if rnd.random() < 0.2:
+            pick(cases)["DefectIds"].append(d["id"])
+        if rnd.random() < 0.25:
+            d["logs"] = [{"date": _d(dd or TODAY, rnd, 0, 20), "text": "기록"} for _ in range(rnd.randint(1, 2))]
+        if truthy_closed := d.get("closed"):
+            if rnd.random() < 0.5:
+                d["closed"] = {"date": _d(dd or TODAY, rnd, 0, 10), "reason": "수동"}
+        if isinstance(d.get("ica"), dict) and rnd.random() < 0.5:
+            d["ica"]["due"] = _d(TODAY, rnd, -15, 15)
+        if rnd.random() < 0.06:
+            d["claim"] = {"reqDate": _d(TODAY, rnd, -30, 0), "agreeDate": pick(["", _d(TODAY, rnd, -20, 0)]),
+                          **({"recvs": [{"date": _d(TODAY, rnd, -10, 0), "amt": 100}]} if rnd.random() < 0.5
+                             else {"recvDate": _d(TODAY, rnd, -10, 0)})}
+        if rnd.random() < 0.08:
+            d["issueId"] = "i1"
         if rnd.random() < 0.35:
             n = pick(ncrs)
             d["ncrId"] = n["id"]
@@ -164,7 +201,18 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
                 n["supplierId"] = d["supplierId"] or n["supplierId"]
         add("defects", d["id"], d)
     for n in ncrs:
+        n["partNo"], n["partName"], n["owner"] = pick(["QP-1", "", "QP-7"]), pick(["부품명", ""]), pick(["홍길동", ""])
+        if rnd.random() < 0.25:
+            n["logs"] = [{"date": _d(n.get("issueDate") or TODAY, rnd, 0, 30), "text": "통화"}]
+        if rnd.random() < 0.2:
+            n["resubs"] = [{"date": _d(TODAY, rnd, -20, 0)}]
+        for e in n.get("evals", []):
+            if rnd.random() < 0.6:
+                e["date"] = _d(TODAY, rnd, -30, 0)
         add("ncrs", n["id"], n)
+    for c in cases:
+        if c.get("NcrId") == "n_later":
+            c["NcrId"] = pick(ncrs)["id"]
     # 이전 판 형식 (migrate 가 고치는 것) 몇 건
     out.append({"coll": "defects", "id": "old1", "rev": 1, "seq": len(out) + 1, "data": {
         "id": "old1", "date": "2026-10-01", "supplierId": "s1", "type": "치수", "source": "공정", "qty": 3, "resp": "협력사",
@@ -172,3 +220,30 @@ def make(seed: int = 7, n_def: int = 320, n_ncr: int = 130, n_case: int = 30, se
         "far": {"reqDate": "2026-10-02", "due": "2026-10-09", "replyDate": "", "verdict": "", "summary": ""},
         "respHist": [{"to": "공동", "date": "2026-10-05", "basis": "FAR"}]}})
     return out
+
+
+def _masters(rnd: random.Random, add, sups) -> None:
+    """부품 · BOM · 정기검사 기록 — 정기검사 대상 판정(차종별 주기 · 공용 부품)을 덮기 위해."""
+    pick = rnd.choice
+    models = ["A1", "B2", "C3", "C/O", "", "X9"]
+    parts = []
+    for i in range(1, 31):
+        p = {"id": f"p{i}", "partNo": f"QP-{i}", "name": pick([f"부품{i}", ""]), "model": pick(models), "supplierId": pick(sups)}
+        if rnd.random() < 0.2:
+            p["inspCycle"] = pick([3, "6", 0, "", "x"])
+        parts.append(p)
+        add("parts", p["id"], p)
+    rows = []
+    for k, fg in enumerate(["FG-1", "FG-2", "FG-3", "FG-4"]):
+        for p in rnd.sample(parts, 8):
+            rows.append({"fgNo": fg, "fgName": "제품", "model": pick(["A1", "B2", "", "X9"]), "seq": len(rows),
+                         "partNo": pick([p["partNo"], p["partNo"].lower(), p["partNo"].replace("-", " ")]), "level": 1, "qty": 1})
+    add("doc", "bom", {"updatedAt": "2026-12-01", "fg": {"FG-1": {"model": "A1"}, "FG-2": {"model": "B2"}, "FG-3": {}}, "rows": rows})
+    for p in parts:
+        for j in range(rnd.choice([0, 0, 1, 2, 3])):
+            r = {"id": f"r{p['id']}_{j}", "partNo": p["partNo"], "date": pick([_d(TODAY, rnd, -400, 0), ""]),
+                 "result": pick(["합격", "합격", "불합격"]), "inspector": pick(["홍길동", ""]),
+                 "createdAt": f"2026-0{rnd.randint(1, 9)}-01T00:00:00Z"}
+            if r["result"] == "불합격" and rnd.random() < 0.6:
+                r["defectId"] = f"d{rnd.randint(0, 150)}"
+            add("inspections", r["id"], r)

@@ -40,9 +40,13 @@ class Store:
         rows = self.con.execute("SELECT data FROM records WHERE coll=? AND deleted=0 ORDER BY seq", (coll,))
         return [json.loads(r["data"]) for r in rows if r["data"]]
 
+    def doc(self, rid: str):
+        """단일 문서 (coll='doc'): 'settings' · 'bom'. 없으면 None."""
+        r = self.con.execute("SELECT data FROM records WHERE coll='doc' AND id=? AND deleted=0", (rid,)).fetchone()
+        return json.loads(r["data"]) if r and r["data"] else None
+
     def settings(self) -> dict:
-        r = self.con.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
-        return json.loads(r["data"]) if r and r["data"] else {}
+        return self.doc("settings") or {}
 
     def counts(self) -> dict[str, int]:
         return {r["coll"]: r["n"] for r in self.con.execute(
