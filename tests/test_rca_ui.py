@@ -354,3 +354,72 @@ def test_actions_edit_from_list(env):
     assert p.atable.cellWidget(0, 0).text() == RL.ACT_EMPTY
     ro = UR.RcaPage(db, None, "시험")
     assert not ro.act_set("ha1", "Title", "x") and not ro.del_act("ha1")
+
+
+def test_list_action_click_next_cell_keeps_focus(env):
+    """검토 (PR #26): 조치 목록에서 조치 내용을 쓰고 담당자 칸을 누르면 저장되고, 다시 그린 뒤에도 담당자 칸에 포커스 · 쓰던 글이 남음."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    db, data, w = env["db"], env["data"], env["writer"]
+    a = {"id": "ha1", "CaseId": "hc1", "Title": "치구", "Category": "발생대책", "ActionStatus": "진행", "DueDate": "2026-12-20"}
+    assert w.save("actions", "ha1", a)["ok"]
+    db.put("actions", a)
+    p = UR.RcaPage(db, w)
+    p.show_view("actions")
+    p.act_filter("all")
+    p.show()
+    p.activateWindow()
+    QTest.qWaitForWindowActive(p, 2000)
+    calls, real = [], w.sync
+    w.sync = lambda payload: calls.append(payload) or real(payload)
+    cell = lambda f: next(x for x in p.atable.findChildren(QLineEdit) if x.property("fkey") == f"act:ha1:{f}")
+    QTest.mouseClick(cell("Title"), Qt.LeftButton)
+    QTest.keyClicks(cell("Title"), "X")
+    QTest.mouseClick(cell("Assignee"), Qt.LeftButton)
+    QTest.keyClicks(QApplication.focusWidget(), "Kim")
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 1 and _rec(data, "actions", "ha1")["Title"] == "치구X"
+    assert QApplication.focusWidget() is cell("Assignee") and cell("Assignee").text() == "Kim"
+    QTest.mouseClick(cell("ExternalOwner"), Qt.LeftButton)
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 2 and _rec(data, "actions", "ha1")["Assignee"] == "Kim" and QApplication.focusWidget() is cell("ExternalOwner")
+    p.close()
+
+
+def test_list_action_redraw_waits_and_old_cells_are_quiet(env):
+    """조치 목록 — 누르고 있는 동안은 다시 그리지 않고, 다시 그린 뒤 옛 표의 칸은 저장하지 않음."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    db, data, w = env["db"], env["data"], env["writer"]
+    a = {"id": "ha1", "CaseId": "hc1", "Title": "치구", "Category": "발생대책", "ActionStatus": "진행", "DueDate": "2026-12-20"}
+    assert w.save("actions", "ha1", a)["ok"]
+    db.put("actions", a)
+    p = UR.RcaPage(db, w)
+    p.show_view("actions")
+    p.act_filter("all")
+    p.show()
+    p.activateWindow()
+    QTest.qWaitForWindowActive(p, 2000)
+    calls, real = [], w.sync
+    w.sync = lambda payload: calls.append(payload) or real(payload)
+    cell = lambda f: next(x for x in p.atable.findChildren(QLineEdit) if x.property("fkey") == f"act:ha1:{f}")
+    t0 = p.atable
+    QTest.mouseClick(cell("Title"), Qt.LeftButton)
+    QTest.keyClicks(cell("Title"), "X")
+    old = cell("Assignee")
+    QTest.mousePress(old, Qt.LeftButton, pos=old.rect().center())
+    for _ in range(3):
+        QApplication.processEvents()
+    assert len(calls) == 1 and p.atable is t0                  # 저장은 바로, 표는 그대로
+    QTest.mouseRelease(old, Qt.LeftButton, pos=old.rect().center())
+    QApplication.processEvents()
+    assert p.atable is not t0
+    old.setText("zz")
+    old.setModified(True)
+    old.editingFinished.emit()                                 # 옛 칸 — 저장하지 않음
+    assert len(calls) == 1 and _rec(data, "actions", "ha1").get("Assignee") in (None, "")
+    p.close()

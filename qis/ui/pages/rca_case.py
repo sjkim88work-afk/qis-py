@@ -11,8 +11,8 @@ from __future__ import annotations
 from html import escape
 from typing import Callable
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtWidgets import (QApplication, QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -96,6 +96,97 @@ def _date(val: str, on: Callable[[str], None], ro: bool) -> DateField:
     return d
 
 
+class Later(QObject):
+    """다시 그리기를 미룸 (v6 czSoft) — 마우스를 누르고 있으면 뗄 때까지, 아니면 지금 처리 중인 일 (포커스 옮기기 등) 이 끝난 뒤."""
+
+    def __init__(self, fn: Callable[[], None], parent: QObject):
+        super().__init__(parent)
+        self.fn, self.pending, self.waiting = fn, False, False
+
+    def request(self) -> None:
+        self.pending = True
+        if QApplication.mouseButtons() != Qt.NoButton:
+            if not self.waiting:
+                QApplication.instance().installEventFilter(self)
+                self.waiting = True
+            return
+        QTimer.singleShot(0, self, self.run)
+
+    def eventFilter(self, o, e):
+        if self.waiting and e.type() == QEvent.MouseButtonRelease:
+            QApplication.instance().removeEventFilter(self)
+            self.waiting = False
+            QTimer.singleShot(0, self, self.run)
+        return False
+
+    def run(self) -> None:
+        if self.pending:
+            self.pending = False
+            self.fn()
+
+
+def retire(old: QWidget, later: list | None = None) -> None:
+    """다시 그려서 바뀐 옛 칸 묶음 — 신호를 끊음 (포커스를 잃어도 저장하지 않음. 쓰던 글은 focus_restore 가 새 칸으로 옮김).
+    later 가 있으면 숨기기는 새 칸에 포커스를 준 뒤에 (먼저 숨기면 포커스가 엉뚱한 칸으로 갔다가 돌아오며 그 칸이 저장됨)."""
+    for o in old.findChildren(QObject):
+        o.blockSignals(True)
+    old.blockSignals(True)
+    if later is None:
+        old.hide()
+    else:
+        later.append(old)
+
+
+def _fkey(w: QWidget | None, root: QWidget):
+    while w is not None and w is not root:
+        k = w.property("fkey")
+        if k:
+            return w, k
+        w = w.parentWidget()
+    return None, None
+
+
+def focus_state(root: QWidget) -> dict | None:
+    """지금 포커스가 있는 칸 (fkey) 과 쓰던 글 · 커서 (v6 czFkey)."""
+    fw = QApplication.focusWidget()
+    if fw is None or not root.isAncestorOf(fw):
+        return None
+    w, k = _fkey(fw, root)
+    if not k:
+        return None
+    st = {"k": k}
+    if isinstance(w, QLineEdit):
+        st.update(text=w.text(), mod=w.isModified(), cur=w.cursorPosition())
+    elif isinstance(w, QPlainTextEdit):
+        st.update(text=w.toPlainText(), mod=w.document().isModified(), cur=w.textCursor().position())
+    return st
+
+
+def focus_restore(roots: list, st: dict) -> QWidget | None:
+    """다시 그린 뒤 같은 칸에 포커스 — 저장 전에 쓰던 글이 있으면 그대로 옮김 (칸을 벗어날 때 저장)."""
+    for r in roots:
+        if r is None:
+            continue
+        for w in r.findChildren(QWidget):
+            if w.property("fkey") != st["k"]:
+                continue
+            if isinstance(w, QLineEdit) and "text" in st:
+                if st["mod"] and w.text() != st["text"]:
+                    w.setText(st["text"])
+                    w.setModified(True)
+                w.setCursorPosition(min(st["cur"], len(w.text())))
+            elif isinstance(w, QPlainTextEdit) and "text" in st:
+                if st["mod"] and w.toPlainText() != st["text"]:
+                    w.setPlainText(st["text"])
+                    w.document().setModified(True)
+                cur = w.textCursor()
+                cur.setPosition(min(st["cur"], len(w.toPlainText())))
+                w.setTextCursor(cur)
+            w.setFocus()
+            return w
+    return None
+
+
 class _CtTable(RowTable):
     """봉쇄 표 (v6 ctEditHTML 'case') — 칸 · 줄 추가 · 줄 지우기마다 그 한 가지만 바로 저장 (다른 줄의 값은 손대지 않음)."""
     COLS = [("loc", "위치", "text"), ("target", "대상 (EA)", "text"), ("sorted", "선별 (EA)", "text"), ("ng", "불량 (EA)", "text"),
@@ -105,7 +196,7 @@ class _CtTable(RowTable):
         self.dlg = dlg
         rows = [dict(zip([c[0] for c in self.COLS], r)) for r in ct]
         super().__init__(rows, self.COLS, new_row=lambda: K.ct_row({}), add_label="+ 위치 추가", readonly=ro,
-                         setter=lambda i, k, v: dlg.ct(C.ct_set(i, k, v)), note=lambda: _ct_foot(self.rows))
+                         setter=lambda i, k, v: dlg.ct(C.ct_set(i, k, v), soft=True), note=lambda: _ct_foot(self.rows))
 
     def render(self) -> None:
         if not getattr(self, "_gone", False):
@@ -149,6 +240,9 @@ class CaseDialog(QDialog):
         self.w: dict[str, QWidget] = {}         # 칸 이름 → 칸 (시험 · 포커스 되돌리기)
         self._wheel = _Wheel(self)
         self._busy = False
+        self._drawing = False
+        self._old: list[QWidget] = []
+        self.later = Later(self.refresh, self)
         self.resize(1080, 820)
         v = self.outer = QVBoxLayout(self)
         self.headbox = QWidget()
@@ -159,6 +253,12 @@ class CaseDialog(QDialog):
         sc.setWidgetResizable(True)
         sc.setFrameShape(QFrame.NoFrame)
         self.scroll = sc
+        holder = QWidget()                   # 탭 내용은 이 안에서 바꿈 (스크롤 영역의 setWidget 은 옛것을 바로 지우고 포커스를 옮김)
+        self.hl = QVBoxLayout(holder)
+        self.hl.setContentsMargins(0, 0, 0, 0)
+        self.body_box = QWidget()
+        self.hl.addWidget(self.body_box)
+        sc.setWidget(holder)
         v.addWidget(sc, 1)
         foot = QHBoxLayout()
         self.msg = QLabel(objectName="muted", wordWrap=True)
@@ -168,7 +268,8 @@ class CaseDialog(QDialog):
         foot.addWidget(self.b_close)
         self.b_save = QPushButton("저장", objectName="primary")
         self.b_save.clicked.connect(self.save_close)
-        self.b_save.setVisible(not self.ro)
+        if not (not self.ro):
+            self.b_save.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         foot.addWidget(self.b_save)
         v.addLayout(foot)
         self.refresh()
@@ -178,10 +279,12 @@ class CaseDialog(QDialog):
         return self.db.by_id("cases", self.cid)
 
     # ---- 저장 ----
-    def apply(self, d: C.Done) -> bool:
-        """하는 일의 결과를 저장하고 다시 그림. 저장할 것이 없으면 탭 · 게이트 · 안내만."""
+    def apply(self, d: C.Done, soft: bool = False) -> bool:
+        """하는 일의 결과를 저장하고 다시 그림. 저장할 것이 없으면 탭 · 게이트 · 안내만.
+        soft: 칸을 벗어나며 저장한 경우 — 저장은 바로, 다시 그리기는 미룸 (v6 czSoft: 지금 누른 칸이 사라지지 않게)."""
         if self.ro:
             return False
+        redraw = self.later.request if soft else self.refresh
         if d.toast:
             self.note(d.toast)
         if d.show_gate is not None:
@@ -192,24 +295,24 @@ class CaseDialog(QDialog):
             ok, err, side = save_changes(self.db, self.writer, d.changes, main=("cases", self.cid))
             if not ok:
                 QMessageBox.warning(self, "저장하지 못했습니다", err)
-                self.refresh()
+                redraw()
                 return False
             self.changed = True
             if side:
                 self.note("\n".join(side))
-        self.refresh()
+        redraw()
         return True
 
     def set(self, k: str, v) -> bool:
         """칸 하나 (v6 czSetField). 종결된 건의 상태를 바꾸면 사유를 묻고 다시 엶."""
-        if self._busy or self.ro:
+        if self._busy or self.ro or self._drawing:
             return False
         self._busy = True
         try:
             d = C.set_field(self.db, self.cid, k, v)
             if d.reopen:
                 return self.reopen(d.reopen)
-            return self.apply(d)
+            return self.apply(d, soft=True)
         finally:
             self._busy = False
 
@@ -262,7 +365,9 @@ class CaseDialog(QDialog):
 
     # ---- 조치 ----
     def act_set(self, aid: str, f: str, v) -> bool:
-        return self.apply(C.act_set(self.db, aid, f, v))
+        if self._drawing:
+            return False
+        return self.apply(C.act_set(self.db, aid, f, v), soft=True)
 
     def add_act(self) -> bool:
         return self.apply(C.add_act(self.db, self.cid))
@@ -276,16 +381,18 @@ class CaseDialog(QDialog):
         return self.apply(C.del_act(self.db, aid))
 
     def ghost(self, cat: str, title: str, due: str) -> bool:
-        if not title.strip():
+        if not title.strip() or self._drawing:
             return False
-        return self.apply(C.ghost_add(self.db, self.cid, cat, title, due))
+        return self.apply(C.ghost_add(self.db, self.cid, cat, title, due), soft=True)
 
     def esc_acts(self) -> bool:
         return self.apply(C.esc_acts(self.db, self.cid))
 
-    def ct(self, fn) -> bool:
-        """봉쇄 표를 고침 (v6 czCtSet · czCtAdd · czCtDel — 바꾸면 바로 저장)."""
-        return self.apply(C.ct_edit(self.db, self.cid, fn))
+    def ct(self, fn, soft: bool = False) -> bool:
+        """봉쇄 표를 고침 (v6 czCtSet · czCtAdd · czCtDel — 바꾸면 바로 저장). 칸 고치기는 soft (다시 그리기를 미룸)."""
+        if self._drawing:
+            return False
+        return self.apply(C.ct_edit(self.db, self.cid, fn), soft=soft)
 
     # ---- 닫기 ----
     def _flush(self) -> None:
@@ -312,28 +419,41 @@ class CaseDialog(QDialog):
         if not c:
             self.reject()
             return
-        foc = next((k for k, w in self.w.items() if w is not None and w.hasFocus()), None)
-        self.w = {}
-        self.setWindowTitle(f"{c.get('CaseNo') or ''} RCA")
-        h = C.head(self.db, c, self.show_gate, self.tab)
-        self.tab = h["tab"]
-        self._head(h)
-        self._tabs(h)
-        self._body()
-        if foc and foc in self.w:
-            self.w[foc].setFocus()
+        self.later.pending = False
+        st = focus_state(self)
+        y = self.scroll.verticalScrollBar().value()
+        self._drawing = True                  # 옛 칸이 사라지며 포커스를 잃어도 저장하지 않음 (쓰던 글은 새 칸으로 옮김)
+        try:
+            self.w = {}
+            self.setWindowTitle(f"{c.get('CaseNo') or ''} RCA")
+            h = C.head(self.db, c, self.show_gate, self.tab)
+            self.tab = h["tab"]
+            self._head(h)
+            self._tabs(h)
+            self._body()
+            for k, w in self.w.items():
+                if w is not None and not w.property("fkey"):
+                    w.setProperty("fkey", k)
+            self.scroll.verticalScrollBar().setValue(y)
+            if st:
+                focus_restore([self.headbox, self.tabbox, self.body_box], st)
+            for o in self._old:                # 새 칸에 포커스를 준 뒤에 옛 칸을 숨기고 나중에 지움
+                o.hide()
+                o.deleteLater()
+            self._old.clear()
+        finally:
+            self._drawing = False
 
     def _swap(self, old: QWidget, new: QWidget) -> QWidget:
         """옛 칸 묶음을 새것으로 바꿈 — 옛것은 나중에 지움 (지금 신호를 보내고 있는 칸일 수 있으므로)."""
         self.outer.replaceWidget(old, new)
-        old.hide()
-        old.setParent(self)
-        old.deleteLater()
+        new.show()                           # 레이아웃은 나중에 보이게 하므로 — 포커스를 주기 전에 보이게
+        retire(old, self._old)
         return new
 
     def _head(self, h: dict) -> None:
-        self.headbox = self._swap(self.headbox, QWidget())
-        v = QVBoxLayout(self.headbox)
+        nb = QWidget()                        # 다 채운 뒤에 바꿔 넣음 (보이는 묶음에 나중에 넣은 칸은 늦게 보여서 포커스를 줄 수 없음)
+        v = QVBoxLayout(nb)
         v.setContentsMargins(0, 0, 0, 0)
         r1 = QHBoxLayout()
         for x in h["chips"]:
@@ -353,9 +473,11 @@ class CaseDialog(QDialog):
             if b["act"] == "prog":
                 q.setToolTip("진행 현황에서 이 건의 전체 이력을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다")
                 from .. import nav
-                q.setVisible(nav.available())
+                if not (nav.available()):
+                    q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
             if b["act"] in ("stagePrev", "reopen", "stageNext"):
-                q.setVisible(not self.ro)
+                if not (not self.ro):
+                    q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
             r1.addWidget(q)
             self.btns[b["act"]] = q
         v.addLayout(r1)
@@ -403,7 +525,8 @@ class CaseDialog(QDialog):
         fl.addWidget(rd)
         bp = QPushButton("2일 뒤 다시 보기", toolTip="재확인일을 오늘부터 2일 뒤로 옮깁니다. 목표 종결일은 그대로입니다")
         bp.clicked.connect(self.bump)
-        bp.setVisible(not self.ro)
+        if not (not self.ro):
+            bp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         self.b_bump = bp
         fl.addWidget(bp)
         v.addLayout(fl)
@@ -419,10 +542,11 @@ class CaseDialog(QDialog):
                 gv.addWidget(a)
             v.addWidget(g)
             self.gate_box = g
+        self.headbox = self._swap(self.headbox, nb)
 
     def _tabs(self, h: dict) -> None:
-        self.tabbox = self._swap(self.tabbox, QWidget())
-        self.tabbar = QHBoxLayout(self.tabbox)
+        nb = QWidget()
+        self.tabbar = QHBoxLayout(nb)
         self.tabbar.setContentsMargins(0, 0, 0, 0)
         self.tab_btns: dict[str, QPushButton] = {}
         for t in h["tabs"]:
@@ -436,6 +560,7 @@ class CaseDialog(QDialog):
             self.tabbar.addWidget(b)
             self.tab_btns[t["id"]] = b
         self.tabbar.addStretch(1)
+        self.tabbox = self._swap(self.tabbox, nb)
 
     def _body(self) -> None:
         c = self.c
@@ -456,13 +581,10 @@ class CaseDialog(QDialog):
                                    wordWrap=True))
             self._grid(v, b["fields"])
         v.addStretch(1)
-        self.body_box = box
-        old = self.scroll.takeWidget()       # setWidget 은 옛것을 바로 지우므로 — 지금 신호를 보내고 있는 칸일 수 있음
-        if old is not None:
-            old.hide()
-            old.setParent(self)
-            old.deleteLater()
-        self.scroll.setWidget(box)
+        old, self.body_box = self.body_box, box
+        self.hl.replaceWidget(old, box)
+        box.show()
+        retire(old, self._old)
 
     def _grid(self, v: QVBoxLayout, fields: list[dict]) -> None:
         g = QGridLayout()
@@ -534,7 +656,8 @@ class CaseDialog(QDialog):
         elif t == "button":
             inp = QPushButton("＋ 수입검사기준 개정 · 검사 강화 조치 등록")
             inp.clicked.connect(self.esc_acts)
-            inp.setVisible(not ro)
+            if not (not ro):
+                inp.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         else:
             txt = escape(f.get("calc") or "")
             if f.get("badge"):
@@ -558,7 +681,8 @@ class CaseDialog(QDialog):
         bar.addWidget(QLabel(b["intro"], objectName="muted", wordWrap=True), 1)
         add = QPushButton("+ 조치 추가", objectName="primary")
         add.clicked.connect(self.add_act)
-        add.setVisible(not self.ro)
+        if not (not self.ro):
+            add.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         self.b_add = add
         bar.addWidget(add)
         v.addLayout(bar)
@@ -566,6 +690,7 @@ class CaseDialog(QDialog):
         v.addWidget(self.atable)
 
 
+ACT_F = ["Title", "Category", "Assignee", "ExternalOwner", "DueDate", "DoneDate", "ActionStatus"]
 ACT_COLS = ["조치 내용", "구분", "담당자", "외부 담당", "기한", "완료일", "상태", ""]
 
 
@@ -590,6 +715,8 @@ def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObjec
             due = DateField(r["due"])
             due.setEnabled(not ro)
             e.editingFinished.connect(lambda e=e, cat=r["ghost"], due=due: on_ghost(cat, e.text(), due.iso()) if e.text().strip() else None)
+            e.setProperty("fkey", f"ghost:{r['ghost']}")
+            due.setProperty("fkey", f"ghostdue:{r['ghost']}")
             t.setCellWidget(i, o, e)
             t.setCellWidget(i, o + 1, QLabel(badge(r["ghost"], "inf"), textFormat=Qt.RichText))
             t.setCellWidget(i, o + 2, QLabel(r["me"], objectName="muted"))
@@ -613,9 +740,12 @@ def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObjec
         t.setCellWidget(i, o + 5, _date(r["DoneDate"], lambda val, aid=aid: on_set(aid, "DoneDate", val), ro))
         t.setCellWidget(i, o + 6, _combo(r["stOpts"], r["ActionStatus"], lambda val, aid=aid: on_set(aid, "ActionStatus", val), ro, wheel))
         x = QPushButton("✕", toolTip="삭제")
-        x.setVisible(not ro)
+        if not (not ro):
+            x.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
         x.clicked.connect(lambda _=False, aid=aid: on_del(aid))
         t.setCellWidget(i, o + 7, x)
+        for j, f in enumerate(ACT_F):                 # 다시 그린 뒤 같은 칸에 포커스 (focus_restore)
+            t.cellWidget(i, o + j).setProperty("fkey", f"act:{aid}:{f}")
     t.horizontalHeader().setSectionResizeMode(o, QHeaderView.Stretch)
     t.resizeRowsToContents()
     t.setMinimumHeight(min(520, 40 + 34 * max(1, len(rows))))
