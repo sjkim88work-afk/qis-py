@@ -282,3 +282,49 @@ def test_leave_asks_for_log_draft_and_log_edit(env, monkeypatch):
     dlg.logw.table.selectRow(0)
     dlg.logw._act("edit")                                                       # 저장한 기록을 고치는 중 (tl.edit)
     assert dlg.logw.editing() and not dlg._leave_ok() and len(asked) == 2
+
+
+def test_eval_input_saved_with_window(env):
+    """3단계-다2: 협력사 회신 화면의 대책서 평가 — 단추로 점수 · 의견 · 종합 의견, 창 저장에서 함께 저장 (점수 · 판정 · 타당성)."""
+    db, data = env["db"], env["data"]
+    z = {**db.by_id("ncrs", "z1"), "replyDate": "2026-12-08"}                  # 기한(12-08) 안 회신
+    assert env["writer"].save("ncrs", "z1", z)["ok"]
+    db.put("ncrs", z)
+    dlg = UF.NcrDialog(db, env["writer"], "z1")
+    assert dlg.f.mode == "reply"
+    eb = dlg.evalbox
+    assert "start" in eb.w and not dlg.f.other
+    eb.w["start"].click()
+    assert dlg.f.other and "저장하지 않은" in dlg.dirty.text()
+    assert eb.w["rows"][7]["btns"][2].isChecked()                               # D8 기한 준수 미리 채움
+    for i in range(7):
+        eb.w["rows"][i]["btns"][2 if i != 3 else 1].click()
+    eb.w["rows"][3]["cm"].setText("유출원인 보완")
+    eb.w["rows"][3]["cm"].textEdited.emit("유출원인 보완")
+    eb.w["note"].textEdited.emit("D4 보완")
+    assert eb.w["tabs"][0].text() == "1차 · 88점 승인" and "88" in eb.w["total"].text()
+    assert dlg.save()
+    n = _rec(data, "ncrs", "z1")
+    e = n["evals"][0]
+    assert e["sc"]["d4"] == 0.5 and e["cm"]["d4"] == "유출원인 보완" and e["note"] == "D4 보완" and e["by"] == "홍길동"
+    assert e["score"] == 88 and e["verdict"] == "승인" and n["evalScore"] == 88 and n["validity"] == "적정"
+
+
+def test_eval_delete_asks_and_readonly(env):
+    db = env["db"]
+    asked = []
+    dlg = UF.NcrDialog(db, env["writer"], "z1", mode="reply")
+    eb = dlg.evalbox
+    eb.ask = lambda t: asked.append(t) or False
+    eb.w["start"].click()
+    eb.w["resub"].click()
+    assert len(dlg.f.evals) == 2 and [b.text() for b in eb.w["tabs"]] == ["1차 · 작성중", "2차 · 작성중"]
+    assert not eb.delete() and asked == ["2차 평가를 삭제할까요?"] and len(dlg.f.evals) == 2
+    eb.ask = lambda t: True
+    eb.w["del"].click()
+    assert len(dlg.f.evals) == 1
+    eb.w["tabs"][0].click()
+    z2 = UF.NcrDialog(db, env["writer"], "z2")                                  # 단순 통보 — 평가 대상 아님
+    assert "start" not in z2.evalbox.w
+    ro = UF.NcrDialog(db, None, "z1", readonly_reason="시험", mode="reply")
+    assert not ro.evalbox.w["start"].isEnabled()

@@ -1,6 +1,6 @@
-"""불량 등록 · 수정 창 골든 — v6.1 화면에서 같은 입력으로 저장한 기록 (qis-desktop · 크롬이 있어야 함, CI 에서는 돌리지 않음).
+"""불량 등록 · 수정 창 골든 — v6.1 화면에서 같은 입력으로 저장한 기록 (qis-server · 크롬이 있어야 함, CI 에서는 돌리지 않음).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_form_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_form_golden.py /경로/qis-server
 
 1. v6.1 로 새 데이터 폴더를 만들고 시험 데이터(tests/fixtures/sample_v6.json + form_extra.json)를 v6 저장으로 넣고 서버를 띄움
 2. 크롬에서 날짜를 고정하고 한 번 저장해 화면이 읽을 때 고친 내용(migrate · 등급 고정)을 서버에 맞춤 → 'base'
@@ -149,7 +149,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "form_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": form_cases.TODAY, "now": form_cases.NOW, "base": base,
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": form_cases.TODAY, "now": form_cases.NOW, "base": base,
                                "cases": out, "deletes": dels}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개")
     for o in out:

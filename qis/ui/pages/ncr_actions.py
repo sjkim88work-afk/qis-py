@@ -34,10 +34,11 @@ class Actions:
 
     def __init__(self, parent, db: Db, writer, notify: Callable[[str], None], refresh: Callable[[], None],
                  open_form: Callable[[str, str], object] | None = None, ask=None,
-                 offer: Callable[[str, Callable[[], object]], None] | None = None):
+                 offer: Callable[[str, Callable[[], object]], None] | None = None, on_start: Callable[[], None] | None = None):
         self.parent, self.db, self.writer, self.notify, self.refresh = parent, db, writer, notify, refresh
         self.open_form = open_form or (lambda nid, mode: None)
         self.offer = offer
+        self.on_start = on_start or (lambda: None)      # 빠른 처리를 시작할 때 (목록: 앞의 '지금 평가하기' 단추를 숨김 — 다른 NCR 을 가리키지 않게)
         self.ask = ask or (lambda title, body, ok, alt="": ask_box(parent, title, body, ok, alt))
 
     def _save(self, b, nid: str, main: bool = True) -> bool:
@@ -62,6 +63,7 @@ class Actions:
         return self.writer is not None
 
     def notify_done(self, nid: str) -> bool:
+        self.on_start()
         n = self.db.by_id("ncrs", nid)
         if not n or not self.can():
             return False
@@ -73,6 +75,7 @@ class Actions:
 
     def reply(self, nid: str) -> bool:
         """회신 접수 (회신이 있고 보완요청이면 재회신 접수)."""
+        self.on_start()
         n = self.db.by_id("ncrs", nid)
         q = A.question(self.db, "reply", nid) if n else ""
         if not q or not self.can():
@@ -90,6 +93,7 @@ class Actions:
 
     def nudge(self, nid: str, values: dict | None = None) -> bool:
         """독촉 기록 — 창에서 방법 · 상대 · 내용을 고르고 저장 (values 를 주면 창 없이: 시험용)."""
+        self.on_start()
         if not self.db.by_id("ncrs", nid) or not self.can():
             return False
         d = A.nudge_defaults(self.db, nid)
@@ -115,6 +119,7 @@ class Actions:
         return ok
 
     def rework(self, nid: str) -> bool:
+        self.on_start()
         q = A.question(self.db, "rework", nid)
         if not q or not self.can():
             return False
@@ -124,6 +129,7 @@ class Actions:
         return self._save(A.rework(self.db, nid), nid)
 
     def delete(self, nid: str) -> bool:
+        self.on_start()
         q = A.question(self.db, "delete", nid)
         if not q or not self.can():
             return False
@@ -133,6 +139,7 @@ class Actions:
 
     def rca(self, nid: str) -> str:
         """RCA 요청 · 열기. 돌려줌: 한 일 (open · link · none · new · '')."""
+        self.on_start()
         t = A.rca_target(self.db, nid)
         k = t.get("kind", "")
         if k == "open":

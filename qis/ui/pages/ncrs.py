@@ -175,7 +175,7 @@ class NcrPage(QWidget):
         v.addWidget(box, 1)
         from .ncr_actions import Actions
         self.actions = Actions(self, db, writer, self.status_msg.setText, self.refresh, open_form=lambda nid, mode: self.open_form(nid, mode),
-                               offer=self.offer)
+                               offer=self.offer, on_start=self.hide_offer)
         self.refresh()
 
     def current_filter(self) -> N.NcrFilter:
@@ -241,6 +241,11 @@ class NcrPage(QWidget):
         self.offer_btn.show()
         self._offer_timer.start()
 
+    def hide_offer(self) -> None:
+        self._offer_fn = None
+        self.offer_btn.hide()
+        self._offer_timer.stop()
+
     def _offer_go(self) -> None:
         fn, self._offer_fn = self._offer_fn, None
         self.offer_btn.hide()
@@ -251,6 +256,7 @@ class NcrPage(QWidget):
     def open_form(self, nid: str | None, mode: str | None = None):
         """NCR 창 — nid 가 없으면 새 NCR 발행."""
         from .ncr_form import open_ncr_window
+        self.hide_offer()                                # 다른 창을 열면 앞의 '지금 평가하기'는 숨김
         if nid and not self.db.by_id("ncrs", nid):
             return None
         dlg = open_ncr_window(self, self.db, self.writer, nid, mode, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
@@ -260,6 +266,7 @@ class NcrPage(QWidget):
 
     def open_log(self, nid: str):
         from .logbook import LogDialog
+        self.hide_offer()
         if not self.db.by_id("ncrs", nid):
             return None
         dlg = LogDialog(self.db, self.writer, nid, parent=self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason, kind="ncr")

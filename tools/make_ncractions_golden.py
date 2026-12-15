@@ -1,6 +1,6 @@
-"""NCR 빠른 처리 골든 — v6.1 목록 · 창의 통보 완료 · 회신 접수 · 독촉 · 재대책 · 삭제 · RCA 요청 (qis-desktop · 크롬 필요).
+"""NCR 빠른 처리 골든 — v6.1 목록 · 창의 통보 완료 · 회신 접수 · 독촉 · 재대책 · 삭제 · RCA 요청 (qis-server · 크롬 필요).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncractions_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncractions_golden.py /경로/qis-server
 
 장면마다: 물음 제목, 안내(toast · offerAction 과 그 단추 글), 독촉 창의 처음 값, 서버로 보내는 묶음.
 그리고 대시보드의 독촉 단추가 붙는 NCR (nudgeIds — NCR 목록 차림표의 '독촉 기록' 조건).
@@ -117,7 +117,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ncractions_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out,
+    dst.write_text(json.dumps({"source": f"qis-server {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out,
                               "nudgeIds": nudge_ids},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"썼습니다: {dst} — 장면 {len(out)}개 · 대시보드 독촉 {nudge_ids}")

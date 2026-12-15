@@ -14,7 +14,9 @@ import pytest
 from ncrform_cases import CASES, DOCNO
 from qis.domain import Db
 from qis.domain import logs as G_
+from qis.domain import ncr_eval as E
 from qis.domain import ncr_form as F
+from qis.domain import rules as R
 from qis.write.writer import diff
 
 G = json.loads((Path(__file__).parent / "golden" / "ncrform_v61.json").read_text(encoding="utf-8"))
@@ -34,6 +36,10 @@ def _norm(coll, rid, data, new_id):
     known = {x.get("id") for x in ((BASE.get((coll, rid)) or {}).get("logs") or [])}
     for x in d.get("logs") or []:
         if isinstance(x, dict) and x.get("id") not in known:
+            x["id"] = "NEW"
+    known_ev = {x.get("id") for x in ((BASE.get((coll, rid)) or {}).get("evals") or [])}
+    for x in d.get("evals") or []:
+        if isinstance(x, dict) and x.get("id") not in known_ev:
             x["id"] = "NEW"
     return ("NEW" if rid == new_id else rid), d
 
@@ -93,6 +99,22 @@ def run(case):
             pending = {**G_.draft_defaults(db), "text": op[1], **({"date": op[2]} if len(op) > 2 else {})}
         elif k == "draftv":
             pending = {**G_.draft_defaults(db), **op[1]}
+        elif k == "evAdd":
+            E.add_eval(db, f, new_id="NEW")
+        elif k == "evClick":
+            E.set_ev(f, op[1], R.EV_LV[op[2]][0])
+        elif k == "evIdx":
+            E.pick(f, op[1])
+        elif k == "evCm":
+            E.set_comment(f, op[1], op[2])
+        elif k == "evSet":
+            E.set_field(f, op[1], op[2])
+        elif k == "evDel":
+            out["evAsked"] = [E.del_question(f)]
+            if op[1]:
+                E.del_eval(f)
+        elif k == "evView":
+            out.setdefault("evViews", []).append(ev_view(db, f))
         elif k == "cancel":
             pass                                  # 창 닫기 — 저장하지 않음
         elif k == "log":
@@ -105,6 +127,15 @@ def run(case):
             r = F.save_ncr(db, f, now=G["now"], new_id="NEW", draft=pending, log_id="NEW")
             out["save"] = r
     return db, f, out
+
+
+def ev_view(db, f):
+    """v6 화면에서 읽는 것과 같은 모양으로 (줄마다 고른 값 · 점수 · 안내 글 · 의견 · 필수)."""
+    v = E.view(db, f)
+    if "msg" in v:
+        return {"msg": v["msg"], "start": bool(v.get("start"))}
+    return {"tabs": v["tabs"], "cur": v["cur"], "date": v["date"], "by": v["by"], "total": v["total"], "foot": v["foot"], "note": v["note"],
+            "rule": v["rule"], "rows": [{"t": r["t"] + ("필수" if r["must"] else ""), "w": str(r["w"]), "c": "".join("· " + c for c in r["c"]), "on": r["on"], "score": r["score"], "ph": r["ph"], "cm": r["cm"], "must": r["must"]} for r in v["rows"]]}
 
 
 def snap(f):
@@ -124,6 +155,8 @@ def test_ncr_form_same_as_v6(case):
     w = dict(want["open"])
     w["disabled"] = sorted(w["disabled"])
     assert got["open"] == w
+    assert got.get("evViews") == want.get("evViews")
+    assert got.get("evAsked") == want.get("evAsked")
     if "logChanges" in want and want["logChanges"] is not None:
         assert got["logToast"] == want["logToast"]
         wl, gl = real([(c["coll"], c["id"], c["data"]) for c in want["logChanges"]]), real(got["logChanges"])

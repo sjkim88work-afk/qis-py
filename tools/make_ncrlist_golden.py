@@ -1,6 +1,6 @@
-"""NCR 목록 골든 — v6.1 화면이 '읽은 직후'(migrate → lockSev → 화면 그리기의 czSyncAll) 보이는 NCR 목록 (qis-desktop · 크롬 필요).
+"""NCR 목록 골든 — v6.1 화면이 '읽은 직후'(migrate → lockSev → 화면 그리기의 czSyncAll) 보이는 NCR 목록 (qis-server · 크롬 필요).
 
-  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrlist_golden.py /경로/qis-desktop
+  QIS_CHROME=/usr/bin/google-chrome python tools/make_ncrlist_golden.py /경로/qis-server
 
 tools/golden_data.py 의 무작위 기록에 목록 칸에 쓰이는 값(평가 결과 · 첨부 수 · 독촉 기록 · 재발 · 현장 감사 · 차종)을 더한 뒤,
 v6 화면 안에서 v6 이 여는 순서대로 돌리고 목록(거르기 결과 · 줄의 칸 글 · 단추 · 지연 줄 · 단계 막대)을 적는다.
@@ -166,7 +166,7 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ncrlist_v61.json"
-    dst.write_text(json.dumps({"today": golden_data.TODAY, "now": NOW, "source": f"qis-desktop {rev}", "sets": out}, ensure_ascii=False),
+    dst.write_text(json.dumps({"today": golden_data.TODAY, "now": NOW, "source": f"qis-server {rev}", "sets": out}, ensure_ascii=False),
                    encoding="utf-8")
     print(f"썼습니다: {dst} ({dst.stat().st_size:,} 바이트) — " + ", ".join(f"{s['name']}: NCR {len(s['out']['rows'])}" for s in out))
     return 0
