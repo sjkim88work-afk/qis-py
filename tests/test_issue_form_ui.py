@@ -254,3 +254,36 @@ def test_readonly_detail(env):
     assert dlg.go_route() == ""
     page = UP.IssuePage(db)
     assert page.new_issue() is None and page.open_issue("없는 번호") is None
+
+
+class _RefuseIssues:
+    """이슈 기록만 거부하는 Writer (나머지는 실제로 저장)."""
+
+    def __init__(self, w):
+        self.w = w
+
+    def sync(self, changes):
+        keep = [c for c in changes if c["coll"] != "issues"]
+        res = iter(self.w.sync(keep)["results"]) if keep else iter(())
+        return {"results": [{"ok": False, "message": "이슈 규칙에 맞지 않습니다"} if c["coll"] == "issues" else next(res) for c in changes],
+                "warnings": []}
+
+
+def test_defect_from_issue_fails_when_issue_refused(env, monkeypatch):
+    """검토 요구 (PR #19): 이슈 연결 · '분류' 기록이 거부되면 불량은 저장돼도 '저장하지 못함' — 성공으로 보이지 않음."""
+    db, w = env["db"], env["writer"]
+    f = UD.DefectForm(db, _RefuseIssues(w), None, preset=IF.defect_preset(db, "u1"), issue_id="u1")
+    f._set("type", "누락/결품")
+    assert not f.save() and f.saved_id is None
+    assert env["boxes"][-1][0] == "critical" and "이슈 규칙에 맞지 않습니다" in env["boxes"][-1][2]
+    assert not db.by_id("issues", "u1").get("defectIds")
+
+
+def test_issue_delete_partial_failure_notice(env):
+    """검토 요구 (PR #19): 이슈 삭제가 실패하면 일부(불량 연결 끊기)는 이미 저장됐을 수 있다고 알림."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UI.IssueDialog(db, _RefuseIssues(w), "u4")
+    assert not dlg.delete() and not dlg.closed_by_delete
+    k, title, text = env["boxes"][-1]
+    assert k == "critical" and "이슈 규칙에 맞지 않습니다" in text and "일부는 이미 저장됐을 수 있습니다" in text
+    assert _rec(data, "issues", "u4") and not _rec(data, "defects", "ue4").get("issueId")      # 실제로 불량 연결만 끊김

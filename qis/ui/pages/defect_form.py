@@ -61,7 +61,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
     main = 사용자가 지금 고친 기록 (coll, id). 묶음에는 읽을 때의 정리 · 동기화로 바뀐 다른 기록도 함께 들어간다 (v6 과 같음).
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
-    main 이 없으면 모두 저장돼야 성공."""
+    main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈)."""
+    mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
     payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
     res = writer.sync(payload)
     main_err, side = [], []
@@ -69,7 +70,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
         coll, rid, data = ch
         if not r.get("ok"):
             m = r.get("message") or "저장하지 못했습니다"
-            if main is None or (coll, rid) == tuple(main):
+            if mains is None or (coll, rid) in mains:
                 main_err.append(m)
             else:
                 side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
@@ -486,7 +487,8 @@ class DefectForm(QDialog):
         if self.issue_id:
             from ...domain import issue_form as IF
             b = IF.link_defect(self.db, b, self.issue_id)
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", b.record["id"]))
+        main = [("defects", b.record["id"])] + ([("issues", self.issue_id)] if self.issue_id else [])   # 이슈 연결 · '분류' 기록도 함께 저장돼야 함
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False

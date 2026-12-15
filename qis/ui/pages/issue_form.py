@@ -197,8 +197,9 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
         QMessageBox.warning(parent, "삭제하지 못했습니다", b.error)
         return False
     ok, err, warns = save_changes(db, writer, b.changes)
-    if not ok:
-        QMessageBox.critical(parent, "삭제하지 못했습니다", err)
+    if not ok:                 # 묶음의 앞부분은 저장됐을 수 있음 (저장된 것은 메모리에도 반영됨)
+        QMessageBox.critical(parent, "삭제하지 못했습니다", err + "\n\n일부는 이미 저장됐을 수 있습니다 — 예: 불량의 이슈 연결은 끊겼지만 이슈는 남아 있음. "
+                             "목록을 확인하고 다시 삭제하세요.")
         return False
     notify(" · ".join(x for x in (b.message, *warns) if x))
     return True
