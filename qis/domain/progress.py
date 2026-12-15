@@ -231,6 +231,12 @@ def case_last(db: Db, kind: str, o: dict) -> str:
     return a
 
 
+def _last_manual(db: Db, kind: str, o: dict):
+    """가장 최근의 직접 쓴 기록 (v6 caseLastManual) — 순서 규칙은 qis/domain/logs.py."""
+    from .logs import case_last_manual   # logs 가 이 파일을 가져다 쓰므로 여기서
+    return case_last_manual(db, kind, o)
+
+
 # ---- 다음 기한 · 지연 ----
 def prog_due0(n: dict):
     st = R.ncr_status(n)
@@ -318,6 +324,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
                   "sub": js_trim(f"{or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}"),
                   "sup": sup_name(db, n.get("supplierId")), "grade": top_grade(db, _defs(db, n.get("defectIds"))),
                   "status": R.ncr_status(n), "owner": or_(n.get("owner"), ""), "last": case_last(db, "ncr", n),
+                  "lastM": _last_manual(db, "ncr", n),
                   "next": prog_due(n), "flags": R.ncr_flags(db, n)})
     ncr_ids = {n.get("id") for n in db.ncrs}
     for d in db.defects:
@@ -343,7 +350,8 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
                   "sub": f"{or_(d.get('type'), '')} {locale_num(num(d.get('qty')))}개", "sup": sup_name(db, d.get("supplierId")),
                   "grade": R.sev_of(db, d)["grade"],
                   "status": ("사내 대책 — " + iv_["label"]) if done else R.def_stage(db, d)["label"],
-                  "owner": or_(d.get("owner"), ""), "last": case_last(db, "defect", d), "next": nx, "flags": {}})
+                  "owner": or_(d.get("owner"), ""), "last": case_last(db, "defect", d), "lastM": _last_manual(db, "defect", d),
+                  "next": nx, "flags": {}})
     if all_ != "noRca":
         for c in db.c["cases"]:
             if c.get("Status") not in ("진행중", "보류"):
@@ -364,7 +372,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
             C.append({"kind": "rca", "obj": c, "id": c.get("id"), "title": c.get("CaseNo"), "sub": or_(c.get("Title"), ""),
                       "sup": sup_name(db, c.get("SupplierId")), "grade": top_grade(db, _defs(db, c.get("DefectIds"))),
                       "status": f"{js_str(c.get('Stage'))}{' (보류)' if c.get('Status') == '보류' else ''} · 공 {or_(c.get('Ball'), '-')}",
-                      "owner": or_(c.get("Owner"), ""), "last": la[-1] if la else "", "next": cand[0] if cand else None,
+                      "owner": or_(c.get("Owner"), ""), "last": la[-1] if la else "", "lastM": None, "next": cand[0] if cand else None,
                       "flags": {}})
     for p in insp_targets(db):
         st = insp_state(db, p)
@@ -375,7 +383,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
         C.append({"kind": "insp", "obj": p, "id": p.get("id"), "title": js_trim(f"{js_str(p.get('partNo'))} {or_(p.get('name'), '')}"),
                   "sub": f"{insp_model_label(db, p)} · 주기 {insp_cycle_of(db, p)}개월 · {info}",
                   "sup": sup_name(db, p.get("supplierId")), "grade": "", "status": f"정기검사 {INSP_ST[st][1]}",
-                  "owner": or_(last.get("inspector"), "") if last else "", "last": or_(last.get("date"), "") if last else "",
+                  "owner": or_(last.get("inspector"), "") if last else "", "last": or_(last.get("date"), "") if last else "", "lastM": None,
                   "next": insp_next(db, p), "flags": {}})
     for c in C:
         c["stale"] = diff_days(c["last"], db.today) if truthy(c["last"]) else 999
