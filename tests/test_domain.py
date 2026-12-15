@@ -47,3 +47,36 @@ def test_store_reads_bom(tmp_path):
     db = Db.from_store(s, today="2026-12-15")
     s.close()
     assert P.insp_models_of(db, db.c["parts"][0]) == ["A1"]      # 품번 표기가 달라도 BOM 에서 찾음
+
+
+def test_today_follows_clock_across_midnight(monkeypatch):
+    """고정하지 않은 Db 는 부를 때마다 오늘 — 켜 둔 채 자정이 지나도 새 날짜로 판정 · 저장."""
+    import qis.domain.model as M
+    from qis.domain import defect_form as F, rules as R
+    day = ["2026-12-15"]
+    monkeypatch.setattr(M, "_clock", lambda: day[0])
+    recs = [{"coll": "ncrs", "id": "n1", "data": {"id": "n1", "issueDate": "2026-12-14", "reqType": "8D 보고서", "notifyDate": "",
+                                                     "requestDate": "", "replyDate": ""}}]
+    db = Db.from_records(recs)
+    assert db.today == "2026-12-15" and not R.notify_late(db, db.ncrs[0])
+    assert F.open_form(db).values["date"] == "2026-12-15"
+    day[0] = "2026-12-16"                      # 자정이 지남
+    assert db.today == "2026-12-16" and R.notify_late(db, db.ncrs[0])
+    f = F.open_form(db)
+    assert f.values["date"] == "2026-12-16"
+    f.values["date"] = "2026-12-16"
+    assert not F.build(db, f, now="2026-12-16T00:00:01.000Z").error   # 어제 기준이면 '미래 날짜' 로 막혔을 값
+    assert Db.from_records(recs, today="2026-12-01").today == "2026-12-01"   # 시험용 고정은 그대로
+
+
+def test_js_trim_and_number_fields():
+    from qis.domain import defect_form as F
+    from qis.domain.js import js_trim
+    assert js_trim("﻿ a 　") == "a" and js_trim("\x1cA\x85") == "\x1cA\x85"   # JS 와 같은 공백만 지움
+    recs = [{"coll": "parts", "id": "p1", "data": {"id": "p1", "partNo": "QP-1"}}]
+    db = Db.from_records(recs, today="2026-12-15")
+    f = F.open_form(db)
+    for k, v in (("qty", "-"), ("inspQty", "1,200"), ("fgQty", " 3 ")):
+        f.values[k] = v
+    b = F.build(db, f, now="2026-12-15T00:00:00.000Z", new_id="x1")
+    assert not b.error and (b.record["qty"], b.record["inspQty"], b.record["fgQty"]) == ("", "", 3)

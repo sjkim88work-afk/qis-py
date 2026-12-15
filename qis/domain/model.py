@@ -112,6 +112,11 @@ def normalize_bom(b) -> dict:
     return b
 
 
+def _clock() -> str:
+    """이 PC 의 오늘 (시험에서 바꿔 끼움)."""
+    return date.today().isoformat()
+
+
 class Db:
     """한 번 읽은 기록 묶음. 규칙 함수는 이 객체와 기록(dict)을 받는다.
 
@@ -122,7 +127,7 @@ class Db:
         self.c = colls
         self.settings = settings
         self.bom = normalize_bom(bom)
-        self.today = today or date.today().isoformat()
+        self._today = today           # 시험에서만 고정. None 이면 부를 때마다 이 PC 의 오늘 (v6 today() 와 같음)
         self._by_id: dict[str, dict[str, dict]] = {}
         self._memo: dict[str, dict] = {}
 
@@ -179,8 +184,17 @@ class Db:
             self._by_id[coll] = m
         return m.get(rid)
 
+    @property
+    def today(self) -> str:
+        """규칙이 쓰는 '오늘' — 자정이 지나면 바뀜 (켜 둔 채로 날이 바뀌어도 v6 과 같은 날짜로 판정 · 저장)."""
+        return self._today or _clock()
+
     def memo(self, name: str) -> dict:
-        """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다."""
+        """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다. 날이 바뀌면 새로 계산."""
+        day = self.today
+        if self._memo.get("__day") != day:
+            self._memo.clear()
+            self._memo["__day"] = day
         return self._memo.setdefault(name, {})
 
     def put(self, coll: str, data: dict | None, rid: str | None = None) -> None:

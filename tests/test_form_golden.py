@@ -27,6 +27,8 @@ def run_case(case: dict, db: Db | None = None) -> F.Built:
     f = F.open_form(db, case["id"])
     for k, v in case["set"]:
         F.set_value(db, f, k, v)
+    if case.get("rcv"):
+        F.pick_receipt(db, f, case["rcv"])
     if case.get("closed"):
         f.closed = True
     for k, v in (case.get("sev") or {}).items():
@@ -88,7 +90,8 @@ def test_delete_same_as_v6(case):
     want = next(c for c in G["deletes"] if c["name"] == case["name"])
     base = {(r["coll"], r["id"]): r["data"] for r in G["base"]}
     db = Db.from_records(G["base"], today=G["today"])
-    got = F.delete_changes(db, case["id"], del_ncr=bool(case.get("ncr")), now=G["now"])
+    n_cases = len(F.links(db, db.by_id("defects", case["id"]))["cases"])
+    got = F.delete_changes(db, case["id"], del_ncr=bool(case.get("ncr")), del_cases=[bool(case.get("cases"))] * n_cases, now=G["now"])
 
     def real(chs):
         return {(c, i): d for c, i, d in chs if d is None or diff(base.get((c, i)), d)}

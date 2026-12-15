@@ -17,8 +17,9 @@ from datetime import datetime, timezone
 
 from . import contain as K
 from . import rules as R
-from .js import add_days, locale_num, num, or_, s, truthy
+from .js import add_days, js_trim, locale_num, num, or_, s, truthy
 from .model import Db, type_days
+from .far import far_sync_all
 from .progress import bom_fg_model
 
 # 입력 칸 (v6 창의 순서 — FormData 순서와 같음)
@@ -165,10 +166,10 @@ def set_value(db: Db, f: Form, key: str, value: str) -> None:
 
 
 def _on_part_no(db: Db, f: Form, v: str) -> None:
-    p = _part_by_no(db, v.strip())
+    p = _part_by_no(db, js_trim(v))
     if not p:
         return
-    fg = f.values.get("fgNo", "").strip()
+    fg = js_trim(f.values.get("fgNo", ""))
     fg_m = bom_fg_model(db, fg) if fg and _bom_has_fg(db, fg) else ""
     f.values["partName"] = str(or_(p.get("name"), ""))
     if truthy(p.get("model")) and not fg_m:
@@ -179,20 +180,20 @@ def _on_part_no(db: Db, f: Form, v: str) -> None:
 
 
 def _on_fg_no(db: Db, f: Form, v: str) -> None:
-    v = str(v or "").strip()
+    v = js_trim(str(v or ""))
     p = _part_by_no(db, v)
     bf = _bom_has_fg(db, v)
     if p or bf:
         f.values["fgName"] = _bom_fg_name(db, v) if bf else str(or_(p.get("name") if p else None, ""))
         bm = bom_fg_model(db, v) if bf else ""
         m = bm or (p.get("model") if p else "")
-        if truthy(m) and (bm or not f.values.get("model", "").strip()):
+        if truthy(m) and (bm or not js_trim(f.values.get("model", ""))):
             f.values["model"] = str(m)
 
 
 def receipts_for(db: Db, part_no: str) -> list[dict]:
     """이 품번의 최근 입고 내역 8건 (v6 rcvHint)."""
-    pn = part_no.strip()
+    pn = js_trim(part_no)
     if not pn:
         return []
     L = [x for x in db.c["receipts"] if x.get("kind") == "line" and x.get("partNo") == pn]
@@ -230,7 +231,7 @@ def sev_draft(db: Db, f: Form) -> dict:
         sv["impact"] = f.sev.get("impact")
     if f.touched.get("scope"):
         sv["scope"] = f.sev.get("scope")
-    return {"id": f.rid, "date": v["date"], "source": v["source"], "partNo": v["partNo"].strip(), "supplierId": v["supplierId"],
+    return {"id": f.rid, "date": v["date"], "source": v["source"], "partNo": js_trim(v["partNo"]), "supplierId": v["supplierId"],
             "type": v["type"], "qty": v["qty"], "inspQty": v["inspQty"], "sev": sv}
 
 
@@ -243,7 +244,7 @@ def insp_label(f: Form) -> str:
 def _cost_out(costs) -> list:
     out = []
     for c in costs if isinstance(costs, list) else []:
-        if not isinstance(c, dict) or not (num(c.get("amt")) > 0 or str(or_(c.get("basis"), "")).strip()):
+        if not isinstance(c, dict) or not (num(c.get("amt")) > 0 or js_trim(str(or_(c.get("basis"), "")))):
             continue
         o = {**c, "amt": num(c.get("amt"))}
         o.pop("_autoB", None)
@@ -260,7 +261,7 @@ def _claim_out(claim, today: str):
     c = copy.deepcopy(claim) if isinstance(claim, dict) else {}
     if not isinstance(c.get("recvs"), list):
         c["recvs"] = [{"date": or_(c.get("recvDate"), ""), "amt": c.get("recvAmt")}] if truthy(c.get("recvAmt")) or truthy(c.get("recvDate")) else []
-    has = (any(str(or_(c.get(k), "")).strip() for k in ("reqDate", "reqAmt", "agreeAmt", "agreeDate", "recvDate", "recvAmt", "memo",
+    has = (any(js_trim(str(or_(c.get(k), ""))) for k in ("reqDate", "reqAmt", "agreeAmt", "agreeDate", "recvDate", "recvAmt", "memo",
                                                          "disputeReason", "waiveReason"))
            or any(num(x.get("amt")) > 0 for x in c["recvs"]) or truthy(c.get("dispute")) or truthy(c.get("waive")))
     if not has:
@@ -321,20 +322,22 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
             continue
         if k == "closedReason":
             continue
-        o[k] = f.values.get(k, "").strip()
+        o[k] = js_trim(f.values.get(k, ""))
     # 입고 연결 칸 (v6 rcvHint 의 숨은 칸): rcvId 는 늘 있음, 연결된 입고가 있으면 LOT = 거래명세서 번호
-    o["rcvId"] = f.rcv_id.strip()
+    o["rcvId"] = js_trim(f.rcv_id)
     linked = next((r for r in db.c["receipts"] if r.get("id") == f.rcv_id), None) if f.rcv_id else None
     if linked:
-        o["lot"] = (str(or_(linked.get("docNo"), "")) + ("-" + str(linked["seq"]) if truthy(linked.get("seq")) else "")).strip()
+        o["lot"] = js_trim(str(or_(linked.get("docNo"), "")) + ("-" + str(linked["seq"]) if truthy(linked.get("seq")) else ""))
     if f.closed:
         o["closedChk"] = "on"
-    o["closedReason"] = f.values.get("closedReason", "").strip()
+    o["closedReason"] = js_trim(f.values.get("closedReason", ""))
     if not o["date"]:
         return Built(error="발생일을 입력하세요")
     if o["date"] > today:
         return Built(error="발생일이 오늘보다 뒤입니다 — 날짜를 확인하세요")
     for k in NUMF:
+        if not _HTML_NUM.match(o[k]):   # type=number 칸은 숫자 모양이 아닌 글자('-' · '1,2')를 빈 값으로 보냄
+            o[k] = ""
         o[k] = "" if o[k] in ("", None) else num(o[k])
     if num(o["inspQty"]) > 0 and num(o["qty"]) > num(o["inspQty"]):
         return Built(error=f"불량 수량 ({locale_num(num(o['qty']))}) 이 {insp_label(f)} ({locale_num(num(o['inspQty']))}) 보다 큽니다")
@@ -367,7 +370,7 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         o["ica"] = _UNDEF
     if rid and ex and R.def_case(db, ex):
         o.pop("ica", None)
-    if truthy(f.sev.get("override")) and not str(or_(f.sev.get("reason"), "")).strip():
+    if truthy(f.sev.get("override")) and not js_trim(str(or_(f.sev.get("reason"), ""))):
         return Built(error="심각도를 수동 조정한 사유를 입력하세요")
     dct = K.def_contain(db, ex) if ex else {"ro": False}
     if not dct["ro"]:
@@ -381,12 +384,12 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         sv["scope"] = f.sev.get("scope")
     if truthy(f.sev.get("override")):
         sv["override"] = f.sev["override"]
-        sv["reason"] = str(f.sev.get("reason") or "").strip()
+        sv["reason"] = js_trim(str(f.sev.get("reason") or ""))
     o["sev"] = sv
-    if o.get("closedChk") and not o["closedReason"].strip():
+    if o.get("closedChk") and not js_trim(o["closedReason"]):
         return Built(error="수동 종결 사유를 입력하세요")
     ex_closed = ex.get("closed") if ex else None
-    o["closed"] = ({"date": or_(ex_closed.get("date") if isinstance(ex_closed, dict) else None, today), "reason": o["closedReason"].strip()}
+    o["closed"] = ({"date": or_(ex_closed.get("date") if isinstance(ex_closed, dict) else None, today), "reason": js_trim(o["closedReason"])}
                    if o.get("closedChk") else _UNDEF)
     o.pop("closedChk", None)
     o.pop("closedReason", None)
@@ -411,20 +414,17 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
     d["updatedAt"] = now
     if not truthy(d.get("createdAt")):
         d["createdAt"] = now
-    # 함께 바뀌는 것: 설정의 담당자 목록 · 등급 고정(lockSev)
-    changes = []
-    defects = [x if x.get("id") != d["id"] else d for x in db.defects]
-    if not (rid and ex):
-        defects = defects + [d]
-    locked = lock_sev(db, defects, today)
-    for x in defects:
-        if x is d or x.get("id") in locked:
-            y = locked.get(x.get("id"), x)
-            if x is d:
-                d = y
-                changes.append(("defects", d["id"], d))
-            else:
-                changes.append(("defects", y["id"], y))
+    # 함께 바뀌는 것 (v6 save → lockSev · farSyncAll): 등급 고정 · NCR 의 FAR 맞춤, 그리고 설정의 담당자 목록
+    colls = _work_copy(db)
+    lst = colls["defects"]
+    k = next((n for n, x in enumerate(lst) if x.get("id") == d["id"]), None)
+    if k is None:
+        lst.append(copy.deepcopy(d))
+    else:
+        lst[k] = copy.deepcopy(d)
+    _after_save(db, colls, today, now)
+    changes = _changed(db, colls)
+    d = next(x for x in colls["defects"] if x.get("id") == d["id"])
     S = db.settings
     owners = list(S.get("owners") or [])
     if o["owner"] and o["owner"] not in owners:
@@ -433,11 +433,41 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         changes.append(("doc", "settings", settings))
     msg = ""
     if not truthy(d.get("ncrId")):
-        tmp = _Scratch(db, defects=[locked.get(x.get("id"), x) if x is not d else d for x in defects])
+        tmp = _Scratch(db, colls=colls)
         v = R.sev_of(tmp, d)
         st = R.def_stage(tmp, d)
         msg = f"심각도 {v['grade']} ({v['score']}점) → {st['label']}"
     return Built(changes=changes, record=d, message=msg)
+
+
+_WORK = ("defects", "ncrs", "cases", "actions")   # 저장 · 삭제로 바뀔 수 있는 종류 (나머지는 그대로 씀)
+
+
+def _work_copy(db: Db) -> dict:
+    colls = dict(db.c)
+    for k in _WORK:
+        colls[k] = copy.deepcopy(db.c.get(k, []))
+    return colls
+
+
+def _after_save(db: Db, colls: dict, today: str, now: str) -> None:
+    """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll(그 안의 farSyncAll). RCA 동기화(czSyncCase)는 아직 없음."""
+    locked = lock_sev(db, colls["defects"], today)
+    colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
+    far_sync_all(colls, now)
+
+
+def _changed(db: Db, colls: dict) -> list:
+    """원래 기록과 달라진 기록 (v6 srvCollect 와 같은 순서: 종류 순 · 목록 순)."""
+    out = []
+    for k in _WORK:
+        old = {}
+        for x in db.c.get(k, []):
+            old.setdefault(x.get("id"), x)
+        for x in colls[k]:
+            if x != old.get(x.get("id")):
+                out.append((k, x.get("id"), x))
+    return out
 
 
 def lock_sev(db: Db, defects: list[dict], today: str) -> dict:
@@ -462,8 +492,8 @@ def lock_sev(db: Db, defects: list[dict], today: str) -> dict:
 class _Scratch(Db):
     """같은 설정 · 기록으로 계산만 하는 임시 묶음 (원래 Db 는 바꾸지 않음)."""
 
-    def __init__(self, db: Db, defects: list[dict] | None = None):
-        colls = dict(db.c)
+    def __init__(self, db: Db, defects: list[dict] | None = None, colls: dict | None = None):
+        colls = dict(colls if colls is not None else db.c)
         if defects is not None:
             colls["defects"] = defects
         super().__init__(colls, db.settings, db.today, db.bom)
@@ -518,7 +548,7 @@ def delete_changes(db: Db, rid: str, del_ncr: bool = False, del_cases: list[bool
     del_cases = del_cases or [False] * len(L["cases"])
     del_n = L["ncr"]["n"] if del_ncr and L["ncr"] and L["ncr"]["others"] == 0 else None
     del_c = [x["c"] for x, on in zip(L["cases"], del_cases) if on and x["others"] == 0]
-    colls = {k: [copy.deepcopy(x) for x in v] for k, v in db.c.items()}
+    colls = _work_copy(db)
     removed: set = set()
 
     def touch(x):
@@ -561,14 +591,9 @@ def delete_changes(db: Db, rid: str, del_ncr: bool = False, del_cases: list[bool
     removed.add(("defects", rid))
     for k in colls:
         colls[k] = [x for x in colls[k] if (k, x.get("id")) not in removed]
-    locked = lock_sev(db, colls["defects"], db.today)
-    colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
-    out = []
-    for k in colls:
-        old = {x.get("id"): x for x in db.c.get(k, [])}
-        for x in colls[k]:
-            if x != old.get(x.get("id")):
-                out.append((k, x.get("id"), x))
-    for k, i in sorted(removed, key=lambda t: list(db.c).index(t[0]) if t[0] in db.c else 99):
+    _after_save(db, colls, db.today, now)
+    out = _changed(db, colls)
+    order = list(db.c)
+    for k, i in sorted(removed, key=lambda t: order.index(t[0]) if t[0] in order else 99):
         out.append((k, i, None))
     return out

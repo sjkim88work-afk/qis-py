@@ -50,7 +50,7 @@ def number(v) -> float | int | None:
     if isinstance(v, (int, float)):
         return v
     if isinstance(v, str):
-        t = v.strip()
+        t = js_trim(v)
         if t == "":
             return 0
         if _NUM.match(t):
@@ -172,6 +172,15 @@ def mkey(v) -> str:
     return _NFKC_STRIP.sub("", unicodedata.normalize("NFKC", "" if v is None else str(v)).upper())
 
 
+# JavaScript String.prototype.trim() 이 지우는 공백 (파이썬 strip 과 다름: \x1c-\x1f · \x85 는 남기고 \ufeff 는 지움)
+_JS_WS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+
+def js_trim(v: str) -> str:
+    """String.prototype.trim() 과 같은 결과."""
+    return v.strip(_JS_WS)
+
+
 def has(v) -> bool:
     """v6 has(): 값이 있고 공백만이 아님."""
-    return v is not None and str(v).strip() != ""
+    return v is not None and js_trim(str(v)) != ""

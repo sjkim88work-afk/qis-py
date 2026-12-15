@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from . import rules as R
-from .js import add_days, add_months, diff_days, has, js_str, locale_num, mkey, num, or_, s, truthy
+from .js import add_days, add_months, diff_days, has, js_str, js_trim, locale_num, mkey, num, or_, s, truthy
 from .model import Db
 
 SEV_ORD = {"A": 0, "B": 1, "C": 2}
@@ -315,7 +315,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
         if R.ncr_status(n) == "종결" or not (truthy(all_) or not cz_owns(db, n, "ncr")):
             continue
         C.append({"kind": "ncr", "obj": n, "id": n.get("id"), "title": n.get("no"),
-                  "sub": f"{or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}".strip(),
+                  "sub": js_trim(f"{or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}"),
                   "sup": sup_name(db, n.get("supplierId")), "grade": top_grade(db, _defs(db, n.get("defectIds"))),
                   "status": R.ncr_status(n), "owner": or_(n.get("owner"), ""), "last": case_last(db, "ncr", n),
                   "next": prog_due(n), "flags": R.ncr_flags(db, n)})
@@ -372,7 +372,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
             continue
         last = insp_last(db, p)
         info = f"최근 {js_str(last.get('date'))} {js_str(last.get('result'))}" if last else "검사 기록 없음"
-        C.append({"kind": "insp", "obj": p, "id": p.get("id"), "title": f"{js_str(p.get('partNo'))} {or_(p.get('name'), '')}".strip(),
+        C.append({"kind": "insp", "obj": p, "id": p.get("id"), "title": js_trim(f"{js_str(p.get('partNo'))} {or_(p.get('name'), '')}"),
                   "sub": f"{insp_model_label(db, p)} · 주기 {insp_cycle_of(db, p)}개월 · {info}",
                   "sup": sup_name(db, p.get("supplierId")), "grade": "", "status": f"정기검사 {INSP_ST[st][1]}",
                   "owner": or_(last.get("inspector"), "") if last else "", "last": or_(last.get("date"), "") if last else "",

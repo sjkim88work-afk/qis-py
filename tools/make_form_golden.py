@@ -2,7 +2,7 @@
 
   QIS_CHROME=/usr/bin/google-chrome python tools/make_form_golden.py /경로/qis-desktop
 
-1. v6.1 로 새 데이터 폴더를 만들고 시험 데이터(tests/fixtures/sample_v6.json)를 v6 저장으로 넣고 서버를 띄움
+1. v6.1 로 새 데이터 폴더를 만들고 시험 데이터(tests/fixtures/sample_v6.json + form_extra.json)를 v6 저장으로 넣고 서버를 띄움
 2. 크롬에서 날짜를 고정하고 한 번 저장해 화면이 읽을 때 고친 내용(migrate · 등급 고정)을 서버에 맞춤 → 'base'
 3. 장면마다 화면을 새로 열고 v6 불량 창(editDefect)에 tests/form_cases.CASES 의 입력을 넣고 saveDefect 를 부름
    → 서버로 보낼 묶음(srvCollect)과 안내 글(toast)을 적음 (실제로 보내지는 않음 — 다음 장면도 같은 base 에서 시작)
@@ -54,6 +54,7 @@ RUN = r"""async (c) => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  if (c.rcv) rcvPick(c.rcv);
   if (c.closed) { f.closedChk.checked = true; f.closedChk.dispatchEvent(new Event('change', { bubbles: true })); }
   const sv = c.sev || {};
   ['impact', 'scope'].forEach((k) => { if (k in sv) { curSev[k] = sv[k]; curSev._touched[k] = true; } });
@@ -70,7 +71,8 @@ def main(desktop: str) -> int:
     from playwright.sync_api import sync_playwright
     desk = Path(desktop).resolve()
     fx = json.loads((ROOT / "tests" / "fixtures" / "sample_v6.json").read_text(encoding="utf-8"))
-    load = [{"coll": r["coll"], "id": r["id"], "data": r["data"]} for r in fx["records"]]
+    extra = json.loads((ROOT / "tests" / "fixtures" / "form_extra.json").read_text(encoding="utf-8"))
+    load = [{"coll": r["coll"], "id": r["id"], "data": r["data"]} for r in fx["records"] + extra["records"]]
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "data"
         env = {**os.environ, "QIS_DATA_DIR": str(data), "PYTHONPATH": str(desk)}
