@@ -252,3 +252,33 @@ def test_window_delete_rework_rca(env):
     assert again.delete() and _rec(data, "ncrs", "z9") is None and db.by_id("ncrs", "z9") is None
     z1 = UF.NcrDialog(db, w, "z1")
     assert z1.rca() == "new" and "6단계" in env["boxes"][-1][2] and z1.b_rca.text() == "RCA 요청"
+
+
+def test_party_only_log_draft_is_dropped_and_window_saved(env):
+    """검토 후속 (PR #14): v6 saveNcr 은 진행 기록의 내용이 있을 때만 기록을 함께 저장 — 상대방 · 결과만이면 기록은 버리고 창은 저장."""
+    db, data = env["db"], env["data"]
+    dlg = UF.NcrDialog(db, env["writer"], "z1")
+    dlg.set("title", "고친 제목")
+    dlg.logw._act("add")
+    dlg.logw.e_party.setText("박품질 과장")
+    dlg.logw.e_result.setPlainText("회신 약속")
+    assert dlg.save()
+    n = _rec(data, "ncrs", "z1")
+    assert n["title"] == "고친 제목" and len(n["logs"]) == 2 and not any(x.get("party") == "박품질 과장" for x in n["logs"])
+
+
+def test_leave_asks_for_log_draft_and_log_edit(env, monkeypatch):
+    """검토 후속 (PR #14): 재대책 요청 전 '저장하지 않은 변경' 물음 — v6 mfDirty 처럼 쓰던 기록 · 고치는 중인 기록도 셈."""
+    from PySide6.QtWidgets import QMessageBox
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: asked.append(a[1]) or QMessageBox.No))
+    dlg = UF.NcrDialog(env["db"], env["writer"], "z1")
+    assert dlg._leave_ok() and asked == []
+    dlg.logw._act("add")
+    dlg.logw.e_result.setPlainText("결과만")                                    # 쓰던 기록 (tlDraftHas: 내용 · 결과 · 상대방)
+    assert not dlg._leave_ok() and asked == ["저장하지 않은 변경이 있습니다"]
+    dlg.logw.e_result.setPlainText("")
+    assert dlg._leave_ok()
+    dlg.logw.table.selectRow(0)
+    dlg.logw._act("edit")                                                       # 저장한 기록을 고치는 중 (tl.edit)
+    assert dlg.logw.editing() and not dlg._leave_ok() and len(asked) == 2

@@ -2,8 +2,9 @@
 
   QIS_CHROME=/usr/bin/google-chrome python tools/make_ncractions_golden.py /경로/qis-desktop
 
-장면마다: 물음 제목, 안내(toast · offerAction), 독촉 창의 처음 값, 서버로 보내는 묶음.
-시험 데이터 · 서버 준비는 make_ncrform_golden.py 와 같음. 결과: tests/golden/ncractions_v61.json
+장면마다: 물음 제목, 안내(toast · offerAction 과 그 단추 글), 독촉 창의 처음 값, 서버로 보내는 묶음.
+그리고 대시보드의 독촉 단추가 붙는 NCR (nudgeIds — NCR 목록 차림표의 '독촉 기록' 조건).
+시험 데이터 · 서버 준비는 make_ncrform_golden.py 와 같음 + ncractions_extra (예전 형식 협력사 담당자). 결과: tests/golden/ncractions_v61.json
 """
 from __future__ import annotations
 
@@ -27,10 +28,10 @@ PORT = 8799
 SCENE = r"""async (c) => {
   await new Promise((r) => setTimeout(r, 900));
   srvSync = async () => {};
-  const T = [], A = [], O = [];
+  const T = [], A = [], O = [], L = [];
   const toast0 = toast;
   toast = (m, ...r) => { T.push(String(m)); return toast0(m, ...r); };
-  offerAction = (m) => { O.push(String(m)); };
+  offerAction = (m, l) => { O.push(String(m)); L.push(String(l)); };
   offerUndo = (snap, m) => { O.push(String(m)); };
   askConfirm = async (o) => { A.push(o.title); return c.op[0] !== 'rca'; };
   czOpenCase = () => {};
@@ -53,17 +54,22 @@ SCENE = r"""async (c) => {
   }
   await wait(300);
   clearTimeout(srvTimer);
-  out.asked = A; out.toasts = T; out.offers = O;
+  out.asked = A; out.toasts = T; out.offers = O; out.offerLabels = L;
   out.changes = JSON.parse(JSON.stringify(srvCollect().map((y) => ({ coll: y.coll, id: y.id, data: y.data }))));
   return out;
 }"""
+
+# 대시보드의 '회신지연' 줄 (독촉 단추가 붙는 NCR) — 14-dashboard renderDash 의 식을 v6 함수 그대로:
+#   open = 종결 아님 → fl = ncrFlags → replyLate → filter(own = RCA 로 관리하지 않음). 화면은 8건까지만 보여서 식으로 모음.
+NUDGE = r"""() => db.ncrs.filter((n) => ncrStatus(n) !== '종결').map((n) => ({ n, f: ncrFlags(n) })).filter((x) => x.f.replyLate)
+  .filter((x) => !czOwns(x.n, 'ncr')).map((x) => x.n.id)"""
 
 
 def main(desktop: str) -> int:
     from playwright.sync_api import sync_playwright
     desk = Path(desktop).resolve()
     recs = []
-    for name in ("sample_v6.json", "form_extra.json", "costlog_extra.json", "ncrlog_extra.json", "ncrform_extra.json"):
+    for name in ("sample_v6.json", "form_extra.json", "costlog_extra.json", "ncrlog_extra.json", "ncrform_extra.json", "ncractions_extra.json"):
         recs += json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))["records"]
     load = [{"coll": r["coll"], "id": r["id"], "data": r["data"]} for r in recs]
     with tempfile.TemporaryDirectory() as tmp:
@@ -100,6 +106,7 @@ def main(desktop: str) -> int:
                 base = [{"coll": c, "id": i, "data": json.loads(d)} for c, i, d in
                         con.execute("SELECT coll,id,data FROM records WHERE deleted=0 ORDER BY seq")]
                 con.close()
+                nudge_ids = pg.evaluate(NUDGE)
                 for case in nc.CASES:
                     pg.goto(url)
                     pg.wait_for_function(ready)
@@ -110,9 +117,10 @@ def main(desktop: str) -> int:
             srv.wait()
     rev = subprocess.run(["git", "-C", str(desk), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dst = ROOT / "tests" / "golden" / "ncractions_v61.json"
-    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out},
+    dst.write_text(json.dumps({"source": f"qis-desktop {rev}", "today": nc.TODAY, "now": nc.NOW, "base": base, "cases": out,
+                              "nudgeIds": nudge_ids},
                               ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"썼습니다: {dst} — 장면 {len(out)}개")
+    print(f"썼습니다: {dst} — 장면 {len(out)}개 · 대시보드 독촉 {nudge_ids}")
     for o in out:
         print(" ·", o["name"], "|", o["toasts"], o["offers"], "| 물음", o["asked"], "| 바뀜", [(x["coll"], x["id"], x["data"] is None) for x in o["changes"]],
               o.get("form", ""))

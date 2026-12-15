@@ -29,12 +29,15 @@ def ask_box(parent, title: str, body: str, ok: str, alt: str = ""):
 
 
 class Actions:
-    """빠른 처리 묶음. after(nid, mode) = 처리 뒤 창을 열 때 (회신 화면 열기 · 재대책 뒤 회신 화면)."""
+    """빠른 처리 묶음. open_form(nid, mode) = 처리 뒤 창을 열 때 (회신 화면 열기 · 재대책 뒤 회신 화면).
+    offer(단추 글, 할 일) = 저장 뒤 안내와 함께 고를 수 있는 일 (v6 offerAction — 회신 접수 뒤 '지금 평가하기')."""
 
     def __init__(self, parent, db: Db, writer, notify: Callable[[str], None], refresh: Callable[[], None],
-                 open_form: Callable[[str, str], object] | None = None, ask=None):
+                 open_form: Callable[[str, str], object] | None = None, ask=None,
+                 offer: Callable[[str, Callable[[], object]], None] | None = None):
         self.parent, self.db, self.writer, self.notify, self.refresh = parent, db, writer, notify, refresh
         self.open_form = open_form or (lambda nid, mode: None)
+        self.offer = offer
         self.ask = ask or (lambda title, body, ok, alt="": ask_box(parent, title, body, ok, alt))
 
     def _save(self, b, nid: str, main: bool = True) -> bool:
@@ -51,6 +54,8 @@ class Actions:
         if warns:
             QMessageBox.information(self.parent, "저장 알림", "\n".join(warns))
         self.refresh()
+        if b.action and self.offer:                    # v6 offerAction — '지금 평가하기' 는 회신 화면을 엶
+            self.offer(b.action, lambda: self.open_form(nid, "reply"))
         return True
 
     def can(self) -> bool:

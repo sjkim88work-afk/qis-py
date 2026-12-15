@@ -1,0 +1,8 @@
+{"records": [
+ {"coll": "suppliers", "id": "s10", "data": {"id": "s10", "name": "옛형식정공", "code": "OL", "contact": " 김담당 ", "phone": "010-1111-2222", "email": "kim@old.test"}},
+ {"coll": "suppliers", "id": "s11", "data": {"id": "s11", "name": "전화만산업", "code": "PH", "contact": "", "phone": " 02-333-4444 ", "email": ""}},
+ {"coll": "ncrs", "id": "e23", "data": {"id": "e23", "no": "QNCN-2026-123", "issueDate": "2026-11-20", "supplierId": "s10", "partNo": "QP-OL", "partName": "BRACKET", "title": "옛 형식 협력사 회신 지연", "reqType": "8D 보고서", "owner": "홍길동", "defectIds": [], "notifyDate": "2026-11-20", "requestDate": "2026-11-20", "dueDate": "2026-11-27"}},
+ {"coll": "ncrs", "id": "e24", "data": {"id": "e24", "no": "QNCN-2026-124", "issueDate": "2026-11-28", "supplierId": "s11", "title": "전화만 있는 협력사 회신 지연", "reqType": "간이 대책서", "owner": "홍길동", "defectIds": [], "notifyDate": "2026-11-28", "requestDate": "2026-11-28", "dueDate": "2026-12-03"}},
+ {"coll": "ncrs", "id": "e25", "data": {"id": "e25", "no": "QNCN-2026-125", "issueDate": "2026-11-20", "supplierId": "s1", "title": "RCA 로 관리 중 회신 지연", "reqType": "8D 보고서", "owner": "홍길동", "defectIds": [], "caseId": "c4", "notifyDate": "2026-11-20", "requestDate": "2026-11-20", "dueDate": "2026-11-27"}},
+ {"coll": "ncrs", "id": "e26", "data": {"id": "e26", "no": "QNCN-2026-126", "issueDate": "2026-10-01", "supplierId": "s1", "title": "회신일 없이 종결", "reqType": "8D 보고서", "owner": "홍길동", "defectIds": [], "notifyDate": "2026-10-01", "requestDate": "2026-10-01", "dueDate": "2026-10-08", "verifyDate": "2026-12-01", "verifyResult": "유효"}}
+]}

@@ -61,6 +61,11 @@ SCENE = r"""async (c) => {
       const el = $('#lgText'); el.value = op[1]; fire(el);
       if (op[2]) { const d = $('#lgAtD'); d.value = op[2]; fire(d); }
     }
+    else if (k === 'draftv') {        // 진행 기록 칸 여러 개 (text · party · result · date) — 내용 없이 상대방 · 결과만 쓰는 경우
+      ncrTab('d'); lgOpen();
+      const ID = { text: 'lgText', party: 'lgParty', result: 'lgResult', date: 'lgAtD' };
+      for (const [kk, v] of Object.entries(op[1])) { const el = $('#' + ID[kk]); el.value = v; fire(el); }
+    }
     else if (k === 'cancel') {
       T.length = 0;
       await closeModal();

@@ -305,6 +305,7 @@ class Built:
     changes: list = field(default_factory=list)      # [(coll, id, data)] — v6 이 서버로 보내는 것과 같은 묶음
     record: dict | None = None                       # 저장할 불량 기록
     message: str = ""                                # 저장 뒤 안내 (v6 toast)
+    action: str = ""                                 # 안내와 함께 고를 수 있는 일의 단추 글 (v6 offerAction — 예: '지금 평가하기')
 
 
 def _drop_undef(o: dict) -> dict:
