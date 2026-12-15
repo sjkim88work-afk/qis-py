@@ -156,6 +156,9 @@ class DashboardPage(ActRunner, QWidget):
         # 저장이 거부될 때 '저장하지 못했습니다' 물음이 여러 번 뜨지 않게 (PR #22 검토). 달력 · 프로그램에서 바꾼 것은 바로.
         self.month.dateChanged.connect(lambda _: None if self.month.hasFocus() else self._month_changed())
         self.month.editingFinished.connect(self._month_changed)
+        cal = self.month.calendarWidget()        # 달력에서 고르면 칸을 떠나지 않아도 바로 옮김 (PR #23 검토)
+        cal.clicked.connect(lambda _: self._month_changed())
+        cal.activated.connect(lambda _: self._month_changed())
         top.addWidget(self.month)
         top.addStretch(1)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)

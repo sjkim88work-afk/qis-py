@@ -128,6 +128,11 @@ class LogDialog(QDialog):
         g.addWidget(self.b_save, 2, 3)
         v.addWidget(self.form)
         close = QHBoxLayout()
+        from .. import nav
+        self.b_hist = QPushButton(nav.LABEL, toolTip=nav.TIP)      # v6 불량 진행 창: 진행 현황의 전체 이력 (A3 는 거기서)
+        self.b_hist.clicked.connect(self.open_hist)
+        self.b_hist.setVisible(kind == "defect" and not self.deferred and nav.available())
+        close.addWidget(self.b_hist)
         close.addStretch(1)
         cb = self.b_close = QPushButton("닫기")
         cb.clicked.connect(self.accept if not self.ro else self.reject)
@@ -136,6 +141,11 @@ class LogDialog(QDialog):
         self.rows: list[dict] = []
         self.refresh()
         self._mode(("add",) if (not self.ro and self.book is not None and not self.book.own) else None)
+
+    def open_hist(self) -> bool:
+        """'전체 이력 · A3 보고서' (v6 progOpen('defect', id)) — 창을 닫고 진행 현황에서 이 불량을 엶. 쓰던 기록이 있으면 먼저 물음."""
+        from .. import nav
+        return nav.leave_and_open(self, "defect", self.did, self.draft() is not None or self.editing(), self.accept if not self.ro else self.reject)
 
     # ---- 보이기 ----
     def _head_ncr(self) -> str:

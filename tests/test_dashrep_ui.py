@@ -241,3 +241,15 @@ def test_review_save_skips_menu_counts(env, monkeypatch):
     win._saved({"reviews", "ncrs"})
     win._saved(set())
     assert n == [1, 1]
+
+
+def test_month_calendar_pick_moves_at_once(env, monkeypatch):
+    """달력에서 고르면 칸에 초점이 있어도 바로 옮김 (칸을 떠날 때까지 기다리지 않음 — PR #23 검토)."""
+    p = _page(env)
+    monkeypatch.setattr(p.month, "hasFocus", lambda: True)
+    cal = p.month.calendarWidget()
+    cal.setSelectedDate(QDate(2026, 10, 15))
+    cal.clicked.emit(QDate(2026, 10, 15))
+    assert p.m() == "2026-10" and p._rev_shown == "2026-10"
+    cal.activated.emit(QDate(2026, 9, 3))
+    assert p.m() == "2026-09" and p._rev_shown == "2026-09"

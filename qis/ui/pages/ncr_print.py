@@ -84,7 +84,7 @@ def _write(parent, r: dict, notify: Callable[[str], None]) -> str:
         path += ".pdf"
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:
-        ok, err = html_to_pdf(r["html"], path, r["margin_mm"])
+        ok, err = html_to_pdf(r["html"], path, r["margin_mm"], page_size=r.get("page", "A4"), landscape=r.get("landscape", False))
     finally:
         QApplication.restoreOverrideCursor()
     if not ok:
