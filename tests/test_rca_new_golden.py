@@ -203,3 +203,10 @@ def test_golden_covers():
     assert any('<td class="pre">문제: ' in r["html"] for r in reps) and any("(결론 미작성)" in r["html"] for r in reps)
     assert any("TIER 조정사유" in r["html"] for r in reps) and any("등록된 조치 없음" in r["html"] for r in reps)
     assert any("<th style=\"width:auto\">발생일</th>" in r["html"] for r in reps)
+
+
+def test_quantity_edges_covered():
+    """영향도 I 의 경계 (1000) 와 천 단위 쉼표 · 소수 수량이 골든에 있음."""
+    ops = SETS["수량"]["ops"]
+    items = [i for x in ops if x["op"] != "chain" for a in x["asked"] for i in a["items"]]
+    assert any("S " in i and "× I 5" in i for i in items) and any("1,235개" in i for i in items), items

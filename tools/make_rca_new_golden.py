@@ -154,6 +154,28 @@ def numbered(recs: list[dict]) -> list[dict]:
     return recs
 
 
+def quantities(recs: list[dict]) -> list[dict]:
+    """'수량' — 영향도 I 의 경계 (1000 · 100) 와 천 단위 쉼표 · 소수 수량 (NCR 물음의 'N개')."""
+    recs = copy.deepcopy(recs)
+    by = {(r["coll"], r["id"]): r["data"] for r in recs}
+    by[("defects", "h1")]["qty"] = 1000
+    by[("defects", "h2")]["qty"] = 100
+    h3 = {**copy.deepcopy(by[("defects", "h1")]), "id": "h3", "qty": 1234.5}
+    h4 = {**copy.deepcopy(by[("defects", "h1")]), "id": "h4", "qty": 0.5}
+    h5 = {**copy.deepcopy(by[("defects", "h2")]), "id": "h5", "qty": 99}
+    for d in (h3, h4, h5):
+        d.pop("caseId", None)
+        d.pop("ncrId", None)
+    recs += [{"coll": "defects", "id": d["id"], "data": d} for d in (h3, h4, h5)]
+    by[("ncrs", "hn1")]["defectIds"] = ["h3", "h4"]
+    by[("ncrs", "hn2")]["defectIds"] = ["h5"]
+    for c in ("hc1", "hc2"):
+        by[("cases", c)]["NcrId"] = ""
+    for n in ("hn1", "hn2"):
+        by[("ncrs", n)]["caseId"] = ""
+    return recs
+
+
 def main(desktop: str) -> int:
     from playwright.sync_api import sync_playwright
     import make_rca_ana_golden as A
@@ -164,7 +186,8 @@ def main(desktop: str) -> int:
             ("적음", by["적음"]["records"], {"nDef": 99, "nNcr": 99, "nIss": 99}),
             ("손", by["손"]["records"], {"nDef": 99, "nNcr": 99, "nIss": 99}),
             ("번호", numbered(by["적음"]["records"]), {"nDef": 6, "nNcr": 4, "nIss": 1, "forms": [{"Title": "사내 8D", "Response": "8D"}]}),
-            ("분석", ana, {"nDef": 0, "nNcr": 0, "nIss": 0})]
+            ("분석", ana, {"nDef": 0, "nNcr": 0, "nIss": 0}),
+            ("수량", quantities(by["손"]["records"]), {"nDef": 99, "nNcr": 99, "nIss": 0})]
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "QIS_DATA_DIR": str(Path(tmp) / "data"), "QIS_PORT": str(PORT)}
         subprocess.run([sys.executable, "-m", "qis", "init", "--name", "관리자"], cwd=desk, env=env, check=True, capture_output=True)
@@ -189,7 +212,7 @@ def main(desktop: str) -> int:
                 out = []
                 for name, recs, o in sets:
                     out.append({"name": name, "out": pg.evaluate(JS, [recs, o])})
-                    if name in ("번호", "분석"):
+                    if name in ("번호", "분석", "수량"):
                         out[-1]["records"] = recs          # 나머지 묶음의 기록은 rca_list_v61.json
                 b.close()
         finally:

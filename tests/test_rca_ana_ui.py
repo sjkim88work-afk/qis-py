@@ -296,6 +296,23 @@ def test_delete_and_undo(env):
     assert w["id"] in dlg.ws_boxes and dlg.b_undo.isHidden()
 
 
+def test_undo_timer_restarts_for_second_delete(env, monkeypatch):
+    """검토 (PR #28): 워크시트 A 를 지우고 10초 안에 B 를 지우면, A 의 시간이 B 의 '되돌리기' 를 일찍 숨기지 않음 (시간은 하나 — 다시 셈)."""
+    monkeypatch.setattr(UC, "UNDO_MS", 400)
+    db = env["db"]
+    cid = next(c["id"] for c in db.c["cases"] if (A.cause_tools(db, c) or {}).get("ws") and len(A.cause_tools(db, c)["ws"]) >= 2)
+    ws = A.cause_tools(db, db.by_id("cases", cid))["ws"]
+    dlg = UC.CaseDialog(db, env["writer"], cid, tab="cause")
+    env["ans"][:] = [True, True]
+    assert dlg.ana_del(ws[0]["id"])
+    QTest.qWait(250)
+    assert dlg.ana_del(ws[1]["id"]) and not dlg.b_undo.isHidden()
+    QTest.qWait(250)                                          # A 를 지운 뒤 500ms — 예전에는 여기서 A 의 시간이 숨김
+    assert not dlg.b_undo.isHidden() and dlg._undo[0]["id"] == ws[1]["id"]
+    QTest.qWait(300)                                          # B 를 지운 뒤 550ms — 이제 숨김
+    assert dlg.b_undo.isHidden() and dlg._undo is None and not dlg.undo_timer.isActive()
+
+
 def test_toggles(env):
     db, data = env["db"], env["data"]
     cid, w = _case(db, "timeline")

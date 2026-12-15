@@ -38,6 +38,7 @@ RED = "#B42318"
 CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
         "svA": f"color:{RED};font-weight:600", "svB": f"color:{T['ink']};font-weight:600", "svC": f"color:{T['sub']}"}
 STG = {"done": T["sub"], "cur": T["pri"], "skip": "#B8BEC6", "": T["ink"]}
+UNDO_MS = 10000                     # 워크시트 삭제 뒤 '되돌리기' 를 보이는 시간 (v6 offerUndo)
 LATE_NOTES = ("사내 분석 대상이 ‘없음’", "아직 작성한 워크시트가 없습니다")
 
 
@@ -312,6 +313,8 @@ class CaseDialog(ActRunner, QDialog):
         self.b_undo.clicked.connect(self.ana_undo)
         self.b_undo.hide()
         self._undo = None
+        self.undo_timer = QTimer(self, singleShot=True, interval=UNDO_MS)     # 하나만 — 다시 지우면 처음부터 다시 셈 (검토 PR #28)
+        self.undo_timer.timeout.connect(self._undo_off)
         foot.addWidget(self.b_undo)
         self.b_del = QPushButton("RCA 삭제", objectName="danger")
         self.b_del.clicked.connect(self.delete_case)
@@ -574,7 +577,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         self._undo = d.ret
         self.b_undo.show()
-        QTimer.singleShot(10000, self, self._undo_off)
+        self.undo_timer.start()                 # 앞 삭제의 시간은 버림 — 앞 워크시트의 시간이 이번 '되돌리기' 를 일찍 숨기지 않게
         return True
 
     def ana_undo(self) -> bool:
@@ -585,6 +588,7 @@ class CaseDialog(ActRunner, QDialog):
         return self.apply(AN.restore(self.db, self.cid, a, at))
 
     def _undo_off(self) -> None:
+        self.undo_timer.stop()
         self._undo = None
         self.b_undo.hide()
 

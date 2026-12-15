@@ -143,10 +143,16 @@ def run_op(db: Db, op: dict):
     return d, asked
 
 
+def _far(db, op) -> bool:
+    c = db.by_id("cases", op["id"]) or {}
+    a = next((x for x in c.get("Analyses") or [] if A._S(x, "id") == op.get("aid")), None)
+    return bool(a) and A.too_far(a, op["path"].split("."))
+
+
 def test_ops(gset):
     name, out = gset
     assert out["ops"]
-    kinds = set()
+    kinds, far = set(), []
     for op in out["ops"]:
         kinds.add(op["op"])
         db = mkdb(name)
@@ -159,10 +165,15 @@ def test_ops(gset):
         post = _post(db, d)
         got = sorted([k, i, post[k].get(i)] for k in pre for i in set(pre[k]) | set(post[k]) if pre[k].get(i) != post[k].get(i))
         want = sorted(op["changes"])
+        if op["op"] == "set" and _far(db, op):
+            far.append(op["path"])         # v6 은 목록을 그 번호까지 늘림 — 이 프로그램은 받지 않음 (검토 PR #28): 아무것도 바뀌지 않음
+            assert not d.changes and not got and want, tag
+            continue
         assert [x[:2] for x in got] == [x[:2] for x in want], tag
         for g, w in zip(got, want):
             assert g[2] == w[2], (tag, g[:2])
     assert kinds >= {"addAna", "anaToggle", "anaDelWs", "anaAdd", "set"}
+    assert set(far) <= {"occ.7", "xs.0.s.4", "sfs.5.name"}, far          # 목록 끝을 넘는 번호는 골든에 덧붙인 경로 (화면에 없는 칸) 에만
 
 
 def test_golden_covers():
@@ -184,3 +195,34 @@ def test_golden_covers():
     assert any(o["op"] == "anaDel" and o["ds"]["list"] == "nodes" and o["changes"] for o in ops)
     assert any(o["op"] == "anaDel" and o["ds"]["list"] == "ys" and o["changes"] for o in ops)
     assert any(o["op"] == "anaDelWs" and o["changes"] for o in ops) and any(o["op"] == "anaDelWs" and not o["changes"] for o in ops)
+
+
+def test_huge_index_is_refused():
+    """검토 (PR #28): 아주 큰 번호 (rows.99999999.t 등) 로 목록을 그만큼 늘리지 않음. 끝 바로 뒤 (덧붙임) 와 평가표 점수 (기준 수까지) 는 됨."""
+    db = mkdb("분석")
+    seen = set()
+    for c in db.c["cases"]:
+        for a in c.get("Analyses") or []:
+            aid, tool = A._S(a, "id"), a.get("tool")
+            for p in ("rows.99999999.t", "occ.99999999", "xs.0.s.99999999", "nodes.99999999.label", "newlist.99999999", "newlist.3"):
+                h = p.split(".")[0]
+                if h in a and not isinstance(a[h], list) or (h == "xs" and not a.get("xs")):
+                    continue                                                    # 목록이 아닌 칸 (작업 분석의 rows 는 이름 → 값)
+                d = A.set_path(db, c["id"], aid, p, "x", NOW)
+                assert not d.changes, (tool, p)
+            for lst in ("occ", "rows", "nodes", "xs"):
+                L = a.get(lst)
+                if isinstance(L, list):
+                    d = A.set_path(db, c["id"], aid, f"{lst}.{len(L)}", "x", NOW) if lst == "occ" else \
+                        A.set_path(db, c["id"], aid, f"{lst}.{len(L)}.t", "x", NOW)
+                    w = next(x for x in d.case["Analyses"] if A._S(x, "id") == aid)
+                    assert len(w[lst]) == len(L) + 1, (tool, lst)                    # 끝 바로 뒤는 덧붙임
+                    seen.add(lst)
+            if tool == "cem" and a.get("xs") and len(a.get("ys") or []) >= 2:
+                j = len(a["ys"]) - 1
+                d = A.set_path(db, c["id"], aid, f"xs.0.s.{j}", "7", NOW)
+                w = next(x for x in d.case["Analyses"] if A._S(x, "id") == aid)
+                assert w["xs"][0]["s"][j] == "7"
+                assert not A.set_path(db, c["id"], aid, f"xs.0.s.{len(a['ys']) + 1}", "7", NOW).changes
+                seen.add("cem")
+    assert seen >= {"occ", "rows", "nodes", "xs", "cem"}, seen

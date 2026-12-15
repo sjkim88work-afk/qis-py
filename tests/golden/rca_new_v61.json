@@ -92570,6 +92570,3082 @@ null
 }
 }
 ]
+},
+{
+"name": "수량",
+"out": {
+"ops": [
+{
+"op": "fromDefect",
+"id": "h1",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 간이 대책서"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "치수 — 브래킷",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s1",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "치수",
+"DefectQty": "1000",
+"Description": "[2026-11-10 수입검사] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "2",
+"ImpI": "5",
+"Tier": "TIER 2",
+"TierReason": "",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h1"
+],
+"NcrId": "",
+"Created": "2026-12-15",
+"ContainScope": "LOT/납품일 L-77",
+"CauseOccur": "[불량 기록] 지그 마모",
+"RcaScope": "없음",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h1",
+{
+"id": "h1",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 1000,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+},
+"photos": [],
+"sevLock": {
+"f": {
+"impact": 3,
+"stage": 1,
+"scope": 3,
+"repeat": 3
+},
+"score": 10,
+"forced": [],
+"auto": "B",
+"rn": 3,
+"at": "2026-12-15"
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromDefect",
+"id": "h2",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 1 × I 3 · TIER 1 · 대응 간이 대책서",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "외관(스크래치) — P-2",
+"Origin": "공정",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s2",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "외관(스크래치)",
+"DefectQty": "100",
+"Description": "[2026-12-01 공정] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "1",
+"ImpI": "3",
+"Tier": "TIER 1",
+"TierReason": "불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h2"
+],
+"NcrId": "",
+"Created": "2026-12-15",
+"ContainScope": "",
+"RcaScope": "",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 공정",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h2",
+{
+"id": "h2",
+"date": "2026-12-01",
+"supplierId": "s2",
+"partNo": "P-2",
+"qty": 100,
+"type": "외관(스크래치)",
+"source": "공정",
+"resp": "고객",
+"logs": [
+{
+"date": "2026-11-28",
+"text": "고객 협의 중 — 다음 주 회신 예정 (샘플 3EA 송부 완료, 재측정 결과 대기)"
+},
+{
+"date": "2026-11-07",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-07",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-06",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+},
+{
+"date": "2026-11-15",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-12-10",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-13",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-16",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-24",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-17",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+}
+],
+"inspQty": 333,
+"desc": "외관 긁힘 다수",
+"photos": [],
+"costs": [],
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromDefect",
+"id": "h3",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 간이 대책서"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "치수 — 브래킷",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s1",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "치수",
+"DefectQty": "1234.5",
+"Description": "[2026-11-10 수입검사] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "2",
+"ImpI": "5",
+"Tier": "TIER 2",
+"TierReason": "",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h3"
+],
+"NcrId": "",
+"Created": "2026-12-15",
+"ContainScope": "LOT/납품일 L-77",
+"CauseOccur": "[불량 기록] 지그 마모",
+"RcaScope": "없음",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h3",
+{
+"id": "h3",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 1234.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+},
+"photos": [],
+"sevLock": {
+"f": {
+"impact": 3,
+"stage": 1,
+"scope": 3,
+"repeat": 3
+},
+"score": 10,
+"forced": [],
+"auto": "B",
+"rn": 3,
+"at": "2026-12-15"
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromDefect",
+"id": "h4",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 1 · TIER 1 · 대응 간이 대책서",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "치수 — 브래킷",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s1",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "치수",
+"DefectQty": "0.5",
+"Description": "[2026-11-10 수입검사] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "2",
+"ImpI": "1",
+"Tier": "TIER 1",
+"TierReason": "불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h4"
+],
+"NcrId": "",
+"Created": "2026-12-15",
+"ContainScope": "LOT/납품일 L-77",
+"CauseOccur": "[불량 기록] 지그 마모",
+"RcaScope": "없음",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h4",
+{
+"id": "h4",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 0.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+},
+"photos": [],
+"sevLock": {
+"f": {
+"impact": 3,
+"stage": 1,
+"scope": 1,
+"repeat": 3
+},
+"score": 8,
+"forced": [],
+"auto": "B",
+"rn": 3,
+"at": "2026-12-15"
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromDefect",
+"id": "h5",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 1 × I 1 · TIER 1 · 대응 간이 대책서",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "외관(스크래치) — P-2",
+"Origin": "공정",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s2",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "외관(스크래치)",
+"DefectQty": "99",
+"Description": "[2026-12-01 공정] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "1",
+"ImpI": "1",
+"Tier": "TIER 1",
+"TierReason": "불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h5"
+],
+"NcrId": "",
+"Created": "2026-12-15",
+"ContainScope": "",
+"RcaScope": "",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 공정",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h5",
+{
+"id": "h5",
+"date": "2026-12-01",
+"supplierId": "s2",
+"partNo": "P-2",
+"qty": 99,
+"type": "외관(스크래치)",
+"source": "공정",
+"resp": "고객",
+"logs": [
+{
+"date": "2026-11-28",
+"text": "고객 협의 중 — 다음 주 회신 예정 (샘플 3EA 송부 완료, 재측정 결과 대기)"
+},
+{
+"date": "2026-11-07",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-07",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-06",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+},
+{
+"date": "2026-11-15",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-12-10",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-13",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-16",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-24",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-17",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+}
+],
+"inspQty": 333,
+"desc": "외관 긁힘 다수",
+"photos": [],
+"costs": [],
+"inv": {
+"farReq": "2026-11-24",
+"farRecv": "2026-12-01"
+},
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"caseId": "mxoh0o000hr6qm0"
+}
+]
+]
+},
+{
+"op": "fromDefect",
+"id": "h1",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 간이 대책서"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromDefect",
+"id": "h2",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 1 × I 3 · TIER 1 · 대응 간이 대책서",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromDefect",
+"id": "h3",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 간이 대책서"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromDefect",
+"id": "h4",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA를 요청할까요?",
+"msg": "불량 정보로 새 RCA를 만들고 연결합니다. 심각도는 아래처럼 제안했고, 상세 화면에서 바꿀 수 있습니다.",
+"items": [
+"불량 1건",
+"심각도 B등급 → S 2 × I 1 · TIER 1 · 대응 간이 대책서",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromDefect",
+"id": "zz",
+"ans": [
+true
+],
+"ret": null,
+"toast": "",
+"asked": [],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromNcr",
+"id": "hn1",
+"ans": [
+true
+],
+"ret": null,
+"toast": "I8D-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "NCR-H1을(를) RCA를 요청할까요?",
+"msg": "NCR과 연결 불량으로 새 RCA를 만듭니다.",
+"items": [
+"불량 2건 · 1,235개",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 8D (요구 회신: 8D 보고서)"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "치수 — 브래킷",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s2",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "치수",
+"DefectQty": "1235",
+"Description": "[2026-11-10 수입검사] 외관 긁힘 다수\n[2026-11-10 수입검사] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "2",
+"ImpI": "5",
+"Tier": "TIER 2",
+"TierReason": "",
+"Response": "8D",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "협력사",
+"NextAction": "협력사 대책서 회신 확인",
+"RecheckDate": "2026-12-16",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h3",
+"h4"
+],
+"NcrId": "hn1",
+"Created": "2026-12-15",
+"ContainScope": "LOT/납품일 L-77",
+"CauseOccur": "[불량 기록] 지그 마모",
+"RcaScope": "없음",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "I8D-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "I8D-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"_ncrSt": "대책요청"
+}
+],
+[
+"defects",
+"h3",
+{
+"id": "h3",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 1234.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+},
+"photos": [],
+"sevLock": {
+"f": {
+"impact": 3,
+"stage": 1,
+"scope": 3,
+"repeat": 3
+},
+"score": 10,
+"forced": [],
+"auto": "B",
+"rn": 3,
+"at": "2026-12-15"
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"defects",
+"h4",
+{
+"id": "h4",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 0.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+},
+"photos": [],
+"sevLock": {
+"f": {
+"impact": 3,
+"stage": 1,
+"scope": 1,
+"repeat": 3
+},
+"score": 8,
+"forced": [],
+"auto": "B",
+"rn": 3,
+"at": "2026-12-15"
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+],
+[
+"ncrs",
+"hn1",
+{
+"id": "hn1",
+"no": "NCR-H1",
+"supplierId": "s2",
+"issueDate": "2026-11-20",
+"notifyDate": "2026-11-20",
+"requestDate": "2026-11-20",
+"reqType": "8D 보고서",
+"d3Due": "2026-11-23",
+"dueDate": "2026-12-16",
+"defectIds": [
+"h3",
+"h4"
+],
+"logs": [
+{
+"date": "2026-11-20",
+"text": "통보"
+}
+],
+"d4": "사출 조건 변동",
+"caseId": "mxoh0o000hr6qm0",
+"far": {
+"src": "h3",
+"reqDate": "2026-11-24",
+"due": "",
+"replyDate": "",
+"sampleQty": "",
+"summary": "",
+"purpose": "",
+"items": [],
+"shipDate": "",
+"shipRef": "",
+"verdict": "",
+"review": "",
+"note": ""
+},
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromNcr",
+"id": "hn2",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 요청했습니다.",
+"asked": [
+{
+"title": "NCR-H2을(를) RCA를 요청할까요?",
+"msg": "NCR과 연결 불량으로 새 RCA를 만듭니다.",
+"items": [
+"불량 1건 · 99개",
+"심각도 B등급 → S 1 × I 1 · TIER 1 · 대응 간이 대책서 (요구 회신: 간이 대책서)",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "외관(스크래치) — P-2",
+"Origin": "공정",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "s2",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "외관(스크래치)",
+"DefectQty": "99",
+"Description": "[2026-12-01 공정] 외관 긁힘 다수",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "1",
+"ImpI": "1",
+"Tier": "TIER 1",
+"TierReason": "불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "협력사",
+"NextAction": "협력사 대책서 회신 확인",
+"RecheckDate": "2026-12-15",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [
+"h5"
+],
+"NcrId": "hn2",
+"Created": "2026-12-15",
+"ContainScope": "",
+"RcaScope": "",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 공정",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"_ncrSt": "대책요청"
+}
+],
+[
+"defects",
+"h5",
+{
+"id": "h5",
+"date": "2026-12-01",
+"supplierId": "s2",
+"partNo": "P-2",
+"qty": 99,
+"type": "외관(스크래치)",
+"source": "공정",
+"resp": "고객",
+"logs": [
+{
+"date": "2026-11-28",
+"text": "고객 협의 중 — 다음 주 회신 예정 (샘플 3EA 송부 완료, 재측정 결과 대기)"
+},
+{
+"date": "2026-11-07",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-07",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-06",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+},
+{
+"date": "2026-11-15",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-12-10",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-13",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-16",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-24",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-17",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+}
+],
+"inspQty": 333,
+"desc": "외관 긁힘 다수",
+"photos": [],
+"costs": [],
+"inv": {
+"farReq": "2026-11-24",
+"farRecv": "2026-12-01"
+},
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"caseId": "mxoh0o000hr6qm0"
+}
+],
+[
+"ncrs",
+"hn2",
+{
+"id": "hn2",
+"no": "NCR-H2",
+"supplierId": "s2",
+"issueDate": "2026-12-10",
+"notifyDate": "2026-12-10",
+"requestDate": "2026-12-10",
+"reqType": "간이 대책서",
+"dueDate": "2026-12-15",
+"defectIds": [
+"h5"
+],
+"d5": "조건 표준화",
+"d6": "검사 강화",
+"d7": "전 라인 수평 전개",
+"far": {
+"src": "h5",
+"reqDate": "2026-11-24",
+"due": "",
+"replyDate": "2026-12-01",
+"sampleQty": "",
+"summary": "",
+"purpose": "",
+"items": [],
+"shipDate": "",
+"shipRef": "",
+"verdict": "",
+"review": "",
+"note": ""
+},
+"caseId": "mxoh0o000hr6qm0",
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "fromNcr",
+"id": "hn1",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "NCR-H1을(를) RCA를 요청할까요?",
+"msg": "NCR과 연결 불량으로 새 RCA를 만듭니다.",
+"items": [
+"불량 2건 · 1,235개",
+"심각도 B등급 → S 2 × I 5 · TIER 2 · 대응 8D (요구 회신: 8D 보고서)"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromNcr",
+"id": "hn2",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "NCR-H2을(를) RCA를 요청할까요?",
+"msg": "NCR과 연결 불량으로 새 RCA를 만듭니다.",
+"items": [
+"불량 1건 · 99개",
+"심각도 B등급 → S 1 × I 1 · TIER 1 · 대응 간이 대책서 (요구 회신: 간이 대책서)",
+"불량 심각도 B등급(8점) 반영 — 자동 판정 TIER 0 대신 TIER 1 적용"
+],
+"note": "",
+"ok": "RCA 요청"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "fromNcr",
+"id": "zz",
+"ans": [
+true
+],
+"ret": null,
+"toast": "",
+"asked": [],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "newCase",
+"form": {
+"Title": ""
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "제목을 입력하세요.",
+"asked": [],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "newCase",
+"form": {
+"Title": "   "
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "제목을 입력하세요.",
+"asked": [],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "newCase",
+"form": {
+"Title": "도어래치 스프링 파단"
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다. 대응방향을 정하세요.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "도어래치 스프링 파단",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "",
+"ImpI": "",
+"Tier": "",
+"TierReason": "",
+"Response": "",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "  앞뒤 공백  ",
+"Description": "\n  여러 줄\n",
+"DefectQty": " 7 ",
+"part": "  "
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다. 대응방향을 정하세요.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "앞뒤 공백",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "7",
+"Description": "여러 줄",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "",
+"ImpI": "",
+"Tier": "",
+"TierReason": "",
+"Response": "",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "고객 클레임",
+"Origin": "고객사",
+"part": "",
+"DefectType": "치수",
+"DefectQty": "12",
+"Description": "두 줄\n내용",
+"SevS": "4",
+"ImpI": "5",
+"Response": "8D"
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "I8D-20261215-0001 등록했습니다.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "고객 클레임",
+"Origin": "고객사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "치수",
+"DefectQty": "12",
+"Description": "두 줄\n내용",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "4",
+"ImpI": "5",
+"Tier": "TIER 3",
+"TierReason": "",
+"Response": "8D",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "I8D-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "I8D-20261215-0001 등록 — 고객사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"CustNotify": "필요"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "필드 건",
+"Origin": "필드",
+"part": "",
+"SevS": "1",
+"ImpI": "1",
+"Response": "간이 대책서"
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "필드 건",
+"Origin": "필드",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "1",
+"ImpI": "1",
+"Tier": "TIER 0",
+"TierReason": "",
+"Response": "간이 대책서",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 필드",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z",
+"CustNotify": "필요"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "없는 품번",
+"part": "NO-SUCH-PART",
+"SevS": "3",
+"ImpI": "3",
+"Response": "현장조치"
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다.",
+"asked": [
+{
+"title": "기준정보에 없는 품번입니다",
+"msg": "부품 없이 등록할까요? 나중에 기본 탭에서 부품을 고를 수 있습니다.",
+"items": [],
+"note": "",
+"ok": "부품 없이 등록"
+}
+],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "없는 품번",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "3",
+"ImpI": "3",
+"Tier": "TIER 1",
+"TierReason": "",
+"Response": "현장조치",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "없는 품번",
+"part": "NO-SUCH-PART",
+"SevS": "3",
+"ImpI": "3",
+"Response": "현장조치"
+},
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "기준정보에 없는 품번입니다",
+"msg": "부품 없이 등록할까요? 나중에 기본 탭에서 부품을 고를 수 있습니다.",
+"items": [],
+"note": "",
+"ok": "부품 없이 등록"
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "newCase",
+"form": {
+"Title": "공정 건",
+"Origin": "공정",
+"part": "",
+"SevS": "2",
+"ImpI": "3"
+},
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다. 대응방향을 정하세요.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "공정 건",
+"Origin": "공정",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "2",
+"ImpI": "3",
+"Tier": "TIER 1",
+"TierReason": "",
+"Response": "",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 공정",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "delCase",
+"id": "hc1",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-H1 RCA를 삭제했습니다",
+"asked": [
+{
+"title": "RCA-H1 RCA를 삭제할까요?",
+"msg": "",
+"items": [
+"정체 건",
+"조치 0건 함께 삭제",
+"연결된 불량 0건 · NCR은 유지 (연결만 해제)"
+],
+"note": "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다.",
+"ok": ""
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": [
+[
+"cases",
+"hc1",
+null
+]
+]
+},
+{
+"op": "delCase",
+"id": "hc2",
+"ans": [
+true
+],
+"ret": null,
+"toast": "RCA-H2 RCA를 삭제했습니다",
+"asked": [
+{
+"title": "RCA-H2 RCA를 삭제할까요?",
+"msg": "",
+"items": [
+"",
+"조치 0건 함께 삭제",
+"연결된 불량 0건 · NCR은 유지 (연결만 해제)"
+],
+"note": "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다.",
+"ok": ""
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": [
+[
+"cases",
+"hc2",
+null
+]
+]
+},
+{
+"op": "delCase",
+"id": "hc1",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA-H1 RCA를 삭제할까요?",
+"msg": "",
+"items": [
+"정체 건",
+"조치 0건 함께 삭제",
+"연결된 불량 0건 · NCR은 유지 (연결만 해제)"
+],
+"note": "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다.",
+"ok": ""
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "delCase",
+"id": "hc2",
+"ans": [
+false
+],
+"ret": null,
+"toast": "",
+"asked": [
+{
+"title": "RCA-H2 RCA를 삭제할까요?",
+"msg": "",
+"items": [
+"",
+"조치 0건 함께 삭제",
+"연결된 불량 0건 · NCR은 유지 (연결만 해제)"
+],
+"note": "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다.",
+"ok": ""
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 0,
+"changes": []
+},
+{
+"op": "chain",
+"steps": [
+{
+"op": "newCase",
+"form": {
+"Title": "첫째",
+"Response": ""
+},
+"ret": null,
+"toast": "RCA-20261215-0001 등록했습니다. 대응방향을 정하세요.",
+"asked": [],
+"opened": [
+"mxoh0o000hr6qm0",
+null
+],
+"uids": [
+"mxoh0o000hr6qm0"
+],
+"closed": 1,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+{
+"Title": "첫째",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "",
+"ImpI": "",
+"Tier": "",
+"TierReason": "",
+"Response": "",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000hr6qm0",
+"CaseNo": "RCA-20261215-0001",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0001 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "delCase",
+"id": "mxoh0o000hr6qm0",
+"ret": null,
+"toast": "RCA-20261215-0001 RCA를 삭제했습니다",
+"asked": [
+{
+"title": "RCA-20261215-0001 RCA를 삭제할까요?",
+"msg": "",
+"items": [
+"첫째",
+"조치 0건 함께 삭제",
+"연결된 불량 0건 · NCR은 유지 (연결만 해제)"
+],
+"note": "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다.",
+"ok": ""
+}
+],
+"opened": null,
+"uids": [],
+"closed": 0,
+"seq": 1,
+"changes": [
+[
+"cases",
+"mxoh0o000hr6qm0",
+null
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "둘째",
+"Response": "8D"
+},
+"ret": null,
+"toast": "I8D-20261215-0002 등록했습니다.",
+"asked": [],
+"opened": [
+"mxoh0o000zidh80",
+null
+],
+"uids": [
+"mxoh0o000zidh80"
+],
+"closed": 1,
+"seq": 2,
+"changes": [
+[
+"cases",
+"mxoh0o000zidh80",
+{
+"Title": "둘째",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "",
+"ImpI": "",
+"Tier": "",
+"TierReason": "",
+"Response": "8D",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o000zidh80",
+"CaseNo": "I8D-20261215-0002",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "I8D-20261215-0002 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+},
+{
+"op": "newCase",
+"form": {
+"Title": "셋째"
+},
+"ret": null,
+"toast": "RCA-20261215-0003 등록했습니다. 대응방향을 정하세요.",
+"asked": [],
+"opened": [
+"mxoh0o001h9k7u0",
+null
+],
+"uids": [
+"mxoh0o001h9k7u0"
+],
+"closed": 1,
+"seq": 3,
+"changes": [
+[
+"cases",
+"mxoh0o001h9k7u0",
+{
+"Title": "셋째",
+"Origin": "수입검사",
+"RequestType": "품질문제",
+"PartId": "",
+"SupplierId": "",
+"Customer": "",
+"CustomerClaimNo": "",
+"DefectType": "",
+"DefectQty": "",
+"Description": "",
+"Priority": "보통",
+"Owner": "홍길동",
+"SevS": "",
+"ImpI": "",
+"Tier": "",
+"TierReason": "",
+"Response": "",
+"ParentCaseId": "",
+"LegacyNo": "",
+"Stage": "접수",
+"Status": "진행중",
+"Ball": "나",
+"NextAction": "임시조치 확인 · 격리",
+"RecheckDate": "2026-12-17",
+"Disposition": "미정",
+"VerifyResult": "미검증",
+"Retention": "5년",
+"AnalysisTools": [],
+"Analyses": [],
+"DefectIds": [],
+"NcrId": "",
+"Created": "2026-12-15",
+"id": "mxoh0o001h9k7u0",
+"CaseNo": "RCA-20261215-0003",
+"Log": [
+{
+"at": "2026-12-15T09:00:00.000Z",
+"date": "2026-12-15",
+"by": "홍길동",
+"type": "생성",
+"text": "RCA-20261215-0003 등록 — 수입검사",
+"to": "접수"
+}
+],
+"updatedAt": "2026-12-15T09:00:00.000Z",
+"createdAt": "2026-12-15T09:00:00.000Z"
+}
+]
+]
+}
+]
+}
+],
+"reports": [
+{
+"id": "hc1",
+"html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>RCA-H1 문제해결 보고서</title><style>\n  body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:12px;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}\n  h3{font-size:13px;margin:16px 0 6px;padding:4px 8px;background:#eef2f7;border-radius:4px;break-after:avoid}\n  table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}td,th{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f5f7f9;width:22%;font-weight:600}\n  .pre{white-space:pre-wrap}.muted{color:#777}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div style=\"display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px\"><div style=\"flex:1\"><b style=\"font-size:15px\">한빛정밀</b><br><span style=\"font-size:11px;color:#555\">품질팀</span></div>\n        <div style=\"font-size:11px;color:#555\">출력일 2026-12-15</div></div>\n  <h1>문제해결 보고서 (8D) — RCA-H1</h1><div class=\"muted\">출력일 2026-12-15 · 상태 진행중 · 단계 원인분석</div>\n  <h3>D0 · D1 개요와 팀</h3><table><tr><th>제목</th><td class=\"pre\">정체 건</td></tr><tr><th>부품</th><td class=\"pre\"></td></tr><tr><th>협력사 / 고객사</th><td class=\"pre\">- / 현대</td></tr>\n    <tr><th>발생원천 / 등록일</th><td class=\"pre\">undefined / 2026-11-20</td></tr><tr><th>TIER / 대응방향</th><td class=\"pre\">undefined (S5 × I5) / undefined</td></tr><tr><th>담당자</th><td class=\"pre\"></td></tr><tr><th>연결 NCR</th><td class=\"pre\"></td></tr><tr><th>기존 문서번호</th><td class=\"pre\"></td></tr></table>\n  <h3>D2 문제 정의</h3><table><tr><th>불량유형 / 수량</th><td class=\"pre\">undefined / undefined EA</td></tr><tr><th>불량내용</th><td class=\"pre\">고객 라인에서 조립 불가</td></tr></table>\n  \n  <h3>D3 임시 봉쇄 · 처분</h3><table><tr><th>격리 수량</th><td class=\"pre\">-</td></tr>\n    <tr><th>격리 완료일 / 식별</th><td class=\"pre\"> / </td></tr><tr><th>소급 범위</th><td class=\"pre\"></td></tr>\n    <tr><th>처분</th><td class=\"pre\">undefined</td></tr><tr><th>고객통보</th><td class=\"pre\">  </td></tr></table><p class=\"muted\">등록된 조치 없음</p>\n  <h3>D4 근본 원인</h3><table><tr><th>분석도구</th><td class=\"pre\">5why, 특성요인도</td></tr><tr><th>발생 원인</th><td class=\"pre\">작업자 숙련도 부족</td></tr><tr><th>유출 원인</th><td class=\"pre\"></td></tr><tr><th>시스템 원인</th><td class=\"pre\"></td></tr></table><table><tr><th>5 Why</th><td class=\"pre\">문제: \n발생: 치수 불량 → 금형 마모 → 점검 주기 없음\n유출: </td></tr></table>\n  <h3>D5 영구 대책</h3><p class=\"muted\">등록된 조치 없음</p><table><tr><th>실수방지</th><td class=\"pre\">적용완료  </td></tr></table>\n  <h3>D6 효과 검증</h3><table><tr><th>검증 기간</th><td class=\"pre\"> ~ </td></tr><tr><th>불량률</th><td class=\"pre\">개선 전  → 개선 후 </td></tr><tr><th>재발 / 판정</th><td class=\"pre\"> / </td></tr></table>\n  <h3>D7 재발 방지 · 표준화</h3><table><tr><th>공정 FMEA</th><td class=\"pre\"></td></tr><tr><th>관리계획서 (CP)</th><td class=\"pre\"></td></tr><tr><th>작업표준</th><td class=\"pre\"></td></tr><tr><th>검사기준</th><td class=\"pre\"></td></tr><tr><th>해당없음 사유</th><td class=\"pre\"></td></tr><tr><th>수평전개</th><td class=\"pre\"></td></tr></table><p class=\"muted\">등록된 조치 없음</p>\n  <h3>D8 종결</h3><table><tr><th>종결일</th><td class=\"pre\"></td></tr><tr><th>종결 승인자</th><td class=\"pre\"></td></tr><tr><th>보관기간</th><td class=\"pre\"></td></tr></table>\n  </body></html>",
+"fname": "8D_RCA-H1.html"
+},
+{
+"id": "hc2",
+"html": "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>RCA-H2 문제해결 보고서</title><style>\n  body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:12px;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}\n  h3{font-size:13px;margin:16px 0 6px;padding:4px 8px;background:#eef2f7;border-radius:4px;break-after:avoid}\n  table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}td,th{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f5f7f9;width:22%;font-weight:600}\n  .pre{white-space:pre-wrap}.muted{color:#777}</style><style>@page{size:A4;margin:11mm}.rbar{position:sticky;top:0;background:#0B4F4D;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;margin:-24px -24px 16px;font-family:'Malgun Gothic',sans-serif;font-size:13px}.rbar button{font:inherit;padding:5px 12px;border-radius:5px;border:0;cursor:pointer}.rbar .pp{background:#fff;color:#0B4F4D;font-weight:bold}@media print{.rbar{display:none}}</style></head><body><div class=\"rbar\"><span style=\"flex:1\">인쇄 미리보기 — 인쇄 창에서 ‘대상: PDF로 저장’을 고르면 PDF 파일로 저장됩니다.</span><button class=\"pp\" onclick=\"window.print()\">인쇄 / PDF 저장</button><button onclick=\"try{var a=window.pywebview&&window.pywebview.api;if(a&&a.close_report){a.close_report()}else{window.close()}}catch(e){window.close()}\">닫기</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},400)})</script><div style=\"display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px\"><div style=\"flex:1\"><b style=\"font-size:15px\">한빛정밀</b><br><span style=\"font-size:11px;color:#555\">품질팀</span></div>\n        <div style=\"font-size:11px;color:#555\">출력일 2026-12-15</div></div>\n  <h1>문제해결 보고서 (8D) — RCA-H2</h1><div class=\"muted\">출력일 2026-12-15 · 상태 진행중 · 단계 대책</div>\n  <h3>D0 · D1 개요와 팀</h3><table><tr><th>제목</th><td class=\"pre\"></td></tr><tr><th>부품</th><td class=\"pre\"></td></tr><tr><th>협력사 / 고객사</th><td class=\"pre\">- / 기아</td></tr>\n    <tr><th>발생원천 / 등록일</th><td class=\"pre\">undefined / 2026-10-01</td></tr><tr><th>TIER / 대응방향</th><td class=\"pre\">undefined (S × I3) / undefined</td></tr><tr><th>TIER 조정사유</th><td class=\"pre\">고객 요청, 상향</td></tr><tr><th>담당자</th><td class=\"pre\"></td></tr><tr><th>연결 NCR</th><td class=\"pre\"></td></tr><tr><th>기존 문서번호</th><td class=\"pre\">old-12</td></tr></table>\n  <h3>D2 문제 정의</h3><table><tr><th>불량유형 / 수량</th><td class=\"pre\">undefined / undefined EA</td></tr><tr><th>불량내용</th><td class=\"pre\">고객 라인에서 조립 불가</td></tr></table>\n  \n  <h3>D3 임시 봉쇄 · 처분</h3><table><tr><th>격리 수량</th><td class=\"pre\">-</td></tr>\n    <tr><th>격리 완료일 / 식별</th><td class=\"pre\"> / </td></tr><tr><th>소급 범위</th><td class=\"pre\"></td></tr>\n    <tr><th>처분</th><td class=\"pre\">undefined</td></tr><tr><th>고객통보</th><td class=\"pre\">  </td></tr></table><p class=\"muted\">등록된 조치 없음</p>\n  <h3>D4 근본 원인</h3><table><tr><th>분석도구</th><td class=\"pre\">5why, 특성요인도</td></tr><tr><th>발생 원인</th><td class=\"pre\"></td></tr><tr><th>유출 원인</th><td class=\"pre\">샘플링 기준 부족</td></tr><tr><th>시스템 원인</th><td class=\"pre\"></td></tr></table><table><tr><th>5 Why</th><td class=\"pre\">문제: \n발생: 치수 불량 → 금형 마모 → 점검 주기 없음\n유출: </td></tr></table>\n  <h3>D5 영구 대책</h3><p class=\"muted\">등록된 조치 없음</p><table><tr><th>실수방지</th><td class=\"pre\">  </td></tr></table>\n  <h3>D6 효과 검증</h3><table><tr><th>검증 기간</th><td class=\"pre\">2026-11-06 ~ 2026-12-08</td></tr><tr><th>불량률</th><td class=\"pre\">개선 전 3500ppm → 개선 후 </td></tr><tr><th>재발 / 판정</th><td class=\"pre\">없음 / 유효</td></tr></table>\n  <h3>D7 재발 방지 · 표준화</h3><table><tr><th>공정 FMEA</th><td class=\"pre\"></td></tr><tr><th>관리계획서 (CP)</th><td class=\"pre\"></td></tr><tr><th>작업표준</th><td class=\"pre\"></td></tr><tr><th>검사기준</th><td class=\"pre\"></td></tr><tr><th>해당없음 사유</th><td class=\"pre\"></td></tr><tr><th>수평전개</th><td class=\"pre\">동일 금형 3벌 점검</td></tr></table><p class=\"muted\">등록된 조치 없음</p>\n  <h3>D8 종결</h3><table><tr><th>종결일</th><td class=\"pre\"></td></tr><tr><th>종결 승인자</th><td class=\"pre\"></td></tr><tr><th>보관기간</th><td class=\"pre\"></td></tr></table>\n  </body></html>",
+"fname": "8D_RCA-H2.html"
+},
+{
+"id": "zz",
+"html": null,
+"fname": null
+}
+]
+},
+"records": [
+{
+"coll": "doc",
+"id": "settings",
+"rev": 1,
+"seq": 1,
+"data": {
+"owners": [
+"홍길동"
+],
+"ppmScar": 100,
+"ppmScarMonths": 1,
+"company": "한빛정밀",
+"dept": "품질팀",
+"approver": "이품질",
+"signs": {
+"이품질": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+"홍길동": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+}
+}
+},
+{
+"coll": "suppliers",
+"id": "s1",
+"rev": 1,
+"seq": 2,
+"data": {
+"id": "s1",
+"name": "협력사가",
+"code": "S1",
+"contacts": [
+{
+"name": "김품질",
+"email": "q@x.kr",
+"primary": false,
+"active": true
+},
+{
+"name": "박담당",
+"email": "p@x.kr",
+"active": true
+}
+]
+}
+},
+{
+"coll": "suppliers",
+"id": "s2",
+"rev": 1,
+"seq": 3,
+"data": {
+"id": "s2",
+"name": "협력사나",
+"code": "S2",
+"contact": "",
+"email": ""
+}
+},
+{
+"coll": "receipts",
+"id": "r1",
+"rev": 1,
+"seq": 4,
+"data": {
+"id": "r1",
+"supplierId": "s1",
+"month": "2026-11",
+"qty": 1000
+}
+},
+{
+"coll": "receipts",
+"id": "r2",
+"rev": 1,
+"seq": 5,
+"data": {
+"id": "r2",
+"supplierId": "s2",
+"month": "2026-11",
+"qty": 100000
+}
+},
+{
+"coll": "defects",
+"id": "h1",
+"rev": 1,
+"seq": 6,
+"data": {
+"id": "h1",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 1000,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+}
+}
+},
+{
+"coll": "defects",
+"id": "h2",
+"rev": 1,
+"seq": 7,
+"data": {
+"id": "h2",
+"date": "2026-12-01",
+"supplierId": "s2",
+"partNo": "P-2",
+"qty": 100,
+"type": "외관(스크래치)",
+"source": "공정",
+"resp": "고객",
+"logs": [
+{
+"date": "2026-11-28",
+"text": "고객 협의 중 — 다음 주 회신 예정 (샘플 3EA 송부 완료, 재측정 결과 대기)"
+},
+{
+"date": "2026-11-07",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-07",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-06",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+},
+{
+"date": "2026-11-15",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-12-10",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-13",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-16",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-24",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-17",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+}
+],
+"inspQty": 333,
+"desc": "외관 긁힘 다수"
+}
+},
+{
+"coll": "ncrs",
+"id": "hn1",
+"rev": 1,
+"seq": 8,
+"data": {
+"id": "hn1",
+"no": "NCR-H1",
+"supplierId": "s2",
+"issueDate": "2026-11-20",
+"notifyDate": "2026-11-20",
+"requestDate": "2026-11-20",
+"reqType": "8D 보고서",
+"d3Due": "2026-11-23",
+"dueDate": "2026-12-16",
+"defectIds": [
+"h3",
+"h4"
+],
+"logs": [
+{
+"date": "2026-11-20",
+"text": "통보"
+}
+],
+"d4": "사출 조건 변동",
+"caseId": ""
+}
+},
+{
+"coll": "ncrs",
+"id": "hn2",
+"rev": 1,
+"seq": 9,
+"data": {
+"id": "hn2",
+"no": "NCR-H2",
+"supplierId": "s2",
+"issueDate": "2026-12-10",
+"notifyDate": "2026-12-10",
+"requestDate": "2026-12-10",
+"reqType": "간이 대책서",
+"dueDate": "2026-12-15",
+"defectIds": [
+"h5"
+],
+"d5": "조건 표준화",
+"d6": "검사 강화",
+"d7": "전 라인 수평 전개",
+"far": {
+"reqDate": "2026-11-24",
+"replyDate": "2026-12-01",
+"summary": ""
+},
+"caseId": ""
+}
+},
+{
+"coll": "cases",
+"id": "hc1",
+"rev": 1,
+"seq": 10,
+"data": {
+"id": "hc1",
+"CaseNo": "RCA-H1",
+"Title": "정체 건",
+"Status": "진행중",
+"Stage": "원인분석",
+"Created": "2026-11-20",
+"DefectIds": [],
+"CauseOccur": "작업자 숙련도 부족",
+"Analyses": [
+{
+"tool": "5why",
+"occ": [
+"치수 불량",
+"금형 마모",
+"",
+"점검 주기 없음"
+],
+"esc": [
+"",
+""
+]
+}
+],
+"AnalysisTools": [
+"5why",
+"특성요인도"
+],
+"PokaYoke": "적용완료",
+"PokaYokeType": "",
+"PokaYokeReason": "",
+"Customer": "현대",
+"CustomerClaimNo": "",
+"Description": "고객 라인에서 조립 불가",
+"RecheckDate": "2026-12-15",
+"Ball": "나",
+"NextAction": "효과 검증 데이터, \"3로트\" 확인",
+"SevS": "5",
+"ImpI": "5",
+"NcrId": ""
+}
+},
+{
+"coll": "cases",
+"id": "hc2",
+"rev": 1,
+"seq": 11,
+"data": {
+"id": "hc2",
+"CaseNo": "RCA-H2",
+"Title": "",
+"Status": "진행중",
+"Stage": "대책",
+"Created": "2026-10-01",
+"DefectIds": [],
+"TargetClose": "2026-12-16",
+"CauseEscape": "샘플링 기준 부족",
+"Analyses": [
+{
+"tool": "5why",
+"occ": [
+"치수 불량",
+"금형 마모",
+"",
+"점검 주기 없음"
+],
+"esc": [
+"",
+""
+]
+}
+],
+"AnalysisTools": [
+"5why",
+"특성요인도"
+],
+"Customer": "기아",
+"CustomerClaimNo": "CL-2026-11",
+"RateBefore": "3500ppm",
+"RateAfter": "",
+"VerifyStart": "2026-11-06",
+"VerifyEnd": "2026-12-08",
+"VerifyResult": "유효",
+"Recurred": "없음",
+"Yokoten": "동일 금형 3벌 점검",
+"Description": "고객 라인에서 조립 불가",
+"RecheckDate": "2026-12-14",
+"NextAction": "효과 검증 데이터, \"3로트\" 확인",
+"LegacyNo": "old-12",
+"SevS": "",
+"ImpI": "3",
+"ParentCaseId": "hc1",
+"TierReason": "고객 요청, 상향",
+"NcrId": ""
+}
+},
+{
+"coll": "defects",
+"id": "h3",
+"data": {
+"id": "h3",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 1234.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+}
+}
+},
+{
+"coll": "defects",
+"id": "h4",
+"data": {
+"id": "h4",
+"date": "2026-11-10",
+"supplierId": "s1",
+"partNo": "P-1",
+"partName": "브래킷",
+"qty": 0.5,
+"type": "치수",
+"source": "수입검사",
+"resp": "협력사",
+"doneDate": "2026-11-12",
+"costs": [
+{
+"cat": "기타",
+"amt": 10000
+},
+{
+"cat": "기타",
+"amt": "3000"
+},
+{
+"cat": "기타",
+"amt": "3000"
+}
+],
+"claim": {
+"reqDate": "2026-11-01",
+"reqAmt": 50000
+},
+"fgNo": "FG-100",
+"fgName": "",
+"fgQty": 12,
+"inspQty": 1000,
+"delivDate": "",
+"lot": "L-77",
+"desc": "외관 긁힘 다수",
+"ica": {
+"d4": "지그 마모",
+"d5": "",
+"d6": "점검표 추가",
+"due": "2026-12-29",
+"doneDate": "",
+"verifyDue": "",
+"verifyDate": "2026-12-10",
+"verifyResult": "",
+"std": {}
+},
+"inv": {
+"verdict": "공동",
+"verdictDate": "2026-12-05",
+"basis": "FAR 회신",
+"share": "",
+"farReq": "2026-11-24",
+"farRecv": "",
+"farResult": "",
+"rca": ""
+}
+}
+},
+{
+"coll": "defects",
+"id": "h5",
+"data": {
+"id": "h5",
+"date": "2026-12-01",
+"supplierId": "s2",
+"partNo": "P-2",
+"qty": 99,
+"type": "외관(스크래치)",
+"source": "공정",
+"resp": "고객",
+"logs": [
+{
+"date": "2026-11-28",
+"text": "고객 협의 중 — 다음 주 회신 예정 (샘플 3EA 송부 완료, 재측정 결과 대기)"
+},
+{
+"date": "2026-11-07",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-07",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-06",
+"text": "통화",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+},
+{
+"date": "2026-11-15",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-12-10",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-13",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-16",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-11-24",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": ""
+},
+{
+"date": "2026-11-17",
+"text": "협력사 현장 확인 — 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 선별 작업 진행 상황 점검 및 재발 방지 대책 협의 ",
+"result": "합의 완료 — 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 선별비 부담 "
+},
+{
+"date": "2026-12-12",
+"text": "통화",
+"result": ""
+}
+],
+"inspQty": 333,
+"desc": "외관 긁힘 다수"
+}
+}
+]
 }
 ]
 }
