@@ -138,8 +138,9 @@ def test_detail_edit_close_reopen(env):
     assert not dlg.logw.ro and dlg.route_box.isVisibleTo(dlg) and not dlg.b_reopen.isVisibleTo(dlg)
 
 
-def test_follow_list_and_routes_not_yet(env):
-    """후속 건 목록 · 아직 없는 화면(RCA · 신속대응)은 안내만. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
+def test_follow_list_and_routes(env, monkeypatch):
+    """후속 건 목록 · 신속대응은 그 창을 엶, 아직 없는 RCA 화면은 안내만. 후속 건이 다 끝나 '종결'이 먼저 보이는 것은 test_ncr_close_offers_issue_close."""
+    from qis.ui.pages import qrqc_form as UQ
     db, w = env["db"], env["writer"]
     dlg4 = UI.IssueDialog(db, w, "u4")
     assert dlg4.route == "defect" and dlg4.follow_btns and "진행 중인 후속 건" not in dlg4.prev.text()
@@ -150,9 +151,41 @@ def test_follow_list_and_routes_not_yet(env):
     rca = next(b for b in dlg4.follow_btns if b.text().startswith("[RCA]"))
     rca.click()
     assert env["boxes"][-1][0] == "information" and "아직" in env["boxes"][-1][2]
-    for k in ("qrqc", "rca"):
-        dlg4.rbtn[k].setChecked(True)
-        assert dlg4.go_route() == k and env["boxes"][-1][0] == "information"
+    n = len(env["boxes"])
+    opened = []
+    monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: opened.append(self.rid) or self.result())
+    qq = next(b for b in dlg4.follow_btns if b.text().startswith("[신속대응]"))
+    qq.click()
+    assert len(opened) == 1 and db.by_id("qrqcs", opened[0])["issueId"] == "u4" and len(env["boxes"]) == n
+    dlg4.rbtn["rca"].setChecked(True)
+    assert dlg4.go_route() == "rca" and env["boxes"][-1][0] == "information"
+
+
+def test_route_qrqc_opens_form_then_detail(env, monkeypatch):
+    """처리 방향 '신속대응' — 이슈 내용으로 채운 등록 창, 저장하면 이슈에 '분류' 기록 · 신속대응 창이 열림 (v6 issRoute · saveQrqc → qqOpen)."""
+    from qis.ui.pages import qrqc_form as UQ
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UI.IssueDialog(db, w, "u1")
+    i0 = db.by_id("issues", "u1")
+    forms, opened = [], []
+
+    def fill(self):
+        forms.append(self)
+        assert self.f.values["issueId"] == "u1" and self.f.values["issue"].startswith(i0["title"])
+        if not self.f.values["part"]:
+            self.w["part"].setText("시험 품명")
+        if not self.f.values["line"]:
+            self.w["line"].setEditText("조립 1라인")
+        assert self.save(), env["boxes"][-1:]
+        return self.result()
+    monkeypatch.setattr(UQ.QrqcFormDialog, "exec", fill)
+    monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: opened.append(self.rid) or self.result())
+    dlg.rbtn["qrqc"].setChecked(True)
+    assert dlg.go_route() == "qrqc"
+    rid = forms[0].saved_id
+    assert opened == [rid] and dlg.changed
+    assert _rec(data, "qrqcs", rid)["issueId"] == "u1" and _rec(data, "issues", "u1")["logs"][-1]["kind"] == "분류"
+    assert any(b.text().startswith("[신속대응]") for b in dlg.follow_btns)
 
 
 def test_log_and_save_all(env):

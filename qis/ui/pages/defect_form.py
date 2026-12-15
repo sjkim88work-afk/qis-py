@@ -53,7 +53,8 @@ class DateField(QDateEdit):
         return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
 
-COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "doc": "설정"}
+COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "issues": "이슈",
+           "qrqcs": "신속대응", "doc": "설정"}
 
 
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tuple[bool, str, list[str]]:
@@ -96,12 +97,14 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
-                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None):
-        """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결."""
+                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None):
+        """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결.
+        preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
         self.issue_id = issue_id if not rid else None
+        self.qrqc_id = qrqc_id if not rid else None
         self.ro = writer is None
         self.saved_id: str | None = None
         self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
@@ -484,10 +487,16 @@ class DefectForm(QDialog):
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
+        main = [("defects", b.record["id"])]
         if self.issue_id:
             from ...domain import issue_form as IF
             b = IF.link_defect(self.db, b, self.issue_id)
-        main = [("defects", b.record["id"])] + ([("issues", self.issue_id)] if self.issue_id else [])   # 이슈 연결 · '분류' 기록도 함께 저장돼야 함
+            main.append(("issues", self.issue_id))       # 이슈 연결 · '분류' 기록도 함께 저장돼야 함
+        if self.qrqc_id:
+            from ...domain import qrqc_form as QF
+            b = QF.link_defect(self.db, b, self.qrqc_id)
+            iid = (self.db.by_id("qrqcs", self.qrqc_id) or {}).get("issueId")
+            main += [(c, k) for c, k, _ in b.changes if (c, k) in (("qrqcs", self.qrqc_id), ("issues", iid))]   # 신속대응 · 관련 이슈 연결도 함께
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
@@ -496,7 +505,7 @@ class DefectForm(QDialog):
         msg = b.message
         d = self.db.by_id("defects", self.saved_id)
         offer = F.ncr_offer(self.db, d) if d else ""
-        if self.issue_id and b.action:
+        if (self.issue_id or self.qrqc_id) and b.action:
             offer, self.offer = "", (b.offer, b.action)
         self.notify(" · ".join(x for x in (msg, offer, *warns) if x))
         if warns:

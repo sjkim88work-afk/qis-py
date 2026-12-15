@@ -242,6 +242,9 @@ class Db:
         for i in colls["issues"]:               # 이슈 기록을 공통 기록 구조로 (v6 issNorm)
             if isinstance(i.get("logs"), list):
                 i["logs"] = [log_norm(l) for l in i["logs"]]
+        from .qrqc import qq_norm                 # 신속대응: Exit Criteria 9개 항목 · 기록을 공통 구조로 (v6 qqNorm)
+        for r in colls["qrqcs"]:
+            qq_norm(r)
         db = cls(colls, S, today, bom)
         db.stored = raw
         if sync:

@@ -30,16 +30,33 @@ TEXT_LABEL = "실행 내용"
 ISS_KINDS = ["발견", "격리", "공유", "인터뷰", "회의", "조사 · 측정", "기타"]
 ISS_KCLS = {"발견": "bad", "격리": "ok", "공유": "mut", "인터뷰": "warn", "회의": "inf", "조사 · 측정": "inf", "분류": "inf", "종결": "ok",
             "다시 열기": "warn", "기타": "mut"}
-COLL = {"defect": "defects", "ncr": "ncrs", "issue": "issues"}
+COLL = {"defect": "defects", "ncr": "ncrs", "issue": "issues", "qrqc": "qrqcs"}
+QQ_KINDS = ["현장 조치", "선별 · 격리", "원인 조사", "협력사 연락", "고객 연락", "회의 · 협의", "검사 · 측정", "시험 · 분석", "표준 · 문서 개정", "교육", "기타"]
+_PH = "무엇을 했는가 — 예: 출하 대기 재고 300개 전수 선별, 협력사에 불량 시료 5개 전달"
+# 종류별로 다른 것 (v6 LOGCFG): 구분 목록 · 새 기록의 일시(now: 지금 시각) · 수정 사유 필수 · 쓰는 칸 제목 · 안내 · 글 이름 · 안내 글
+LOGCFG = {
+    "defect": {"kinds": LOG_KINDS, "now": False, "reason": True, "ch": "실행 기록 남기기", "hint": "실제로 한 일과 결과만 적습니다.",
+               "text": TEXT_LABEL, "ph": _PH, "add": "+ 실행 기록 남기기", "count": "조사 · 진행 기록"},
+    "ncr": {"kinds": LOG_KINDS, "now": False, "reason": True, "ch": "실행 기록 남기기", "hint": "실제로 한 일과 결과만 적습니다.",
+            "text": TEXT_LABEL, "ph": _PH, "add": "+ 실행 기록 남기기", "count": "조사 · 진행 기록"},
+    "issue": {"kinds": ISS_KINDS, "now": True, "reason": False, "ch": "기록 남기기", "hint": "확인한 사실과 결정 사항을 적습니다.",
+              "text": "내용", "ph": "확인한 사실 · 원인 추정 · 결정 사항", "add": "+ 기록 남기기", "count": "기록"},
+    "qrqc": {"kinds": QQ_KINDS, "now": True, "reason": True, "ch": "조치 · 진행 기록 남기기", "hint": "실제로 한 일과 결과만 적습니다.",
+             "text": TEXT_LABEL, "ph": _PH, "add": "+ 조치 · 진행 기록 남기기", "count": "조치 · 진행 기록"},
+}
+
+
+def cfg(kind: str) -> dict:
+    return LOGCFG.get(kind) or LOGCFG["defect"]
 
 
 def kinds_of(kind: str) -> list[str]:
     """기록 구분 목록 (v6 LOGCFG.kinds)."""
-    return ISS_KINDS if kind == "issue" else LOG_KINDS
+    return cfg(kind)["kinds"]
 
 
 def text_label(kind: str) -> str:
-    return "내용" if kind == "issue" else TEXT_LABEL
+    return cfg(kind)["text"]
 
 
 def kind_cls(k) -> str:
@@ -341,7 +358,7 @@ def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: 
     if same:
         return Built()
     r = js_trim(reason)
-    if not r and b.kind != "issue":          # 이슈 기록은 수정 사유가 선택 (v6 LOGCFG.issue.reason = false)
+    if not r and cfg(b.kind)["reason"]:     # 이슈 기록은 수정 사유가 선택 (v6 LOGCFG.issue.reason = false)
         return Built(error="수정 사유를 입력하세요")
     x["hist"] = list(x.get("hist") or []) + [{
         "at": now, "by": b.me, "reason": r, "date": x.get("date"), "time": or_(x.get("time"), ""), "band": or_(x.get("band"), ""),
@@ -401,11 +418,13 @@ def is_late(x: dict) -> bool:
 
 
 def draft_defaults(db: Db, kind: str = "defect", now_min: str | None = None) -> dict:
-    """새 기록 칸의 처음 값 (v6: 날짜 = 오늘, 시각은 '시간 모름'. 이슈는 지금 시각 · 구분 '인터뷰')."""
-    if kind == "issue":
+    """새 기록 칸의 처음 값 (v6: 날짜 = 오늘, 시각은 '시간 모름'. 이슈 · 신속대응은 지금 시각. 구분은 '인터뷰'가 있으면 그것, 없으면 첫째)."""
+    C = cfg(kind)
+    k = "인터뷰" if "인터뷰" in C["kinds"] else C["kinds"][0]
+    if C["now"]:
         nm = now_min or now_local_min()
-        return {"date": nm[:10], "band": "", "time": nm[11:16], "kind": "인터뷰", "party": "", "method": "", "text": "", "result": ""}
-    return {"date": db.today, "band": "?", "time": "", "kind": LOG_KINDS[0], "party": "", "method": "", "text": "", "result": ""}
+        return {"date": nm[:10], "band": "", "time": nm[11:16], "kind": k, "party": "", "method": "", "text": "", "result": ""}
+    return {"date": db.today, "band": "?", "time": "", "kind": k, "party": "", "method": "", "text": "", "result": ""}
 
 
 def now_local_min() -> str:

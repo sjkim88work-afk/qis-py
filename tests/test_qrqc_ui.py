@@ -1,0 +1,285 @@
+"""신속대응 목록 · 등록 · 상세 창 화면 시험 (offscreen) — 칸 조작 → 저장(Writer) → 파일 · 메모리.
+
+목록 (거르기 · 윗줄 · 회의록 복사 · 두 번 눌러 열기) · 등록 (확인 → 저장하고 상세 창) · 기본 정보 수정 (종결 기록) · 항목 (열기 · 완료 자동
+채움 · 저장 · 미래 완료일 · 버릴지 물음) · 기록 · 창 저장 · 삭제 · ▲ 이전 ▼ 다음 · 불량 등록 (서로 연결 · 이슈에도 · FAR 요청 안내) · 보기 전용 ·
+저장이 거부될 때. 같은 결과인지는 tests/test_qrqc_golden.py 가 v6.1 과 비교한다 — 여기서는 화면이 그 함수들을 제대로 부르는지 본다.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QDialog, QMessageBox
+
+from qis.db import Store
+from qis.domain import Db
+from qis.domain import qrqc as Q
+from qis.paths import db_path
+from qis.ui.pages import defect_form as UD
+from qis.ui.pages import issue_form as UI
+from qis.ui.pages import qrqc_form as UQ
+from qis.ui.pages import qrqcs as UP
+from qis.write import Writer
+from test_write_golden import base_db
+
+GOLD = json.loads((Path(__file__).parent / "golden" / "qrqc_v61.json").read_text(encoding="utf-8"))
+TODAY = GOLD["today"]
+
+
+@pytest.fixture
+def env(tmp_path, qapp, monkeypatch):
+    data = tmp_path / "data"
+    base_db(data)
+    w0 = Writer(data, rules_mode="off", today=TODAY, backup=False)
+    r = w0.sync([{"coll": x["coll"], "id": x["id"], "data": x["data"]} for x in GOLD["base"]])
+    assert all(x.get("ok") for x in r["results"])
+    w0.close()
+    w = Writer(data, today=TODAY, backup=False)
+    store = Store(db_path(data))
+    db = Db.from_store(store, today=TODAY)
+    boxes, asked = [], []
+    for kind in ("warning", "critical", "information"):
+        monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *a, k=kind: boxes.append((k, title, text))))
+    monkeypatch.setattr(QDialog, "exec", lambda self: self.result())     # 창을 띄우지 않음 (시험에서 직접 누름)
+    answers = {"confirm": True, "reason": "사유"}
+    monkeypatch.setitem(UI.UI_ASK, "confirm", lambda title, body: asked.append(title) or answers["confirm"])
+    monkeypatch.setitem(UI.UI_ASK, "reason", lambda title, body, label: asked.append(title) or answers["reason"])
+    yield {"data": data, "db": db, "writer": w, "boxes": boxes, "asked": asked, "answers": answers}
+    w.close()
+    store.close()
+
+
+def _rec(data, coll, rid):
+    c = sqlite3.connect(str(data / "qis.db"))
+    r = c.execute("SELECT data FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone()
+    c.close()
+    return json.loads(r[0]) if r else None
+
+
+def _ids(page):
+    return page.order()
+
+
+def test_list_filters_kpis_and_minutes(env):
+    db, w = env["db"], env["writer"]
+    page = UP.QrqcPage(db, w)
+    assert page.add_btn.isVisibleTo(page) and page.add_btn.isEnabled()
+    assert _ids(page) == ["w1", "w4", "w3"] and page.count.text() == "3/4건"
+    assert [k.l.text() for k in page.kpis] == ["진행 중", "진행현황 R", "24HR 봉쇄 미완료", "2026-12 종결"]
+    assert page.kpis[0].s.text() == "최근 7일 신규 2건" and ">3<" in page.kpis[0].v.text()
+    page.kpi_go(3)          # 이번 달 종결
+    assert _ids(page) == ["w2"] and page.status.currentData() == "closed"
+    page.kpi_go(1)          # 진행현황 R
+    assert page.status.currentData() == "open" and page.ov.currentData() == "R"
+    assert _ids(page) == [r["id"] for r in Q.filter_qrqcs(db, Q.QqFilter(status="open", ov="R"))]
+    page.set_filter("", "")
+    assert _ids(page) == ["w1", "w4", "w3", "w2"]
+    page.q.setText("없는말없는말")
+    page.refresh()
+    assert _ids(page) == [] and page.empty.isVisibleTo(page) and page.empty.text() == Q.empty_text(db, False)
+    t = page.copy_minutes()
+    assert t == Q.minutes(db) and QGuiApplication.clipboard().text() == t and "회의록을 복사했습니다" in page.status_msg.text()
+    ro = UP.QrqcPage(db, None, "읽기 전용")
+    assert not ro.add_btn.isVisibleTo(ro) or not ro.add_btn.isEnabled()
+    assert ro.new_qrqc() is None
+
+
+def test_double_click_opens_with_crit(env, monkeypatch):
+    db, w = env["db"], env["writer"]
+    page = UP.QrqcPage(db, w)
+    seen = []
+    monkeypatch.setattr(UQ.QrqcDialog, "exec", lambda self: seen.append((self.rid, self.draft.k if self.draft else "", self.order_fn())) or self.result())
+    ix = page.proxy.index(0, UP.C_CRIT0 + 1)
+    page._dbl(ix)
+    ix = page.proxy.index(1, 0)
+    page._dbl(ix)
+    assert seen == [("w1", "rca", ["w1", "w4", "w3"]), ("w4", "", ["w1", "w4", "w3"])]
+
+
+def test_new_checks_then_detail(env, monkeypatch):
+    db, w, data = env["db"], env["writer"], env["data"]
+    page = UP.QrqcPage(db, w)
+    opened = []
+    monkeypatch.setattr(page, "open_qrqc", lambda rid, k="": opened.append(rid))
+    forms = []
+
+    def fill(self):
+        forms.append(self)
+        assert self.windowTitle() == "신속대응 등록" and self.b_save.text() == "저장하고 항목 · 기록으로"
+        assert not self.save() and env["boxes"][-1] == ("warning", "저장 전 확인", "품명을 입력하세요")
+        self.w["part"].setText("도어래치")
+        self.w["line"].setEditText("조립 3라인")
+        self.w["issue"].setPlainText("래치 걸림 3개")
+        self.w["owner"].setEditText("이영희")
+        assert self.save()
+        return self.result()
+    monkeypatch.setattr(UQ.QrqcFormDialog, "exec", fill)
+    page.new_qrqc()
+    rid = forms[0].saved_id
+    r = _rec(data, "qrqcs", rid)
+    assert opened == [rid] and r["part"] == "도어래치" and r["line"] == "조립 3라인" and r["no"].startswith("QRQC-26-12-")
+    assert [x["kind"] for x in r["logs"]] == ["등록"] and len(r["crit"]) == 9
+    assert "이영희" in db.settings["owners"] and "등록 — Exit Criteria" in page.status_msg.text()
+    assert rid in _ids(page)
+
+
+def test_edit_close_adds_log(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    f = UQ.QrqcFormDialog(db, w, "w3", parent=dlg)
+    assert f.windowTitle().endswith("기본 정보 수정") and f.b_save.text() == "저장"
+    f.w["ac"].set_iso(TODAY)
+    assert f.save()
+    r = _rec(data, "qrqcs", "w3")
+    assert r["ac"] == TODAY and r["logs"][-1]["kind"] == "종결"
+    dlg.refresh()
+    assert dlg._d["ov"] == "G"
+
+
+def test_crit_pick_autofill_save(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    seen = []
+    dlg = UQ.QrqcDialog(db, w, "w3", notify=seen.append, crit="rca")
+    assert dlg.draft.k == "rca" and dlg.editor.isVisibleTo(dlg) and dlg.cards["rca"].isChecked()
+    dlg.sbtn["G"].click()
+    assert dlg.draft.s == "G" and dlg.draft.done == TODAY and dlg.ed_done.iso() == TODAY and dlg.ed_checker.text() == dlg.draft.checker
+    dlg.ed_note.setPlainText("5 Why 완료")
+    assert dlg.draft.note == "5 Why 완료"
+    # 다른 항목을 열려면 버릴지 물음 — 아니오면 그대로
+    env["answers"]["confirm"] = False
+    assert not dlg.pick("act") and dlg.draft.k == "rca" and env["asked"][-1] == "적던 내용을 버릴까요?"
+    # 완료일자가 미래면 저장 안 됨
+    dlg.ed_done.set_iso("2099-01-01")
+    dlg.cset("done", "2099-01-01")
+    assert not dlg.crit_save() and env["boxes"][-1][2] == "완료일자는 오늘 이후일 수 없습니다"
+    dlg.cset("done", TODAY)
+    assert dlg.crit_save() and dlg.draft is None and not dlg.editor.isVisibleTo(dlg)
+    r = _rec(data, "qrqcs", "w3")
+    c = r["crit"]["rca"]
+    assert c["s"] == "G" and c["done"] == TODAY and c["note"] == "5 Why 완료"
+    assert r["logs"][-1]["kind"] == "상태 변경" and "→" in r["logs"][-1]["text"] and seen[-1].endswith("저장했습니다")
+    assert dlg.changed
+
+
+def test_save_all_saves_draft_and_log(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    lw = dlg.logw
+    assert lw.windowTitle().startswith("신속대응 기록 — ") and lw.btn["add"].text() == "+ 조치 · 진행 기록 남기기"
+    lw._act("add")
+    assert lw.e_kind.currentData() == "현장 조치"
+    lw.e_text.setPlainText("라인 점검")
+    dlg.pick("cont")
+    dlg.sbtn["Y"].click()
+    assert dlg._dirty()
+    # 다음 건으로 넘어가려면 물음
+    env["answers"]["confirm"] = False
+    assert not dlg.go("w4")
+    env["answers"]["confirm"] = True
+    assert dlg.save_all() and dlg.result() == QDialog.Accepted
+    r = _rec(data, "qrqcs", "w3")
+    assert r["crit"]["cont"]["s"] == "Y" and any(x.get("text") == "라인 점검" for x in r["logs"])
+    # 고치는 중인 기록이 있으면 막힘
+    dlg2 = UQ.QrqcDialog(db, w, "w3")
+    own = [n for n, x in enumerate(dlg2.logw.book.own)]
+    assert own
+    dlg2.logw.select_own(own[-1])
+    dlg2.logw._act("edit")
+    assert not dlg2.save_all() and env["boxes"][-1][2] == "수정 중인 기록을 먼저 저장하거나 취소하세요"
+
+
+def test_prev_next_and_delete(env):
+    db, w, data = env["db"], env["writer"], env["data"]
+    page = UP.QrqcPage(db, w)
+    seen = []
+    dlg = UQ.QrqcDialog(db, w, "w4", notify=seen.append, order=page.order)
+    assert dlg.windowTitle().endswith("(2 / 3)") and dlg.b_prev.isVisibleTo(dlg) and dlg.b_next.isVisibleTo(dlg)
+    assert dlg.go(dlg._d["next"]) and dlg.rid == "w3" and not dlg.b_next.isVisibleTo(dlg)
+    env["answers"]["confirm"] = False
+    assert not dlg.delete() and _rec(data, "qrqcs", "w3")
+    env["answers"]["confirm"] = True
+    assert dlg.delete() and dlg.closed_by_delete and _rec(data, "qrqcs", "w3") is None
+    assert env["asked"][-1].endswith("삭제할까요?") and seen[-1].endswith("삭제했습니다")
+    page.refresh()
+    assert _ids(page) == ["w1", "w4"]
+
+
+def test_defect_links_qrqc_and_issue_then_far(env, monkeypatch):
+    db, w, data = env["db"], env["writer"], env["data"]
+    seen = []
+    dlg = UQ.QrqcDialog(db, w, "w1", notify=seen.append)
+    assert dlg.b_issue.isVisibleTo(dlg) and "이슈" in dlg.b_issue.text()
+
+    def fill(self):
+        assert self.qrqc_id == "w1"
+        self._set("type", "누락/결품")
+        self.save()
+        return self.result()
+    monkeypatch.setattr(UD.DefectForm, "exec", fill)
+    df = dlg.add_defect()
+    did = df.saved_id
+    assert did
+    d, r, i = _rec(data, "defects", did), _rec(data, "qrqcs", "w1"), _rec(data, "issues", "qi1")
+    assert d["qrqcId"] == "w1" and did in r["defectIds"] and r["logs"][-1]["kind"] == "연결"
+    assert d["issueId"] == "qi1" and did in i["defectIds"]
+    assert dlg.def_btns and dlg.b_offer.isVisibleTo(dlg) and dlg.b_offer.text() == "FAR 요청"
+    i_no = db.by_id("issues", "qi1")["no"]
+    assert df.offer == (f"{i_no} → 불량 등록 완료 · 귀책 미정 — 다음 단계: FAR 요청", "FAR 요청")     # v6: 관련 이슈가 있으면 이슈 쪽 안내
+    assert seen[-1].endswith("신속대응 QRQC-26-12-01에 연결")
+    from qis.ui.pages import inv as UV
+    inv = dlg._offer_go()
+    assert isinstance(inv, UV.InvDialog) and inv.f.did == did
+
+
+class _Refuse:
+    """한 묶음의 기록만 거부하는 Writer (나머지는 실제로 저장)."""
+
+    def __init__(self, w, coll):
+        self.w, self.coll = w, coll
+
+    def sync(self, changes):
+        keep = [c for c in changes if c["coll"] != self.coll]
+        res = iter(self.w.sync(keep)["results"]) if keep else iter(())
+        return {"results": [{"ok": False, "message": "규칙에 맞지 않습니다"} if c["coll"] == self.coll else next(res) for c in changes],
+                "warnings": []}
+
+
+def test_defect_fails_when_qrqc_or_issue_refused(env):
+    """불량은 저장돼도 신속대응 · 이슈 연결이 거부되면 '저장하지 못함' — 성공으로 보이지 않음."""
+    from qis.domain import qrqc_form as QF
+    db, w = env["db"], env["writer"]
+    for coll in ("qrqcs", "issues"):
+        f = UD.DefectForm(db, _Refuse(w, coll), None, preset=QF.defect_preset(db, "w1"), qrqc_id="w1")
+        f._set("type", "누락/결품")
+        assert not f.save() and f.saved_id is None, coll
+        assert env["boxes"][-1][0] == "critical" and "규칙에 맞지 않습니다" in env["boxes"][-1][2]
+
+
+def test_crit_save_refused(env):
+    db, w = env["db"], env["writer"]
+    dlg = UQ.QrqcDialog(db, _Refuse(w, "qrqcs"), "w3", crit="cont")
+    dlg.sbtn["G"].click()
+    assert not dlg.crit_save() and env["boxes"][-1][0] == "critical" and dlg.draft is not None
+
+
+def test_readonly(env):
+    db = env["db"]
+    dlg = UQ.QrqcDialog(db, None, "w1", readonly_reason="다른 PC 가 쓰는 중", crit="cont")
+    for b in (dlg.b_del, dlg.b_def, dlg.b_edit, dlg.b_save, dlg.ed_save, dlg.ed_fold):
+        assert not b.isVisibleTo(dlg)
+    assert not dlg.sbtn["G"].isEnabled() and not dlg.ed_note.isEnabled()
+    dlg.cset("s", "R")
+    assert dlg.draft.s == "G" and not dlg.crit_save()
+
+
+def test_new_from_issue_fails_when_issue_refused(env):
+    """이슈에서 연 등록 — 이슈의 '분류' 기록이 거부되면 신속대응이 저장돼도 '저장하지 못함'."""
+    from qis.domain import qrqc_form as QF
+    db, w = env["db"], env["writer"]
+    f = UQ.QrqcFormDialog(db, _Refuse(w, "issues"), None, pre=QF.issue_preset(db, "qi1"))
+    assert f.f.values["issueId"] == "qi1"
+    assert not f.save() and f.saved_id is None
+    assert env["boxes"][-1][0] == "critical" and "규칙에 맞지 않습니다" in env["boxes"][-1][2]
