@@ -407,7 +407,7 @@ def controls(v) -> list[dict]:
     """워크시트 보기에서 칸 (경로가 있는 것) 만 그린 순서대로."""
     out = []
     if isinstance(v, dict):
-        if isinstance(v.get("p"), str):
+        if isinstance(v.get("p"), str) and ("ph" in v or "o" in v or "ck" in v):
             return [v]
         for x in v.values():
             out += controls(x)

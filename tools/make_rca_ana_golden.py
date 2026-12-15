@@ -242,7 +242,7 @@ def _fill(rnd: random.Random, key: str, a: dict) -> None:
         a["problem"] = t("", "래치 작동력 초과")
         for k in ("occ", "esc"):
             m = rnd.randint(0, 5)
-            a[k] = [t(f"답 {k}{i}", "", "공백 뒤 답 ", "<태그>") if i < m else "" for i in range(5)]
+            a[k] = [t(f"답 {k}{i}", "", "공백 뒤 답 ", "<태그>", "두 줄\n답") if i < m else "" for i in range(5)]
         a["evidence"] = t("", "측정 데이터")
     elif key == "isnot":
         for k in rnd.sample(["what", "what2", "where", "when2", "much"], rnd.randint(0, 4)):
@@ -282,7 +282,7 @@ def _fill(rnd: random.Random, key: str, a: dict) -> None:
         a["ie"] = t("", "그리스 부족")
         a["pie"] = t("", "2", "0", "5.5", "100", "0.001")
         a["sfs"] = [{"name": t("", "검사"), "pf": t("", "30", "100", "0", "0.5")} for _ in range(rnd.randint(0, 3))]
-    a["concl"] = t("", "", "확인된 원인", "  공백  ", "금형 마모")
+    a["concl"] = t("", "", "확인된 원인", "  공백  ", "금형 마모", "\n앞 줄바꿈")
     a["hideHow"] = rnd.random() < 0.25
     a["collapsed"] = rnd.random() < 0.12
 
@@ -304,7 +304,7 @@ def analysed(recs: list[dict], seed: int, n: int = 16) -> list[dict]:
                 _fill(rnd, key, a)
             L.append(a)
         if i in (2, 7):                   # 기본원인 확률을 모두 넣은 FTA (계산 · 아주 작은 확률) 와 모두 넣은 ETA
-            L.append({"id": f"fix{i}", "tool": "fta", "created": "2026-12-01", "concl": "", "top": "유출", "gate": "OR" if i == 2 else "AND", "nid": 5,
+            L.append({"id": f"fix{i}", "tool": "fta", "created": "2026-12-01", "concl": "", "top": "유출", "gate": "OR" if i == 2 else "AND", "nid": 5 if i == 2 else 9,
                       "nodes": [{"id": 1, "parent": "TOP", "label": "A", "gate": "AND", "p": "", "likely": "", "v": "원인확인"},
                                 {"id": 2, "parent": "TOP", "label": "B", "gate": "OR", "p": "10" if i == 2 else "0.002", "likely": "", "v": ""},
                                 {"id": 3, "parent": "1", "label": "A1", "gate": "OR", "p": "0.5" if i == 2 else "0.001", "likely": "", "v": ""},
@@ -312,8 +312,11 @@ def analysed(recs: list[dict], seed: int, n: int = 16) -> list[dict]:
                                 {"id": 5, "parent": "4", "label": "A21", "gate": "OR", "p": "33.3333", "likely": "", "v": ""}]})
             L.append({"id": f"eta{i}", "tool": "eta", "created": "2026-12-01", "concl": "c", "ie": "부족", "pie": "2" if i == 2 else "0",
                       "sfs": [{"name": "공정", "pf": "30"}, {"name": "", "pf": "12.5"}]})
-            L.append({"id": f"cem{i}", "tool": "cem", "created": "2026-12-01", "concl": "", "ys": [{"name": "Y1", "w": "10"}, {"name": "Y2", "w": "2.5"}],
+            L.append({"id": f"cem{i}", "tool": "cem", "created": "2026-12-01", "concl": "", "ys": [{"name": "Y1", "w": "10"}, {"name": "Y2", "w": "2.5"}][: 2 if i == 2 else 1],
                       "xs": [{"name": "X1", "s": ["3", "9"]}, {"name": "X2", "s": ["9", "0"]}, {"name": "X3", "s": ["", ""]}, {"name": "X4", "s": ["3", "9"]}, {"name": "X5", "s": ["1"]}]})
+            L.insert(0, {"id": f"ftb{i}", "tool": "fta", "created": "2026-12-01", "concl": "", "top": "", "gate": "", "nid": "2",
+                         "nodes": [{"id": 1, "parent": "TOP", "label": "", "p": "20"}, {"id": 2, "parent": "TOP", "label": "", "p": "50"}]})
+            L.insert(1, {"id": f"etb{i}", "tool": "eta", "created": "2026-12-01", "concl": "", "ie": "", "pie": "4", "sfs": [{"name": "a", "pf": "50"}, {"name": "b", "pf": ""}]})
             c["CauseSystem"] = "점검 c 주기"          # ETA 결론 'c' 는 이미 들어 있음
         c["Analyses"] = L
         c["AnalysisTools"] = []
@@ -327,7 +330,7 @@ def analysed(recs: list[dict], seed: int, n: int = 16) -> list[dict]:
     return recs
 
 
-EXTRA = {"5why": ["occ.7"], "isnot": ["rows.new.is"], "cem": ["xs.0.s.4"], "fta": ["nodes.0.p"], "logic": ["mece1"]}
+EXTRA = {"5why": ["occ.7"], "isnot": ["rows.new.is"], "cem": ["xs.0.s.4"], "fta": ["nodes.0.p"], "logic": ["mece1"], "eta": ["newlist.0", "sfs.5.name"]}
 
 
 def main(desktop: str) -> int:
@@ -337,7 +340,7 @@ def main(desktop: str) -> int:
     base = {"maxCases": 99, "maxWs": 3, "maxSet": 14, "extraPaths": EXTRA}
     sets = [("기본", by["기본"]["records"], {**base, "opCases": 3, "addTools": TOOLS[:3]}),
             ("적음", by["적음"]["records"], {**base, "opCases": 2, "addTools": ["eta"]}),
-            ("분석", analysed(by["기본"]["records"], 7, 26), {**base, "maxCases": 26, "opCases": 26, "addTools": TOOLS, "maxWs": 6})]
+            ("분석", analysed(by["기본"]["records"], 7, 26), {**base, "maxCases": 26, "opCases": 26, "addTools": TOOLS, "maxWs": 8})]
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "QIS_DATA_DIR": str(Path(tmp) / "data"), "QIS_PORT": str(PORT)}
         subprocess.run([sys.executable, "-m", "qis", "init", "--name", "관리자"], cwd=desk, env=env, check=True, capture_output=True)
