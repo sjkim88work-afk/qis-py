@@ -68,3 +68,28 @@ def test_selftest_reports_missing_data(qapp, tmp_path):
     out = tmp_path / "st.json"
     assert main(["--data", str(tmp_path / "empty"), "--selftest", str(out)]) == 1
     assert "없습니다" in json.loads(out.read_text(encoding="utf-8"))["error"]
+
+
+def test_readonly_window_does_not_lock_or_align(qapp, tmp_path):
+    """보기 전용(Writer 없음)으로 연 창: v6 읽기 전용처럼 등급 고정(sevLock)과 FAR 맞춤을 하지 않음. Writer 가 있으면 함."""
+    from conftest import make_db
+    from qis.ui.main_window import MainWindow
+    recs = [
+        {"coll": "defects", "id": "z1", "rev": 1, "seq": 1, "data": {"id": "z1", "date": "2026-12-01", "type": "치수", "qty": 1, "resp": "협력사",
+                                                                    "disposition": "선별", "doneDate": "2026-12-02"}},
+        {"coll": "defects", "id": "z2", "rev": 1, "seq": 2, "data": {"id": "z2", "date": "2026-12-01", "type": "치수", "qty": 1, "resp": "협력사",
+                                                                    "ncrId": "zn", "inv": {"farReq": "2026-12-02", "farDue": "2026-12-09"}}},
+        {"coll": "ncrs", "id": "zn", "rev": 1, "seq": 3, "data": {"id": "zn", "no": "N-1", "issueDate": "2026-12-03", "reqType": "8D 보고서",
+                                                                 "defectIds": ["z2"], "notifyDate": "2026-12-03"}},
+    ]
+    make_db(tmp_path / "d", records=recs)
+    s = Store(db_path(tmp_path / "d"))
+    ro = MainWindow(s, None, "시험").db
+    assert "sevLock" not in ro.by_id("defects", "z1") and "far" not in ro.by_id("ncrs", "zn")
+
+    class _W:      # 저장기가 있으면 (쓰기 가능) v6 처럼 열 때 고정 · 맞춤
+        def sync(self, changes):
+            return {"results": [], "warnings": []}
+    rw = MainWindow(s, _W()).db
+    assert "sevLock" in rw.by_id("defects", "z1") and rw.by_id("ncrs", "zn")["far"]["reqDate"] == "2026-12-02"
+    s.close()

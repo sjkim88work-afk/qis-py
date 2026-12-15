@@ -456,11 +456,12 @@ def _work_copy(db: Db) -> dict:
 
 def _after_save(db: Db, colls: dict, today: str, now: str, lock: bool = True) -> None:
     """v6 save() 가 저장 전에 하는 일: lockSev → czSyncAll (farSyncAll → 모든 RCA 사건 czSyncCase).
-    lock=False: 읽기 전용으로 열 때 (v6 도 읽기 전용이면 등급 고정은 하지 않고 화면을 그릴 때의 czSyncAll 만 함)."""
+    lock=False: 읽기 전용으로 열 때 — v6 읽기 전용(RO)처럼 등급 고정(lockSev)과 FAR 맞춤(farSyncAll: `if (RO) return`)은 하지 않고
+    화면을 그릴 때의 RCA 동기화(czSyncCase)만 함."""
     if lock:
         locked = lock_sev(db, colls["defects"], today)
         colls["defects"] = [locked.get(x.get("id"), x) for x in colls["defects"]]
-    far_sync_all(colls, now)
+        far_sync_all(colls, now)
     cz_sync_all(colls, today, now)
 
 
