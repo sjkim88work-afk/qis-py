@@ -61,7 +61,7 @@ def _ncr(db: Db, n: dict) -> dict:
 @pytest.mark.parametrize("name", list(SETS))
 def test_same_as_v6(name):
     g = SETS[name]
-    db = Db.from_records(g["records"], today=GOLD["today"])
+    db = Db.from_records(g["records"], today=GOLD["today"], sync=False)
     out = g["out"]
     errs = _diff("설정", "-", out["settings"], {k: db.settings.get(k) for k in out["settings"]})
     want_d = {x["id"]: x for x in out["defects"]}
@@ -86,7 +86,7 @@ PROG_KEYS = ("kind", "id", "title", "sub", "sup", "grade", "status", "owner", "l
 def test_progress_same_as_v6(name):
     """진행 현황 건 목록 (RCA 소유 제외 · 전체 · RCA 빼고) · RCA 소유 · 정기검사 판정."""
     g = SETS[name]
-    db = Db.from_records(g["records"], today=GOLD["today"])
+    db = Db.from_records(g["records"], today=GOLD["today"], sync=False)
     out, errs = g["out"], []
     for mode, arg in (("mine", False), ("all", True), ("noRca", "noRca")):
         want = out["prog"][mode]
@@ -127,7 +127,7 @@ def test_contain_ppm_same_as_v6(name):
     from qis.domain import contain as K, ppm as M
     from qis.domain.js import truthy
     g = SETS[name]
-    db = Db.from_records(g["records"], today=GOLD["today"])
+    db = Db.from_records(g["records"], today=GOLD["today"], sync=False)
     out, errs = g["out"], []
     for w in out["cont"]["defects"]:
         d = db.by_id("defects", w["id"])
@@ -170,7 +170,7 @@ def test_defect_list_same_as_v6(name):
     """불량 목록: 거르기 29가지 · '진행 · 다음 할 일' 칸 · 상태 칸 · 비용 · 구상."""
     from qis.domain import defect_list as L
     g = SETS[name]
-    db = Db.from_records(g["records"], today=GOLD["today"])
+    db = Db.from_records(g["records"], today=GOLD["today"], sync=False)
     out, errs = g["out"], []
     for w in out["filt"]:
         f = w["f"]

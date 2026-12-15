@@ -100,6 +100,8 @@ class Form:
     resp_touched: bool = False    # 새 불량: 귀책을 직접 고쳤는지 (아니면 발생처에 따라 바뀜)
     rcv_id: str = ""
     lists: dict = field(default_factory=dict)
+    contain: list = field(default_factory=list)   # 봉쇄 · 재고 처리 표의 줄 (v6 curContain) — NCR 이 있으면 보기만
+    contain_ro: bool = False
 
 
 def open_form(db: Db, rid: str | None = None, preset: dict | None = None) -> Form:
@@ -132,9 +134,13 @@ def open_form(db: Db, rid: str | None = None, preset: dict | None = None) -> For
     cl = d.get("closed")
     v["closedReason"] = _html_text(cl.get("reason")) if isinstance(cl, dict) else ""
     sv = d.get("sev") if isinstance(d.get("sev"), dict) else {}
+    dct = K.def_contain(db, d) if rid else {"ro": False, "rows": []}
+    rows = d.get("contain") if isinstance(d.get("contain"), list) and d.get("contain") else [{"loc": x} for x in K.CT_DEF_IN]
     return Form(rid=rid or None, values=v, sev=dict(sv), touched={"impact": truthy(sv.get("impact")), "scope": truthy(sv.get("scope"))},
                 closed=truthy(cl), has_lot=truthy(d.get("lot")) and not truthy(d.get("delivDate")),
-                rcv_id=str(or_(d.get("rcvId"), "")), lists=lists)
+                rcv_id=str(or_(d.get("rcvId"), "")), lists=lists,
+                contain=[K.ct_row(r) for r in rows if isinstance(r, dict)] if not dct["ro"] else list(dct["rows"]),
+                contain_ro=bool(dct["ro"]))
 
 
 # ---- 자동 채움 (칸을 고칠 때) ----
@@ -373,11 +379,8 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         o.pop("ica", None)
     if truthy(f.sev.get("override")) and not js_trim(str(or_(f.sev.get("reason"), ""))):
         return Built(error="심각도를 수동 조정한 사유를 입력하세요")
-    dct = K.def_contain(db, ex) if ex else {"ro": False}
-    if not dct["ro"]:
-        rows = (ex or {}).get("contain")
-        rows = rows if isinstance(rows, list) and rows else [{"loc": x} for x in K.CT_DEF_IN]
-        o["contain"] = K.ct_clean(rows)
+    if not f.contain_ro:                          # 봉쇄 표 (v6 ctMode='defect' — NCR 이 없을 때만 이 창에서 고침)
+        o["contain"] = K.ct_clean(f.contain)
     sv = {"special": truthy(f.sev.get("special"))}
     if f.touched.get("impact"):
         sv["impact"] = f.sev.get("impact")
@@ -460,13 +463,13 @@ def _after_save(db: Db, colls: dict, today: str, now: str) -> None:
 
 
 def _changed(db: Db, colls: dict) -> list:
-    """원래 기록과 달라진 기록 (v6 srvCollect 와 같은 순서: 종류 순 · 목록 순)."""
+    """저장된 내용(db.stored — v6 srvShadow)과 달라진 기록 (v6 srvCollect 와 같은 순서: 종류 순 · 목록 순).
+    읽을 때의 정리 · 동기화로 바뀌었지만 아직 저장하지 않은 기록도 들어감 (v6 도 다음 저장 때 같이 보냄)."""
+    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
     out = []
-    for k in _WORK:
-        old = {}
-        for x in db.c.get(k, []):
-            old.setdefault(x.get("id"), x)
-        for x in colls[k]:
+    for k in order:
+        old = db.stored.get(k, {})
+        for x in colls.get(k, db.c.get(k, [])):
             if x != old.get(x.get("id")):
                 out.append((k, x.get("id"), x))
     return out

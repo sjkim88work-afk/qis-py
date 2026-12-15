@@ -21,7 +21,7 @@ BY = {c["name"]: c for c in G["cases"]}
 
 
 def db0() -> Db:
-    return Db.from_records(G["base"], today=G["today"])
+    return Db.from_records(G["base"], today=G["today"], now=G["now"])
 
 
 def run_case(case: dict, db: Db | None = None) -> Built:

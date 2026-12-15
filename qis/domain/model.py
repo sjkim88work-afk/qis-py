@@ -6,9 +6,10 @@ v6 은 데이터를 읽을 때마다 migrate 로 설정 기본값을 채우고 �
 from __future__ import annotations
 
 import copy
+import re
 from datetime import date
 
-from .js import add_days, is_finite_number, number, num, or_, truthy
+from .js import add_days, is_finite_number, js_str, js_trim, number, num, or_, truthy
 
 COLLS = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
 
@@ -83,7 +84,7 @@ def _migrate_costs(x: dict) -> None:
             v = num(x.get(k))
             if v > 0:
                 from .defect_form import uid
-                basis = f"{x['hours']}h × 인건비" if k in ("c_sort", "c_rework") and num(x.get("hours")) else ""
+                basis = f"{js_str(x['hours'])}h × 인건비" if k in ("c_sort", "c_rework") and num(x.get("hours")) else ""
                 x["costs"].append({"id": uid(), "date": or_(x.get("date"), ""), "cat": cat, "amt": v, "basis": basis, "memo": "이전 입력분"})
     for k, _ in LEGACY_COST:
         x.pop(k, None)
@@ -94,7 +95,27 @@ def _migrate_costs(x: dict) -> None:
     x.pop("recovered", None)
 
 
+_LOT_DATE = re.compile(r"^(\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}|20\d{6})$")
+
+
+def parse_date_any(s: str) -> str | None:
+    """v6 parseDateAny 중 LOT 글자에 쓰는 부분: 'YYYY.M.D' · 'YYYY-MM-DD' · 'YYYYMMDD' → 'YYYY-MM-DD' (없는 날짜면 None)."""
+    m = re.match(r"^(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})", s) or re.match(r"^(\d{4})(\d{2})(\d{2})$", s)
+    if not m:
+        return None
+    y, mo, dd = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        return date(y, mo, dd).isoformat()
+    except ValueError:
+        return None
+
+
 def _migrate_defect(x: dict) -> None:
+    lot = x.get("lot")
+    if not truthy(x.get("delivDate")) and truthy(lot) and _LOT_DATE.match(js_trim(js_str(lot))):
+        p = parse_date_any(js_trim(js_str(lot)))
+        if p:
+            x["delivDate"] = p                 # 예전에 LOT 칸에 적은 날짜 → 납품일자 (v6 migrate)
     if not isinstance(x.get("photos"), list):
         x["photos"] = []
     _migrate_costs(x)
@@ -154,12 +175,18 @@ class Db:
         self._today = today           # 시험에서만 고정. None 이면 부를 때마다 이 PC 의 오늘 (v6 today() 와 같음)
         self._by_id: dict[str, dict[str, dict]] = {}
         self._memo: dict[str, dict] = {}
+        # 저장된 내용 (v6 의 srvShadow) — 저장할 때 '바뀐 기록'은 이것과 비교한다.
+        # 메모리(self.c)는 읽을 때 정리 · 동기화를 거친 값이라 저장된 내용과 다를 수 있음 (v6 도 같음 — 다음 저장 때 함께 저장)
+        self.stored: dict[str, dict] = {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
 
     # ---- 만들기 ----
     @classmethod
-    def from_records(cls, records, today: str | None = None) -> "Db":
-        """records = [{coll, id, data}, …] (Store.records 결과나 시험 데이터)."""
+    def from_records(cls, records, today: str | None = None, now: str | None = None, sync: bool = True) -> "Db":
+        """records = [{coll, id, data}, …] (Store.records 결과나 시험 데이터).
+        v6 화면이 읽을 때 하는 일을 똑같이 함: migrate 정리 → lockSev → czSyncAll(FAR 맞춤 · RCA 동기화).
+        sync=False 면 정리만 (규칙 골든처럼 읽은 그대로 판정할 때). now: 동기화로 바뀐 기록의 updatedAt (시험에서 고정)."""
         colls: dict[str, list[dict]] = {k: [] for k in COLLS}
+        raw: dict[str, dict] = {k: {} for k in COLLS}
         settings_raw = bom = None
         for r in records:
             coll, data = r["coll"], r["data"]
@@ -171,15 +198,22 @@ class Db:
                 continue
             if isinstance(data, dict):
                 colls.setdefault(coll, []).append(copy.deepcopy(data))
+                raw.setdefault(coll, {}).setdefault(data.get("id"), copy.deepcopy(data))
         S = normalize_settings(settings_raw)
         for n in colls["ncrs"]:
             _migrate_ncr(n, S)
         for d in colls["defects"]:
             _migrate_defect(d)
-        return cls(colls, S, today, bom)
+        db = cls(colls, S, today, bom)
+        db.stored = raw
+        if sync:
+            from .defect_form import _after_save, now_iso   # 순환 import 를 피하려고 여기서
+            _after_save(db, db.c, db.today, now or now_iso())
+            db.changed()
+        return db
 
     @classmethod
-    def from_store(cls, store, today: str | None = None) -> "Db":
+    def from_store(cls, store, today: str | None = None, now: str | None = None) -> "Db":
         recs = []
         for coll in COLLS:
             recs += [{"coll": coll, "id": x.get("id"), "data": x} for x in store.records(coll)]
@@ -187,7 +221,7 @@ class Db:
         bom = store.doc("bom")
         if bom is not None:
             recs.append({"coll": "doc", "id": "bom", "data": bom})
-        return cls.from_records(recs, today)
+        return cls.from_records(recs, today, now)
 
     # ---- 찾기 ----
     @property
@@ -235,6 +269,10 @@ class Db:
         lst = self.c.setdefault(coll, [])
         i = next((k for k, x in enumerate(lst) if x.get("id") == rid), None)
         if data is None:
+            self.stored.get(coll, {}).pop(rid, None)
+        else:
+            self.stored.setdefault(coll, {})[rid] = copy.deepcopy(data)
+        if data is None:
             if i is not None:
                 lst.pop(i)
         else:
@@ -247,6 +285,11 @@ class Db:
                 lst.pop(i)
             lst.append(x)   # 저장하면 seq 가 가장 커짐 → 다시 열 때(ORDER BY seq)와 같은 순서가 되도록 맨 뒤로
         self.changed()
+
+    def mark_saved(self, coll: str, rid: str, data: dict) -> None:
+        """저장했지만 바뀐 것이 없던 기록 — 저장된 내용만 맞춤 (메모리 순서는 그대로, v6 의 shadow 갱신과 같음)."""
+        if coll != "doc":
+            self.stored.setdefault(coll, {})[rid] = copy.deepcopy(data)
 
     def remove(self, coll: str, rid: str) -> None:
         self.put(coll, None, rid)

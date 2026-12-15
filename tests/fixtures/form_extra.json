@@ -209,6 +209,129 @@
      "share": "40"
     }
    }
+  },
+  {
+   "coll": "defects",
+   "id": "d20",
+   "data": {
+    "id": "d20",
+    "date": "2026-09-10",
+    "source": "수입검사",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "supplierId": "s1",
+    "type": "치수",
+    "qty": 4,
+    "disposition": "반품",
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "ncrId": "n6"
+   }
+  },
+  {
+   "coll": "ncrs",
+   "id": "n6",
+   "data": {
+    "id": "n6",
+    "no": "QNCN-2026-006",
+    "issueDate": "2026-09-11",
+    "supplierId": "s1",
+    "partNo": "QP-50001",
+    "partName": "NUT",
+    "title": "치수",
+    "reqType": "8D 보고서",
+    "owner": "홍길동",
+    "notifyDate": "2026-09-11",
+    "requestDate": "2026-09-11",
+    "dueDate": "2026-09-18",
+    "replyDate": "2026-09-17",
+    "validity": "적정",
+    "approvedDate": "2026-09-18",
+    "verifyDue": "2026-10-09",
+    "verifyDate": "2026-10-08",
+    "verifyResult": "유효",
+    "d4": "열처리 조건 이탈",
+    "defectIds": [
+     "d20"
+    ]
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c3",
+   "data": {
+    "id": "c3",
+    "CaseNo": "RCA-2026-003",
+    "Title": "스프링 치수",
+    "Status": "진행중",
+    "Stage": "대책",
+    "NcrId": "n2",
+    "DefectIds": [
+     "d4"
+    ],
+    "Created": "2026-10-03"
+   }
+  },
+  {
+   "coll": "cases",
+   "id": "c4",
+   "data": {
+    "id": "c4",
+    "CaseNo": "RCA-2026-004",
+    "Title": "너트 치수",
+    "Status": "진행중",
+    "Stage": "효과검증",
+    "NcrId": "n6",
+    "DefectIds": [
+     "d20"
+    ],
+    "Created": "2026-09-12"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d21",
+   "data": {
+    "id": "d21",
+    "date": "2026-08-01",
+    "source": "수입검사",
+    "partNo": "QP-50002",
+    "supplierId": "s2",
+    "type": "외관(스크래치)",
+    "qty": 2,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "c_sort": "1000",
+    "c_scrap": 0,
+    "c_other": 50,
+    "hours": 2.0,
+    "recovered": "300",
+    "doneDate": "2026-08-05",
+    "disposition": "선별"
+   }
+  },
+  {
+   "coll": "defects",
+   "id": "d22",
+   "data": {
+    "id": "d22",
+    "date": "2026-08-02",
+    "source": "수입검사",
+    "partNo": "QP-50003",
+    "supplierId": "s2",
+    "type": "이물",
+    "qty": 1,
+    "resp": "협력사",
+    "owner": "홍길동",
+    "photos": [],
+    "lot": " 2026.3.5 ",
+    "c_rework": "70",
+    "hours": "1.5",
+    "doneDate": "2026-08-06",
+    "disposition": "반품"
+   }
   }
  ]
 }

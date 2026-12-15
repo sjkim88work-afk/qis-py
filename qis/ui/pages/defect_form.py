@@ -67,9 +67,15 @@ def save_changes(db: Db, writer, changes: list) -> tuple[bool, str, list[str]]:
             db.remove(coll, rid)
             continue
         data = r.get("data") or data          # 규칙이 번호를 다시 매긴 경우 그 내용
-        old = db.settings if coll == "doc" and rid == "settings" else db.by_id(coll, rid) if coll != "doc" else None
-        if old is None or diff(old, data):    # 바뀐 것이 없으면 저장도 하지 않으므로 메모리 순서도 그대로
+        if coll == "doc":
+            if rid != "settings" or diff(db.settings, data):
+                db.put(coll, data, rid)
+            continue
+        old = db.stored.get(coll, {}).get(rid)   # DB 에 저장돼 있던 내용 (읽을 때의 정리 · 동기화 전)
+        if old is None or diff(old, data):       # 실제로 저장됨 → seq 가 커지므로 메모리에서도 맨 뒤로 (다시 열 때와 같은 순서)
             db.put(coll, data, rid)
+        else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
+            db.mark_saved(coll, rid, data)
     return not errors, "\n".join(errors), list(res.get("warnings") or [])
 
 
@@ -236,14 +242,24 @@ class DefectForm(QDialog):
         g.addWidget(self._text("actual", 44, "예: Ø12.12 (n=5 중 최대) / 작동력 8.2 N / 길이 3mm 스크래치"), 1, 1)
         g.addWidget(QLabel("불량 내용 (현상)"), 2, 0, 1, 2)
         g.addWidget(self._text("desc", 70), 3, 0, 1, 2)
-        ex = db.by_id("defects", f.rid) if f.rid else None
-        dct = K.def_contain(db, ex) if ex else {"ro": False, "rows": [], "fromNcr": False}
-        ct = K.ct_sum_text(dct["rows"]) or "-"
-        note = (f"NCR {dct['ncr'].get('no') or ''} 의 표입니다. 고치는 곳은 NCR 창입니다" if dct["ro"]
-                else "표 편집은 다음 단계에서 넣습니다 — 지금 있는 줄은 그대로 저장됩니다")
-        g.addWidget(QLabel(f"봉쇄 · 재고 처리: {escape(ct)}  <span style='color:#5B6577'>— {escape(note)}</span>"), 4, 0, 1, 2)
-        g.addWidget(QLabel("식별 방법 · 메모 (임시조치)"), 5, 0, 1, 2)
-        g.addWidget(self._text("containment", 44), 6, 0, 1, 2)
+        # 봉쇄 · 재고 처리 표 (v6 ctBoxHTML) — NCR 이 있으면 NCR 의 표를 보기만
+        if f.contain_ro:
+            ex = db.by_id("defects", f.rid) if f.rid else None
+            n = K.def_contain(db, ex)["ncr"] if ex else None
+            g.addWidget(QLabel(f"봉쇄 · 재고 처리 — NCR {escape(str((n or {}).get('no') or ''))} 의 표입니다. 고치는 곳은 NCR 창입니다",
+                               objectName="muted"), 4, 0, 1, 2)
+        else:
+            g.addWidget(QLabel("봉쇄 · 재고 처리 — 위치별 대상 · 선별 · 불량 수량과 처리"), 4, 0, 1, 2)
+        from ..tables import RowTable
+        self.contain = RowTable(f.contain, [("loc", "위치", "text"), ("target", "대상 (EA)", "text"), ("sorted", "선별 (EA)", "text"),
+                                            ("ng", "불량 (EA)", "text"), ("act", "처리", "choice", [(a, a or "-") for a in K.CT_ACT]),
+                                            ("done", "완료일", "date")],
+                                new_row=lambda: K.ct_row({}), add_label="+ 위치 추가", note=self._contain_note,
+                                readonly=f.contain_ro or self.ro)
+        self.w["contain"] = self.contain
+        g.addWidget(self.contain, 5, 0, 1, 2)
+        g.addWidget(QLabel("식별 방법 · 메모 (임시조치)"), 6, 0, 1, 2)
+        g.addWidget(self._text("containment", 44), 7, 0, 1, 2)
         # 처리 · 귀책
         g = self._group("처리 · 귀책")
         g.addWidget(QLabel("처리"), 0, 0)
@@ -422,6 +438,11 @@ class DefectForm(QDialog):
         self.reason.setVisible(bool(f.sev.get("override")))
         extra = " (NCR 발행 시 회신 불요 통보)" if sv["grade"] == "C" else ""
         self.sev_final.setText(f"최종 등급 {badge(sv['grade'], 'sv' + sv['grade'])} → 대응 수준 <b>{sv['resp']}</b>{extra}")
+
+    def _contain_note(self) -> str:
+        o = K.ct_tot(self.form.contain)
+        t = f"합계 — 대상 {locale_num(o['T'])} · 선별 {locale_num(o['S'])} · 불량 {locale_num(o['N'])}"
+        return t + (f" · 남음 {locale_num(o['left'])} EA" if o["T"] else "")
 
     # ---- 저장 · 삭제 ----
     def _collect_texts(self) -> None:

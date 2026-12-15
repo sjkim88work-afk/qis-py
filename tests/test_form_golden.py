@@ -23,12 +23,15 @@ UID = re.compile(r"^[0-9a-z]{12,16}$")   # v6 uid(): 시각(36진) + 무작위 7
 
 
 def run_case(case: dict, db: Db | None = None) -> F.Built:
-    db = db or Db.from_records(G["base"], today=G["today"])
+    db = db or Db.from_records(G["base"], today=G["today"], now=G["now"])
     f = F.open_form(db, case["id"])
     for k, v in case["set"]:
         F.set_value(db, f, k, v)
     if case.get("rcv"):
         F.pick_receipt(db, f, case["rcv"])
+    if case.get("contain") is not None:
+        from qis.domain.contain import ct_row
+        f.contain = [ct_row(r) for r in case["contain"]]
     if case.get("closed"):
         f.closed = True
     for k, v in (case.get("sev") or {}).items():
@@ -74,7 +77,7 @@ def test_uid_and_now_format():
 
 
 def test_new_defect_defaults():
-    db = Db.from_records(G["base"], today=G["today"])
+    db = Db.from_records(G["base"], today=G["today"], now=G["now"])
     f = F.open_form(db)
     assert f.values["date"] == G["today"] and f.values["source"] == "수입검사" and f.values["resp"] == "협력사"
     assert f.values["owner"] == "홍길동" and f.values["type"] == db.settings["defectTypes"][0] and f.values["disposition"] == ""
@@ -89,7 +92,7 @@ def test_new_defect_defaults():
 def test_delete_same_as_v6(case):
     want = next(c for c in G["deletes"] if c["name"] == case["name"])
     base = {(r["coll"], r["id"]): r["data"] for r in G["base"]}
-    db = Db.from_records(G["base"], today=G["today"])
+    db = Db.from_records(G["base"], today=G["today"], now=G["now"])
     n_cases = len(F.links(db, db.by_id("defects", case["id"]))["cases"])
     got = F.delete_changes(db, case["id"], del_ncr=bool(case.get("ncr")), del_cases=[bool(case.get("cases"))] * n_cases, now=G["now"])
 
@@ -100,3 +103,17 @@ def test_delete_same_as_v6(case):
     assert sorted(g) == sorted(w)
     for k in w:
         assert json.loads(json.dumps(g[k], ensure_ascii=False)) == w[k], k
+
+
+def test_read_cleanup_same_as_v6():
+    """v6 이 읽을 때 고친 내용(migrate: 예전 비용 칸 · 회수액 · LOT 날짜)과 이 프로그램의 읽기 정리가 같은지.
+    base 는 v6 이 고친 뒤 저장한 것, 원본은 tests/fixtures/form_extra.json."""
+    raw = json.loads((Path(__file__).parent / "fixtures" / "form_extra.json").read_text(encoding="utf-8"))["records"]
+    mine = {d["id"]: d for d in Db.from_records(raw, today=G["today"]).defects}
+    base = {(r["coll"], r["id"]): r["data"] for r in G["base"]}
+    for rid in ("d21", "d22"):
+        v6, me = base[("defects", rid)], mine[rid]
+        strip = lambda cs: [{k: v for k, v in c.items() if k != "id"} for c in cs]  # noqa: E731  비용 줄 번호는 매번 새로 만듦
+        assert strip(me["costs"]) == strip(v6["costs"]), rid
+        assert me.get("claim") == v6.get("claim") and me.get("delivDate") == v6.get("delivDate"), rid
+        assert not any(k.startswith("c_") or k == "recovered" for k in me), rid

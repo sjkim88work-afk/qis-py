@@ -55,6 +55,7 @@ RUN = r"""async (c) => {
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
   if (c.rcv) rcvPick(c.rcv);
+  if (c.contain) curContain = c.contain.map(ctRow);
   if (c.closed) { f.closedChk.checked = true; f.closedChk.dispatchEvent(new Event('change', { bubbles: true })); }
   const sv = c.sev || {};
   ['impact', 'scope'].forEach((k) => { if (k in sv) { curSev[k] = sv[k]; curSev._touched[k] = true; } });
@@ -65,6 +66,30 @@ RUN = r"""async (c) => {
   const ch = srvCollect().map((x) => ({ coll: x.coll, id: x.id, data: x.data }));
   return JSON.parse(JSON.stringify({ ret: r, toast: $('#toast').textContent, changes: ch }));
 }"""
+
+
+# RCA 동기화의 NCR 흐름 · 검증 결과 길을 시험하려고, v6 이 한 번 맞춘 뒤 사건 2개를 '예전 상태'로 되돌려 둠
+# (그 뒤 어떤 저장이든 v6 은 czSyncCase 로 다시 맞춤 → 장면마다 그 결과가 묶음에 들어감)
+STALE = {"c3": {"_ncrSt": "발행", "Ball": "나", "NextAction": "예전 행동", "RecheckDate": "2026-10-01"},
+         "c4": {"_ncrSt": "승인(검증대기)", "VerifyResult": "미검증", "VerifyEnd": None, "Recurred": None, "CauseOccur": None,
+                "Ball": "", "NextAction": "", "RecheckDate": ""}}
+
+
+def stale(path: Path) -> None:
+    con = sqlite3.connect(str(path))
+    for rid, ch in STALE.items():
+        row = con.execute("SELECT data FROM records WHERE coll='cases' AND id=?", (rid,)).fetchone()
+        if not row:
+            continue
+        d = json.loads(row[0])
+        for k, v in ch.items():
+            if v is None:
+                d.pop(k, None)
+            else:
+                d[k] = v
+        con.execute("UPDATE records SET data=? WHERE coll='cases' AND id=?", (json.dumps(d, ensure_ascii=False), rid))
+    con.commit()
+    con.close()
 
 
 def main(desktop: str) -> int:
@@ -103,6 +128,7 @@ def main(desktop: str) -> int:
                 pg.evaluate("async () => { save(); await srvSync(); }")
                 pg.wait_for_function("srvState.pend===0 && !srvBusy")
                 time.sleep(0.5)
+                stale(data / "qis.db")
                 con = sqlite3.connect(str(data / "qis.db"))
                 base = [{"coll": c, "id": i, "data": json.loads(d)} for c, i, d in
                         con.execute("SELECT coll,id,data FROM records WHERE deleted=0 ORDER BY seq")]
