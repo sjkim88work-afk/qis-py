@@ -312,6 +312,48 @@ def test_defect_from_issue_fails_when_issue_refused(env, monkeypatch):
     assert not db.by_id("issues", "u1").get("defectIds")
 
 
+def _n(data, coll):
+    c = sqlite3.connect(str(data / "qis.db"))
+    n = c.execute("SELECT COUNT(*) FROM records WHERE coll=? AND deleted=0", (coll,)).fetchone()[0]
+    c.close()
+    return n
+
+
+def test_defect_from_issue_retry_after_partial_refusal(env):
+    """검토 요구 (PR #20): 이슈 쪽만 거부된 뒤 다시 저장해도 불량은 한 건 — 같은 불량을 고쳐 쓰고, 거부가 풀리면 연결만 더해져 성공."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "defects")
+    f = UD.DefectForm(db, _RefuseIssues(w), None, preset=IF.defect_preset(db, "u1"), issue_id="u1")
+    f._set("type", "누락/결품")
+    assert not f.save() and f.saved_any and f.saved_id is None
+    assert "불량 기록은 저장됐습니다" in env["boxes"][-1][2]
+    assert not f.save()
+    assert _n(data, "defects") == n0 + 1 and len(db.defects) == n0 + 1
+    did = f._new_id
+    f.writer = w                                       # 거부가 풀림
+    assert f.save() and f.saved_id == did
+    assert _n(data, "defects") == n0 + 1
+    i = _rec(data, "issues", "u1")
+    assert i["defectIds"].count(did) == 1 and sum(1 for x in i["logs"] if x["kind"] == "분류") == 1
+    assert _rec(data, "defects", did)["issueId"] == "u1"
+
+
+def test_issue_dialog_refreshes_after_partial_defect_save(env, monkeypatch):
+    """불량은 저장됐지만 이슈 연결이 거부된 경우에도 이슈 창을 다시 그림 (saved_any)."""
+    db, w = env["db"], env["writer"]
+    dlg = UI.IssueDialog(db, _RefuseIssues(w), "u1")
+    called = []
+    monkeypatch.setattr(dlg, "refresh", lambda: called.append(1))
+
+    def fill(self):
+        self._set("type", "누락/결품")
+        self.save()
+        return self.result()
+    monkeypatch.setattr(UD.DefectForm, "exec", fill)
+    df = dlg.add_defect()
+    assert df.saved_id is None and df.saved_any and called and dlg.changed and not dlg.b_offer.isVisibleTo(dlg)
+
+
 def test_issue_delete_partial_failure_notice(env):
     """검토 요구 (PR #19): 이슈 삭제가 실패하면 일부(불량 연결 끊기)는 이미 저장됐을 수 있다고 알림."""
     db, w, data = env["db"], env["writer"], env["data"]

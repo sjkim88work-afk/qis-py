@@ -283,3 +283,93 @@ def test_new_from_issue_fails_when_issue_refused(env):
     assert f.f.values["issueId"] == "qi1"
     assert not f.save() and f.saved_id is None
     assert env["boxes"][-1][0] == "critical" and "규칙에 맞지 않습니다" in env["boxes"][-1][2]
+
+
+def _n(data, coll):
+    c = sqlite3.connect(str(data / "qis.db"))
+    n = c.execute("SELECT COUNT(*) FROM records WHERE coll=? AND deleted=0", (coll,)).fetchone()[0]
+    c.close()
+    return n
+
+
+def test_new_from_issue_retry_after_partial_refusal(env):
+    """검토 요구 (PR #20): 이슈 '분류' 기록만 거부된 뒤 다시 저장해도 신속대응은 한 건 · 같은 번호, 거부가 풀리면 이슈 기록만 더해져 성공."""
+    from qis.domain import qrqc_form as QF
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "qrqcs")
+    f = UQ.QrqcFormDialog(db, _Refuse(w, "issues"), None, pre=QF.issue_preset(db, "qi1"))
+    assert not f.save() and f.saved_any and f.saved_id is None
+    rid, no = f._pin["id"], f._pin["no"]
+    assert no and "은(는) 저장됐습니다" in env["boxes"][-1][2]
+    f.w["action"].setPlainText("봉쇄: 선별")            # 그 사이 고친 내용도 같은 건에
+    assert not f.save()
+    assert _n(data, "qrqcs") == n0 + 1 and len(db.c["qrqcs"]) == n0 + 1
+    f.writer = w
+    assert f.save() and f.saved_id == rid
+    r = _rec(data, "qrqcs", rid)
+    assert _n(data, "qrqcs") == n0 + 1 and r["no"] == no and r["action"] == "봉쇄: 선별"
+    assert [x["kind"] for x in r["logs"]] == ["등록"]
+    i = _rec(data, "issues", "qi1")
+    assert sum(1 for x in i["logs"] if x.get("text") == f"신속대응 등록 — {no}") == 1
+
+
+def test_defect_from_qrqc_retry_after_partial_refusal(env, monkeypatch):
+    """신속대응 연결만 거부돼도 불량은 한 건, 상세 창은 다시 그림. 거부가 풀리면 '연결' 기록 하나만 더해짐."""
+    from qis.domain import qrqc_form as QF
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "defects")
+    dlg = UQ.QrqcDialog(db, _Refuse(w, "qrqcs"), "w1")
+    called = []
+    monkeypatch.setattr(dlg, "refresh", lambda: called.append(1))
+    forms = []
+
+    def fill(self):
+        forms.append(self)
+        self._set("type", "누락/결품")
+        self.save()
+        self.save()
+        return self.result()
+    monkeypatch.setattr(UD.DefectForm, "exec", fill)
+    df = dlg.add_defect()
+    assert df.saved_id is None and df.saved_any and called and dlg.changed
+    assert _n(data, "defects") == n0 + 1
+    did = df._new_id
+    df.writer = w
+    assert df.save() and df.saved_id == did and _n(data, "defects") == n0 + 1
+    r = _rec(data, "qrqcs", "w1")
+    assert r["defectIds"].count(did) == 1 and sum(1 for x in r["logs"] if x["kind"] == "연결") == 1
+    i = _rec(data, "issues", "qi1")
+    assert i["defectIds"].count(did) == 1        # 이슈 연결은 처음에 저장됨 — 다시 저장해도 한 번
+    assert sum(1 for x in i["logs"] if x["kind"] == "분류" and "불량 등록" in x["text"]) == 1
+
+
+def test_new_from_issue_retry_when_qrqc_refused(env):
+    """신속대응이 거부되고 이슈 '분류' 기록만 저장된 경우 — 다시 저장하면 같은 번호로 신속대응만 저장, 이슈 기록은 하나."""
+    from qis.domain import qrqc_form as QF
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "qrqcs")
+    f = UQ.QrqcFormDialog(db, _Refuse(w, "qrqcs"), None, pre=QF.issue_preset(db, "qi1"))
+    assert not f.save() and not f.saved_any
+    rid, no = f._pin["id"], f._pin["no"]
+    assert no and _n(data, "qrqcs") == n0
+    f.writer = w
+    assert f.save() and f.saved_id == rid and _rec(data, "qrqcs", rid)["no"] == no
+    i = _rec(data, "issues", "qi1")
+    assert sum(1 for x in i["logs"] if x.get("text") == f"신속대응 등록 — {no}") == 1
+
+
+def test_defect_from_qrqc_retry_when_issue_refused(env, monkeypatch):
+    """관련 이슈 연결만 거부 — 다시 저장해도 신속대응 '연결' 기록은 하나, 이슈 연결은 거부가 풀리면 더해짐."""
+    from qis.domain import qrqc_form as QF
+    db, w, data = env["db"], env["writer"], env["data"]
+    n0 = _n(data, "defects")
+    f = UD.DefectForm(db, _Refuse(w, "issues"), None, preset=QF.defect_preset(db, "w1"), qrqc_id="w1")
+    f._set("type", "누락/결품")
+    assert not f.save() and not f.save() and f.saved_any
+    did = f._new_id
+    f.writer = w
+    assert f.save() and _n(data, "defects") == n0 + 1
+    r = _rec(data, "qrqcs", "w1")
+    assert r["defectIds"].count(did) == 1 and sum(1 for x in r["logs"] if x["kind"] == "연결") == 1
+    i = _rec(data, "issues", "qi1")
+    assert i["defectIds"].count(did) == 1 and sum(1 for x in i["logs"] if x["kind"] == "분류" and "불량 등록" in x["text"]) == 1

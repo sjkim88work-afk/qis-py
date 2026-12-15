@@ -126,8 +126,10 @@ def check(db: Db, f: QqForm) -> str:
     return ""
 
 
-def save_qrqc(db: Db, f: QqForm, now: str | None = None, now_min: str | None = None, ids: list[str] | None = None) -> Built:
-    """v6 saveQrqc. ids: 새 기록 · 기록의 번호 (시험용)."""
+def save_qrqc(db: Db, f: QqForm, now: str | None = None, now_min: str | None = None, ids: list[str] | None = None,
+              pin: dict | None = None) -> Built:
+    """v6 saveQrqc. ids: 새 기록 · 기록의 번호 (시험용).
+    pin = {id, no}: 새 등록이 일부만 저장된 뒤 다시 저장할 때 — 같은 번호 · 같은 기록을 고쳐 쓰고, 빠진 연결 · 기록만 더함."""
     now, now_min = now or now_iso(), now_min or now_local_min()
     ids = list(ids or [])
     nid = lambda: ids.pop(0) if ids else uid()  # noqa: E731
@@ -150,17 +152,29 @@ def save_qrqc(db: Db, f: QqForm, now: str | None = None, now_min: str | None = N
         elif truthy(was) and not o["ac"]:
             qq_log(r, "다시 열기", "실제 완료일자 삭제", by, now, now_min, nid())
     else:
-        no = gen_doc_no(db, "qrqc", o["date"], [(x.get("no"), (js_str(x.get("date")) if truthy(x.get("date")) else "")[:10]) for x in db.c["qrqcs"]])
-        r = {"id": nid(), "no": no, **o, "crit": {}, "logs": [], "createdAt": now}
-        qq_norm(r)
-        qq_log(r, "등록", f"발견 {o['date']} · {o['line']} · {qq_one_line(o['issue'])}", by, now, now_min, nid())
+        pin = pin or {}
+        ex = next((x for x in colls["qrqcs"] if x.get("id") == pin.get("id")), None) if pin.get("id") else None
+        if ex:                                      # 앞서 저장된 새 기록 — 같은 기록을 고쳐 씀 ('등록' 기록은 이미 있음)
+            r, was = ex, ex.get("ac")
+            r.update(o)
+            no = r.get("no")
+        else:
+            no = pin.get("no") or gen_doc_no(db, "qrqc", o["date"], [(x.get("no"), (js_str(x.get("date")) if truthy(x.get("date")) else "")[:10])
+                                                                    for x in db.c["qrqcs"]])
+            r = {"id": pin.get("id") or nid(), "no": no, **o, "crit": {}, "logs": [], "createdAt": now}
+            qq_norm(r)
+            qq_log(r, "등록", f"발견 {o['date']} · {o['line']} · {qq_one_line(o['issue'])}", by, now, now_min, nid())
+            was = ""
         iss = next((i for i in colls["issues"] if i.get("id") == o["issueId"]), None) if o["issueId"] else None
-        if iss:
-            IF.iss_log(iss, "분류", f"신속대응 등록 — {no}", by, now, now_min, nid())
+        t_iss = f"신속대응 등록 — {no}"
+        if iss and not any(isinstance(lg, dict) and lg.get("kind") == "분류" and lg.get("text") == t_iss and not truthy(lg.get("void"))
+                           for lg in (iss.get("logs") or [])):
+            IF.iss_log(iss, "분류", t_iss, by, now, now_min, nid())
             _touch(iss, now)
-        if o["ac"]:
+        if o["ac"] and not truthy(was):
             qq_log(r, "종결", f"실제 완료일자 {o['ac']}", by, now, now_min, nid())
-        colls["qrqcs"].append(r)
+        if not ex:
+            colls["qrqcs"].append(r)
     _touch(r, now)
     _after_save(db, colls, db.today, now)
     changes = _changed(db, colls)
@@ -308,11 +322,15 @@ def link_defect(db: Db, b: Built, rid: str, now: str | None = None, now_min: str
     d["qrqcId"] = rid
     _touch(d, now)
     r = copy.deepcopy(r0)
-    r["defectIds"] = list(dict.fromkeys([*_arr(r.get("defectIds")), d["id"]]))
-    qq_log(r, "연결", f"불량 등록 — {def_label(d)}", me(db), now, now_min, ids.pop(0) if ids else None)
-    _touch(r, now)
-    ch = [(c, k, d if (c, k) == ("defects", d["id"]) else x) for c, k, x in b.changes if (c, k) != ("qrqcs", rid)]
-    ch.append(("qrqcs", rid, r))
+    lid = ids.pop(0) if ids else None
+    if d["id"] in _arr(r0.get("defectIds")):     # 이미 연결돼 있으면 (앞서 일부만 저장된 뒤 다시 저장) 신속대응은 그대로
+        ch = [(c, k, d if (c, k) == ("defects", d["id"]) else x) for c, k, x in b.changes]
+    else:
+        r["defectIds"] = list(dict.fromkeys([*_arr(r.get("defectIds")), d["id"]]))
+        qq_log(r, "연결", f"불량 등록 — {def_label(d)}", me(db), now, now_min, lid)
+        _touch(r, now)
+        ch = [(c, k, d if (c, k) == ("defects", d["id"]) else x) for c, k, x in b.changes if (c, k) != ("qrqcs", rid)]
+        ch.append(("qrqcs", rid, r))
     order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "doc"]
     ch.sort(key=lambda x: order.index(x[0]) if x[0] in order else 99)
     msg = b.message + f" · 신속대응 {js_str(r.get('no'))}에 연결" if b.message else f"저장됨 · 신속대응 {js_str(r.get('no'))}에 연결"
