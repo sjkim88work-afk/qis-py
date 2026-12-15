@@ -183,6 +183,37 @@ class Db:
         """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다."""
         return self._memo.setdefault(name, {})
 
+    def put(self, coll: str, data: dict | None, rid: str | None = None) -> None:
+        """저장한 기록을 메모리에도 반영 (data=None 이면 지움). 'doc' 은 settings · bom.
+        새 기록에는 읽을 때와 같은 정리(설정 기본값 · 예전 형식)를 한다."""
+        rid = rid if rid is not None else (data or {}).get("id")
+        if coll == "doc":
+            if rid == "settings":
+                self.settings = normalize_settings(data)
+            elif rid == "bom":
+                self.bom = normalize_bom(copy.deepcopy(data))
+            self.changed()
+            return
+        lst = self.c.setdefault(coll, [])
+        i = next((k for k, x in enumerate(lst) if x.get("id") == rid), None)
+        if data is None:
+            if i is not None:
+                lst.pop(i)
+        else:
+            x = copy.deepcopy(data)
+            if coll == "ncrs":
+                _migrate_ncr(x, self.settings)
+            elif coll == "defects":
+                _migrate_defect(x)
+            if i is None:
+                lst.append(x)
+            else:
+                lst[i] = x
+        self.changed()
+
+    def remove(self, coll: str, rid: str) -> None:
+        self.put(coll, None, rid)
+
     def changed(self) -> None:
         self._by_id.clear()
         self._memo.clear()
