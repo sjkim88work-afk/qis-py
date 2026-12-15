@@ -5,7 +5,7 @@
 탭: 기본 · 격리·처분 (봉쇄 표) · 원인분석 · FAR 회신 · 대책·검증 · 조치 · 표준화·종결 (표준화 문서 표).
 칸은 v6 처럼 칸을 벗어나면 (고르기는 고르면) 바로 저장한다. 보이는 값 · 하는 일은 qis/domain/rca_case.py (v6.1 과 같은 결과 — 골든).
 기본 탭 위에 연결 불량 · NCR (연결 · 해제 · NCR 발행), 원인분석 탭에 귀책 판정, 이력 탭 — qis/domain/rca_link.py (6단계-가2b).
-분석 도구 (가3) · 8D 보고서 · 삭제 (가4) 는 아직 안내만.
+원인분석 탭의 분석 도구 (워크시트) — qis/domain/rca_ana.py (6단계-가3). 8D 보고서 · 삭제 (가4) 는 아직 안내만.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QCompleter, Q
 from ...domain import Db
 from ...domain import contain as K
 from ...domain import rca_case as C
+from ...domain import rca_ana as AN
 from ...domain import rca_link as L
 from ...domain.defect_list import stage_badges
 from ...domain.js import locale_num
@@ -35,6 +36,7 @@ RED = "#B42318"
 CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
         "svA": f"color:{RED};font-weight:600", "svB": f"color:{T['ink']};font-weight:600", "svC": f"color:{T['sub']}"}
 STG = {"done": T["sub"], "cur": T["pri"], "skip": "#B8BEC6", "": T["ink"]}
+LATE_NOTES = ("사내 분석 대상이 ‘없음’", "아직 작성한 워크시트가 없습니다")
 NOT_YET_8D = "8D 보고서는 RCA 만들기 · 삭제와 함께 들어옵니다 (6단계-가4). 지금은 v6.1 에서 출력하세요."
 
 
@@ -304,6 +306,11 @@ class CaseDialog(ActRunner, QDialog):
         foot = QHBoxLayout()
         self.msg = QLabel(objectName="muted", wordWrap=True)
         foot.addWidget(self.msg, 1)
+        self.b_undo = QPushButton("되돌리기")
+        self.b_undo.clicked.connect(self.ana_undo)
+        self.b_undo.hide()
+        self._undo = None
+        foot.addWidget(self.b_undo)
         self.b_close = QPushButton("닫기")
         self.b_close.clicked.connect(self.close_flush)
         foot.addWidget(self.b_close)
@@ -505,6 +512,63 @@ class CaseDialog(ActRunner, QDialog):
             self._done(dlg is not None and dlg.changed)
         return True
 
+    # ---- 분석 도구 (6단계-가3) ----
+    def ana_add(self, tool: str) -> bool:
+        """워크시트 추가 (v6 addAna) — 추가한 워크시트가 보이게 내림."""
+        if self.ro or self._drawing:
+            return False
+        d = AN.add(self.db, self.cid, tool)
+        if not self.apply(d):
+            return False
+        box = getattr(self, "ws_boxes", {}).get(d.ret)
+        if box is not None:
+            self.scroll.ensureWidgetVisible(box, 0, 0)
+        return True
+
+    def ana_toggle(self, aid: str, k: str) -> bool:
+        return not self.ro and not self._drawing and self.apply(AN.toggle(self.db, self.cid, aid, k))
+
+    def ana_del(self, aid: str) -> bool:
+        """워크시트 삭제 — 묻고, 지운 뒤 10초 동안 '되돌리기' (v6 offerUndo)."""
+        if self.ro or self._drawing:
+            return False
+        q = AN.del_ask(self.db, self.cid, aid)
+        if not q or not _confirm(self, q["title"], q["note"], "삭제"):
+            return False
+        d = AN.delete(self.db, self.cid, aid)
+        if not self.apply(d) or not d.ret:
+            return False
+        self._undo = d.ret
+        self.b_undo.show()
+        QTimer.singleShot(10000, self, self._undo_off)
+        return True
+
+    def ana_undo(self) -> bool:
+        if not getattr(self, "_undo", None) or self.ro:
+            return False
+        a, at = self._undo
+        self._undo_off()
+        return self.apply(AN.restore(self.db, self.cid, a, at))
+
+    def _undo_off(self) -> None:
+        self._undo = None
+        self.b_undo.hide()
+
+    def ana_add_item(self, aid: str, kind: str, parent: str = "", cat: str = "") -> bool:
+        return not self.ro and not self._drawing and self.apply(AN.add_item(self.db, self.cid, aid, kind, parent, cat))
+
+    def ana_del_item(self, aid: str, lst: str, i: int) -> bool:
+        return not self.ro and not self._drawing and self.apply(AN.del_item(self.db, self.cid, aid, lst, i))
+
+    def ana_apply(self, aid: str, src: str, to: str) -> bool:
+        return not self.ro and not self._drawing and self.apply(AN.apply(self.db, self.cid, aid, src, to))
+
+    def ana_set(self, aid: str, path: str, v) -> bool:
+        """워크시트 칸 (v6 'ana' 칸 바꾸기 → czSoft) — 저장은 바로, 다시 그리기는 미룸."""
+        if self.ro or self._drawing:
+            return False
+        return self.apply(AN.set_path(self.db, self.cid, aid, path, v), soft=True)
+
     def open_prog(self) -> bool:
         from .. import nav
         return nav.leave_and_open(self, "rca", self.cid, False, self.close_flush)
@@ -667,7 +731,10 @@ class CaseDialog(ActRunner, QDialog):
         b = C.body(self.db, c, self.tab, self.show_gate)
         if self.tab == "basic":
             self._link(v)
+        late = [n for n in b["notes"] if self.tab == "cause" and n.startswith(LATE_NOTES)]      # 원인분석 탭: 도구 고르기 아래에 보임 (v6 causeHTML)
         for n in b["notes"]:
+            if n in late:
+                continue
             lab = QLabel(n, wordWrap=True)
             lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
             v.addWidget(lab)
@@ -678,8 +745,25 @@ class CaseDialog(ActRunner, QDialog):
         else:
             if self.tab == "cause":
                 self._verdict(v)
-            self._grid(v, b["fields"])
+                self._cause(v, b["fields"], late)
+            else:
+                self._grid(v, b["fields"])
         self._put_body(box, v)
+
+    def _cause(self, v: QVBoxLayout, fields: list[dict], late: list[str]) -> None:
+        """원인분석 탭 (v6 causeHTML) — 분석 대상 (+ 유출 대책 단추), 도구 고르기 · 워크시트 (분석 대상이 '없음' 이면 안내), 원인 결론 칸."""
+        from . import rca_ana as UA
+        k = 1 + sum(1 for f in fields[1:2] if f.get("type") == "button")
+        self._grid(v, fields[:k])
+        t = AN.cause_tools(self.db, self.c)
+        if t is None:
+            for n in late:
+                lab = QLabel(n, wordWrap=True)
+                lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
+                v.addWidget(lab)
+        else:
+            UA.draw(self, v, t, late[0] if late else "")
+        self._grid(v, fields[k:])
 
     def _put_body(self, box: QWidget, v: QVBoxLayout) -> None:
         v.addStretch(1)
