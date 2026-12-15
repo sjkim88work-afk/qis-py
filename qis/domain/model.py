@@ -1,0 +1,179 @@
+"""기록 묶음(Db) — qis.db 의 records 를 v6 화면이 읽는 모양으로 바꿔 담는다 (v6 core/01-util.js 의 migrate).
+
+v6 은 데이터를 읽을 때마다 migrate 로 설정 기본값을 채우고 예전 형식 기록을 고친다.
+규칙의 결과가 같으려면 파이썬도 같은 정리를 먼저 해야 한다. 정리는 메모리에서만 하고 파일에는 쓰지 않는다.
+"""
+from __future__ import annotations
+
+import copy
+from datetime import date
+
+from .js import add_days, is_finite_number, number, num, or_, truthy
+
+COLLS = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
+
+DEFAULT_SETTINGS: dict = {
+    "defectTypes": ["치수", "외관(스크래치)", "외관(찍힘/변형)", "이물", "녹/부식", "기능불량", "소음/NVH", "오삽/혼입", "누락/결품",
+                    "포장불량", "기타"],
+    "sources": ["수입검사", "공정", "출하검사", "고객(클레임)"],
+    "inspCycles": {},
+    "dispositions": ["반품", "선별", "재작업", "특채", "폐기"],
+    "owners": [],
+    "ncrRepeat": 3, "ncrQty": 50, "repeatWindow": 90, "requestDays": 2, "replyDays": 7, "verifyDays": 21, "approveDays": 3,
+    "rcaT3": 45, "rcaT2": 30, "rcaT1": 20, "rcaT0": 10, "verifyLots": 3, "shareNoMaster": 1, "farDays": 5, "ntfDays": 30,
+    "laborRate": 30000,
+    "fx": {"USD": 1400, "EUR": 1610, "CNY": 195, "JPY": 9.3, "MXN": 75, "INR": 16.5, "VND": 0.055},
+    "fxDate": "",
+    "gradeA": 100, "gradeB": 500, "gradeC": 1000, "photoMax": 1600, "photoQ": 80, "ppmJoint": 1, "photoOrig": 0,
+    "company": "", "dept": "", "logo": "", "ncrFormat": "NCR-{YY}{MM}-{SEQ3}", "issuerPhone": "", "issuerEmail": "",
+    "approver": "", "signs": {},
+    "evalPass": 80, "evalCond": 60, "sevA": 12, "sevB": 8, "reply8D": 7, "replySimple": 5, "d3Days": 1, "escCount": 2,
+    "ppmScar": 1000, "ppmScarMonths": 3, "kpi": {},
+    "impactMap": {"치수": 3, "외관(스크래치)": 1, "외관(찍힘/변형)": 2, "이물": 2, "녹/부식": 2, "기능불량": 3, "소음/NVH": 3,
+                  "오삽/혼입": 3, "누락/결품": 3, "포장불량": 1, "기타": 2},
+}
+
+
+def normalize_settings(raw) -> dict:
+    """설정 = 기본값 위에 저장값. 모양이 틀린 값은 기본값으로 (v6 migrate 와 같은 규칙)."""
+    out = copy.deepcopy(DEFAULT_SETTINGS)
+    if isinstance(raw, dict):
+        out.update(copy.deepcopy(raw))
+    for k, dv in DEFAULT_SETTINGS.items():
+        v = out.get(k)
+        if isinstance(dv, list):
+            out[k] = [str(x) for x in v if x is not None and x != ""] if isinstance(v, list) else copy.deepcopy(dv)
+        elif isinstance(dv, dict):
+            if not isinstance(v, dict):
+                out[k] = copy.deepcopy(dv)
+        elif isinstance(dv, (int, float)) and not isinstance(dv, bool):
+            if v == "" or v is None or not is_finite_number(v) or isinstance(v, (dict,)):
+                out[k] = dv
+    return out
+
+
+def type_days(t, S: dict) -> int:
+    """대책서 회신 기한 일수 (v6 typeDays)."""
+    if t == "간이 대책서":
+        return or_(num(S.get("replySimple")), 5)
+    return or_(num(S.get("reply8D")), num(S.get("replyDays")), 7)
+
+
+def _migrate_ncr(n: dict, S: dict) -> None:
+    if n.get("reqType") == "통보만 (회신 불요)":
+        n["reqType"] = "단순 통보"
+    if "notifyDate" not in n:
+        n["notifyDate"] = or_(n.get("requestDate"), n.get("issueDate"), "")
+    if (n.get("reqType") != "단순 통보" and not truthy(n.get("requestDate")) and truthy(n.get("issueDate"))
+            and not truthy(n.get("replyDate")) and not truthy(n.get("verifyDate"))):
+        n["requestDate"] = n["issueDate"]
+        if not truthy(n.get("dueDate")):
+            n["dueDate"] = add_days(n["issueDate"], type_days(n.get("reqType"), S))
+
+
+def _migrate_defect(x: dict) -> None:
+    if not isinstance(x.get("photos"), list):
+        x["photos"] = []
+    # 이전 통합본(원인 부품 칸 · 불량 FAR · 귀책 확정 기록) → 발견 품목 + 원인 품번 · 귀책 조사 구조
+    if truthy(x.get("causePartNo")):
+        if not truthy(x.get("fgNo")) and not truthy(x.get("fgName")):
+            x["fgNo"] = or_(x.get("partNo"), "")
+            x["fgName"] = or_(x.get("partName"), "")
+        x["partNo"] = x["causePartNo"]
+        x["partName"] = or_(x.get("causePartName"), "")
+        x["supplierId"] = or_(x.get("causeSupplierId"), x.get("supplierId"), "")
+    for k in ("causePartNo", "causePartName", "causeSupplierId"):
+        x.pop(k, None)
+    f = x.get("far")
+    if isinstance(f, dict) and truthy(f.get("reqDate")):
+        iv = x["inv"] = x.get("inv") if truthy(x.get("inv")) else {}
+        iv["farReq"] = or_(iv.get("farReq"), f["reqDate"])
+        iv["farDue"] = or_(iv.get("farDue"), f.get("due"), "")
+        iv["farRecv"] = or_(iv.get("farRecv"), f.get("replyDate"), "")
+        iv["sample"] = or_(iv.get("sample"), " · ".join(str(v) for v in (f.get("sampleQty"), f.get("shipRef")) if truthy(v)))
+        iv["farResult"] = or_(iv.get("farResult"), " — ".join(str(v) for v in (f.get("verdict"), f.get("summary")) if truthy(v)))
+    x.pop("far", None)
+    hist = x.get("respHist") or []
+    h = hist[-1] if isinstance(hist, list) and hist else None
+    if h and not (truthy(x.get("inv")) and truthy(x["inv"].get("verdict"))):
+        iv = x["inv"] = x.get("inv") if truthy(x.get("inv")) else {}
+        iv["verdict"] = {"협력사": "협력사", "사내": "사내", "공동": "공동"}.get(h.get("to"), "")
+        if iv["verdict"]:
+            iv["verdictDate"] = h.get("date")
+            iv["basis"] = h.get("basis")
+
+
+class Db:
+    """한 번 읽은 기록 묶음. 규칙 함수는 이 객체와 기록(dict)을 받는다.
+
+    today: 규칙이 쓰는 '오늘' (시험에서 고정하려고 따로 둠).
+    """
+
+    def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None):
+        self.c = colls
+        self.settings = settings
+        self.today = today or date.today().isoformat()
+        self._by_id: dict[str, dict[str, dict]] = {}
+        self._memo: dict[str, dict] = {}
+
+    # ---- 만들기 ----
+    @classmethod
+    def from_records(cls, records, today: str | None = None) -> "Db":
+        """records = [{coll, id, data}, …] (Store.records 결과나 시험 데이터)."""
+        colls: dict[str, list[dict]] = {k: [] for k in COLLS}
+        settings_raw = None
+        for r in records:
+            coll, data = r["coll"], r["data"]
+            if coll == "doc":
+                if r.get("id") == "settings":
+                    settings_raw = data
+                continue
+            if isinstance(data, dict):
+                colls.setdefault(coll, []).append(copy.deepcopy(data))
+        S = normalize_settings(settings_raw)
+        for n in colls["ncrs"]:
+            _migrate_ncr(n, S)
+        for d in colls["defects"]:
+            _migrate_defect(d)
+        return cls(colls, S, today)
+
+    @classmethod
+    def from_store(cls, store, today: str | None = None) -> "Db":
+        recs = []
+        for coll in COLLS:
+            recs += [{"coll": coll, "id": x.get("id"), "data": x} for x in store.records(coll)]
+        recs.append({"coll": "doc", "id": "settings", "data": store.settings()})
+        return cls.from_records(recs, today)
+
+    # ---- 찾기 ----
+    @property
+    def defects(self) -> list[dict]:
+        return self.c["defects"]
+
+    @property
+    def ncrs(self) -> list[dict]:
+        return self.c["ncrs"]
+
+    def by_id(self, coll: str, rid) -> dict | None:
+        """같은 id 가 둘이면 앞의 것 (v6 의 find 와 같음)."""
+        m = self._by_id.get(coll)
+        if m is None:
+            m = {}
+            for x in self.c.get(coll, []):
+                m.setdefault(x.get("id"), x)
+            self._by_id[coll] = m
+        return m.get(rid)
+
+    def memo(self, name: str) -> dict:
+        """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다."""
+        return self._memo.setdefault(name, {})
+
+    def changed(self) -> None:
+        self._by_id.clear()
+        self._memo.clear()
+
+    def setting_num(self, k: str):
+        return num(self.settings.get(k))
+
+
+__all__ = ["Db", "DEFAULT_SETTINGS", "normalize_settings", "type_days", "number"]
