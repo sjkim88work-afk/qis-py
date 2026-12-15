@@ -1,0 +1,52 @@
+"""기존 qis.db (v6.x, 스키마 4) 읽기.
+
+0단계는 **읽기 전용**으로만 연다 — 새 프로그램이 아직 쓰는 기능이 없으므로 기존 데이터를 바꿀 일이 없다.
+쓰기는 2단계(불량 관리)부터 v6 과 같은 규칙(기록 버전 · 변경 이력 · 순번)으로 추가한다.
+
+기록 표 records: coll(종류) · id · rev · seq · data(JSON) · deleted
+설정 · BOM 은 coll='doc' 인 단일 문서 (id = settings · bom)
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+SUPPORTED_SCHEMA = 4   # v6.0 · v6.1 의 스키마
+
+
+class DBError(Exception):
+    pass
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        if not self.path.exists():
+            raise DBError(f"QIS 데이터 파일이 없습니다: {self.path}")
+        # mode=ro: 파일을 바꾸지 않음. WAL 에 남은 최근 변경도 읽음 (immutable 은 쓰지 않음)
+        self.con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
+        self.con.row_factory = sqlite3.Row
+        try:
+            meta = {r["k"]: r["v"] for r in self.con.execute("SELECT k, v FROM meta")}
+        except sqlite3.DatabaseError as e:
+            raise DBError(f"QIS 데이터 파일이 아닙니다: {self.path} ({e})") from e
+        self.schema = int(meta.get("schema") or 0)
+        if self.schema > SUPPORTED_SCHEMA:
+            raise DBError(f"이 데이터는 더 새 판(스키마 {self.schema})이 만든 것입니다. 프로그램을 업데이트하세요.")
+
+    def records(self, coll: str) -> list[dict]:
+        """지워지지 않은 기록 — 저장 순서대로."""
+        rows = self.con.execute("SELECT data FROM records WHERE coll=? AND deleted=0 ORDER BY seq", (coll,))
+        return [json.loads(r["data"]) for r in rows if r["data"]]
+
+    def settings(self) -> dict:
+        r = self.con.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
+        return json.loads(r["data"]) if r and r["data"] else {}
+
+    def counts(self) -> dict[str, int]:
+        return {r["coll"]: r["n"] for r in self.con.execute(
+            "SELECT coll, COUNT(*) n FROM records WHERE deleted=0 GROUP BY coll ORDER BY coll")}
+
+    def close(self) -> None:
+        self.con.close()
