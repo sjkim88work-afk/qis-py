@@ -168,6 +168,32 @@ def test_defect_log_opens_progress(env, opened, monkeypatch):
     assert not n.b_hist.isVisibleTo(n)                  # NCR 진행 기록 (NCR 창 안) 에는 없음
 
 
+def test_inner_window_says_where_progress_went(env, opened):
+    """안쪽 창에서 누르면 그 창만 닫히고 바깥 창이 남음 — 진행 현황이 가려지므로 알림 (바깥 창이 없으면 알리지 않음)."""
+    db, w, boxes = env["db"], env["writer"], env["boxes"]
+    did = db.defects[0]["id"]
+    outer = QDialog()
+    outer.setModal(True)
+    outer.show()
+    try:
+        d = LogDialog(db, w, did, parent=outer)
+        boxes.clear()
+        d.b_hist.click()
+        assert opened == [("defect", did)] and d.result() == QDialog.Accepted
+        assert boxes == [("information", "진행 현황", nav.OUTER_NOTE)] and "이 창을 닫으면 보입니다" in nav.OUTER_NOTE
+    finally:
+        outer.close()
+    boxes.clear()
+    LogDialog(db, w, did).b_hist.click()
+    assert opened[1:] == [("defect", did)] and boxes == []
+    nav.PROG_OPEN.clear()                               # 주 창이 없으면 열지도 알리지도 않음
+    outer.show()
+    try:
+        assert not nav.leave_and_open(outer, "defect", did, False, lambda: None) and boxes == []
+    finally:
+        outer.close()
+
+
 def test_main_window_prog_open(env):
     mw = MainWindow(env["store"], env["writer"])
     nid = mw.db.ncrs[0]["id"]

@@ -57,3 +57,12 @@ def qapp():
     app.setFont(app_font())
     app.setStyleSheet(QSS)
     return app
+
+
+@pytest.fixture(autouse=True)
+def prog_open_reset():
+    """주 창이 걸어 두는 '진행 현황에서 열기' (qis.ui.nav.PROG_OPEN) 를 시험마다 비움 — 앞 시험의 닫히지 않은 주 창이 다음 시험으로 새지 않게."""
+    from qis.ui import nav
+    nav.PROG_OPEN.clear()
+    yield
+    nav.PROG_OPEN.clear()
