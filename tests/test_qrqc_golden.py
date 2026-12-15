@@ -282,3 +282,16 @@ def test_golden_covers():
     assert any("FAR 요청" in c["offerLabels"] for c in cs) and any("되돌리기" in c["offerLabels"] for c in cs)
     assert any(v["editor"] for c in cs for v in c["views"]) and any(c["dforms"] for c in cs) and any(c["drafts"] for c in cs)
     assert any("▲ 이전" in v["foot"] for c in cs for v in c["views"]) and any("▼ 다음" in v["foot"] for c in cs for v in c["views"])
+
+
+def test_qq_norm_js_falsy():
+    """검토 요구 (PR #20): v6 qqNorm 의 `!x || typeof x !== 'object'` 와 같게 — 빈 {} 는 photos 만 더하고, 빈 [] 는 그대로.
+    기대값은 qis-desktop 6fe15b7 의 qqNorm 을 node 로 돌린 결과."""
+    D = {"s": "R", "done": "", "checker": "", "note": "", "photos": []}
+    r = {"crit": {"cont": {}, "rca": [], "act": {"s": "G"}, "ep": "x", "lpa": 0, "ver": True}}
+    Q.qq_norm(r)
+    assert r["crit"]["cont"] == {"photos": []} and r["crit"]["rca"] == [] and r["crit"]["act"] == {"s": "G", "photos": []}
+    assert all(r["crit"][k] == D for k in ("ep", "lpa", "ver", "pfmea", "sw", "ll")) and r["logs"] == []
+    r2 = {"crit": [1], "logs": "x"}
+    Q.qq_norm(r2)
+    assert all(r2["crit"][c["k"]] == D for c in Q.QQ_CRIT) and r2["logs"] == []

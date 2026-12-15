@@ -238,8 +238,9 @@ class QrqcPage(QWidget):
             return None
         dlg = QrqcFormDialog(self.db, self.writer, None, parent=self, notify=self.status_msg.setText)
         dlg.exec()
-        if dlg.saved_id:
+        if dlg.saved_any:
             self.refresh()
+        if dlg.saved_id:
             self.open_qrqc(dlg.saved_id)
         return dlg
 

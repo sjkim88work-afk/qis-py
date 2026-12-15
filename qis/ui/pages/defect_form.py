@@ -107,6 +107,8 @@ class DefectForm(QDialog):
         self.qrqc_id = qrqc_id if not rid else None
         self.ro = writer is None
         self.saved_id: str | None = None
+        self.saved_any = False            # 저장이 실패했어도 불량 기록 자체는 저장됨 (연결만 거부) — 부른 창은 다시 그림
+        self._new_id: str | None = None   # 새 불량이 일부만 저장된 뒤 다시 저장할 때 같은 번호(id)로 — 두 건이 생기지 않게
         self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
         self.setWindowTitle("불량 상세" if rid else "불량 등록")
         self.resize(900, 820)
@@ -483,7 +485,7 @@ class DefectForm(QDialog):
         if self.ro:
             return False
         self._collect_texts()
-        b = F.build(self.db, self.form)
+        b = F.build(self.db, self.form, new_id=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -499,9 +501,15 @@ class DefectForm(QDialog):
             main += [(c, k) for c, k, _ in b.changes if (c, k) in (("qrqcs", self.qrqc_id), ("issues", iid))]   # 신속대응 · 관련 이슈 연결도 함께
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
+            if not self.form.rid:
+                self._new_id = b.record["id"]     # 다시 저장하면 같은 기록을 고쳐 쓰고 빠진 연결만 다시 보냄
+                if self.db.by_id("defects", self._new_id):
+                    self.saved_any = True
+                    err += "\n\n불량 기록은 저장됐습니다. 다시 저장하면 같은 불량에 빠진 연결만 더합니다 (새 불량이 또 생기지 않음)."
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id = b.record["id"]
+        self.saved_any = True
         msg = b.message
         d = self.db.by_id("defects", self.saved_id)
         offer = F.ncr_offer(self.db, d) if d else ""

@@ -138,7 +138,8 @@ def qq_norm(r) -> None:
         r["crit"] = {}
     for c in QQ_CRIT:
         x = r["crit"].get(c["k"])
-        if not x or not isinstance(x, (dict, list)):
+        # JS: `!x || typeof x !== 'object'` — 빈 {} · [] 도 참인 객체라 그대로 둠. 배열에 붙인 photos 는 JSON 에 남지 않으므로 배열은 손대지 않음
+        if not isinstance(x, (dict, list)):
             r["crit"][c["k"]] = {"s": "R", "done": "", "checker": "", "note": "", "photos": []}
         elif isinstance(x, dict) and not isinstance(x.get("photos"), list):
             x["photos"] = []

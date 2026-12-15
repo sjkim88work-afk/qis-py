@@ -35,6 +35,8 @@ class QrqcFormDialog(QDialog):
         self.notify = notify or (lambda m: None)
         self.f = QF.open_form(db, rid, pre)
         self.saved_id: str | None = None
+        self.saved_any = False            # 저장이 실패했어도 신속대응 기록 자체는 저장됨 (이슈 기록만 거부) — 부른 창은 다시 그림
+        self._pin: dict | None = None     # 새 등록이 일부만 저장된 뒤 다시 저장할 때 같은 id · 번호로
         r = db.by_id("qrqcs", rid) if rid else None
         self.setWindowTitle(f"{(r or {}).get('no') or ''} 기본 정보 수정" if rid else "신속대응 등록")
         self.resize(780, 640)
@@ -132,7 +134,7 @@ class QrqcFormDialog(QDialog):
 
     def save(self) -> bool:
         self._collect()
-        b = QF.save_qrqc(self.db, self.f)
+        b = QF.save_qrqc(self.db, self.f, pin=self._pin)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -141,9 +143,19 @@ class QrqcFormDialog(QDialog):
         main = [("qrqcs", rid)] + ([("issues", iid)] if not self.rid and iid else [])     # 이슈의 '분류' 기록도 함께 저장돼야 함
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
+            if not self.rid:
+                saved = self.db.by_id("qrqcs", rid)
+                t_iss = f"신속대응 등록 — {b.record.get('no')}"
+                iss_saved = any(isinstance(lg, dict) and lg.get("text") == t_iss for lg in ((self.db.by_id("issues", iid) or {}).get("logs") or []))
+                # 다시 저장하면 같은 기록 · 같은 번호로 (번호는 어딘가에 저장됐을 때만 고정)
+                self._pin = {"id": rid, "no": (saved or {}).get("no") or (b.record.get("no") if iss_saved else None)}
+                if saved:
+                    self.saved_any = True
+                    err += f"\n\n신속대응 {saved.get('no')} 은(는) 저장됐습니다. 다시 저장하면 같은 건에 빠진 기록만 더합니다 (새 건이 또 생기지 않음)."
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id = rid
+        self.saved_any = True
         msg = b.message
         saved = self.db.by_id("qrqcs", rid) or {}
         if msg and saved.get("no") and saved["no"] != b.record.get("no"):      # 저장 규칙이 번호를 다시 매김
@@ -492,9 +504,10 @@ class QrqcDialog(QDialog):
         from .defect_form import DefectForm
         dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=QF.defect_preset(self.db, self.rid), qrqc_id=self.rid)
         dlg.exec()
-        if dlg.saved_id:
+        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
             self.changed = True
             self.refresh()
+        if dlg.saved_id:
             if dlg.offer:
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))

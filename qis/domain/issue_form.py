@@ -350,13 +350,14 @@ def link_defect(db: Db, b: Built, iid: str, now: str | None = None, now_min: str
     d = copy.deepcopy(b.record)
     d["issueId"] = iid
     _touch(d, now)
-    i = copy.deepcopy(i0)
-    if d.get("id") not in _arr(i.get("defectIds")):
-        i["defectIds"] = _arr(i.get("defectIds")) + [d["id"]]
-    iss_log(i, "분류", f"불량 등록 — {d.get('partNo') or '품번 미정'} {locale_num(num(d.get('qty')))}EA · 귀책 {d.get('resp') or '-'}", me(db), now, now_min, new_id)
-    _touch(i, now)
     ch = [(c, k, d if (c, k) == ("defects", d["id"]) else x) for c, k, x in b.changes]
-    ch.append(("issues", iid, i))
+    i = i0
+    if d.get("id") not in _arr(i0.get("defectIds")):      # 이미 연결돼 있으면 (앞서 일부만 저장된 뒤 다시 저장) 이슈는 그대로
+        i = copy.deepcopy(i0)
+        i["defectIds"] = _arr(i.get("defectIds")) + [d["id"]]
+        iss_log(i, "분류", f"불량 등록 — {d.get('partNo') or '품번 미정'} {locale_num(num(d.get('qty')))}EA · 귀책 {d.get('resp') or '-'}", me(db), now, now_min, new_id)
+        _touch(i, now)
+        ch.append(("issues", iid, i))
     order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "doc"]
     ch.sort(key=lambda x: order.index(x[0]) if x[0] in order else 99)
     offer = act = ""

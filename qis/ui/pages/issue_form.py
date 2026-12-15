@@ -383,9 +383,10 @@ class IssueDialog(QDialog):
         dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=IF.defect_preset(self.db, self.iid),
                          issue_id=self.iid)
         dlg.exec()
-        if dlg.saved_id:
+        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
             self.changed = True
             self.refresh()
+        if dlg.saved_id:
             if dlg.offer:
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))
@@ -397,9 +398,10 @@ class IssueDialog(QDialog):
         from .qrqc_form import QrqcFormDialog, open_qrqc
         dlg = QrqcFormDialog(self.db, self.writer, None, parent=self, notify=self.notify, pre=QF.issue_preset(self.db, self.iid))
         dlg.exec()
-        if dlg.saved_id:
+        if dlg.saved_any:
             self.changed = True
             self.refresh()
+        if dlg.saved_id:
             open_qrqc(self, self.db, self.writer, dlg.saved_id, notify=self.notify, readonly_reason=self.readonly_reason)
             self.refresh()
         return dlg
