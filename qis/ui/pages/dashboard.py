@@ -3,7 +3,7 @@
 
 숫자 · 줄 · 글은 qis/domain/dash.py · dash_report.py 가 만든다 (v6.1 과 같은 결과 — tests/test_dash_golden.py · test_dashrep_golden.py).
 이 화면은 그리고, 누르면 하는 일 (Act = v6 onclick 의 함수 이름 · 인자) 을 이 프로그램의 창 · 화면으로 잇는다 (run).
-누르면 하는 일은 qis/ui/acts.py (진행 현황과 같이 씀). 아직 없는 화면 (RCA · 정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
+누르면 하는 일은 qis/ui/acts.py (진행 현황과 같이 씀). 아직 없는 화면 (KPI 등) 은 안내만 한다.
 """
 from __future__ import annotations
 

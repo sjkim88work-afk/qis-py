@@ -160,10 +160,9 @@ def test_dash_go_and_not_yet(env, monkeypatch):
     assert navs == [("defect", {"from": "2026-12-01", "to": "2026-12-31"}), ("defect", {"from": "2026-12-01", "to": "2026-12-31", "sev": "A"}),
                     ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None),
                     ("prog", {"late": True}), ("prog", None), ("case", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로, RCA 목록 (6단계-가1)
-    for a, what in ((("dashGo", "copq"), "COPQ"),):
-        boxes.clear()
-        p.run(a)
-        assert boxes and boxes[0][1] == what and "아직 없습니다" in boxes[0][2], a
+    boxes.clear()
+    p.run(("dashGo", "copq"))                                  # COPQ (6단계-라) — 기준월의 연도로
+    assert navs.pop() == ("copq", {"year": "2026"}) and not boxes
     assert len(navs) == 9
     # 정기검사 (6단계-나): 윗줄 → 정기검사 화면 (거르기), '검사 등록' → 등록 창 (품번을 채워), '차종 주기 설정' → 주기 창
     from qis.ui.pages import insp as UIN

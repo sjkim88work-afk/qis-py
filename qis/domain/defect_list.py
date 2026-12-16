@@ -3,10 +3,11 @@ core/01-util.js 에서 옮김 (HTML 은 빼고 내용만).
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from . import rules as R
-from .js import diff_days, js_round, locale_num, num, or_, s, truthy
+from .js import diff_days, js_round, locale_num, num, number, or_, s, truthy
 from .model import Db
 from .ppm import share_of
 from .progress import sup_name
@@ -62,7 +63,16 @@ def need_claim(d: dict) -> bool:
 
 
 def won(n) -> str:
-    return locale_num(js_round(n if truthy(n) else 0))
+    """Math.round(n || 0).toLocaleString('ko-KR') — 글자 금액도 숫자로 ('50000' → 50,000), 숫자가 아니면 NaN."""
+    x = number(n) if truthy(n) else 0
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "NaN"
+    if isinstance(x, float) and math.isinf(x):
+        return "∞" if x > 0 else "-∞"
+    r = js_round(x)
+    if r == 0 and (x < 0 or math.copysign(1, x) < 0):    # Math.round(-0.4) · Math.round('-0') 는 -0 → toLocaleString '-0' (v6 과 같음)
+        return "-0"
+    return locale_num(r)
 
 
 # ---- 거르기 ----
