@@ -235,7 +235,7 @@ def chart_cards(db: Db, m: str) -> list[dict]:
 def card_svg(c: dict, W=620) -> str:
     """카드의 그림 (빈 파레토는 '해당 기간 데이터 없음' 칸)."""
     if c["kind"] == "bar":
-        return bar_svg(c["labels"], c["series"], 230, W)
+        return bar_svg(c["labels"], c["series"], 230, W, c.get("fmt", locale_num))
     return pareto_svg(c["map"], c["unit"], W) if has_data(c["map"]) else EMPTY
 
 

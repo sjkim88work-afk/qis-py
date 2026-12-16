@@ -325,14 +325,21 @@ class DefectsPage(QWidget):
 
     def apply_filter(self, f: dict) -> None:
         """대시보드 숫자를 눌렀을 때 (v6 dashGo): 거르기를 모두 풀고 받은 것만 건 채로 불량 목록 (보기: 전체).
-        keep: 입고 내역의 '불량 N' (v6 state.df={...state.df, q, from:'', to:''}) — 기간 · 검색만 바꾸고 다른 거르기 · 보기는 그대로."""
+        keep: 받은 칸만 바꾸고 다른 거르기 · 보기는 그대로 — 입고 내역의 '불량 N' (v6 state.df={...state.df, q, from:'', to:''}),
+        COPQ '귀책 미정 비용' 의 '목록' (v6 state.df={...state.df, status:'inv', from:''})."""
         if f.get("keep"):
-            for wdg in (self.d_from, self.d_to, self.q):
+            ws = (self.d_from, self.d_to, self.q, self.status)
+            for wdg in ws:
                 wdg.blockSignals(True)
-            self.d_from.set_iso(f.get("from", ""))
-            self.d_to.set_iso(f.get("to", ""))
-            self.q.setText(f.get("q", ""))
-            for wdg in (self.d_from, self.d_to, self.q):
+            if "from" in f:
+                self.d_from.set_iso(f["from"])
+            if "to" in f:
+                self.d_to.set_iso(f["to"])
+            if "q" in f:
+                self.q.setText(f["q"])
+            if "status" in f:
+                self.status.setCurrentIndex(max(0, self.status.findData(f["status"])))
+            for wdg in ws:
                 wdg.blockSignals(False)
             self.refresh()
             return
