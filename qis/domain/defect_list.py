@@ -69,7 +69,10 @@ def won(n) -> str:
         return "NaN"
     if isinstance(x, float) and math.isinf(x):
         return "∞" if x > 0 else "-∞"
-    return locale_num(js_round(x))
+    r = js_round(x)
+    if r == 0 and (x < 0 or math.copysign(1, x) < 0):    # Math.round(-0.4) · Math.round('-0') 는 -0 → toLocaleString '-0' (v6 과 같음)
+        return "-0"
+    return locale_num(r)
 
 
 # ---- 거르기 ----

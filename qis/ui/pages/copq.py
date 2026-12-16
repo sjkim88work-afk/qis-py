@@ -309,6 +309,7 @@ class CopqPage(QWidget):
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", did))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
+            self.refresh()            # 함께 보낸 다른 기록은 저장됐을 수 있음 — 메모리 (db) 에 반영된 대로 다시 그림
             return False
         self.note(" · ".join(x for x in (b.message, *warns) if x))
         self.refresh()

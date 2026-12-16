@@ -185,6 +185,28 @@ def test_mark_no_cost_saves_one_defect(env):
     assert db2.by_id("defects", did)["noCost"] is True
 
 
+def test_mark_no_cost_save_rejected(env, monkeypatch):
+    """저장이 거부되면 안내하고 다시 그림 — 그 불량은 목록에 그대로 (qis.db 에도 noCost 없음)."""
+    w = env["writer"]
+    real = w.sync
+
+    def sync(changes):
+        res = real([c for c in changes if c["coll"] != "defects"])
+        it = iter(res["results"])
+        return {**res, "results": [{"coll": c["coll"], "id": c["id"], "ok": False, "message": "거부 (시험)"} if c["coll"] == "defects" else next(it)
+                                   for c in changes]}
+    monkeypatch.setattr(w, "sync", sync)
+    p = UC.CopqPage(env["db"], env["writer"], "")
+    did = p.nc.item(0, 0).data(UC.ID_ROLE)
+    calls = []
+    real_refresh = p.refresh
+    monkeypatch.setattr(p, "refresh", lambda: calls.append(1) or real_refresh())
+    assert p.mark_no_cost(did) is False
+    assert env["boxes"][-1][:2] == ("critical", "저장하지 못했습니다") and "거부 (시험)" in env["boxes"][-1][2] and calls == [1]
+    assert not _rec(env["data"], "defects", did).get("noCost") and not env["db"].by_id("defects", did).get("noCost")
+    assert did in [p.nc.item(r, 0).data(UC.ID_ROLE) for r in range(p.nc.rowCount())]
+
+
 def test_mark_no_cost_readonly(env):
     h0 = _hash(env["data"])
     p = UC.CopqPage(env["db"], None, "보기 전용 (시험)")

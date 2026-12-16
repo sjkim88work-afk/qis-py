@@ -124,3 +124,5 @@ def test_export(name, i):
 def test_won_coerces_text():
     """v6 won = Math.round(n || 0).toLocaleString — 글자 금액도 숫자로, 숫자가 아니면 NaN (전에는 글자 금액에서 멈췄음)."""
     assert [CQ.won(x) for x in ("80000", "1234.5", "", None, 0, "x", 2.5, -2.5)] == ["80,000", "1,235", "0", "0", "0", "NaN", "3", "-2"]
+    # 음수가 0 으로 반올림되면 -0 (Math.round(-0.4) · Math.round('-0')). -0 자체는 n || 0 에서 0 이 됨
+    assert [CQ.won(x) for x in (-0.4, "-0", "-0.5", -0.0, -0.6, 0.4)] == ["-0", "-0", "-0", "0", "-1", "0"]

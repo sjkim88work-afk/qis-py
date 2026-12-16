@@ -19,7 +19,18 @@ SAME = {"‘": "'", "’": "'", "“": '"', "”": '"'}
 
 def _decomp(c: str) -> str:
     """한 글자를 비교용으로 — 전각 → 반각, 한글 글자 · 호환 자모 → 자모, 그 밖은 정준 분해 (악센트는 따로).
-    ℃ 같은 그 밖의 호환 글자는 풀지 않음. … 는 점 셋 (ICU 와 같음)."""
+    ℃ 같은 그 밖의 호환 글자는 풀지 않음. … 는 점 셋 (ICU 와 같음).
+    괄호 글자 ㈜ (= (주)) · ㈲ (= (有)) · ㈠ (= (一)) 는 ICU 처럼 NFKC 로 풀어서 (같으면 풀어 쓴 것이 먼저). NFKC 가 바꾸지 않는 글자
+    (U+321F 처럼 비어 있는 자리) 는 기호로 봄. 풀어 낸 글자는 한 번만 더 다듬음 (되부르지 않음 — NFKC 결과는 다시 NFKC 해도 같음)."""
+    o = ord(c)
+    if 0x3200 <= o <= 0x3243:
+        n = unicodedata.normalize("NFKC", c)
+        if n != c:
+            return "".join(_decomp1(x) for x in n)
+    return _decomp1(c)
+
+
+def _decomp1(c: str) -> str:
     o = ord(c)
     if 0xFF01 <= o <= 0xFF5E:
         return chr(o - 0xFEE0)
@@ -27,8 +38,6 @@ def _decomp(c: str) -> str:
         return " "
     if c == "…":                      # ICU 도 점 셋으로 봄
         return "..."
-    if 0x3200 <= o <= 0x3243:          # 괄호 글자 ㈜ (= (주)) · ㈲ (= (有)) · ㈠ (= (一)) — ICU 처럼 풀어서 (같으면 풀어 쓴 것이 먼저)
-        return "".join(_decomp(x) for x in unicodedata.normalize("NFKC", c))
     if 0xAC00 <= o <= 0xD7A3 or 0x3131 <= o <= 0x318E:
         return unicodedata.normalize("NFKD", c)
     return unicodedata.normalize("NFD", SAME.get(c, c))
