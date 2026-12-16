@@ -1,7 +1,7 @@
 """누르면 하는 일 — v6 onclick (함수 이름, 인자…) 을 이 프로그램의 창 · 화면으로 잇는다 (대시보드 · 진행 현황이 같이 씀).
 
 쓰는 화면이 가진 것: db · writer · readonly_reason · nav(화면, 거르기) · refresh() · note(글). dashGo 는 대시보드의 m() (기준월) 을 씀.
-아직 없는 화면 · 창 (RCA 건 창 · 정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
+아직 없는 화면 · 창 (정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
 """
 from __future__ import annotations
 
@@ -141,7 +141,10 @@ class ActRunner:
             self._done(dlg is not None and dlg.changed)
             return dlg
         if fn == "czFromDefect":
-            return self._not_yet("RCA 만들기")
+            from .pages.rca_new import from_defect
+            ch = from_defect(self, db, w, args[0], notify=note, readonly_reason=rr)
+            self._done(ch)
+            return ch
         if fn in ("inspHistory", "editInsp", "inspModelCycles"):
             return self._not_yet("정기검사")
         return None

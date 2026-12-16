@@ -251,7 +251,13 @@ def test_window_delete_rework_rca(env):
     assert again.b_del.isVisibleTo(again) and again.rca() == "none" and "연결된 불량이 없는" in env["boxes"][-1][2]
     assert again.delete() and _rec(data, "ncrs", "z9") is None and db.by_id("ncrs", "z9") is None
     z1 = UF.NcrDialog(db, w, "z1")
-    assert z1.rca() == "new" and "6단계" in env["boxes"][-1][2] and z1.b_rca.text() == "RCA 요청"
+    from qis.ui.pages import issue_form as UIF
+    UIF.UI_ASK["confirm"] = lambda t, b: asked.append(t) and False          # 새 RCA 물음에서 취소 (6단계-가4)
+    try:
+        assert z1.rca() == "new" and asked[-1].endswith("RCA를 요청할까요?") and z1.b_rca.text() == "RCA 요청"
+    finally:
+        UIF.UI_ASK.clear()
+    assert not db.by_id("ncrs", "z1").get("caseId")
 
 
 def test_party_only_log_draft_is_dropped_and_window_saved(env):

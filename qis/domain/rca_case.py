@@ -666,6 +666,7 @@ class Done:
     reopen: str = ""                                 # 상태를 종결에서 바꿈 → 사유를 묻고 reopen(…, to_status=이 값)
     case: dict | None = None                         # 저장할 사건 (맞춤까지 한 것)
     acts: list = dfield(default_factory=list)         # 저장할 이 사건의 조치들
+    seq: int = 0                                     # 만든 RCA 번호의 일련번호 (v6 db.meta.caseSeq — 6단계-가4)
 
 
 class _Ctx:

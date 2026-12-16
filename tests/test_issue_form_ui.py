@@ -40,6 +40,10 @@ def env(tmp_path, qapp, monkeypatch):
     w = Writer(data, today=TODAY, backup=False)
     store = Store(db_path(data))
     db = Db.from_store(store, today=TODAY)
+    # 새 창의 '지금' (발견 날짜 · 기록 시각) 을 골든의 오늘로 — 실제 날짜가 골든의 오늘을 넘으면 '오늘 이후' 로 막히던 것
+    from qis.domain import issue_form as _IF, logs as _LG, qrqc_form as _QF
+    for m in (_IF, _QF, _LG):
+        monkeypatch.setattr(m, "now_local_min", lambda: f"{TODAY}T10:00")
     boxes, asked = [], []
     for kind in ("warning", "critical", "information"):
         monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *a, k=kind: boxes.append((k, title, text))))
@@ -162,7 +166,13 @@ def test_follow_list_and_routes(env, monkeypatch):
     qq.click()
     assert len(opened) == 1 and db.by_id("qrqcs", opened[0])["issueId"] == "u4" and len(env["boxes"]) == n
     dlg4.rbtn["rca"].setChecked(True)
-    assert dlg4.go_route() == "rca" and env["boxes"][-1][0] == "information"
+    q = []
+    UI.UI_ASK["confirm"] = lambda t, b: q.append(t) and False              # 'RCA 만들기' 물음에서 취소 (6단계-가4)
+    try:
+        n0 = len(db.c["cases"])
+        assert dlg4.go_route() == "rca" and q == ["이 이슈로 RCA를 만들까요?"] and len(db.c["cases"]) == n0
+    finally:
+        UI.UI_ASK.clear()
 
 
 def test_route_qrqc_opens_form_then_detail(env, monkeypatch):

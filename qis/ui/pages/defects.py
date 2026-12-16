@@ -416,6 +416,10 @@ class DefectsPage(QWidget):
             act.triggered.connect(lambda: self.open_ncr(rid))
         elif kind == "ncr_new":
             act.triggered.connect(lambda: self.new_ncr(rid))
+        elif kind == "rca":
+            act.triggered.connect(lambda: self.open_case(rid))
+        elif kind == "rca_new":
+            act.triggered.connect(lambda: self.new_case(rid))
         else:
             act.setEnabled(False)
             act.setText(act.text() + "  (준비 중 — v6.1 에서)")
@@ -471,6 +475,22 @@ class DefectsPage(QWidget):
         if dlg is not None and dlg.changed:
             self.refresh()
         return dlg
+
+    def open_case(self, cid: str):
+        from .rca_case import open_case_window
+        dlg = open_case_window(self, self.db, self.writer, cid, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self.refresh()
+        return dlg
+
+    def new_case(self, did: str) -> bool:
+        """불량에서 RCA 요청 (v6 czFromDefect)."""
+        from .rca_new import from_defect
+        ch = from_defect(self, self.db, self.writer, did, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
+        if ch:
+            self.refresh()
+            self.inv_view.refresh()
+        return ch
 
     def open_form(self, rid: str | None):
         from .defect_form import DefectForm

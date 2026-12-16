@@ -137,7 +137,7 @@ class RcaPage(ActRunner, QWidget):
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
         top.addWidget(self.status_msg, 1)
         self.new_btn = QPushButton("+ 새 RCA", objectName="primary")
-        self.new_btn.clicked.connect(lambda: self._not_yet("새 RCA"))
+        self.new_btn.clicked.connect(self.new_case)
         self.new_btn.setVisible(not self.ro)
         top.addWidget(self.new_btn)
         v.addLayout(top)
@@ -411,3 +411,11 @@ class RcaPage(ActRunner, QWidget):
 
     def note(self, t: str) -> None:
         self.status_msg.setText(t)
+
+    def new_case(self) -> str | None:
+        """'+ 새 RCA' (v6 czNewCaseModal) — 등록하면 그 RCA 창을 엶."""
+        from .rca_new import new_case
+        cid = new_case(self, self.db, self.writer, notify=self.note)
+        if cid:
+            self.refresh()
+        return cid

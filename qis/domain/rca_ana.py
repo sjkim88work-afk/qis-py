@@ -600,6 +600,8 @@ def set_path(db: Db, cid: str, aid: str, path: str, v, now: str | None = None) -
     if not a:
         return Done()
     ks = path.split(".")
+    if too_far(a, ks):
+        return Done()                   # v6 은 목록을 그 번호까지 늘림 — 받지 않음 (검토 PR #28)
     t = a
     for j, k in enumerate(ks[:-1]):
         cur = _pget(t, k)
@@ -612,6 +614,25 @@ def set_path(db: Db, cid: str, aid: str, path: str, v, now: str | None = None) -
             return _done(x, a)
     _pset(t, ks[-1], v)
     return _done(x, a)
+
+
+def too_far(a: dict, ks: list[str]) -> bool:
+    """경로에 목록 끝을 넘는 번호가 있음 (끝 바로 뒤 = 덧붙임은 됨). 없는 중간 목록은 빈 목록으로 봄.
+    특성요인 평가표의 점수 (xs.N.s.J) 는 화면이 기준 (ys) 마다 칸을 그리므로 기준 수까지 (v6 처럼 사이는 빈 값으로 채움)."""
+    t = a
+    for j, k in enumerate(ks):
+        if isinstance(t, list) and _IDX.match(k):
+            cem_s = j == 3 and ks[0] == "xs" and ks[2] == "s"
+            lim = max(len(t), len(a.get("ys") or []) - 1) if cem_s and isinstance(a.get("ys"), list) else len(t)
+            if int(k) > lim:
+                return True
+        nxt = _pget(t, k)
+        if nxt is None and j + 1 < len(ks):
+            nxt = [] if _IDX.match(ks[j + 1]) else {}
+        if not isinstance(nxt, (dict, list)):
+            return False
+        t = nxt
+    return False
 
 
 def _pget(t, k):
@@ -629,7 +650,7 @@ def _pset(t, k, v) -> bool:
         return True
     if isinstance(t, list) and _IDX.match(k):
         i = int(k)
-        while len(t) <= i:
+        while len(t) <= i:              # 번호가 너무 큰 경로는 set_path 가 먼저 막음 (too_far)
             t.append(None)
         t[i] = v
         return True

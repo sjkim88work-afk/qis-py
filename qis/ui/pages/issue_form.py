@@ -4,7 +4,7 @@
 상세 창: 위에 이슈 내용, 왼쪽에 기록 (불량 · NCR 창과 같은 기록 부품 — 바로 저장), 오른쪽에 처리 방향 · 후속 건.
 처리 방향: '불량 등록' (불량 창을 이슈 내용으로 채워 엶 — 저장하면 이슈에 연결) · '종결' (사유를 물음).
 '신속대응' (신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 신속대응 창이 열림).
-'RCA 요청' 은 그 화면이 아직 없어 안내만 함 (6단계). 사진 붙이기도 아직 없음 (있던 사진은 그대로).
+'RCA 요청' 은 RCA 를 만들고 그 창을 엶 (qis/ui/pages/rca_new.py, 6단계-가4). 사진 붙이기도 아직 없음 (있던 사진은 그대로).
 """
 from __future__ import annotations
 
@@ -374,7 +374,10 @@ class IssueDialog(QDialog):
         elif k == "qrqc":
             self.add_qrqc()
         else:
-            QMessageBox.information(self, "RCA", "새 RCA 만들기는 RCA 화면과 함께 만듭니다 (6단계). 지금은 v6.1 에서 ‘RCA 만들기’를 쓰세요.")
+            from .rca_new import from_issue
+            if from_issue(self, self.db, self.writer, self.iid, notify=self.notify):
+                self.changed = True
+                self.refresh()
         return k
 
     def add_defect(self):

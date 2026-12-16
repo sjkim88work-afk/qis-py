@@ -570,7 +570,7 @@ class NcrDialog(QDialog):
         if not self.f.nid:
             return ""
         k = self.actions.rca(self.f.nid)
-        if k == "link":
+        if k in ("link", "new") and self.db.by_id("ncrs", self.f.nid).get("caseId"):
             self.changed = True
             self._refresh(reload_fields=False)
         return k
