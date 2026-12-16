@@ -145,7 +145,7 @@ def test_month_change_redraws_month_group(env):
     assert p.grid.itemAt(p.grid.count() - 1).widget().findChildren(QLabel)[0].text().startswith("<b>2026-11 발생</b>")
 
 
-def test_dash_go_and_not_yet(env):
+def test_dash_go_and_not_yet(env, monkeypatch):
     p = _page(env)
     navs, boxes = env["navs"], env["boxes"]
     p.run(("dashGo", "defM"))
@@ -160,12 +160,22 @@ def test_dash_go_and_not_yet(env):
     assert navs == [("defect", {"from": "2026-12-01", "to": "2026-12-31"}), ("defect", {"from": "2026-12-01", "to": "2026-12-31", "sev": "A"}),
                     ("ncr", {"status": "open"}), ("ncr", {"status": "replyLate"}), ("defect", {"status": "inv"}), ("defect", None),
                     ("prog", {"late": True}), ("prog", None), ("case", None)]       # 진행 현황 (5단계-다) — 지연 건만 · 그대로, RCA 목록 (6단계-가1)
-    for a, what in ((("dashGo", "copq"), "COPQ"), (("go", "insp", "due"), "정기검사"),
-                    (("editInsp", None, {"partNo": "X"}), "정기검사")):
+    for a, what in ((("dashGo", "copq"), "COPQ"),):
         boxes.clear()
         p.run(a)
         assert boxes and boxes[0][1] == what and "아직 없습니다" in boxes[0][2], a
     assert len(navs) == 9
+    # 정기검사 (6단계-나): 윗줄 → 정기검사 화면 (거르기), '검사 등록' → 등록 창 (품번을 채워), '차종 주기 설정' → 주기 창
+    from qis.ui.pages import insp as UIN
+    boxes.clear()
+    p.run(("go", "insp", "due"))
+    assert navs.pop() == ("insp", {"ipf": "due"}) and not boxes
+    seen = []
+    monkeypatch.setattr(UIN.InspFormDialog, "exec", lambda self: seen.append((self.f.values["partNo"], self.info.text())) or 0)
+    monkeypatch.setattr(UIN.ModelCyclesDialog, "exec", lambda self: seen.append(self.windowTitle()) or 0)
+    assert p.run(("editInsp", None, {"partNo": "X"})) is False
+    assert p.run(("inspModelCycles",)) is False
+    assert seen == [("X", "품번을 고르세요"), "정기검사 차종별 기본 주기"] and not boxes
     boxes.clear()
     assert p.run(("czFromDefect", "x")) is False and not boxes          # RCA 요청 (6단계-가4) — 없는 불량이면 아무것도 안 함
     from qis.ui.pages.rca_case import CaseDialog  # RCA 건 창 (6단계-가2a)

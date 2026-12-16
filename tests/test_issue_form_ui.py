@@ -97,6 +97,13 @@ def test_new_issue_checks_and_urgent_question(env):
     f.d_band.setCurrentIndex(f.d_band.findData("야간"))
     f._band()
     assert not f.d_time.isVisibleTo(f) and f.f.values["time"] == ""
+    db.now_min = lambda: "2026-12-15T07:07"                              # '시각 입력' 으로 돌아오면 지금 시각 (시계는 Db.now_min 한 곳)
+    f.d_band.setCurrentIndex(f.d_band.findData(""))
+    f._band()
+    assert f.d_time.text() == "07:07" and f.d_time.isVisibleTo(f)
+    del db.now_min
+    f.d_band.setCurrentIndex(f.d_band.findData("야간"))
+    f._band()
     assert f.buttons["저장 (분류는 나중에)"].click() is None and f.saved_id and not f.open_after
     i = db.by_id("issues", f.saved_id)
     assert i["urg"] == "긴급" and i["band"] == "야간" and seen[-1] == "ISS-2612-004 등록 — 처리 방향은 이슈 화면에서 정합니다"

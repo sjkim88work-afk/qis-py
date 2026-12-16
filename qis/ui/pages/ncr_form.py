@@ -443,8 +443,11 @@ class NcrDialog(QDialog):
     def _track(self) -> None:
         while self.track.count():
             it = self.track.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            w = it.widget()
+            if w:                          # 숨기고 떼어 낸 뒤 지움 (지워지기 전까지 (0,0) 에 잠깐 보이지 않게)
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
         if not self.f.nid:
             return
         n = {**(self.db.by_id("ncrs", self.f.nid) or {}), "reqType": self.f.values["reqType"]}
