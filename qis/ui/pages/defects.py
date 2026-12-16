@@ -324,7 +324,18 @@ class DefectsPage(QWidget):
                               sev=self.sev.currentData() or "", q=self.q.text())
 
     def apply_filter(self, f: dict) -> None:
-        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 거르기를 모두 풀고 받은 것만 건 채로 불량 목록 (보기: 전체)."""
+        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 거르기를 모두 풀고 받은 것만 건 채로 불량 목록 (보기: 전체).
+        keep: 입고 내역의 '불량 N' (v6 state.df={...state.df, q, from:'', to:''}) — 기간 · 검색만 바꾸고 다른 거르기 · 보기는 그대로."""
+        if f.get("keep"):
+            for wdg in (self.d_from, self.d_to, self.q):
+                wdg.blockSignals(True)
+            self.d_from.set_iso(f.get("from", ""))
+            self.d_to.set_iso(f.get("to", ""))
+            self.q.setText(f.get("q", ""))
+            for wdg in (self.d_from, self.d_to, self.q):
+                wdg.blockSignals(False)
+            self.refresh()
+            return
         for wdg in (self.sup, self.typ, self.sev, self.status, self.d_from, self.d_to, self.q):
             wdg.blockSignals(True)
         self.d_from.set_iso(f.get("from", ""))

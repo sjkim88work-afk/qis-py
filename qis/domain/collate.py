@@ -14,6 +14,7 @@ import unicodedata
 
 # ICU 기본 순서의 공백 · 기호 (크롬 158 의 ICU 로 확인 — tests/test_collate.py). 같은 자리인 것: ' ‘ ’ / " “ ”
 PUNCT = (" _-–—〜・,;:!?.·'\"()[]{}〈〉《》「」『』【】〔〕§¶@*/\\&#%†‡※`^°←→↑↓↔+<=>|~■□▲△▼▽◆◇○◎●★☆♡♥$£¥₩€")
+HANJA_PAREN = {"㈜": "(주)", "㈲": "(유)"}
 SAME = {"‘": "'", "’": "'", "“": '"', "”": '"'}
 
 
@@ -27,6 +28,8 @@ def _decomp(c: str) -> str:
         return " "
     if c == "…":                      # ICU 도 점 셋으로 봄
         return "..."
+    if c in HANJA_PAREN:              # ㈜ = (株) — ICU 는 한자를 읽는 소리 (주) 자리에 둠
+        return "".join(_decomp(x) for x in HANJA_PAREN[c])
     if 0xAC00 <= o <= 0xD7A3 or 0x3131 <= o <= 0x318E:
         return unicodedata.normalize("NFKD", c)
     return unicodedata.normalize("NFD", SAME.get(c, c))
@@ -100,3 +103,13 @@ def ko_key(v):
     t = _norm(v)
     return (_key(t, False), _accents(v), tuple(0 if c.islower() else 1 for c in t if c.isalpha()),
             tuple(1 if c in "…\u3000" or 0xFF01 <= ord(c) <= 0xFF5E else 0 for c in ("" if v is None else str(v))))   # … · 전각은 같은 글자 중 뒤
+
+
+_ROOT = {2: 5, 3: 6}
+
+
+def root_key(v):
+    """localeCompare(a, b) (언어를 주지 않음 — 크롬 기본 en-US · ICU 기본 순서) 의 정렬 열쇠.
+    'ko' 와 다른 점은 한글 · 한자가 영문 뒤라는 것뿐."""
+    k = ko_key(v)
+    return ([(_ROOT.get(g, g), a, b) for g, a, b in k[0]],) + k[1:]

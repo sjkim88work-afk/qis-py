@@ -2,20 +2,24 @@
 
 - 기간 (처음은 올해 1월 1일 ~ 오늘, 화면을 옮겨도 유지 — v6 state.supFrom · supTo) · 등급 기준 도움말.
 - 협력사별 품질 현황 (접고 펼침 · 제목 줄을 누르면 정렬, 다시 누르면 반대 — v6 msClick) · 협력사 이름을 누르면 품질 이력 카드.
-- 월별 입고수량 현황 (처음은 접힘 · 연도 · 정렬). 칸을 눌러 고치는 것은 6단계-다2.
+- 월별 입고수량 현황 (처음은 접힘 · 연도 · 정렬). 칸을 누르면 그 달 직접 입력 · 수정 (6단계-다2).
+- 입고 내역 (거래명세서 · 수입검사) — 기간 · 협력사 · 판정 · 검색, 500줄까지, '불량 N' 은 그 품번으로 불량 목록, '엑셀' (6단계-다2).
+- 윗줄 단추 (6단계-다2): 입고 내역 가져오기 · 월별 입고수량 가져오기 · 직접 입력·수정 · 엑셀 내보내기 (창은 qis/ui/pages/rcv.py).
 - 품질 이력 카드: 연락처 (종료된 사람 빼고) · 불량 유형 파레토 · 최근 12개월 불량수량 · 불량 이력 · NCR 이력.
   '연락처 · 변경 이력' 단추 → 연락처 카드 (종료된 사람 포함 · 최근 변경 이력 30건).
-글 · 숫자 · 순서는 qis/domain/sup.py 가 만든다 (v6.1 과 같음 — tests/test_sup_golden.py). 읽기만 함 (qis.db 에 쓰지 않음).
+글 · 숫자 · 순서는 qis/domain/sup.py · rcv.py 가 만든다 (v6.1 과 같음 — tests/test_sup_golden.py · test_rcv_golden.py).
+가져오기 · 직접 입력만 qis.db 에 씀 (입고 · 협력사 기록, 미리보기 뒤 한 묶음).
 """
 from __future__ import annotations
 
 from html import escape
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QScrollArea, QTableWidget,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from ...domain import Db
+from ...domain import rcv as RC
 from ...domain import sup as SU
 from ...domain.js import js_str, locale_num
 from ..fit import fit_dialog
@@ -202,10 +206,11 @@ class DetailDialog(QDialog):
 
 
 class SupPage(QWidget):
-    def __init__(self, db: Db, writer=None, readonly_reason: str = ""):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
         super().__init__(objectName="page")
-        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.db, self.writer, self.readonly_reason, self.nav = db, writer, readonly_reason, nav
         self.f = SU.default_filter(db)
+        self.lf = RC.RlFilter()                         # 입고 내역 거르기 (v6 state.rl)
         self.rk, self.rd, self.year = "", 1, ""        # 입고 현황 정렬 · 연도 (v6 msState.rcvq · state.rcvYear)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -222,8 +227,23 @@ class SupPage(QWidget):
         bh.addWidget(self.d_to)
         for dbx in (self.d_from, self.d_to):
             dbx.dateChanged.connect(lambda _: self._dates())
+        ro = readonly_reason or ("" if writer is not None else "이 DB 에는 저장할 수 없습니다")
+        self.btn_rl = QPushButton("입고 내역 가져오기 (MES 거래명세서)", objectName="primary")
+        self.btn_ri = QPushButton("월별 입고수량 가져오기")
+        self.btn_ed = QPushButton("직접 입력·수정")
+        for b, fn in ((self.btn_rl, self.import_lines), (self.btn_ri, self.import_months), (self.btn_ed, lambda: self.edit_receipts(""))):
+            b.clicked.connect(lambda _=False, fn=fn: fn())
+            b.setEnabled(not ro)
+            if ro:
+                b.setToolTip("보기 전용 — " + ro)
+            bh.addWidget(b)
         bh.addStretch(1)
+        self.btn_x = QPushButton("엑셀 내보내기")
+        self.btn_x.clicked.connect(self.export_sup)
+        bh.addWidget(self.btn_x)
         pv.addWidget(bar)
+        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        pv.addWidget(self.status_msg)
         self.help = QLabel(wordWrap=True, objectName="muted")
         self.help.setContentsMargins(12, 6, 12, 8)
         pv.addWidget(self.help)
@@ -253,9 +273,42 @@ class SupPage(QWidget):
         self.rcv = _table(14)
         self.rcv.horizontalHeader().setStretchLastSection(False)
         self.rcv.horizontalHeader().sectionClicked.connect(self.rcv_sort_by)
+        self.rcv.cellClicked.connect(self._rcv_clicked)
         rv.addWidget(self.rcv, 1)
         self.rcv_body.setVisible(False)
         v.addWidget(self.rcv_body, 2)
+        # 입고 내역
+        self.rl_tog = _fold("입고 내역 (거래명세서 · 수입검사)", True)
+        self.rl_tog.toggled.connect(self._rl_toggled)
+        v.addWidget(self.rl_tog)
+        self.rl_body = QWidget()
+        lv = QVBoxLayout(self.rl_body)
+        lv.setContentsMargins(0, 0, 0, 0)
+        self.rl_empty = QLabel(wordWrap=True, objectName="muted")
+        lv.addWidget(self.rl_empty)
+        fr = FlowRow()
+        self.rl_m, self.rl_sup, self.rl_v = QComboBox(), QComboBox(), QComboBox()
+        for x, lab in (("", "전체 판정"), ("합격", "합격"), ("불합격", "불합격"), ("특채", "특채")):
+            self.rl_v.addItem(lab, x)
+        self.rl_q = QLineEdit(placeholderText=RC.RL_SEARCH)
+        self.rl_q.setMinimumWidth(200)
+        self.rl_x = QPushButton("엑셀")
+        self.rl_x.clicked.connect(self.export_lines)
+        for wdg in (self.rl_m, self.rl_sup, self.rl_v, self.rl_q, self.rl_x):
+            fr.addWidget(wdg)
+        self.rl_filters = QWidget()
+        self.rl_filters.setLayout(fr)
+        lv.addWidget(self.rl_filters)
+        for cb in (self.rl_m, self.rl_sup, self.rl_v):
+            cb.currentIndexChanged.connect(lambda _i: self._rl_filter())
+        self.rl_q.textChanged.connect(lambda _t: self._rl_filter())
+        self.lines = _table(len(RC.RL_HEAD) + 1)
+        self.lines.setHorizontalHeaderLabels(RC.RL_HEAD + [""])
+        self.lines.cellClicked.connect(self._line_clicked)
+        lv.addWidget(self.lines, 1)
+        self.rl_more = QLabel(objectName="muted")
+        lv.addWidget(self.rl_more)
+        v.addWidget(self.rl_body, 3)
         v.addStretch(0)
         self.refresh()
 
@@ -312,6 +365,7 @@ class SupPage(QWidget):
         self.fill_list()
         if self.rcv_body.isVisibleTo(self):
             self.fill_rcv()
+        self.fill_lines()
 
     def fill_list(self) -> None:
         f = self.f
@@ -368,6 +422,112 @@ class SupPage(QWidget):
             t.setItem(last, i + 1, _item(f"<b>{locale_num(q)}</b>" if q else "", right=True))
         t.setItem(last, 13, _item(f"<b>{locale_num(o['total'])}</b>", right=True))
         _fit(t)
+
+    def _rl_toggled(self, on: bool) -> None:
+        self.rl_tog.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
+        self.rl_body.setVisible(on)
+
+    def _rl_filter(self) -> None:
+        if getattr(self, "_rl_filling", False):
+            return
+        self.lf.m = self.rl_m.currentData() or ""
+        self.lf.sup = self.rl_sup.currentData() or ""
+        self.lf.v = self.rl_v.currentData() or ""
+        self.lf.q = self.rl_q.text()
+        self.fill_lines()
+
+    def fill_lines(self) -> None:
+        """입고 내역 표 (v6 rcvLinesCard)."""
+        o = RC.lines_card(self.db, self.lf)
+        self.rl_empty.setVisible(o is None)
+        self.rl_filters.setVisible(o is not None)
+        self.lines.setVisible(o is not None)
+        self.rl_more.setVisible(o is not None)
+        if o is None:
+            self.rl_tog.setText("입고 내역 (거래명세서 · 수입검사)")
+            self.rl_empty.setText(RC.RL_CARD_EMPTY)
+            return
+        self.rl_tog.setText("입고 내역 (거래명세서 · 수입검사) " + o["summary"])
+        self._rl_filling = True
+        self.rl_m.clear()
+        self.rl_m.addItem("전체 기간", "all")
+        for m in o["months"]:
+            self.rl_m.addItem(js_str(m) if m is not None else "", m)
+        self.rl_m.setCurrentIndex(max(0, self.rl_m.findData(o["m"])))
+        self.rl_sup.clear()
+        self.rl_sup.addItem("전체 협력사", "")
+        for sid, n in o["sups"]:
+            self.rl_sup.addItem(js_str(n), sid)
+        self.rl_sup.setCurrentIndex(max(0, self.rl_sup.findData(self.lf.sup)))
+        self.rl_v.setCurrentIndex(max(0, self.rl_v.findData(self.lf.v)))
+        self._rl_filling = False
+        t = self.lines
+        t.clearSpans()
+        self.line_rows = o["rows"]
+        t.setRowCount(max(1, len(o["rows"])))
+        if not o["rows"]:
+            t.setSpan(0, 0, 1, len(RC.RL_HEAD) + 1)
+            t.setItem(0, 0, _item(muted(RC.RL_NONE)))
+        for r, x in enumerate(o["rows"]):
+            c = x["cells"]
+            vals = [escape(c[0]), escape(c[1]), escape(c[2]), escape(c[3]), escape(c[4]), f"<b>{escape(c[5])}</b>", escape(c[6]), c[7],
+                    badge(c[8], x["vcls"]), escape(c[9]), badge(f"불량 {x['dcnt']}", "warn") if x["dcnt"] else ""]
+            for k, h in enumerate(vals):
+                if x["ng"]:
+                    h = f"<span style='background:#fdf2f2'>{h}</span>" if h else h
+                t.setItem(r, k, _item(h, right=k == 7))
+        _fit(t)
+        self.rl_more.setText(o["more"])
+
+    def _line_clicked(self, r: int, c: int) -> None:
+        """'불량 N' → 그 품번으로 불량 목록 (v6 state.df={...state.df, q: 품번, from:'', to:''} · go('defect'))."""
+        rows = getattr(self, "line_rows", [])
+        if c == len(RC.RL_HEAD) and 0 <= r < len(rows) and rows[r]["dcnt"] and self.nav:
+            self.nav("defect", {"q": js_str(rows[r]["partNo"]) if rows[r]["partNo"] is not None else "", "from": "", "to": "", "keep": True})
+
+    # ---- 가져오기 · 입력 · 내보내기 (6단계-다2) ----
+    def note(self, m: str) -> None:
+        self.status_msg.setText(m)
+
+    def _after(self, saved: bool) -> None:
+        if saved:
+            self.refresh()
+
+    def import_lines(self):
+        from .rcv import RlImportDialog, run
+        dlg = RlImportDialog(self.db, self.writer, parent=self, notify=self.note, readonly_reason=self.readonly_reason)
+        if run(dlg):
+            self.rl_tog.setChecked(True)
+            self._after(True)
+        return dlg
+
+    def import_months(self):
+        from .rcv import RiImportDialog, run
+        dlg = RiImportDialog(self.db, self.writer, parent=self, notify=self.note, readonly_reason=self.readonly_reason)
+        if run(dlg):
+            self.rcv_tog.setChecked(True)
+            self._after(True)
+        return dlg
+
+    def edit_receipts(self, month: str = ""):
+        from .rcv import ReceiptsDialog, run
+        dlg = ReceiptsDialog(self.db, self.writer, month, parent=self, notify=self.note, readonly_reason=self.readonly_reason)
+        self._after(run(dlg))
+        return dlg
+
+    def _rcv_clicked(self, r: int, c: int) -> None:
+        """월 칸을 누르면 그 달 직접 수정 (v6 editReceipts(ms[i]))."""
+        if 1 <= c <= 12 and r < self.rcv.rowCount() - 1 and getattr(self, "year", "") and (self.writer is not None and not self.readonly_reason):
+            if SU.rcv_overview(self.db, self.year, self.rk, self.rd)["rows"]:
+                self.edit_receipts(f"{self.year}-{c:02d}")
+
+    def export_sup(self) -> bool:
+        from .rcv import save_file
+        return save_file(self, *RC.export_sup(self.db, self.f.frm, self.f.to), notify=self.note)
+
+    def export_lines(self) -> bool:
+        from .rcv import save_file
+        return save_file(self, *RC.export_lines(self.db), notify=self.note)
 
     # ---- 누르기 ----
     def _clicked(self, r: int, c: int) -> None:
