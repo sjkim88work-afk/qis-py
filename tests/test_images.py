@@ -102,6 +102,7 @@ def test_refuses_svg_big_and_odd(tmp_path, qapp, monkeypatch):
 # ---------------------------------------------------------------- 화면 (설정 › 로고 · 서명, 실제 qis.db)
 from test_settings_ui import _hash, _page, _settings  # noqa: E402
 from test_settings_ui import env as env  # noqa: E402,F401  (fixture)
+
 from qis.ui.pages import settings as US  # noqa: E402
 
 

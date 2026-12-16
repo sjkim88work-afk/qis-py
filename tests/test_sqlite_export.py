@@ -130,12 +130,13 @@ def test_replaces_existing(tmp_path):
 
 
 # ---------------------------------------------------------------- 화면
+from test_import import _pane, dbhash, full  # noqa: E402
+from test_import import win as win  # noqa: E402,F811
+
 from qis.db import Store  # noqa: E402
 from qis.paths import db_path  # noqa: E402
 from qis.ui.main_window import MainWindow  # noqa: E402
 from qis.ui.pages import data_tab as DT  # noqa: E402
-from test_import import _pane, dbhash, full  # noqa: E402
-from test_import import win as win  # noqa: E402,F811
 
 
 def test_ui_export(win, tmp_path, monkeypatch):

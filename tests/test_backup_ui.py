@@ -331,3 +331,19 @@ def test_restore_broken_goes_readonly(env, monkeypatch):
     page = win.stack.widget(win.index["data"])
     assert page.writer is None and page.ro
     assert _settings(env["data"])["company"] == "백업 뒤 회사"                 # qis.db 는 원래 것
+
+
+def test_restore_back_fails_goes_readonly(env, monkeypatch):
+    """복원도 되돌리기도 실패하면 ('되돌리지도 못했습니다') 보기 전용으로 — 메모리는 그대로, 닫힌 Writer 로 저장하지 않음."""
+    win = env["win"]
+    src, _ = _backup_then_change(env)
+    db0 = win.db
+    monkeypatch.setattr(win, "_load_db", lambda: (_ for _ in ()).throw(ValueError("읽기 실패 (시험)")))
+    monkeypatch.setattr(B, "_back", lambda *a, **k: (_ for _ in ()).throw(OSError("되돌리기 실패 (시험)")))
+    monkeypatch.setattr(DT, "PICK_FILE", [lambda *a: str(src)])
+    pane(env).btn["restore"].click()
+    kind, _, msg = env["boxes"][-1]
+    assert kind == "warning" and "되돌리지도 못했습니다" in msg and "restore_before_" in msg
+    assert win.writer is None and "보기 전용" in win.readonly_reason and win.db is db0
+    page = win.stack.widget(win.index["data"])
+    assert page.writer is None and page.ro and not pane(env).btn["restore"].isEnabled()

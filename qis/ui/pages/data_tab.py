@@ -62,7 +62,7 @@ def recs_text(records: dict) -> str:
 def _local(at: str) -> str:
     try:
         return datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
-    except Exception:
+    except Exception:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
         return str(at)
 
 
@@ -156,7 +156,7 @@ class DataPane(QWidget):
             return
         try:
             info = B.run(self.writer, "manual")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"백업 실패: {e}", bad=True)
             return
         self._tell(f"백업했습니다.\n\n폴더: {info['dir']}\nDB: {info['db']} · 첨부 {info['files_copied']}개 복사")
@@ -181,7 +181,7 @@ class DataPane(QWidget):
             return
         try:
             r = self.host.swap_db(p, [B.backup_files_dir(p)])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell("복원했습니다." + _pages(r) + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
@@ -208,7 +208,7 @@ class DataPane(QWidget):
             replace = True
         try:
             r = self.host.import_json(data, replace)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(_imported(r) + _pages(r))
@@ -227,7 +227,7 @@ class DataPane(QWidget):
         p = Path(p)
         try:
             r = SE.export(self.host.db, p, __version__, now_iso())
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"SQLite 만들기 실패: {e}", bad=True)
             return
         self._tell(SE.done_text(p.name, r))
@@ -256,7 +256,7 @@ class DataPane(QWidget):
             return
         try:
             r = self.host.swap_db(src, [src.parent / "files"])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개" + _pages(r)

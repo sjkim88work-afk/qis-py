@@ -84,7 +84,7 @@ def _photo_bodies(photos, max_mb: float) -> list[tuple[dict, str]]:
 
 
 def _stamp() -> str:
-    return datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    return datetime.now().strftime("%Y%m%d_%H%M%S_%f")  # noqa: DTZ005 — 이 PC 의 시각 (v6 과 같음)
 
 
 def import_backup(writer, data: dict, replace: bool = False) -> dict:

@@ -179,7 +179,7 @@ class MainWindow(QMainWindow):
             if not B.due(w):
                 return None
             info = B.run(w, "auto")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             B.note_error(w, e)
             return None
         page = self.stack.widget(self.index["data"])
@@ -254,7 +254,7 @@ class MainWindow(QMainWindow):
             old = self.stack.widget(i)
             try:
                 new = PAGES[key](self.store, self)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
                 failed.append(labels.get(key, key))
                 new = Placeholder(labels.get(key, key), f"이 화면을 그리지 못했습니다: {e} — 프로그램을 다시 켜세요.")
             self.stack.insertWidget(i, new)

@@ -102,15 +102,16 @@ def main(argv: list[str] | None = None) -> int:
 def open_store(data: Path) -> tuple[Store, str]:
     """잠금을 잡은 뒤: 끝나지 못한 복원이 있으면 원래 DB 를 되돌리고 (qis/backup.py recover) DB 를 엶.
     돌려줌: (Store, 알릴 글). DB 가 없으면 DBError (빈 DB 를 만들지 않음) — 이때 알릴 글은 예외의 note."""
-    from .backup import recover
+    from .backup import missing_hint, recover, unfinished_notice
     p = db_path(data)
     note = recover(data, p)
     try:
-        return Store(p), note
+        store = Store(p)
     except DBError as e:
-        if note:
-            raise DBError(f"{note}\n\n{e}") from e
-        raise
+        hint = missing_hint(data, p)                  # qis.db 가 없으면 보관된 DB (restore_before_*/qis.db) 의 자리를 알림
+        msg = "\n\n".join(x for x in (note, str(e), hint) if x)
+        raise DBError(msg) from e
+    return store, note or unfinished_notice(data)
 
 
 def pdf_check(db) -> dict:

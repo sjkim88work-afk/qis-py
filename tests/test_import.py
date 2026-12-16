@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QDialog, QMessageBox
+from test_write_golden import base_db
 
 from qis import backup as B
 from qis.write import Writer
 from qis.write import importer as IM
-from test_write_golden import base_db
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import make_import_golden as MG  # noqa: E402
