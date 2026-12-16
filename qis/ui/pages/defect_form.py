@@ -54,7 +54,7 @@ class DateField(QDateEdit):
 
 
 COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "issues": "이슈",
-           "qrqcs": "신속대응", "doc": "설정"}
+           "qrqcs": "신속대응", "inspections": "정기검사", "doc": "설정"}
 
 
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tuple[bool, str, list[str]]:
@@ -100,14 +100,17 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
-                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None):
+                 readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None,
+                 insp_id: str | None = None):
         """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결.
-        preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결."""
+        preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결.
+        preset · insp_id: 정기검사 불합격의 '불량 등록' (v6 inspToDefect) — 저장하면 검사 기록에 연결 (v6 inspAfterDefect)."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
         self.issue_id = issue_id if not rid else None
         self.qrqc_id = qrqc_id if not rid else None
+        self.insp_id = insp_id if not rid else None
         self.ro = writer is None
         self.saved_id: str | None = None
         self.saved_any = False            # 저장이 실패했어도 불량 기록 자체는 저장됨 (연결만 거부) — 부른 창은 다시 그림
@@ -502,6 +505,11 @@ class DefectForm(QDialog):
             b = QF.link_defect(self.db, b, self.qrqc_id)
             iid = (self.db.by_id("qrqcs", self.qrqc_id) or {}).get("issueId")
             main += [(c, k) for c, k, _ in b.changes if (c, k) in (("qrqcs", self.qrqc_id), ("issues", iid))]   # 신속대응 · 관련 이슈 연결도 함께
+        if self.insp_id:
+            from ...domain import insp as IN
+            b = IN.link_defect(self.db, b, self.insp_id)
+            if self.db.by_id("inspections", self.insp_id):
+                main.append(("inspections", self.insp_id))  # 검사 기록 연결도 함께 저장돼야 함
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
         if not ok:
             if not self.form.rid:

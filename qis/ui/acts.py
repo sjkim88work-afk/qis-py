@@ -1,7 +1,7 @@
 """누르면 하는 일 — v6 onclick (함수 이름, 인자…) 을 이 프로그램의 창 · 화면으로 잇는다 (대시보드 · 진행 현황이 같이 씀).
 
 쓰는 화면이 가진 것: db · writer · readonly_reason · nav(화면, 거르기) · refresh() · note(글). dashGo 는 대시보드의 m() (기준월) 을 씀.
-아직 없는 화면 · 창 (정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
+아직 없는 화면 · 창 (COPQ · 협력사 품질 등) 은 안내만 한다.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..domain import dash as D
 
-NOT_YET = {"insp": "정기검사", "copq": "COPQ", "sup": "협력사 품질", "kpi": "KPI", "master": "기준정보",
+NOT_YET = {"copq": "COPQ", "sup": "협력사 품질", "kpi": "KPI", "master": "기준정보",
            "data": "설정 · 백업"}
 
 
@@ -134,7 +134,10 @@ class ActRunner:
                 return self.run(("openLog", rid))
             if kind == "rca":
                 return self.run(("czOpenCase", rid))
-            return self._not_yet("정기검사")
+            if kind == "insp":              # v6 openCase: 부품 id → 그 부품의 정기검사 이력
+                p = db.by_id("parts", rid)
+                return self.run(("inspHistory", p.get("partNo"))) if p else None
+            return None
         if fn == "czOpenCase":
             from .pages.rca_case import open_case_window
             dlg = open_case_window(self, db, w, args[0], tab=args[1] if len(args) > 1 else "", notify=note, readonly_reason=rr)
@@ -145,6 +148,19 @@ class ActRunner:
             ch = from_defect(self, db, w, args[0], notify=note, readonly_reason=rr)
             self._done(ch)
             return ch
-        if fn in ("inspHistory", "editInsp", "inspModelCycles"):
-            return self._not_yet("정기검사")
+        if fn == "inspHistory":
+            from .pages.insp import open_history
+            dlg = open_history(self, db, w, args[0] if args else None, notify=note, readonly_reason=rr)
+            self._done(dlg is not None and dlg.changed)
+            return dlg
+        if fn == "editInsp":
+            from .pages.insp import edit_insp
+            ch = edit_insp(self, db, w, args[0] if args else None, args[1] if len(args) > 1 else None, notify=note, readonly_reason=rr)
+            self._done(ch)
+            return ch
+        if fn == "inspModelCycles":
+            from .pages.insp import model_cycles
+            ch = model_cycles(self, db, w, notify=note)
+            self._done(ch)
+            return ch
         return None
