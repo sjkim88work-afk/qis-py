@@ -199,8 +199,11 @@ def test_row_click_opens_case(boxes, monkeypatch):  # noqa: F811
     assert not opened
     p.atable.cellWidget(0, 0).linkActivated.emit("#")
     assert opened == [(p.acts[0]["case_id"], "actions")]
-    p.new_btn.click()
-    assert boxes[-1][1] == "새 RCA"
+    from qis.ui.pages import rca_new as UN
+    made = []
+    monkeypatch.setattr(UN.NewCaseDialog, "exec", lambda self: made.append(self) or 0)
+    p.new_btn.click()                                # '+ 새 RCA' → 새 RCA 창 (6단계-가4)
+    assert len(made) == 1 and made[0].windowTitle() == "새 RCA"
 
 
 def test_bump_saves_to_file(env):

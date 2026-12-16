@@ -28,7 +28,7 @@ from test_dash_ui import TODAY, _load
 SCREENS = [(1280, 720), (1366, 768), (1024, 700)]
 # 1024 화면에서 아직 넘치는 창 (2단계 C — 칸 배치를 너비에 따라 바꿀 때 고침). 고쳐지면 이 시험이 알려 줌 → 여기서 지움
 WIDE_1024 = {"issue_form": "기록 칸과 처리 방향 칸이 늘 나란히 (가장 작은 너비 1066)"}
-SAVE = {"저장", "발행", "저장하고 항목 · 기록으로", "저장하고 기록 · 분류로", "PDF 로 저장"}
+SAVE = {"저장", "등록", "발행", "저장하고 항목 · 기록으로", "저장하고 기록 · 분류로", "PDF 로 저장"}
 
 
 @pytest.fixture(scope="module")
@@ -241,7 +241,7 @@ def test_menu_moves_to_top_under_1400(env):
 
 # ---- D: 창 (대화상자) ----
 def _dialogs(env):
-    from qis.ui.pages import cost, defect_form, ica, inv, issue_form, logbook, ncr_form, qrqc_form, rca_case
+    from qis.ui.pages import cost, defect_form, ica, inv, issue_form, logbook, ncr_form, qrqc_form, rca_case, rca_new
     from qis.ui.pages.dashboard import WeekMemo
     db, w = env["db"], env["writer"]
     did, nid = db.c["defects"][0]["id"], db.c["ncrs"][0]["id"]
@@ -261,6 +261,7 @@ def _dialogs(env):
         "inv": lambda: inv.InvDialog(db, w, did),
         "ica": lambda: ica.IcaDialog(db, w, did),
         "week_memo": lambda: WeekMemo(),
+        "rca_new": lambda: rca_new.NewCaseDialog(db, w),
     }
 
 

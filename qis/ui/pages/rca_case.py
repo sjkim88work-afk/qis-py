@@ -5,7 +5,7 @@
 탭: 기본 · 격리·처분 (봉쇄 표) · 원인분석 · FAR 회신 · 대책·검증 · 조치 · 표준화·종결 (표준화 문서 표).
 칸은 v6 처럼 칸을 벗어나면 (고르기는 고르면) 바로 저장한다. 보이는 값 · 하는 일은 qis/domain/rca_case.py (v6.1 과 같은 결과 — 골든).
 기본 탭 위에 연결 불량 · NCR (연결 · 해제 · NCR 발행), 원인분석 탭에 귀책 판정, 이력 탭 — qis/domain/rca_link.py (6단계-가2b).
-원인분석 탭의 분석 도구 (워크시트) — qis/domain/rca_ana.py (6단계-가3). 8D 보고서 · 삭제 (가4) 는 아직 안내만.
+원인분석 탭의 분석 도구 (워크시트) — qis/domain/rca_ana.py (6단계-가3). 8D 보고서 · 삭제 — qis/domain/rca_new.py (6단계-가4).
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from ...domain import contain as K
 from ...domain import rca_case as C
 from ...domain import rca_ana as AN
 from ...domain import rca_link as L
+from ...domain import rca_new as N
 from ...domain.defect_list import stage_badges
 from ...domain.js import locale_num
 from ..acts import ActRunner
@@ -32,13 +33,14 @@ from ..theme import T
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm, _reason
 from ..fit import fit_dialog
+from .rca_new import ask_text
 
 RED = "#B42318"
 CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
         "svA": f"color:{RED};font-weight:600", "svB": f"color:{T['ink']};font-weight:600", "svC": f"color:{T['sub']}"}
 STG = {"done": T["sub"], "cur": T["pri"], "skip": "#B8BEC6", "": T["ink"]}
+UNDO_MS = 10000                     # 워크시트 삭제 뒤 '되돌리기' 를 보이는 시간 (v6 offerUndo)
 LATE_NOTES = ("사내 분석 대상이 ‘없음’", "아직 작성한 워크시트가 없습니다")
-NOT_YET_8D = "8D 보고서는 RCA 만들기 · 삭제와 함께 들어옵니다 (6단계-가4). 지금은 v6.1 에서 출력하세요."
 
 
 class _Area(QPlainTextEdit):
@@ -279,6 +281,7 @@ class CaseDialog(ActRunner, QDialog):
         self.tab = tab if tab in C.TAB_IDS else "basic"
         self.show_gate = False
         self.changed = False
+        self.deleted = False
         self.w: dict[str, QWidget] = {}         # 칸 이름 → 칸 (시험 · 포커스 되돌리기)
         self._wheel = _Wheel(self)
         self._busy = False
@@ -311,7 +314,14 @@ class CaseDialog(ActRunner, QDialog):
         self.b_undo.clicked.connect(self.ana_undo)
         self.b_undo.hide()
         self._undo = None
+        self.undo_timer = QTimer(self, singleShot=True, interval=UNDO_MS)     # 하나만 — 다시 지우면 처음부터 다시 셈 (검토 PR #28)
+        self.undo_timer.timeout.connect(self._undo_off)
         foot.addWidget(self.b_undo)
+        self.b_del = QPushButton("RCA 삭제", objectName="danger")
+        self.b_del.clicked.connect(self.delete_case)
+        if self.ro:
+            self.b_del.hide()           # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
+        foot.addWidget(self.b_del)
         self.b_close = QPushButton("닫기")
         self.b_close.clicked.connect(self.close_flush)
         foot.addWidget(self.b_close)
@@ -453,6 +463,33 @@ class CaseDialog(ActRunner, QDialog):
         self._flush()
         self.accept() if self.changed else self.reject()
 
+    # ---- 삭제 · 보고서 (6단계-가4) ----
+    def delete_case(self) -> bool:
+        """RCA 삭제 (v6 czDelCase) — 묻고, 불량 · NCR 의 연결을 풀고 조치와 함께 지움. 저장이 거부되면 아무것도 바뀌지 않음."""
+        if self.ro or self._drawing:
+            return False
+        self._flush()
+        q = N.del_ask(self.db, self.cid)
+        if not q or not _confirm(self, q["title"], ask_text(q), "삭제"):
+            return False
+        d = N.delete_case(self.db, self.cid)
+        ok, err, side = save_changes(self.db, self.writer, d.changes, main=("cases", self.cid))
+        if not ok:
+            QMessageBox.warning(self, "삭제하지 못했습니다", err)
+            return False
+        self.changed = self.deleted = True
+        self.notify(" · ".join(x for x in (d.toast, *side) if x))
+        self.accept()
+        return True
+
+    def report(self) -> str:
+        """8D 보고서 (v6 czReport) — v6 과 같은 HTML 을 PDF 로 저장 (NCR 8D 출력과 같은 방법). 돌려줌: 저장한 경로."""
+        from . import ncr_print
+        self._flush()
+        if not self.c:
+            return ""
+        return ncr_print.save_report(self, lambda: N.report_html(self.db, self.cid), self.note)
+
     def save_close(self) -> None:
         self._flush()
         self.notify("저장했습니다")
@@ -541,7 +578,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         self._undo = d.ret
         self.b_undo.show()
-        QTimer.singleShot(10000, self, self._undo_off)
+        self.undo_timer.start()                 # 앞 삭제의 시간은 버림 — 앞 워크시트의 시간이 이번 '되돌리기' 를 일찍 숨기지 않게
         return True
 
     def ana_undo(self) -> bool:
@@ -552,6 +589,7 @@ class CaseDialog(ActRunner, QDialog):
         return self.apply(AN.restore(self.db, self.cid, a, at))
 
     def _undo_off(self) -> None:
+        self.undo_timer.stop()
         self._undo = None
         self.b_undo.hide()
 
@@ -628,7 +666,7 @@ class CaseDialog(ActRunner, QDialog):
         self.btns: dict[str, QPushButton] = {}
         for b in h["btns"]:
             q = QPushButton(b["t"], objectName="primary" if b["act"] == "stageNext" else "")
-            fn = {"prog": self.open_prog, "report": lambda: QMessageBox.information(self, "8D 보고서", NOT_YET_8D), "stagePrev": self.stage_prev,
+            fn = {"prog": self.open_prog, "report": self.report, "stagePrev": self.stage_prev,
                   "reopen": lambda: self.reopen(""), "stageNext": self.stage_next}[b["act"]]
             q.clicked.connect(lambda _=False, fn=fn: fn())
             if b["act"] == "prog":
