@@ -40,6 +40,10 @@ def env(tmp_path, qapp, monkeypatch):
     w = Writer(data, today=TODAY, backup=False)
     store = Store(db_path(data))
     db = Db.from_store(store, today=TODAY)
+    # 새 창의 '지금' (발견 날짜 · 기록 시각) 을 골든의 오늘로 — 실제 날짜가 골든의 오늘을 넘으면 '오늘 이후' 로 막히던 것
+    from qis.domain import issue_form as _IF, logs as _LG, qrqc_form as _QF
+    for m in (_IF, _QF, _LG):
+        monkeypatch.setattr(m, "now_local_min", lambda: f"{TODAY}T10:00")
     boxes, asked = [], []
     for kind in ("warning", "critical", "information"):
         monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *a, k=kind: boxes.append((k, title, text))))
