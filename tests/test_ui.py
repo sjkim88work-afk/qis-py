@@ -62,6 +62,7 @@ def test_selftest_command(qapp, data_dir, tmp_path):
     assert main(["--data", str(data_dir), "--selftest", str(out)]) == 0
     r = json.loads(out.read_text(encoding="utf-8"))
     assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 13
+    assert r["share"]["ok"] and r["share"]["path"].endswith("v61_app.html")
 
 
 def test_selftest_reports_missing_data(qapp, tmp_path):

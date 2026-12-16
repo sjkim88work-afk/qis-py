@@ -17,7 +17,6 @@ from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessage
 from ... import backup as B
 from ..theme import T
 
-LATER_B = "6단계-아 에서 넣습니다 (지금은 v6.1 에서 하세요)"
 NO_ADMIN = "파이썬판에는 아직 없습니다 (v6.1 의 관리 화면에서 보세요)"
 
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
@@ -94,7 +93,7 @@ class DataPane(QWidget):
             ("변경 이력", T_AUDIT, [("audit", "관리 화면 열기", None, False, NO_ADMIN)]),
         ])
         self._group(v, "공유 · 내보내기", [
-            ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", None, False, LATER_B)]),
+            ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", self.export_share, not self.ro and self.host is not None, "")]),
             ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro and self.host is not None, "")]),
         ])
 
@@ -234,6 +233,28 @@ class DataPane(QWidget):
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(_imported(r) + _pages(r))
+
+    def export_share(self) -> None:
+        """v6 makeShareFile — v6.1 앱 HTML + 지금 데이터 (기준정보 뺌) · 사진 · 첨부를 HTML 파일 하나로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
+        if self.ro or self.host is None or getattr(self.host, "db", None) is None:
+            return
+        from ... import __version__
+        from ... import share as SH
+        from ...domain.defect_form import now_iso
+        from ...files import Files
+        db = self.host.db
+        d = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        p = PICK_SAVE[0](self.window(), "읽기 전용 공유 파일로 저장", str(Path(d) / SH.file_name(db.today)), "HTML (*.html);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        try:
+            r = SH.build(db, SH.photos(self.host.store.con, Files(self.data_dir)), version=__version__, now=now_iso())
+            SH.write(p, r["html"])
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알림 (고른 자리의 파일은 그대로)
+            self._tell(f"공유 파일을 만들지 못했습니다: {e}", bad=True)
+            return
+        self._tell(SH.done_text(r) + f"\n\n저장: {p}")
 
     def export_sqlite(self) -> None:
         """v6 exportSqlite — 지금 데이터 (메모리의 기록) 를 QIS.sqlite 로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
