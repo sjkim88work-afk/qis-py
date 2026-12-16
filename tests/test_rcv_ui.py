@@ -201,6 +201,19 @@ def test_month_import_confirm_and_commit(env, monkeypatch):
     _same(_stored(env["data"], want), want)
 
 
+def test_failed_save_closes_dialog(env, monkeypatch):
+    """저장이 일부 거부되면 창을 닫음 — 같은 미리보기로 '더하기' 를 다시 눌러 저장된 달에 또 더하지 않게 (검토 지적)."""
+    dlg = UR.RiImportDialog(env["db"], env["writer"])
+    env["picks"].append("월합계.csv")
+    dlg.file_btn.click()
+    dlg.mode.setCurrentIndex(1)                                      # 더하기
+    assert dlg.st.mode == "add" and dlg.ok_btn.isEnabled()
+    monkeypatch.setattr(UR, "save_changes", lambda db, w, ch, main=None: (False, "규칙에 맞지 않음", []))
+    assert dlg.commit() is False
+    assert dlg.saved and dlg.result() == QDialog.Accepted
+    assert env["boxes"][-1][0] == "critical" and "창을 닫습니다" in env["boxes"][-1][2]
+
+
 def test_month_import_options_and_template(env):
     dlg = UR.RiImportDialog(env["db"], env["writer"])
     env["picks"].append("가로형.xlsx")

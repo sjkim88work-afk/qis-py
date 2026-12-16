@@ -9,7 +9,8 @@ core/29-xlsx-export.js (xlsxBlob · downloadXlsx) 를 그대로 옮김. 외부 �
   머리글 굵게 · 고정 · 자동 필터, 줄바꿈 칸은 줄바꿈 표시, 열 너비는 내용에 맞춤.
 
 안전 (v6 에 없는 것 — 파일이 이상하면 읽지 않고 안내만 함, 기록에는 아무것도 쓰지 않음):
-  파일 크기 · 압축 푼 크기 · 시트 행 수 · 칸 수 상한, 망가진 zip · XML, DOCTYPE (외부 엔티티 · 엔티티 폭탄) 이 있는 XML.
+  파일 크기 · 압축 푼 크기 · 압축률 · 시트 행 수 · 칸 수 · 공유 문자열 수 · 글자 수 · XML 깊이 상한, 망가진 zip · XML,
+  DOCTYPE (외부 엔티티 · 엔티티 폭탄) 이 있는 XML. XML 은 나무를 만들지 않고 조금씩 읽으며 세므로 큰 파일도 메모리가 늘지 않음.
 """
 from __future__ import annotations
 
@@ -24,12 +25,16 @@ from xml.etree import ElementTree as ET
 from .js import _JS_WS, js_trim, number
 
 MAX_FILE = 50 * 1024 * 1024          # 올리는 파일 크기
-MAX_PART = 200 * 1024 * 1024         # zip 안 파일 하나를 푼 크기
-MAX_TOTAL = 400 * 1024 * 1024        # 읽는 파일들을 푼 크기의 합
+MAX_PART = 50 * 1024 * 1024          # zip 안 파일 하나를 푼 크기
+MAX_TOTAL = 120 * 1024 * 1024        # 읽는 파일들을 푼 크기의 합
 MAX_ROWS = 200_000                   # 시트의 행 번호
 MAX_COLS = 16_384                    # 엑셀의 열 수 (XFD)
-MAX_CELLS = 5_000_000                # 시트 모두의 칸 수
-MAX_RATIO = 200                      # 압축률 (zip 폭탄)
+MAX_CELLS = 2_000_000                # 시트 모두의 칸 수 (<c> 요소 수 · v6 식으로 센 칸 수 둘 다)
+MAX_STRINGS = 1_000_000              # 공유 문자열 수
+MAX_CHARS = 60_000_000               # 칸 · 공유 문자열로 모은 글자 수의 합
+MAX_DEPTH = 64                       # XML 깊이 (엑셀이 만드는 시트는 7 정도)
+MAX_RATIO = 100                      # 압축률 (zip 폭탄) — 푼 크기가 MIN_RATIO_SIZE 를 넘는 파일에
+MIN_RATIO_SIZE = 1024 * 1024
 
 
 class XlsxError(Exception):
@@ -134,37 +139,242 @@ def parse_rows(t: str) -> list[list[str]]:
 
 
 # ---- xlsx 읽기 ----
+# XML 은 나무 (ElementTree) 를 만들지 않고 조금씩 읽음 (expat 에 64KB 씩 넣고, 필요한 칸만 모으고, 행이 끝나면 바로 정리).
+# 읽는 동안 푼 크기 · 깊이 · 칸 · 공유 문자열 · 글자 수를 세다가 넘으면 그 자리에서 멈춤 — 큰 파일도 메모리가 늘지 않음.
+_CHUNK = 64 * 1024
+_TOO_BIG = "엑셀 파일이 너무 큽니다 (압축을 풀면 크기가 너무 커짐)"
+_DOCTYPE = "엑셀 파일 안에 허용하지 않는 내용 (DOCTYPE · ENTITY) 이 있습니다"
+
+
 def _local(tag) -> str:
     return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
 
 
-class _NoDoctype(ET.TreeBuilder):
+class _Limits:
+    """한 파일을 읽는 동안의 셈 (푼 크기 합 · 칸 · 공유 문자열 · 모은 글자 수)."""
+
+    def __init__(self):
+        self.total = 0
+        self.cells = 0          # 시트의 <c> 요소 수 (이상한 파일이 한 행에 칸을 쌓지 못하게)
+        self.cells_v6 = 0       # v6 식으로 센 칸 수 (행마다 마지막 칸 번호 + 1)
+        self.chars = 0
+
+    def add_chars(self, n: int) -> None:
+        self.chars += n
+        if self.chars > MAX_CHARS:
+            raise XlsxError("엑셀 파일의 글자가 너무 많습니다")
+
+
+class _Target:
+    """expat 받는 쪽의 바탕 — 깊이 상한 · DOCTYPE 거절 · 모으는 글 (열린 v · t 의 글 모음) 에 글 나눠 주기."""
+
+    def __init__(self, lim: _Limits):
+        self.lim = lim
+        self.depth = 0
+        self.col: list = []          # 지금 열려 있는 글 모음 (None = 모으지 않는 자리)
+
+    def start(self, tag, attrib):
+        self.depth += 1
+        if self.depth > MAX_DEPTH:
+            raise XlsxError("엑셀 파일이 손상되었습니다 (XML 이 너무 깊음)")
+        self.on_start(_local(tag), attrib)
+
+    def end(self, tag):
+        self.depth -= 1
+        self.on_end(_local(tag))
+
+    def data(self, text):
+        live = [b for b in self.col if b is not None]
+        if live:
+            self.lim.add_chars(len(text) * len(live))
+            for b in live:
+                b.append(text)
+
     def doctype(self, *a):                   # UTF-16 등 글자로 찾지 못한 DOCTYPE 도 여기서 거절
         raise XlsxError(_DOCTYPE)
 
+    def close(self):
+        return None
 
-_DOCTYPE = "엑셀 파일 안에 허용하지 않는 내용 (DOCTYPE · ENTITY) 이 있습니다"
+    def on_start(self, name, attrib):
+        pass
 
-
-def _xml(data: bytes) -> ET.Element:
-    """XML 읽기 — DOCTYPE (외부 엔티티 · 엔티티 폭탄) 이 있으면 거절. 망가진 XML 은 '손상' 오류."""
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
-        raise XlsxError(_DOCTYPE)
-    p = ET.XMLParser(target=_NoDoctype())
-    try:
-        p.feed(data)
-        return p.close()
-    except ET.ParseError as e:
-        raise XlsxError(f"엑셀 파일이 손상되었습니다 ({e})") from None
+    def on_end(self, name):
+        pass
 
 
-def _all(el: ET.Element, name: str) -> list[ET.Element]:
-    """getElementsByTagNameNS('*', name) — 자손 모두 (자기 자신 빼고), 문서 순서."""
-    return [x for x in el.iter() if x is not el and _local(x.tag) == name]
+class _Rels(_Target):
+    def __init__(self, lim):
+        super().__init__(lim)
+        self.rels: dict = {}
+
+    def on_start(self, name, attrib):
+        if name == "Relationship" and self.depth > 1:          # getElementsByTagNameNS — 맨 위 요소는 빼고
+            t = attrib.get("Target") or ""
+            self.rels[attrib.get("Id")] = t[1:] if t.startswith("/") else "xl/" + t
 
 
-def _text(el: ET.Element) -> str:
-    return "".join(el.itertext())
+class _Book(_Target):
+    def __init__(self, lim):
+        super().__init__(lim)
+        self.sheets: list[dict] = []
+
+    def on_start(self, name, attrib):
+        if name == "sheet" and self.depth > 1:
+            self.sheets.append(dict(attrib))
+
+
+class _Strings(_Target):
+    """공유 문자열 — <si> 마다 그 안의 모든 <t> 글 (읽는 소리 rPh 안의 것도) 을 이어 붙임. <si> 시작 순서."""
+
+    def __init__(self, lim):
+        super().__init__(lim)
+        self.ss: list = []
+        self.open: list = []          # 열린 si (자리 번호, t 글 모음 목록)
+
+    def on_start(self, name, attrib):
+        if self.depth == 1:
+            return
+        if name == "si":
+            if len(self.ss) >= MAX_STRINGS:
+                raise XlsxError("엑셀 파일의 공유 문자열이 너무 많습니다")
+            self.ss.append("")
+            self.open.append((len(self.ss) - 1, []))
+        if name == "t" and self.open:
+            b: list = []
+            for _i, ts in self.open:
+                ts.append(b)
+            self.col.append(b)
+        else:
+            self.col.append(None)
+
+    def on_end(self, name):
+        if self.depth == 0:
+            return
+        self.col.pop()
+        if name == "si":
+            i, ts = self.open.pop()
+            self.ss[i] = "".join("".join(b) for b in ts)
+
+
+class _Row:
+    __slots__ = ("r", "cells", "done")
+
+    def __init__(self, r):
+        self.r, self.cells, self.done = r, [], False
+
+
+class _Cell:
+    __slots__ = ("r", "t", "v", "ts", "val")
+
+    def __init__(self, r, t):
+        self.r, self.t, self.v, self.ts, self.val = r, t, None, [], ""
+
+
+class _Sheet(_Target):
+    """시트 — 행을 시작 순서대로, 행이 끝나면 바로 v6 규칙으로 칸 값을 만들고 버림."""
+
+    def __init__(self, lim, ss: list):
+        super().__init__(lim)
+        self.ss = ss
+        self.queue: list[_Row] = []        # 시작했지만 아직 정리하지 않은 행 (보통 하나)
+        self.rows_open: list[_Row] = []
+        self.cells_open: list = []         # 열린 c (_Cell, 행 밖이면 None)
+        self.need_v: list[_Cell] = []      # 아직 첫 <v> 를 못 만난 열린 칸
+        self.rows: dict[int, list] = {}
+        self.length = 0
+
+    def on_start(self, name, attrib):
+        if self.depth == 1:
+            return
+        if name == "row":
+            r = _Row(attrib.get("r"))
+            self.queue.append(r)
+            self.rows_open.append(r)
+        elif name == "c":
+            self.lim.cells += 1
+            if self.lim.cells > MAX_CELLS:
+                raise XlsxError("엑셀 파일의 칸이 너무 많습니다")
+            if self.rows_open:
+                c = _Cell(attrib.get("r"), attrib.get("t"))
+                for r in self.rows_open:
+                    if len(r.cells) >= MAX_COLS:         # 한 행의 <c> 가 엑셀 열 수보다 많음 — 쌓기 전에 멈춤
+                        raise XlsxError("엑셀 시트의 열이 너무 많습니다")
+                    r.cells.append(c)
+                self.cells_open.append(c)
+                self.need_v.append(c)
+            else:
+                self.cells_open.append(None)
+        if name in ("v", "t"):
+            live = [c for c in self.cells_open if c is not None]
+            b: list | None = None
+            if name == "v" and self.need_v:
+                b = []
+                for c in self.need_v:
+                    c.v = b
+                self.need_v = []
+            elif name == "t" and live:
+                b = []
+                for c in live:
+                    c.ts.append(b)
+            self.col.append(b)
+
+    def on_end(self, name):
+        if self.depth == 0:
+            return
+        if name in ("v", "t"):
+            self.col.pop()
+        if name == "c":
+            c = self.cells_open.pop()
+            if c is not None:
+                if c in self.need_v:
+                    self.need_v.remove(c)
+                c.val = self._value(c)
+                c.v = c.ts = None
+        elif name == "row":
+            self.rows_open.pop().done = True
+            while self.queue and self.queue[0].done:
+                self._row(self.queue.pop(0))
+
+    def _value(self, c: _Cell):
+        t = c.t
+        val: object = "".join(c.v) if c.v is not None else ""
+        if t == "s":
+            n = number(val)
+            ss = self.ss
+            return ss[int(n)] if n is not None and not isinstance(n, bool) and float(n).is_integer() and 0 <= n < len(ss) else ""
+        if t == "inlineStr":
+            return "".join("".join(b) for b in c.ts)
+        if t == "b":
+            return "TRUE" if val == "1" else "FALSE"
+        if (not t or t == "n") and val != "":
+            n = number(val)
+            return float("nan") if n is None else n
+        return val
+
+    def _row(self, r: _Row) -> None:
+        pi = _parse_int(r.r)
+        ri = (pi if pi else self.length + 1) - 1
+        row: dict[int, object] = {}
+        for k, c in enumerate(r.cells):
+            ci = _col_idx(c.r) if c.r else k
+            if ci < 0:
+                continue                         # v6: row[-1] — 배열 칸이 아니라 버려짐
+            if ci >= MAX_COLS:
+                raise XlsxError("엑셀 시트의 열이 너무 많습니다")
+            row[ci] = c.val
+        if ri < 0:
+            return                               # v6: rows[-1] — 버려짐
+        if ri >= MAX_ROWS:
+            raise XlsxError(f"엑셀 시트의 행이 너무 많습니다 ({MAX_ROWS:,}행 까지)")
+        self.lim.cells_v6 += (max(row) + 1) if row else 0
+        if self.lim.cells_v6 > MAX_CELLS:
+            raise XlsxError("엑셀 파일의 칸이 너무 많습니다")
+        self.rows[ri] = [row.get(i, "") for i in range(max(row) + 1)] if row else []
+        self.length = max(self.length, ri + 1)
+
+    def close(self):
+        return [self.rows.get(i, []) for i in range(self.length)]
 
 
 def _col_idx(ref: str) -> int:
@@ -194,98 +404,88 @@ def js_keys(names: list[str]) -> list[str]:
 
 
 class _Zip:
-    def __init__(self, buf: bytes):
+    def __init__(self, buf: bytes, lim: _Limits):
         try:
             self.z = zipfile.ZipFile(io.BytesIO(buf))
         except (zipfile.BadZipFile, ValueError):
             raise XlsxError("xlsx 형식이 아닙니다 (구버전 .xls는 엑셀에서 “다른 이름으로 저장 → .xlsx” 후 사용하세요)") from None
         self.names = {i.filename: i for i in self.z.infolist()}       # 같은 이름이면 뒤의 것 (v6 과 같음)
-        self.total = 0
+        self.lim = lim
 
-    def get(self, name: str) -> bytes | None:
+    def has(self, name: str) -> bool:
+        """파일이 있고 비어 있지 않음 (v6: 빈 글이면 없는 것과 같음)."""
         i = self.names.get(name)
-        if i is None:
-            return None
-        if i.file_size > MAX_PART or (i.compress_size and i.file_size / max(1, i.compress_size) > MAX_RATIO and i.file_size > 10_000_000):
-            raise XlsxError("엑셀 파일이 너무 큽니다 (압축을 풀면 크기가 너무 커짐)")
-        self.total += i.file_size
-        if self.total > MAX_TOTAL:
-            raise XlsxError("엑셀 파일이 너무 큽니다 (압축을 풀면 크기가 너무 커짐)")
+        return i is not None and i.file_size > 0
+
+    def parse(self, name: str, target: _Target):
+        """zip 안 파일을 조금씩 풀어 바로 XML 로 읽음 — 크기 · 압축률 · DOCTYPE 을 읽는 동안 봄."""
+        i = self.names[name]
+        if i.file_size > MAX_PART or (i.file_size > MIN_RATIO_SIZE and i.file_size / max(1, i.compress_size) > MAX_RATIO):
+            raise XlsxError(_TOO_BIG)
+        p = ET.XMLParser(target=target)
+        tail, n = b"", 0
         try:
             with self.z.open(i) as f:
-                data = f.read(MAX_PART + 1)
+                while True:
+                    chunk = f.read(_CHUNK)
+                    if not chunk:
+                        break
+                    n += len(chunk)
+                    self.lim.total += len(chunk)
+                    if n > MAX_PART or self.lim.total > MAX_TOTAL:
+                        raise XlsxError(_TOO_BIG)
+                    w = tail + chunk
+                    if b"<!DOCTYPE" in w or b"<!ENTITY" in w:
+                        raise XlsxError(_DOCTYPE)
+                    tail = chunk[-9:]
+                    p.feed(chunk)
+            return p.close()
+        except ET.ParseError as e:
+            raise XlsxError(f"엑셀 파일이 손상되었습니다 ({e})") from None
         except (zipfile.BadZipFile, NotImplementedError, OSError, EOFError, zlib.error, RuntimeError) as e:
             raise XlsxError(f"엑셀 파일이 손상되었습니다 ({e})") from None
-        if len(data) > MAX_PART:
-            raise XlsxError("엑셀 파일이 너무 큽니다 (압축을 풀면 크기가 너무 커짐)")
-        return data
 
 
 def read_xlsx(buf: bytes) -> dict[str, list[list]]:
     """v6 readXlsx — {시트 이름: 행 목록}. 칸 값은 글자 또는 숫자 (빈 칸은 '')."""
     if len(buf) > MAX_FILE:
         raise XlsxError(f"파일이 너무 큽니다 ({len(buf) // (1024 * 1024)}MB — {MAX_FILE // (1024 * 1024)}MB 까지)")
-    z = _Zip(buf)
-    wb = z.get("xl/workbook.xml")
-    if not wb:
+    try:
+        return _read_xlsx(buf)
+    except MemoryError:
+        raise XlsxError("엑셀 파일이 너무 커서 읽을 수 없습니다 (메모리 부족)") from None
+
+
+def _read_xlsx(buf: bytes) -> dict[str, list[list]]:
+    lim = _Limits()
+    z = _Zip(buf, lim)
+    if not z.has("xl/workbook.xml"):
         raise XlsxError("엑셀 통합문서를 찾을 수 없습니다")
-    rels = {}
-    rx = z.get("xl/_rels/workbook.xml.rels")
-    if rx:
-        for r in _all(_xml(rx), "Relationship"):
-            t = r.get("Target") or ""
-            t = t[1:] if t.startswith("/") else "xl/" + t
-            rels[r.get("Id")] = t
-    ssx = z.get("xl/sharedStrings.xml")
-    ss = ["".join(_text(t) for t in _all(si, "t")) for si in _all(_xml(ssx), "si")] if ssx else []
-    order, sheets, cells = [], {}, 0
+    rels: dict = {}
+    if z.has("xl/_rels/workbook.xml.rels"):
+        t = _Rels(lim)
+        z.parse("xl/_rels/workbook.xml.rels", t)
+        rels = t.rels
+    ss: list = []
+    if z.has("xl/sharedStrings.xml"):
+        t = _Strings(lim)
+        z.parse("xl/sharedStrings.xml", t)
+        ss = t.ss
+    bk = _Book(lim)
+    z.parse("xl/workbook.xml", bk)
+    order, sheets = [], {}
     RID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-    for sh in _all(_xml(wb), "sheet"):
+    for sh in bk.sheets:
         rid = sh.get(RID) or sh.get("r:id")
-        x = z.get(rels.get(rid, "") if rid is not None else "")
-        if not x:
+        path = rels.get(rid, "") if rid is not None else ""
+        if not z.has(path):
             continue
-        rows: dict[int, list] = {}
-        length = 0
-        for r in _all(_xml(x), "row"):
-            pi = _parse_int(r.get("r"))
-            ri = (pi if pi else length + 1) - 1
-            row: dict[int, object] = {}
-            for k, c in enumerate(_all(r, "c")):
-                ref = c.get("r")
-                ci = _col_idx(ref) if ref else k
-                if ci < 0:
-                    continue                         # v6: row[-1] — 배열 칸이 아니라 버려짐
-                if ci >= MAX_COLS:
-                    raise XlsxError("엑셀 시트의 열이 너무 많습니다")
-                t = c.get("t")
-                vs = _all(c, "v")
-                val: object = _text(vs[0]) if vs else ""
-                if t == "s":
-                    n = number(val)
-                    val = ss[int(n)] if n is not None and not isinstance(n, bool) and float(n).is_integer() and 0 <= n < len(ss) else ""
-                elif t == "inlineStr":
-                    val = "".join(_text(e) for e in _all(c, "t"))
-                elif t == "b":
-                    val = "TRUE" if val == "1" else "FALSE"
-                elif (not t or t == "n") and val != "":
-                    n = number(val)
-                    val = float("nan") if n is None else n
-                row[ci] = val
-            if ri < 0:
-                continue                             # v6: rows[-1] — 버려짐
-            if ri >= MAX_ROWS:
-                raise XlsxError(f"엑셀 시트의 행이 너무 많습니다 ({MAX_ROWS:,}행 까지)")
-            cells += (max(row) + 1) if row else 0
-            if cells > MAX_CELLS:
-                raise XlsxError("엑셀 파일의 칸이 너무 많습니다")
-            rows[ri] = [row.get(i, "") for i in range(max(row) + 1)] if row else []
-            length = max(length, ri + 1)
+        rows = z.parse(path, _Sheet(lim, ss))
         name = sh.get("name")
         name = "null" if name is None else name
         if name not in sheets:
             order.append(name)
-        sheets[name] = [rows.get(i, []) for i in range(length)]
+        sheets[name] = rows
     return {k: sheets[k] for k in js_keys(order)}
 
 

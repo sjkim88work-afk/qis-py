@@ -119,7 +119,11 @@ class _Base(QDialog):
             return False
         ok, err, warns = save_changes(self.db, self.writer, b.changes)
         if not ok:
-            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            # 묶음의 일부는 저장됐을 수 있음 (기록마다 결과) — 미리보기를 그대로 두면 '더하기' 로 다시 눌렀을 때 저장된 달에 또 더해짐.
+            # 창을 닫아 다음에 열 때 저장된 내용으로 다시 읽게 함.
+            QMessageBox.critical(self, "저장하지 못했습니다", err + "\n\n일부 기록은 저장됐을 수 있어 창을 닫습니다. 다시 열어 결과를 확인하세요.")
+            self.saved = True
+            self.accept()
             return False
         self.notify(" · ".join(x for x in (b.message or b.offer, *warns) if x))
         self.saved = True

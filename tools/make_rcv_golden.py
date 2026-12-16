@@ -17,6 +17,7 @@ import copy
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,11 +39,17 @@ HEAD = "선택\t사업장\t협력사\t거래명세서번호\t순번\t입고일�
 
 
 # ---- 견본 파일 ----
+FIXED_DT = (2026, 1, 1, 0, 0, 0)      # zip 안 파일 날짜를 고정 — 다시 만들어도 같은 바이트
+
+
 def zipx(files: dict, deflate: bool = True) -> bytes:
     b = io.BytesIO()
-    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED if deflate else zipfile.ZIP_STORED) as z:
+    with zipfile.ZipFile(b, "w") as z:
         for n, d in files.items():
-            z.writestr(n, d.encode("utf-8") if isinstance(d, str) else d)
+            zi = zipfile.ZipInfo(n, date_time=FIXED_DT)
+            zi.compress_type = zipfile.ZIP_DEFLATED if deflate else zipfile.ZIP_STORED
+            zi.external_attr = 0o600 << 16
+            z.writestr(zi, d.encode("utf-8") if isinstance(d, str) else d)
     return b.getvalue()
 
 
@@ -93,9 +100,14 @@ def opx(sheets: list[tuple[str, list[list]]]) -> bytes:
         ws = wb.create_sheet(name)
         for r in rows:
             ws.append(r)
+    wb.properties.created = wb.properties.modified = datetime(2026, 1, 1)
     b = io.BytesIO()
     wb.save(b)
-    return b.getvalue()
+    with zipfile.ZipFile(io.BytesIO(b.getvalue())) as z:          # openpyxl 이 넣는 지금 시각 · zip 날짜를 고정해 다시 묶음
+        files = {i.filename: z.read(i) for i in z.infolist()}
+    if "docProps/core.xml" in files:                                # 저장할 때 openpyxl 이 modified 를 지금 시각으로 바꿈
+        files["docProps/core.xml"] = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*", rb"\g<1>2026-01-01T00:00:00Z", files["docProps/core.xml"])
+    return zipx(files)
 
 
 D = datetime

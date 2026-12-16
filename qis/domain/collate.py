@@ -5,7 +5,7 @@
 - kcmp_key: v6 kcmp = localeCompare(a, b, 'ko', {numeric: true, sensitivity: 'base'}) — 숫자는 크기로, 대소문자 · 악센트 무시.
 - ko_key: localeCompare(a, b, 'ko') — 숫자는 글자 하나씩, 앞이 같으면 악센트 없는 것 → 소문자가 먼저.
 - … 는 점 셋 (...) 과 같게 봄 (ICU 와 같음).
-- 한자는 한글 뒤에 둠 (ICU 는 한글 읽는 소리 자리에 넣음 — 다루지 않음).
+- 한자는 한글 뒤에 코드 순서로 둠. 괄호 글자 (㈜ · ㈲ · ㈠ 등) 는 풀어 쓴 모양 (주) · (有) 자리, 같으면 풀어 쓴 것이 먼저.
 """
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ import unicodedata
 
 # ICU 기본 순서의 공백 · 기호 (크롬 158 의 ICU 로 확인 — tests/test_collate.py). 같은 자리인 것: ' ‘ ’ / " “ ”
 PUNCT = (" _-–—〜・,;:!?.·'\"()[]{}〈〉《》「」『』【】〔〕§¶@*/\\&#%†‡※`^°←→↑↓↔+<=>|~■□▲△▼▽◆◇○◎●★☆♡♥$£¥₩€")
-HANJA_PAREN = {"㈜": "(주)", "㈲": "(유)"}
 SAME = {"‘": "'", "’": "'", "“": '"', "”": '"'}
 
 
@@ -28,8 +27,8 @@ def _decomp(c: str) -> str:
         return " "
     if c == "…":                      # ICU 도 점 셋으로 봄
         return "..."
-    if c in HANJA_PAREN:              # ㈜ = (株) — ICU 는 한자를 읽는 소리 (주) 자리에 둠
-        return "".join(_decomp(x) for x in HANJA_PAREN[c])
+    if 0x3200 <= o <= 0x3243:          # 괄호 글자 ㈜ (= (주)) · ㈲ (= (有)) · ㈠ (= (一)) — ICU 처럼 풀어서 (같으면 풀어 쓴 것이 먼저)
+        return "".join(_decomp(x) for x in unicodedata.normalize("NFKC", c))
     if 0xAC00 <= o <= 0xD7A3 or 0x3131 <= o <= 0x318E:
         return unicodedata.normalize("NFKD", c)
     return unicodedata.normalize("NFD", SAME.get(c, c))
@@ -102,7 +101,8 @@ def ko_key(v):
     """localeCompare(…, 'ko') 의 정렬 열쇠 — 글자 순서가 같으면 악센트 없는 것, 그다음 소문자 먼저."""
     t = _norm(v)
     return (_key(t, False), _accents(v), tuple(0 if c.islower() else 1 for c in t if c.isalpha()),
-            tuple(1 if c in "…\u3000" or 0xFF01 <= ord(c) <= 0xFF5E else 0 for c in ("" if v is None else str(v))))   # … · 전각은 같은 글자 중 뒤
+            tuple(1 if c in "…\u3000" or 0xFF01 <= ord(c) <= 0xFF5E or 0x3200 <= ord(c) <= 0x3243 else 0
+                  for c in ("" if v is None else str(v))))   # … · 전각 · 괄호 글자는 같은 글자 중 뒤
 
 
 _ROOT = {2: 5, 3: 6}

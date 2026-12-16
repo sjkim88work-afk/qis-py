@@ -17,6 +17,11 @@ def test_ko_order_like_chrome():
     assert sorted(GOLD["names"], key=C.ko_key) == GOLD["ko"]
 
 
+def test_root_order_like_chrome():
+    """언어 없는 localeCompare (root_key) — 한글 · 한자가 영문 뒤, 괄호 글자 ㈜ 는 (주) 바로 뒤."""
+    assert sorted(GOLD["names"], key=C.root_key) == GOLD["root"]
+
+
 def test_review_example():
     """검토에서 든 예 (node ICU 순서)."""
     w = ["가10", "아이오닉5", "가-1", "A1", "-가", "가 나", "가9", "(주)가", "가1", "가_1", "가나", "1가", "아이오닉 6"]
