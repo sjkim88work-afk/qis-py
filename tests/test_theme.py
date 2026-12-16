@@ -1,0 +1,138 @@
+"""테마 시험 (디자인-1) — docs/디자인_개편_계획.md.
+
+- 두 테마 (v61 · new) 의 값 이름이 같음. 스타일시트의 색은 모두 그 테마의 값에서 옴.
+- 화면 코드 (qis/ui, theme.py 밖) 에 색 값 (#RRGGBB) 을 직접 쓰지 않음.
+- use() 는 같은 T 를 바꿔 씀 (`from .theme import T` 한 곳도 같이 바뀜). 모르는 이름이면 기본값.
+- 고른 테마는 이 PC 설정 (QIS_UI_INI) 에만 — 설정 › 일반의 '화면 스타일' 칸으로 바꿔도 qis.db 는 그대로.
+- 새 스타일의 글자색은 흰 바탕 · 회색 바탕에서 대비 4.5:1 이상. Pretendard 글꼴이 등록됨.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from pathlib import Path
+
+import pytest
+
+from qis.ui import theme
+
+ROOT = Path(__file__).resolve().parent.parent
+HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+@pytest.fixture(autouse=True)
+def back_to_v61():
+    yield
+    theme.use("v61")
+
+
+def test_same_keys():
+    assert set(theme._V61) == set(theme._NEW)
+
+
+@pytest.mark.parametrize("name", ["v61", "new"])
+def test_qss_colors_come_from_theme(name):
+    css = theme.use(name)
+    vals = {str(v).upper() for v in theme.THEMES[name].values()}
+    used = {h.upper() for h in HEX.findall(css)}
+    assert used <= vals, used - vals
+    assert theme.CURRENT[0] == name
+
+
+def test_use_changes_shared_dict_and_falls_back():
+    t = theme.T
+    theme.use("new")
+    assert theme.T is t and t["pri"] == theme._NEW["pri"]
+    assert theme.FONT_FAMILIES[0] == "Pretendard"
+    theme.use("없는테마")
+    assert theme.CURRENT[0] == theme.DEFAULT and t["pri"] == theme.THEMES[theme.DEFAULT]["pri"]
+
+
+def test_v61_is_default_look():
+    """기본 테마는 아직 v6.1 (디자인-4 뒤에 바꿈) — 예전 이름 QSS 도 v6.1."""
+    assert theme.DEFAULT == "v61"
+    assert theme.QSS == theme.use("v61")
+
+
+def test_no_color_literals_in_screen_code():
+    bad = []
+    for f in sorted((ROOT / "qis" / "ui").rglob("*.py")):
+        if f.name == "theme.py":
+            continue
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if HEX.search(line):
+                bad.append(f"{f.relative_to(ROOT)}:{i}")
+    assert not bad, bad
+
+
+def _lum(h: str) -> float:
+    def ch(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def _ratio(a: str, b: str) -> float:
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+@pytest.mark.parametrize("ink", ["ink", "sub", "zero", "pri", "ok", "warn", "bad", "red", "nav_ink", "nav_gh", "ink2", "sub2", "warn2"])
+@pytest.mark.parametrize("bg", ["card", "bg", "nav"])
+def test_new_theme_contrast(ink, bg):
+    if bg == "nav" and ink not in ("nav_ink", "nav_gh"):
+        return
+    if bg != "nav" and ink in ("nav_ink", "nav_gh"):
+        return
+    assert _ratio(theme._NEW[ink], theme._NEW[bg]) >= 4.5
+
+
+def test_badge_and_primary_text_contrast():
+    n = theme._NEW
+    assert _ratio(n["on_pri"], n["pri"]) >= 4.5
+    assert _ratio(n["on_pri"], n["badge"]) >= 4.5
+
+
+def test_pretendard_registered(qapp):
+    assert "Pretendard" in theme.load_fonts()
+
+
+def test_saved_roundtrip(ui_ini):
+    assert theme.saved() == theme.DEFAULT
+    theme.save("new")
+    assert theme.saved() == "new"
+    assert "theme=new" in ui_ini.read_text(encoding="utf-8")
+    theme.save("이상한값")
+    assert theme.saved() == theme.DEFAULT
+
+
+def test_settings_pick_saves_only_on_this_pc(tmp_path, qapp, ui_ini):
+    from PySide6.QtWidgets import QComboBox
+
+    from qis.db import Store
+    from qis.domain import Db
+    from qis.paths import db_path
+    from qis.ui.pages import settings as US
+    from qis.write import Writer
+    from test_settings_ui import TODAY, _hash, _load
+    data = _load(tmp_path, "설정")
+    w = Writer(data, today=TODAY, backup=False)
+    store = Store(db_path(data))
+    try:
+        before = _hash(data)
+        for ro in (False, True):                       # 보기 전용이어도 고를 수 있음 (이 PC 설정)
+            page = US.SettingsPage(Db.from_store(store, today=TODAY, lock=True), None if ro else w, "보기 전용 (시험)" if ro else "")
+            page.go_tab("general")
+            cb = page.findChild(QComboBox, "themePick")
+            assert cb is not None and cb.isEnabled()
+            assert [cb.itemText(i) for i in range(cb.count())] == ["새 스타일", "기존 (v6.1)"]
+            want = "v61" if ro else "new"
+            cb.activated.emit(cb.findData(want))
+            assert theme.saved() == want
+            assert "다시 켜면" in page.status_msg.text()
+            assert theme.CURRENT[0] == "v61"           # 지금 화면은 그대로 (다시 켤 때 바뀜)
+            page.close()
+        assert _hash(data) == before
+    finally:
+        w.close()
+        store.close()

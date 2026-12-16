@@ -56,7 +56,7 @@ class KpiTile(Kpi):
         self.setToolTip(k.get("title", ""))
         self.setCursor(Qt.PointingHandCursor if k["key"] else Qt.ArrowCursor)
         line = T["pri"] if on else T["line"]
-        self.setStyleSheet(f"QFrame#kpi{{background:#fff;border:{2 if on else 1}px solid {line};border-radius:8px}}")
+        self.setStyleSheet(f"QFrame#kpi{{background:{T['card']};border:{2 if on else 1}px solid {line};border-radius:{T['r_card']}px}}")
 
 
 class KpiChart(QWidget):

@@ -27,6 +27,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import page, panel, toolbar
+from ..theme import T
 from .dashboard import Chart
 from .defects import DateBox
 
@@ -89,7 +90,7 @@ def fill_contacts(t: QTableWidget, rows: list[dict]) -> None:
     """연락처 표 (v6 contactTable) — 종료된 사람은 흐리게 · '… 종료' 표시."""
     t.setRowCount(len(rows))
     for r, c in enumerate(rows):
-        dim = (lambda h: f"<span style='color:#9AA3AF'>{h}</span>") if c["ended"] else (lambda h: h)
+        dim = (lambda h: f"<span style='color:{T['mute']}'>{h}</span>") if c["ended"] else (lambda h: h)
         name = f"<b>{escape(c['name'])}</b>" + (" " + badge(c["ended"], "mut") if c["ended"] else "")
         tel = (lambda v, h: f"<a href='{escape(h)}'>{escape(v)}</a>" if v else "")
         vals = [escape(c["role"]), name, escape(c["dept"]), tel(c["phone"], c["tel"]), tel(c["mobile"], c["tel2"]),
@@ -185,7 +186,7 @@ class DetailDialog(QDialog):
         self.charts = [Chart({"kind": "pareto", "map": o["types"], "unit": "개"})]
         if o["labels"]:              # 기간 끝을 비우면 v6 은 'NaN' 달이 나옴 — 여기서는 그리지 않음
             self.charts.append(Chart({"kind": "bar", "labels": o["labels"],
-                                      "series": [{"name": "불량수량", "values": o["values"], "color": "#007A78"}]}))
+                                      "series": [{"name": "불량수량", "values": o["values"], "color": T["pri"]}]}))
         for c in self.charts:
             ch.addWidget(c, 1)
         v.addLayout(ch)
@@ -439,7 +440,7 @@ class SupPage(QWidget):
         t.clearSpans()
         n = len(o["rows"])
         t.setRowCount(max(n, 1) + 1)
-        grey = "<span style='color:#c4cad4'>-</span>"
+        grey = f"<span style='color:{T['mute3']}'>-</span>"
         if not n:
             t.setSpan(0, 0, 1, 14)
             t.setItem(0, 0, _item(muted(SU.RCV_EMPTY)))
@@ -506,7 +507,7 @@ class SupPage(QWidget):
                     badge(c[8], x["vcls"]), escape(c[9]), badge(f"불량 {x['dcnt']}", "warn") if x["dcnt"] else ""]
             for k, h in enumerate(vals):
                 if x["ng"]:
-                    h = f"<span style='background:#fdf2f2'>{h}</span>" if h else h
+                    h = f"<span style='background:{T['hot_bg']}'>{h}</span>" if h else h
                 t.setItem(r, k, _item(h if k < len(RC.RL_HEAD) else "", right=k == 7))
             t.setCellWidget(r, len(RC.RL_HEAD), self._line_acts(r, vals[-1], x))
         _fit(t)

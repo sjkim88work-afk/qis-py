@@ -15,9 +15,10 @@ from ...domain import Db
 from ...domain import ncr_eval as E
 from ...domain import rules as R
 from ..rich import badge
+from ..theme import T
 from .defect_form import DateField
 
-LV_COLOR = {0: "#C0392B", 1: "#B7791F", 2: "#1F7A4D"}      # 미흡 · 부분 · 충족 (v6 .evb.on0 · on05 · on1)
+LV_COLOR = {0: T["red2"], 1: T["amb2"], 2: T["ok3"]}      # 미흡 · 부분 · 충족 (v6 .evb.on0 · on05 · on1)
 
 
 class EvalBox(QWidget):
@@ -105,7 +106,7 @@ class EvalBox(QWidget):
             g.addWidget(lab, r, 0)
             g.addWidget(QLabel(str(x["w"]), alignment=Qt.AlignRight | Qt.AlignVCenter), r, 1)
             cr = QLabel("<br>".join("· " + escape(c) for c in x["c"]), wordWrap=True)
-            cr.setStyleSheet("font-size:12px;color:#3d4659")
+            cr.setStyleSheet(f"font-size:12px;color:{T['ink2']}")
             g.addWidget(cr, r, 2)
             bh = QHBoxLayout()
             btns = []
@@ -113,7 +114,7 @@ class EvalBox(QWidget):
                 b = QPushButton(f"{sym} {name}", checkable=True, toolTip=name)
                 b.setChecked(x["on"] == li)
                 if x["on"] == li:
-                    b.setStyleSheet(f"background:{LV_COLOR[li]};color:#fff;font-weight:bold")
+                    b.setStyleSheet(f"background:{LV_COLOR[li]};color:{T['on_pri']};font-weight:bold")
                 b.setEnabled(not self.ro)
                 b.clicked.connect(lambda _=False, k=x["k"], val=val: self.score(k, val))
                 bh.addWidget(b)
@@ -133,7 +134,7 @@ class EvalBox(QWidget):
 
         foot = QHBoxLayout()
         foot.addStretch(1)
-        self.w["rule"] = QLabel(f"<b>총점</b> <span style='font-size:12px;color:#5B6577'>{escape(v['rule'])}</span>")
+        self.w["rule"] = QLabel(f"<b>총점</b> <span style='font-size:12px;color:{T["sub"]}'>{escape(v['rule'])}</span>")
         foot.addWidget(self.w["rule"])
         self.w["total"] = QLabel(f"<span style='font-size:18px'><b>{v['total']}</b></span>")
         foot.addWidget(self.w["total"])

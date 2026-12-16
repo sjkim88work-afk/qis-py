@@ -63,6 +63,19 @@ def test_selftest_command(qapp, data_dir, tmp_path):
     r = json.loads(out.read_text(encoding="utf-8"))
     assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 13
     assert r["share"]["ok"] and r["share"]["path"].endswith("v61_app.html")
+    assert "Pretendard" in r["fonts"]                      # 새 스타일 글꼴 (디자인-1)
+
+
+def test_shot_with_new_theme_does_not_remember(qapp, data_dir, tmp_path):
+    """--theme new 로 화면 그림 — 이번 실행만 (설정에 기억하지 않음). 끝나면 시험용 v6.1 테마로 되돌림."""
+    from qis.ui import theme
+    try:
+        assert main(["--data", str(data_dir), "--shot", str(tmp_path / "shot"), "--theme", "new"]) == 0
+        assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "dash.png").exists()
+        assert theme.saved() == theme.DEFAULT
+    finally:
+        qapp.setStyleSheet(theme.use("v61"))
+        qapp.setFont(theme.app_font())
 
 
 def test_selftest_reports_missing_data(qapp, tmp_path):

@@ -27,6 +27,7 @@ from ..flow import FlowRow
 from ..rich import badge, muted
 from ..undo import Track
 from ..widgets import grow_text, page, panel, toolbar
+from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _arrow, _fit, _item, _table
@@ -222,7 +223,7 @@ class SupDialog(QDialog):
             for k in range(9):
                 w = self.ct.cellWidget(r, k)
                 if w is not None and k != 8:
-                    w.setStyleSheet("color:#9AA3AF")
+                    w.setStyleSheet(f"color:{T['mute']}")
 
     @staticmethod
     def _center(w: QWidget) -> QWidget:

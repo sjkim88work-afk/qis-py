@@ -18,14 +18,15 @@ from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
+from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 from .issues import Kpi
 
 C_OV, C_NO, C_DATE, C_PART, C_LINE, C_ISSUE = range(6)
 C_CRIT0 = 6
 C_OWNER, C_ACTION, C_FC = C_CRIT0 + len(Q.QQ_CRIT), C_CRIT0 + len(Q.QQ_CRIT) + 1, C_CRIT0 + len(Q.QQ_CRIT) + 2
-LATE_BG = QColor("#FDF3F2")
-_RED = "#B42318"
+LATE_BG = QColor(T["red_bg"])
+_RED = T["red"]
 
 
 def _nl(t: str) -> str:

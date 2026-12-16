@@ -21,6 +21,7 @@ from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..widgets import grow_text
+from ..theme import T
 
 
 class IcaDialog(QDialog):
@@ -37,11 +38,11 @@ class IcaDialog(QDialog):
         if writer is None:
             outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
         sv = R.sev_of(db, d)
-        done = " · <b style='color:#157A4B'>완료</b>" if (d.get("ica") or {}).get("doneDate") else ""
+        done = f" · <b style='color:{T['ok']}'>완료</b>" if (d.get("ica") or {}).get("doneDate") else ""
         outer.addWidget(QLabel(
             f"<b>{escape(str(or_(d.get('partNo'), d.get('fgNo'), '')))} {escape(str(or_(d.get('partName'), d.get('fgName'), '')))}</b> "
             f"{badge(sv['grade'] + ' ' + str(sv['score']), 'sv' + sv['grade'])} {badge('귀책 ' + str(d.get('resp') or '-'), 'mut')}{done}<br>"
-            f"<span style='color:#5B6577'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
+            f"<span style='color:{T['sub']}'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
             f"{escape(str(d.get('type') or ''))} · {locale_num(num(d.get('qty')))}EA</span>"))
         self.w: dict[str, QWidget] = {}
         if self.f is not None and self.f.case is not None:

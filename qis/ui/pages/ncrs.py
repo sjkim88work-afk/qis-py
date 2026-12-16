@@ -23,10 +23,11 @@ from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
+from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, DateBox, SortProxy
 
 C_NO, C_DATE, C_SUP, C_PART, C_MODEL, C_TITLE, C_ST, C_NOTIFY, C_DUE, C_REPLY, C_VERIFY, C_LINKS, C_OWNER = range(len(N.HEAD))
-LATE_BG = QColor("#FDF3F2")
+LATE_BG = QColor(T["red_bg"])
 MODE_KO = {"issue": "발행 정보", "reply": "회신", "verify": "검증"}
 
 
@@ -75,7 +76,7 @@ class NcrModel(QAbstractTableModel):
         if role == HTML_ROLE:
             h = cell_html(row["cells"][c])
             if c == C_ST:
-                h += f"<br><span style='color:#5B6577;font-size:10px'>{mini_html(self.db, n)}</span><br>" + muted(
+                h += f"<br><span style='color:{T['sub']};font-size:10px'>{mini_html(self.db, n)}</span><br>" + muted(
                     f"기록 {len(n.get('logs') or []) or '+'}", 11)
             return h
         if role == SORT_ROLE:

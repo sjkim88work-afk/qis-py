@@ -27,7 +27,7 @@ from ..attach_box import AttachBox, open_rec, store_of
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..theme import MONO
+from ..theme import MONO, T
 from ..picker import part_picker
 from ..undo import Track
 from ..widgets import grow_text, page, panel, toolbar
@@ -35,8 +35,8 @@ from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .issues import Kpi
 
-LATE_BG = QColor("#FDF3F2")
-GRP_BG = QColor("#F3F5F8")
+LATE_BG = QColor(T["red_bg"])
+GRP_BG = QColor(T["grp_bg"])
 HEAD = ["상태", "품번", "품명", "협력사", "주기", "최근 검사", "다음 예정일", ""]
 H_HEAD = ["검사일", "결과 (외관 · 치수 / 재질 / 중금속)", "검사자", "비고", "성적서 · 첨부", "불량", ""]
 NUM_RE = QRegularExpression(r"^\d{0,3}(\.\d{0,2})?$")      # 주기 (개월) — 숫자만

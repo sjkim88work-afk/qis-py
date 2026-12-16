@@ -1,20 +1,110 @@
-"""테마 — v6 의 색 · 글꼴 토큰(00-base.css :root)과 '현장 도구 모양'을 Qt 스타일시트로.
+"""테마 — 화면 색 · 글꼴 · 둥근 정도. 테마는 둘: "v61" (v6.1 과 같은 청록 '현장 도구 모양') · "new" (새 스타일).
 
-색을 바꿀 때는 T 만 고친다. 화면 코드에는 색 값을 직접 쓰지 않는다 (objectName 으로 고름).
+- 색을 바꿀 때는 THEMES 만 고친다. 화면 코드에는 색 값을 직접 쓰지 않는다 (objectName 으로 고르거나 T[...] 를 씀).
+- T 는 지금 테마의 값 (같은 dict 를 바꿔 씀 — `from .theme import T` 한 곳도 같이 바뀜). 화면을 만들기 전에 use() 로 정한다.
+  화면 모듈이 읽어 들일 때 T 로 만든 값 (예: 배지 글 모양) 이 있어서, 테마를 바꾸면 프로그램을 다시 켤 때 모두 바뀐다.
+- 고른 테마는 이 PC 에만 기억 (fit._settings — QIS_UI_INI 또는 QSettings "QIS"/"qis-py", 키 ui/theme). qis.db 에는 쓰지 않는다.
+- 출력물 (8D · 통보서 · A3 · 월간 보고 PDF) 은 테마와 상관없이 v6 양식 그대로 (qis/domain).
 """
 from __future__ import annotations
 
-from PySide6.QtGui import QFont
+from pathlib import Path
 
-T = {
+from PySide6.QtGui import QFont, QFontDatabase
+
+_V61 = {
     "bg": "#F4F6F9", "card": "#FFFFFF", "ink": "#1D2433", "sub": "#5B6577", "line": "#E3E7EE", "line2": "#D8DCE3",
     "pri": "#007A78", "pri2": "#E3F3F2", "ok": "#157A4B", "warn": "#9A5B00", "bad": "#B9321F", "zero": "#6B7689",
     "nav": "#0B4F4D", "nav_ink": "#D2E8E6", "nav_gh": "#9FCBC8", "ctl": "#B8BEC9", "th": "#9AA2AF", "tool": "#F5F6F8",
     "warnb": "#FFF4E0", "drop": "#B9C6DC",
     "mark": "#FFF3B0",     # 검색 목록에서 찾은 글자 바탕 (v6 hiTxt <mark>)
+    # 메뉴
+    "brand_ink": "#FFFFFF", "nav_hover": "rgba(255,255,255,20)", "nav_on": "rgba(255,255,255,36)", "nav_on_ink": "#FFFFFF",
+    "top_on": "#0B4F4D", "top_on_ink": "#FFFFFF", "badge": "#B42318",
+    # 단추 · 칸
+    "on_pri": "#FFFFFF", "pri_h": "#00625F", "pri_off": "#9FCBC8", "bad_off": "#D9A49C", "dis_ink": "#A4ABB6",
+    "ctl_in": "#D5DBE5", "focus_bg": "#FCFEFE", "grid": "#ECEEF2", "alt": "#FAFBFC",
+    # 화면 코드에서 쓰던 v6 색 (27-plain.css · 각 화면 css)
+    "red": "#B42318", "red2": "#C0392B", "red_bg": "#FDF3F2", "red_bg2": "#FEF3F2", "hot_bg": "#FDF2F2",
+    "ok2": "#067647", "ok3": "#1F7A4D", "amb2": "#B7791F", "warn2": "#93370D", "chg_bg": "#FEF0C7",
+    "mute": "#9AA3AF", "mute2": "#8A94A3", "mute3": "#C4CAD4", "skip": "#B8BEC6", "sub2": "#667085", "ink2": "#3D4659",
+    "box": "#D0D5DD", "box2": "#E4E7EC", "grp_bg": "#F3F5F8", "info_bg": "#EEF4FF",
+    # 둥근 정도 (px)
+    "r_btn": 3, "r_in": 3, "r_panel": 0, "r_group": 4, "r_card": 8,
 }
-FONT_FAMILIES = ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"]
+
+_NEW = {
+    "bg": "#F5F5F7", "card": "#FFFFFF", "ink": "#1D1D1F", "sub": "#6E6E73", "line": "#E8E8ED", "line2": "#D2D2D7",
+    "pri": "#0066CC", "pri2": "#E8F1FC", "ok": "#1D7A33", "warn": "#B25000", "bad": "#D70015", "zero": "#6E6E73",
+    "nav": "#ECECF0", "nav_ink": "#1D1D1F", "nav_gh": "#636368", "ctl": "#D2D2D7", "th": "#D2D2D7", "tool": "#FAFAFC",
+    "warnb": "#FFF4E5", "drop": "#A8C7F0",
+    "mark": "#FFF3B0",
+    "brand_ink": "#1D1D1F", "nav_hover": "rgba(0,0,0,13)", "nav_on": "#FFFFFF", "nav_on_ink": "#1D1D1F",
+    "top_on": "#1D1D1F", "top_on_ink": "#FFFFFF", "badge": "#D70015",
+    "on_pri": "#FFFFFF", "pri_h": "#0055B3", "pri_off": "#99C7F4", "bad_off": "#F0A3AE", "dis_ink": "#A1A1A6",
+    "ctl_in": "#D2D2D7", "focus_bg": "#FFFFFF", "grid": "#F0F0F3", "alt": "#FAFAFC",
+    "red": "#D70015", "red2": "#D70015", "red_bg": "#FDECEE", "red_bg2": "#FDECEE", "hot_bg": "#FDECEE",
+    "ok2": "#1D7A33", "ok3": "#1D7A33", "amb2": "#B25000", "warn2": "#8F4000", "chg_bg": "#FFF4D6",
+    "mute": "#A1A1A6", "mute2": "#86868B", "mute3": "#C7C7CC", "skip": "#C7C7CC", "sub2": "#6E6E73", "ink2": "#424245",
+    "box": "#D2D2D7", "box2": "#E8E8ED", "grp_bg": "#F5F5F7", "info_bg": "#EEF5FE",
+    "r_btn": 8, "r_in": 8, "r_panel": 12, "r_group": 10, "r_card": 12,
+}
+
+THEMES = {"v61": _V61, "new": _NEW}
+NAMES = {"new": "새 스타일", "v61": "기존 (v6.1)"}
+DEFAULT = "v61"          # 디자인-2 ~ 4 (공용 부품 · 메뉴 · 대시보드) 가 끝나면 "new" 로 바꾼다 (docs/디자인_개편_계획.md)
+
+_FONTS = {
+    "v61": ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"],
+    "new": ["Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"],
+}
+def _font_dir() -> Path:
+    """실은 글꼴의 자리 — 묶은 프로그램 (PyInstaller) 이면 sys._MEIPASS/qis/resources/fonts (qis/share.py resource_path 와 같은 규칙)."""
+    import sys
+    base = getattr(sys, "_MEIPASS", None)
+    return (Path(base) / "qis" if base else Path(__file__).resolve().parent.parent) / "resources" / "fonts"
+
+
+FONT_DIR = _font_dir()
+
+T: dict = dict(_V61)
+CURRENT = ["v61"]
+FONT_FAMILIES = list(_FONTS["v61"])
 MONO = "Consolas, 'D2Coding', 'Menlo', monospace"
+
+
+def load_fonts() -> list[str]:
+    """프로그램에 넣은 글꼴 (Pretendard — OFL) 을 등록. 돌려줌: 등록된 글꼴 이름. 파일이 없으면 [] (시스템 글꼴로)."""
+    names: list[str] = []
+    for f in sorted(FONT_DIR.glob("*.otf")):
+        fid = QFontDatabase.addApplicationFont(str(f))
+        if fid >= 0:
+            names += QFontDatabase.applicationFontFamilies(fid)
+    return sorted(set(names))
+
+
+def use(name: str) -> str:
+    """테마를 정함 — T · FONT_FAMILIES 를 바꾸고 그 스타일시트를 돌려줌. 모르는 이름이면 DEFAULT."""
+    name = name if name in THEMES else DEFAULT
+    T.clear()
+    T.update(THEMES[name])
+    FONT_FAMILIES[:] = _FONTS[name]
+    CURRENT[0] = name
+    return qss()
+
+
+def saved() -> str:
+    """이 PC 에 기억한 테마 이름 (없으면 DEFAULT)."""
+    from .fit import _settings
+    v = str(_settings().value("ui/theme", DEFAULT) or DEFAULT)
+    return v if v in THEMES else DEFAULT
+
+
+def save(name: str) -> None:
+    from .fit import _settings
+    s = _settings()
+    s.setValue("ui/theme", name if name in THEMES else DEFAULT)
+    s.sync()
 
 
 def app_font() -> QFont:
@@ -31,7 +121,6 @@ _ARROW_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" vie
 def _icon(name: str, svg: str) -> str:
     """스타일시트가 읽을 작은 그림을 임시 폴더에 써 두고 그 경로 (/ 구분). 못 쓰면 '' (그 규칙을 빼고 Qt 기본 모양)."""
     import tempfile
-    from pathlib import Path
     try:
         d = Path(tempfile.gettempdir()) / "qis-ui"
         d.mkdir(exist_ok=True)
@@ -43,31 +132,32 @@ def _icon(name: str, svg: str) -> str:
         return ""
 
 
-_ARROW = _icon("arrow_down.svg", _ARROW_SVG)
-_CTL = "#D5DBE5"            # v6.1 칸 테두리
-_COMBO_ARROW = (f"QComboBox::drop-down {{ border: 0; width: 24px; background: transparent; }}\n"
-                f"QComboBox::down-arrow {{ image: url({_ARROW}); width: 10px; height: 6px; }}\n") if _ARROW else ""
-
-QSS = f"""
+def qss() -> str:
+    """지금 테마 (T) 로 만든 앱 전체 스타일시트."""
+    _arrow = _icon(f"arrow_down_{T['sub'][1:]}.svg", _ARROW_SVG.replace("#5B6577", T["sub"]))
+    combo = (f"QComboBox::drop-down {{ border: 0; width: 24px; background: transparent; }}\n"
+             f"QComboBox::down-arrow {{ image: url({_arrow}); width: 10px; height: 6px; }}\n") if _arrow else ""
+    _COMBO_ARROW = combo
+    return f"""
 QMainWindow, QWidget#page {{ background: {T['bg']}; }}
 QWidget {{ color: {T['ink']}; font-size: 13px; }}
-QToolTip {{ color: {T['ink']}; background: #fff; border: 1px solid {T['ctl']}; }}
+QToolTip {{ color: {T['ink']}; background: {T['card']}; border: 1px solid {T['ctl']}; }}
 
 QFrame#nav {{ background: {T['nav']}; }}
-QLabel#brand {{ color: #fff; font-size: 18px; font-weight: 700; padding: 4px 12px 10px; }}
+QLabel#brand {{ color: {T['brand_ink']}; font-size: 18px; font-weight: 700; padding: 4px 12px 10px; }}
 QLabel#navGroup {{ color: {T['nav_gh']}; font-size: 11px; font-weight: 600; padding: 14px 12px 4px; }}
 QPushButton#navItem {{ text-align: left; padding: 9px 12px; border: 0; border-radius: 6px; color: {T['nav_ink']};
   background: transparent; font-size: 13px; }}
-QPushButton#navItem:hover {{ background: rgba(255,255,255,20); color: #fff; }}
-QPushButton#navItem:checked {{ background: rgba(255,255,255,36); color: #fff; font-weight: 600; }}
+QPushButton#navItem:hover {{ background: {T['nav_hover']}; color: {T['nav_on_ink']}; }}
+QPushButton#navItem:checked {{ background: {T['nav_on']}; color: {T['nav_on_ink']}; font-weight: 600; }}
 QFrame#navTop {{ background: {T['card']}; border-bottom: 1px solid {T['line2']}; }}
 QFrame#navSep {{ background: {T['ctl']}; margin: 0 4px; }}
 QPushButton#navItem[top="true"] {{ text-align: left; padding: 6px 10px; color: {T['ink']}; }}
 QPushButton#navItem[top="true"]:hover {{ background: {T['tool']}; color: {T['ink']}; }}
-QPushButton#navItem[top="true"]:checked {{ background: {T['nav']}; color: #fff; font-weight: 600; }}
+QPushButton#navItem[top="true"]:checked {{ background: {T['top_on']}; color: {T['top_on_ink']}; font-weight: 600; }}
 QLabel#navFoot {{ color: {T['nav_gh']}; font-size: 11px; padding: 8px 12px; }}
 
-QFrame#panel {{ background: {T['card']}; border: 1px solid {T['line2']}; }}
+QFrame#panel {{ background: {T['card']}; border: 1px solid {T['line2']}; border-radius: {T['r_panel']}px; }}
 QWidget#toolbar {{ background: {T['tool']}; border-bottom: 1px solid {T['line2']}; }}
 QLabel#title {{ font-size: 20px; font-weight: 700; }}
 QLabel#muted {{ color: {T['sub']}; font-size: 12px; }}
@@ -77,49 +167,49 @@ QLabel#numZero {{ font-family: {MONO}; font-size: 18px; color: {T['zero']}; }}
 QLabel#numBad {{ font-family: {MONO}; font-size: 18px; font-weight: 700; color: {T['bad']}; }}
 QFrame#vline {{ background: {T['line2']}; }}
 
-QPushButton {{ background: #fff; border: 1px solid {T['ctl']}; border-radius: 3px; padding: 5px 11px; }}
+QPushButton {{ background: {T['card']}; border: 1px solid {T['ctl']}; border-radius: {T['r_btn']}px; padding: 5px 11px; }}
 QPushButton:hover {{ border-color: {T['sub']}; }}
 QPushButton:focus {{ border-color: {T['pri']}; }}
-QPushButton#primary {{ background: {T['pri']}; color: #fff; border-color: {T['pri']}; font-weight: 600; }}
-QPushButton#primary:hover {{ background: #00625F; border-color: #00625F; }}
-QPushButton#primary:disabled {{ background: #9FCBC8; border-color: #9FCBC8; color: #fff; }}
+QPushButton#primary {{ background: {T['pri']}; color: {T['on_pri']}; border-color: {T['pri']}; font-weight: 600; }}
+QPushButton#primary:hover {{ background: {T['pri_h']}; border-color: {T['pri_h']}; }}
+QPushButton#primary:disabled {{ background: {T['pri_off']}; border-color: {T['pri_off']}; color: {T['on_pri']}; }}
 QPushButton#danger {{ color: {T['bad']}; }}
-QPushButton#danger:disabled {{ color: #D9A49C; }}
-QPushButton:disabled {{ color: #A4ABB6; }}
+QPushButton#danger:disabled {{ color: {T['bad_off']}; }}
+QPushButton:disabled {{ color: {T['dis_ink']}; }}
 
-QDialog {{ background: #fff; }}
-QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {{ background: #fff; border: 1px solid {_CTL}; border-radius: 3px; padding: 6px 8px;
+QDialog {{ background: {T['card']}; }}
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {{ background: {T['card']}; border: 1px solid {T['ctl_in']}; border-radius: {T['r_in']}px; padding: 6px 8px;
   min-height: 21px; }}
-QPlainTextEdit, QTextEdit {{ background: #fff; border: 1px solid {_CTL}; border-radius: 3px; padding: 3px 4px; }}
+QPlainTextEdit, QTextEdit {{ background: {T['card']}; border: 1px solid {T['ctl_in']}; border-radius: {T['r_in']}px; padding: 3px 4px; }}
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
-  border: 1px solid {T['pri']}; background: #FCFEFE; }}
+  border: 1px solid {T['pri']}; background: {T['focus_bg']}; }}
 QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled, QLineEdit:read-only {{
   background: {T['tool']}; color: {T['sub']}; }}
-{_COMBO_ARROW}{_COMBO_ARROW.replace("QComboBox", "QDateEdit")}QComboBox QAbstractItemView {{ background: #fff; border: 1px solid {_CTL}; selection-background-color: {T['pri2']}; selection-color: {T['ink']};
+{_COMBO_ARROW}{_COMBO_ARROW.replace("QComboBox", "QDateEdit")}QComboBox QAbstractItemView {{ background: {T['card']}; border: 1px solid {T['ctl_in']}; selection-background-color: {T['pri2']}; selection-color: {T['ink']};
   outline: 0; }}
 QCheckBox, QRadioButton {{ spacing: 6px; }}
 
-QGroupBox {{ background: #fff; border: 1px solid {T['line2']}; border-radius: 4px; margin-top: 22px; padding: 10px 8px 8px; }}
+QGroupBox {{ background: {T['card']}; border: 1px solid {T['line2']}; border-radius: {T['r_group']}px; margin-top: 22px; padding: 10px 8px 8px; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 0; padding: 3px 10px; color: {T['ink']};
-  font-weight: 700; background: {T['tool']}; border: 1px solid {T['line2']}; border-bottom: 0; border-top-left-radius: 4px;
-  border-top-right-radius: 4px; }}
+  font-weight: 700; background: {T['tool']}; border: 1px solid {T['line2']}; border-bottom: 0; border-top-left-radius: {T['r_group']}px;
+  border-top-right-radius: {T['r_group']}px; }}
 QTabWidget::pane {{ border: 0; border-top: 1px solid {T['line2']}; }}
 QTabBar::tab {{ background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; color: {T['sub']}; }}
 QTabBar::tab:selected {{ color: {T['pri']}; border-bottom-color: {T['pri']}; font-weight: 600; }}
 QTabBar::tab:hover {{ color: {T['ink']}; }}
-QCalendarWidget QAbstractItemView {{ selection-background-color: {T['pri']}; selection-color: #fff; }}
-QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: #fff; border-bottom: 1px solid {T['line']}; }}
+QCalendarWidget QAbstractItemView {{ selection-background-color: {T['pri']}; selection-color: {T['on_pri']}; }}
+QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: {T['card']}; border-bottom: 1px solid {T['line']}; }}
 QCalendarWidget QToolButton {{ color: {T['ink']}; background: transparent; border: 0; font-weight: 600; padding: 4px 6px; }}
 QCalendarWidget QToolButton:hover {{ background: {T['tool']}; }}
-QFrame#pickBox {{ background: #fff; border: 1px solid {T['ctl']}; }}
+QFrame#pickBox {{ background: {T['card']}; border: 1px solid {T['ctl']}; }}
 QFrame#undoBar {{ background: {T['ink']}; border-radius: 8px; }}
-QFrame#undoBar QLabel {{ color: #fff; background: transparent; }}
-QFrame#undoBar QPushButton {{ background: #fff; color: {T['ink']}; border: 0; border-radius: 5px; padding: 5px 12px; font-weight: bold; }}
+QFrame#undoBar QLabel {{ color: {T['card']}; background: transparent; }}
+QFrame#undoBar QPushButton {{ background: {T['card']}; color: {T['ink']}; border: 0; border-radius: 5px; padding: 5px 12px; font-weight: bold; }}
 QLabel#pickFoot {{ color: {T['sub']}; font-size: 11px; padding: 4px 8px; border-top: 1px solid {T['line']}; }}
 
-QTableView {{ background: #fff; border: 0; gridline-color: #ECEEF2; selection-background-color: {T['pri2']};
-  selection-color: {T['ink']}; alternate-background-color: #FAFBFC; }}
-QHeaderView::section {{ background: #fff; color: {T['sub']}; font-size: 12px; font-weight: 600; border: 0;
+QTableView {{ background: {T['card']}; border: 0; gridline-color: {T['grid']}; selection-background-color: {T['pri2']};
+  selection-color: {T['ink']}; alternate-background-color: {T['alt']}; }}
+QHeaderView::section {{ background: {T['card']}; color: {T['sub']}; font-size: 12px; font-weight: 600; border: 0;
   border-bottom: 1px solid {T['th']}; padding: 6px 6px; }}
 QLabel#sumbar {{ color: {T['sub']}; font-size: 12px; padding: 7px 12px; border-top: 1px solid {T['line2']}; }}
 
@@ -134,7 +224,7 @@ QPushButton#attachAdd:hover {{ background: {T['pri2']}; }}
 QPushButton#attachAddChip {{ color: {T['pri']}; }}
 QToolButton#attachThumb {{ background: {T['bg']}; border: 0; border-radius: 4px; }}
 QFrame#attachDoc {{ background: {T['card']}; border: 1px solid {T['line']}; border-radius: 6px; }}
-QLabel#attachKind {{ font-family: {MONO}; font-size: 11px; font-weight: 600; color: #fff; background: {T['pri']};
+QLabel#attachKind {{ font-family: {MONO}; font-size: 11px; font-weight: 600; color: {T['on_pri']}; background: {T['pri']};
   border-radius: 3px; padding: 5px 5px; }}
 QLabel#attachName {{ font-weight: 600; }}
 QLabel#attachTitle {{ font-weight: 700; }}
@@ -142,4 +232,13 @@ QLabel#attachWarn {{ font-size: 12px; color: {T['warn']}; background: {T['warnb'
 QPushButton#attachChipDoc {{ text-align: left; }}
 QToolButton#attachRemove {{ border: 0; color: {T['sub']}; }}
 QToolButton#attachRemove:hover {{ color: {T['bad']}; }}
+
+/* 화면 코드에서 옮겨 온 모양 (디자인-1) — 색은 T 에서만 */
+QScrollArea#navScroll {{ background: {T['nav']}; border: 0; }}
+QLabel#navBadge {{ background: {T['badge']}; color: {T['on_pri']}; border-radius: 8px; padding: 0 6px; font-size: 11px; font-weight: 600; }}
+QFrame#kpi {{ background: {T['card']}; border: 1px solid {T['line']}; border-radius: {T['r_card']}px; }}
 """
+
+
+
+QSS = qss()          # v6.1 테마의 스타일시트 (예전 이름 — 새 코드는 use())

@@ -28,7 +28,7 @@ from .defect_form import save_changes
 from .issues import Kpi
 from .sup import ID_ROLE, _fit, _item, _table
 
-KPI_COLS = {"bad": "#B42318", "warn": "#9A5B00", "ok": "#067647"}
+KPI_COLS = {"bad": T["red"], "warn": T["warn"], "ok": T["ok2"]}
 
 
 class CopqKpi(Kpi):

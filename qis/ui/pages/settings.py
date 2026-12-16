@@ -166,12 +166,45 @@ class SettingsPage(QWidget):
                 v.addWidget(box)
             help_ = QLabel(escape(V["help"]), objectName="muted")
             v.addWidget(help_)
+            if self.tab == "general":
+                v.addWidget(self._look_box())
         v.addStretch(1)
         old = self.sc.takeWidget()
         if old is not None:
             old.deleteLater()
         self.sc.setWidget(body)
         QTimer.singleShot(0, lambda: self.sc.verticalScrollBar().setValue(y))
+
+    def _look_box(self) -> QWidget:
+        """화면 스타일 (디자인-1) — 이 PC 에만 기억 (qis.db 에 쓰지 않음 · 보기 전용이어도 고를 수 있음). 다시 켤 때 바뀜."""
+        from .. import theme
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 10, 0, 0)
+        v.addWidget(QLabel("<b>화면 (이 PC)</b>"))
+        box = QFrame(objectName="panel")
+        h = QHBoxLayout(box)
+        h.setContentsMargins(12, 10, 12, 10)
+        info = QVBoxLayout()
+        info.addWidget(QLabel("화면 스타일"))
+        info.addWidget(QLabel("이 PC 에만 적용됩니다. 프로그램을 다시 켜면 바뀝니다. 출력물 (PDF) 모양은 그대로입니다.",
+                              objectName="muted", wordWrap=True))
+        h.addLayout(info, 1)
+        cb = QComboBox(objectName="themePick")
+        for k in ("new", "v61"):
+            cb.addItem(theme.NAMES[k], k)
+        cb.setCurrentIndex(cb.findData(theme.saved()))
+        cb.activated.connect(lambda i: self._pick_theme(cb.itemData(i)))
+        h.addWidget(cb)
+        v.addWidget(box)
+        return w
+
+    def _pick_theme(self, name: str) -> None:
+        from .. import theme
+        if name == theme.saved():
+            return
+        theme.save(name)
+        self.note(f"화면 스타일을 '{theme.NAMES[name]}'(으)로 바꿨습니다 — 프로그램을 다시 켜면 바뀝니다.")
 
     def _row(self, r: dict) -> QWidget:
         w = QWidget()

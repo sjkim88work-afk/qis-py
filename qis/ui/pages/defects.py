@@ -21,6 +21,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..dates import ko_dates
 from ..widgets import page, panel, toolbar
+from ..theme import T
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
 C_DATE, C_SRC, C_SEV, C_PART, C_MODEL, C_SUP, C_TYPE, C_QTY, C_DISP, C_RESP, C_COST, C_ACT, C_OWNER, C_STAGE = range(len(COLS))
@@ -74,12 +75,12 @@ def cost_html(db: Db, d: dict) -> str:
 
 def act_html(db: Db, d: dict) -> tuple[str, str]:
     c = L.act_cell(db, d)
-    rows = [f"<span style='color:#5B6577;font-size:11px'>{escape(x.key)}</span>&nbsp;"
+    rows = [f"<span style='color:{T['sub']};font-size:11px'>{escape(x.key)}</span>&nbsp;"
             + (badge(x.text, "link") if x.cls == "inf" and x.key in ("NCR", "RCA", "이슈") else badge(x.text, x.cls)) for x in c.lines]
     tip = ""
     if c.todos:
-        more = f" <span style='color:#5B6577'>+{len(c.todos) - 1}</span>" if len(c.todos) > 1 else ""
-        rows.append(f"<span style='color:#007A78;font-weight:600'>▶ {escape(c.todos[0].label)}</span>{more}")
+        more = f" <span style='color:{T['sub']}'>+{len(c.todos) - 1}</span>" if len(c.todos) > 1 else ""
+        rows.append(f"<span style='color:{T['pri']};font-weight:600'>▶ {escape(c.todos[0].label)}</span>{more}")
         tip = "\n".join(f"{t.label} — {t.title}" for t in c.todos)
     else:
         rows.append(badge(c.note, "mut"))

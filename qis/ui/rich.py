@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleO
 from .theme import MONO, T
 
 HTML_ROLE = Qt.UserRole + 10
-_RED = "#B42318"
+_RED = T["red"]
 _STY = {
     "ok": f"color:{T['sub']}", "mut": f"color:{T['sub']}", "svC": f"color:{T['sub']}",
     "inf": f"color:{T['ink']}", "svB": f"color:{T['ink']};font-weight:600",

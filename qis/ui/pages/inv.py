@@ -22,6 +22,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import grow_text, panel, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
+from ..theme import T
 
 HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
 ID_ROLE = Qt.UserRole + 2
@@ -136,9 +137,9 @@ class InvView(QWidget):
         ntf_days = num(db.settings.get("ntfDays")) or 30
 
         def kp(lab, n, sub, cls=""):
-            col = {"bad": "#B42318", "warn": "#9A5B00"}.get(cls if n else "", "#1D2433")
-            return (f"<td style='padding:6px 18px 6px 0'><span style='color:#5B6577;font-size:12px'>{lab}</span><br>"
-                    f"<b style='font-size:18px;color:{col}'>{n}</b> <span style='color:#5B6577;font-size:11px'>{sub}</span></td>")
+            col = {"bad": T["red"], "warn": T["warn"]}.get(cls if n else "", T["ink"])
+            return (f"<td style='padding:6px 18px 6px 0'><span style='color:{T["sub"]};font-size:12px'>{lab}</span><br>"
+                    f"<b style='font-size:18px;color:{col}'>{n}</b> <span style='color:{T["sub"]};font-size:11px'>{sub}</span></td>")
         self.kpi.setText("<table><tr>" + kp("조사 중", k["open"], "귀책 미정 · 판정 전", "warn")
                          + kp("FAR 요청 전", k["pre"], "협력사 분석 요청 필요", "warn")
                          + kp("FAR 회신 지연", k["late"], f"요청 + {far_days}영업일 기준", "bad")
@@ -190,16 +191,16 @@ class InvDialog(QDialog):
         steps = V.inv_steps(db, d)
         cells = []
         for x in steps:
-            col = "#B42318" if x["late"] else "#007A78" if x["state"] == "cur" else "#1D2433" if x["state"] == "past" else "#8A94A3"
+            col = T["red"] if x["late"] else T["pri"] if x["state"] == "cur" else T["ink"] if x["state"] == "past" else T["mute2"]
             body = x["text"][len(x["l"]):]
             cells.append(f"<td style='padding:4px 14px 4px 0;color:{col}'>{escape(x['l'])}<br><b>{escape(body)}</b></td>")
-        top = QLabel("<table><tr>" + "".join(cells) + "</tr></table>" + ("<span style='color:#157A4B'><b>판정 완료</b></span>"
+        top = QLabel("<table><tr>" + "".join(cells) + "</tr></table>" + (f"<span style='color:{T['ok']}'><b>판정 완료</b></span>"
                                                                          if (d.get("inv") or {}).get("verdict") else ""))
         outer.addWidget(top)
         sv = R.sev_of(db, d)
         outer.addWidget(QLabel(f"<b>{escape(str(or_(d.get('partNo'), d.get('fgNo'), '')))} {escape(str(or_(d.get('partName'), d.get('fgName'), '')))}</b> "
                                f"{badge(sv['grade'] + ' ' + str(sv['score']), 'sv' + sv['grade'])}<br>"
-                               f"<span style='color:#5B6577'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
+                               f"<span style='color:{T['sub']}'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
                                f"{escape(str(d.get('type') or ''))} · {locale_num(num(d.get('qty')))}EA · "
                                f"{escape(sup_name(db, d.get('supplierId')) or '협력사 미지정')}</span>"))
         sc = QScrollArea(widgetResizable=True)
@@ -352,7 +353,7 @@ class InvDialog(QDialog):
         g.addWidget(QLabel("판정하면 불량의 귀책이 바뀝니다 — 협력사: 원인 부품 지정 후 NCR 발행 · 사내: 사내 대책·RCA · "
                            "공동: 분담 비율로 구상 · 원인 불명: 완료 처리 (재발 시 재조사).", objectName="muted"), r + 8, 0, 1, 3)
         self.hint = QLabel("", objectName="warnNote")     # 창 안의 안내 (v6 toast): 협력사 귀책인데 원인 품번이 없음
-        self.hint.setStyleSheet("color:#9A5B00;font-weight:600")
+        self.hint.setStyleSheet(f"color:{T['warn']};font-weight:600")
         self.hint.setWordWrap(True)
         self.hint.setVisible(False)
         g.addWidget(self.hint, r + 9, 0, 1, 3)

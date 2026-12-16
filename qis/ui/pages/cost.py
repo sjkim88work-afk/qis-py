@@ -20,6 +20,7 @@ from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
+from ..theme import T
 
 
 class CostDialog(QDialog):
@@ -37,7 +38,7 @@ class CostDialog(QDialog):
         outer.addWidget(QLabel(f"{escape(str(d.get('type') or ''))} {js_str(num(d.get('qty')))}개 · 처리 {escape(str(d.get('disposition') or '-'))} · "
                                f"귀책 {escape(str(d.get('resp') or '-'))}", objectName="muted"))
         self.msg = QLabel("")
-        self.msg.setStyleSheet("color:#9A5B00;font-weight:600")
+        self.msg.setStyleSheet(f"color:{T['warn']};font-weight:600")
         outer.addWidget(self.msg)
         self.w: dict[str, QWidget] = {}
         if self.f is not None:
