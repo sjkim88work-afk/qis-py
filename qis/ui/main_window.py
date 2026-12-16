@@ -22,6 +22,7 @@ from ..domain import dash as D
 from . import nav as prog_nav
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
+from .pages.insp import InspPage
 from .pages.issues import IssuePage
 from .pages.qrqcs import QrqcPage
 from .pages.ncrs import NcrPage
@@ -56,6 +57,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
     "case": lambda s, w: RcaPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "insp": lambda s, w: InspPage(w.db, w.writer, w.readonly_reason),
 }
 
 

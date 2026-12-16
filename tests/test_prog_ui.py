@@ -146,7 +146,7 @@ def test_late_filter_and_open_case(qapp):
 
 
 def test_sources_open_windows(env, monkeypatch):
-    """이력의 출처 · '열기' 단추 → 그 창 (불량 기록 · NCR · 이슈), RCA · 정기검사는 아직 없음 안내."""
+    """이력의 출처 · '열기' 단추 → 그 창 (불량 기록 · NCR · 이슈 · RCA · 정기검사 이력)."""
     p = UP.ProgPage(env["db"], env["writer"], nav=lambda k, f=None: env["navs"].append((k, f)))
     kinds = {}
     for c in P.prog_cases(env["db"]) + PG.prog_done_cases(env["db"]):
@@ -168,9 +168,15 @@ def test_sources_open_windows(env, monkeypatch):
     assert isinstance(p.run(p.hs.open_), LogDialog)
     env["boxes"].clear()
     p.run(("openCase", "rca", "x"))
-    p.run(("inspHistory", "P1"))
-    assert [b[1] for b in env["boxes"]] == ["RCA", "정기검사"]
+    assert p.run(("inspHistory", "없는 품번")) is None             # 정기검사 이력 (6단계-나) — 없는 품번이면 아무것도 안 함
+    assert [b[1] for b in env["boxes"]] == ["RCA"]
     assert env["boxes"][0][2] == "이 RCA를 찾을 수 없습니다"
+    from qis.ui.pages.insp import HistoryDialog
+    part = {"id": "pz", "partNo": "QP-Z", "name": "시험 부품"}
+    env["db"].put("parts", part)              # 메모리에만 (이력 창은 읽기만)
+    h = p.run(("inspHistory", part["partNo"]))
+    assert isinstance(h, HistoryDialog) and h.pn == part["partNo"]
+    assert isinstance(p.run(("openCase", "insp", part["id"])), HistoryDialog)     # v6 openCase: 부품 id → 이력
     from qis.ui.pages.rca_case import CaseDialog              # RCA 건 창 (6단계-가2a)
     c = kinds["rca"]
     p.open_case(c["kind"], c["id"])
