@@ -53023,7 +53023,7 @@ null
 "ncr8d": 90,
 "claim": "",
 "defect": "abc",
-"copq": 10000000.0,
+"copq": 10000000,
 "ncrDays": 20,
 "ncrReply": 75.5,
 "inspPass": 0,

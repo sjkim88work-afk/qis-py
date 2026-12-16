@@ -1,8 +1,12 @@
-"""KPI (6단계-바1) — v6.1 renderKpi.
+"""KPI (6단계-바) — v6.1 renderKpi · kpiEdit.
 
-- 연도 (처음은 올해) · '엑셀'. 'KPI 추가' · '설정표 예시 넣기' · 줄마다 '수정' 은 6단계-바2 (지금은 꺼 둠).
-- 안내 · 숨긴 KPI · '{연도} 달성 현황' (종합 점수 · KPI 칸 — 누르면 그 KPI 를 고름) · 고른 KPI 의 추이 그림 · KPI 실적 표 (KPI 이름을 눌러도 고름).
-글 · 숫자 · 순서 · 그림은 qis/domain/kpi.py 가 만든다 (v6.1 과 같음 — tests/test_kpi_golden.py). 이 화면은 qis.db 에 쓰지 않음.
+- 연도 (처음은 올해) · '설정표 예시 넣기' (가중치가 있는 KPI 가 없을 때) · 'KPI 추가' · '엑셀'.
+- 안내 · 숨긴 KPI (누르면 수정 창) · '{연도} 달성 현황' (종합 점수 · KPI 칸 — 누르면 그 KPI 를 고름) · 고른 KPI 의 추이 그림 ('수정') ·
+  KPI 실적 표 (KPI 이름을 눌러도 고름 · 줄마다 '수정').
+- 추가 · 수정 창 (KpiEditDialog): 자동 KPI 는 구분 · 가중치 · 주기 · 그 해 목표 · 숨김, 직접 입력 KPI 는 이름 · 단위 · 방향 · 연간 값 계산 · 그 해 실적
+  (월간이면 달 칸, 분기면 분기 칸) 도. 직접 입력 KPI 는 '삭제' (묻고 — 모든 연도의 목표 · 실적도).
+글 · 숫자 · 순서 · 그림 · 저장 내용은 qis/domain/kpi.py 가 만든다 (v6.1 과 같음 — tests/test_kpi_golden.py · test_kpi2_golden.py).
+qis.db 에 쓰는 것은 설정 문서 하나 (settings.kpi 만 바꾼 설정 — 다른 칸은 그대로). 저장이 거부되면 qis.db · 메모리 모두 그대로. 보기 전용이면 쓰는 단추를 숨김.
 """
 from __future__ import annotations
 
@@ -11,19 +15,26 @@ from html import escape
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from typing import Callable
+
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import kpi as K
+from ...domain.defect_form import _html_num
+from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge
 from ..theme import T
 from ..widgets import page, panel, toolbar
+from .defect_form import save_changes
+from .issue_form import _confirm
 from .issues import Kpi
 from .sup import ID_ROLE, _fit, _item, _table
 
 HIT = {"ok": T["ok"], "bad": T["bad"], "warn": T["warn"]}
-LATER = "6단계-바2 에서 넣습니다 (지금은 v6.1 에서 하세요)"
+UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'edit'
 
 
 class KpiTile(Kpi):
@@ -106,17 +117,16 @@ class KpiPage(QWidget):
         self.year_box.currentIndexChanged.connect(self._year)
         bh.addWidget(self.year_box)
         bh.addStretch(1)
-        self.btn_preset = _btn("설정표 예시 넣기", lambda: None)
-        self.btn_add = _btn("KPI 추가", lambda: None, primary=True)
-        for b in (self.btn_preset, self.btn_add):
-            b.setEnabled(False)
-            b.setToolTip(LATER)
+        self.ids = None                                         # 시험: 새 KPI 번호 (없으면 uid)
+        self.btn_preset = _btn("설정표 예시 넣기", self.preset)
+        self.btn_add = _btn("KPI 추가", lambda: self.open_edit(None), primary=True)
         self.btn_exp = _btn("엑셀", self.export)
         for b in (self.btn_preset, self.btn_add, self.btn_exp):
             bh.addWidget(b)
         pv.addWidget(bar)
         self.help = QLabel(wordWrap=True, objectName="muted")
         self.help.setContentsMargins(12, 6, 12, 8)
+        self.help.linkActivated.connect(self.open_edit)
         pv.addWidget(self.help)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
         self.status_msg.setContentsMargins(12, 0, 12, 6)
@@ -133,6 +143,13 @@ class KpiPage(QWidget):
         self.chart_title = QLabel()
         self.chart_note = QLabel(wordWrap=True, objectName="muted")
         self.chart_box, cv = _card(self.chart_title)
+        self.chart_edit = _btn("수정", lambda: self.open_edit(self.view.get("sel")))
+        cv.removeWidget(self.chart_title)
+        head = QHBoxLayout()                                    # 제목 옆에 '수정' (v6 과 같음)
+        head.addWidget(self.chart_title)
+        head.addStretch(1)
+        head.addWidget(self.chart_edit)
+        cv.insertLayout(0, head)
         cv.addWidget(self.chart_note)
         self.chart_holder = QVBoxLayout()
         cv.addLayout(self.chart_holder)
@@ -174,7 +191,7 @@ class KpiPage(QWidget):
         self.btn_add.setVisible(not self.ro)
         hid = ""
         if V["hid"] and not self.ro:
-            hid = "<br>숨긴 자동 KPI: " + " · ".join(escape(n) for n, _ in V["hid"])
+            hid = "<br>숨긴 자동 KPI: " + " · ".join(f"<a href='{escape(k or '')}'>{escape(n)}</a>" for n, k in V["hid"])
         self.help.setText(escape(K.HELP) + hid)
         self._fill_tiles(V)
         self._fill_chart(V)
@@ -203,6 +220,7 @@ class KpiPage(QWidget):
         if V["chart"] is None:
             return
         self.chart_title.setText(f"<b>{escape(V['chart']['h3'])}</b>")
+        self.chart_edit.setVisible(not self.ro)
         self.chart_note.setText(escape(V["chart"]["note"]))
         self.chart_note.setVisible(bool(V["chart"]["note"]))
         self.chart = KpiChart(V["row"])
@@ -241,6 +259,10 @@ class KpiPage(QWidget):
             t.setItem(r, 18, _item(f"<b>{escape(x['year'])}</b>", right=True))
             t.setItem(r, 19, _item(badge(x["rate"], "ok" if x["rate_ok"] else "bad") if x["rate"] else "", right=True))
             t.setItem(r, 20, _item(escape(x["pts"]), right=True))
+            if not self.ro:
+                b = QPushButton("수정")
+                b.clicked.connect(lambda _=False, k=x["key"]: self.open_edit(k))
+                t.setCellWidget(r, 21, b)
         _fit(t)
 
     def _cell_clicked(self, r: int, c: int) -> None:
@@ -252,3 +274,161 @@ class KpiPage(QWidget):
     def export(self) -> bool:
         from .rcv import save_file
         return save_file(self, *K.export_kpi(self.db, self.year), notify=self.note)
+
+    # ---- 추가 · 수정 · 예시 ----
+    def open_edit(self, key) -> "KpiEditDialog | None":
+        if self.ro:
+            return None
+        if K.edit_form(self.db, key or None, self.year) is None:
+            return None
+        dlg = KpiEditDialog(self.db, self.writer, key or None, self.year, parent=self, notify=self.note, ids=self.ids)
+        if "edit" in UI_DLG:
+            UI_DLG["edit"](dlg)
+        dlg.exec()
+        if dlg.saved:
+            if dlg.sel is not None:
+                self.sel = dlg.sel
+            self.refresh()
+        return dlg
+
+    def preset(self) -> bool:
+        if self.ro:
+            return False
+        a = K.PRESET_ASK
+        if not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
+            return False
+        r = K.kpi_preset(self.db, self.ids)
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            self.refresh()
+            return False
+        self.note(" · ".join([r.message, *warns]))
+        self.refresh()
+        return True
+
+
+def _num_text(t: str) -> str:
+    """type=number 칸처럼 숫자 모양이 아니면 빈 칸."""
+    return _html_num(t.strip())
+
+
+class KpiEditDialog(QDialog):
+    """v6 kpiEdit — KPI 추가 · 수정 창."""
+
+    def __init__(self, db: Db, writer, key, year: str, parent=None, notify=None, ids=None):
+        super().__init__(parent)
+        self.db, self.writer, self.key, self.year, self.ids = db, writer, key, year, ids
+        self.notify = notify or (lambda m: None)
+        self.saved, self.deleted, self.sel = False, False, None
+        fm = self.fm = K.edit_form(db, key, year)
+        vals = fm["vals"]
+        self.setWindowTitle(fm["title"])
+        fit_dialog(self, 560, 620 if not fm["auto"] else 380, key="kpi_edit")
+        v = QVBoxLayout(self)
+        self.ed: dict[str, QLineEdit] = {}
+        self.cb: dict[str, QComboBox] = {}
+        if fm["auto"]:
+            note = QLabel(escape(fm["note"]), wordWrap=True, objectName="muted")
+            v.addWidget(note)
+        form = QFormLayout()
+        v.addLayout(form)
+
+        def line(name, value, ph=""):
+            e = QLineEdit(value)
+            e.setPlaceholderText(ph)
+            self.ed[name] = e
+            return e
+
+        def combo(name, opts, cur):
+            c = QComboBox()
+            for k, t in opts:
+                c.addItem(t, k)
+            i = c.findData(cur)
+            c.setCurrentIndex(i if i >= 0 else 0)
+            self.cb[name] = c
+            return c
+        if not fm["auto"]:
+            form.addRow("KPI 이름 *", line("name", vals["name"], "예: 협력사 방문 진단 / Level up"))
+            form.addRow("단위", line("unit", vals["unit"], "예: 건, %, 점"))
+            form.addRow("방향", combo("dir", list(K.KPI_DIR.items()), vals["dir"]))
+            form.addRow("연간 값 계산", combo("agg", list(K.KPI_AGG.items()), vals["agg"]))
+        form.addRow("구분", combo("group", K.GRP_OPTS, vals["group"]))
+        form.addRow("가중치 (%) — 종합 점수에 씀 · 비우면 0", line("weight", vals["weight"]))
+        form.addRow("주기", combo("period", list(K.KPI_PER.items()), vals["period"]))
+        form.addRow(f"{fm['target_label']} — {fm['target_hint']}", line("target", vals["target"]))
+        self.hide_box = None
+        self.mbox = self.qbox = None
+        if fm["auto"]:
+            self.hide_box = QCheckBox("이 KPI를 화면에서 숨기기")
+            self.hide_box.setChecked(bool(vals["hide"]))
+            v.addWidget(self.hide_box)
+        else:
+            v.addWidget(QLabel(f"<b>{escape(fm['h4'])}</b> <span style='color:{T['sub']}'>비운 칸은 계산에서 뺍니다</span>"))
+            self.mbox, self.qbox = QWidget(), QWidget()
+            for box, keys, labs, cols in ((self.mbox, K.MONTH_KEYS, [f"{i}월" for i in range(1, 13)], 4),
+                                          (self.qbox, K.Q_KEYS, [f"{i}분기" for i in range(1, 5)], 4)):
+                g = QGridLayout(box)
+                g.setContentsMargins(0, 0, 0, 0)
+                for i, (k, lab) in enumerate(zip(keys, labs)):
+                    g.addWidget(QLabel(lab), (i // cols) * 2, i % cols)
+                    g.addWidget(line(k, vals[k]), (i // cols) * 2 + 1, i % cols)
+                v.addWidget(box)
+            self.cb["period"].currentIndexChanged.connect(self._per_sw)
+            self._per_sw()
+        v.addStretch(1)
+        bar = QHBoxLayout()
+        self.b_del = None
+        if fm["can_del"]:
+            self.b_del = QPushButton("삭제", objectName="danger")
+            self.b_del.clicked.connect(self.delete)
+            bar.addWidget(self.b_del)
+        bar.addStretch(1)
+        b = QPushButton("취소")
+        b.clicked.connect(self.reject)
+        bar.addWidget(b)
+        self.b_save = QPushButton("저장", objectName="primary")
+        self.b_save.clicked.connect(self.save)
+        bar.addWidget(self.b_save)
+        v.addLayout(bar)
+
+    def _per_sw(self, _i=None) -> None:
+        """v6 kpiPerSw — 분기면 분기 칸, 아니면 달 칸."""
+        q = self.cb["period"].currentData() == "q"
+        self.mbox.setVisible(not q)
+        self.qbox.setVisible(q)
+
+    def values(self) -> dict:
+        f = {k: c.currentData() for k, c in self.cb.items()}
+        for k, e in self.ed.items():
+            f[k] = e.text() if k in ("name", "unit") else _num_text(e.text())
+        f["hide"] = bool(self.hide_box and self.hide_box.isChecked())
+        return f
+
+    def save(self) -> bool:
+        r = K.kpi_save(self.db, self.key, self.values(), self.year, self.ids)
+        if r.error:
+            QMessageBox.warning(self, "확인하세요", r.error)
+            return False
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.saved, self.sel = True, r.sel
+        self.notify(" · ".join([r.message, *warns]))
+        self.accept()
+        return True
+
+    def delete(self) -> bool:
+        a = K.del_ask(self.db, self.key)
+        if a is None or not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
+            return False
+        r = K.kpi_del(self.db, self.key)
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+        if not ok:
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.saved = self.deleted = True
+        self.notify(" · ".join([r.message, *warns]))
+        self.accept()
+        return True

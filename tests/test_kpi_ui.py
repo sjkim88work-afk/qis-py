@@ -2,7 +2,7 @@
 
 - 연도 · 안내 (숨긴 KPI) · 종합 점수 · KPI 칸 · 추이 그림 · 실적 표가 v6 골든과 같은 글 · 그림.
 - 칸 · 표의 KPI 이름을 누르면 그 KPI 를 고름, 연도를 바꾸면 다시 셈, 목록에 없는 연도.
-- 엑셀 (v6 과 같은 바이트) · 보기 · 엑셀은 qis.db 를 바꾸지 않음. 'KPI 추가' · '설정표 예시' 는 바2 (꺼 둠), 보기 전용이면 숨김.
+- 엑셀 (v6 과 같은 바이트) · 보기 · 엑셀은 qis.db 를 바꾸지 않음. 'KPI 추가' · '설정표 예시' 는 켜져 있고 (추가 · 수정 · 삭제 · 예시는 tests/test_kpi2_ui.py), 보기 전용이면 숨김.
 - 메뉴 'KPI' 가 이 화면을 엶.
 """
 from __future__ import annotations
@@ -150,7 +150,7 @@ def test_click_tile_and_table_and_year(env):
 def test_export_same_bytes_and_buttons(env):
     h0 = _hash(env["data"])
     p = UK.KpiPage(env["db"], env["writer"], "")
-    assert not p.btn_add.isEnabled() and p.btn_add.isVisibleTo(p) and not p.btn_preset.isVisibleTo(p)   # 가중치가 있으면 예시 단추 없음
+    assert p.btn_add.isEnabled() and p.btn_add.isVisibleTo(p) and not p.btn_preset.isVisibleTo(p)   # 가중치가 있으면 예시 단추 없음
     for y in ("2026", "2025"):
         p.year = y
         p.refresh()
@@ -171,7 +171,7 @@ def test_readonly_hides_edit_buttons(env):
 @pytest.mark.parametrize("env", ["기본"], indirect=True)
 def test_no_config_shows_preset_button(env):
     p = UK.KpiPage(env["db"], env["writer"], "")
-    assert p.btn_preset.isVisibleTo(p) and not p.btn_preset.isEnabled() and p.btn_preset.toolTip() == UK.LATER
+    assert p.btn_preset.isVisibleTo(p) and p.btn_preset.isEnabled()          # 누르면 묻고 넣음 — tests/test_kpi2_ui.py
     check_page(p, _gview("기본", "2026", None))
 
 

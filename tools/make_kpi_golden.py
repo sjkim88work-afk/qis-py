@@ -108,7 +108,7 @@ CUSTOM = [
     {"id": "c_g", "name": "음수 목표", "unit": "건", "dir": "down", "agg": "sum"},
 ]
 KPI = {
-    "targets": {"2026": {"ppm": 500, "supClaim": "12", "recovery": 80, "ncr8d": 90, "claim": "", "defect": "abc", "copq": 1e7, "ncrDays": 20,
+    "targets": {"2026": {"ppm": 500, "supClaim": "12", "recovery": 80, "ncr8d": 90, "claim": "", "defect": "abc", "copq": 10000000, "ncrDays": 20,
                          "ncrReply": 75.5, "inspPass": 0, "c_a": 30, "c_b": 4, "c_c": 50, "c_d": 100, "c_e": 3, "c_g": -1},
                 "2025": {"ppm": 300, "c_a": 10, "c_b": -5}, "20x": {"ppm": 1}, "2023": None},
     "meta": {"ppm": {"group": "고유업무", "weight": 25, "period": "mc"}, "supClaim": {"group": "고유업무", "weight": "20", "period": "q"},
