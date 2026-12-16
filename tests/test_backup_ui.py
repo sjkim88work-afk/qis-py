@@ -279,3 +279,55 @@ def test_auto_backup(env, monkeypatch):
     w2.auto_timer.stop()
     w2.close()
     shutil.rmtree(env["data"] / "backup")
+
+
+def test_restore_page_failure_never_keeps_old_db(env, monkeypatch):
+    """파일을 바꾼 뒤 화면 하나를 만들지 못해도 복원은 성공 — 그 화면은 오류 안내로, 옛 기록을 쥔 화면은 남지 않음, 저장은 새 기록으로만."""
+    from qis.ui import main_window as MW
+    win = env["win"]
+    src, old = _backup_then_change(env)
+    db0 = win.db
+    old_pages = [win.stack.widget(i) for i in win.index.values()]
+    real = MW.PAGES["kpi"]
+    monkeypatch.setitem(MW.PAGES, "kpi", lambda s, w: (_ for _ in ()).throw(RuntimeError("그리기 실패 (시험)")))
+    monkeypatch.setattr(DT, "PICK_FILE", [lambda *a: str(src)])
+    pane(env).btn["restore"].click()
+    kind, _, msg = env["boxes"][-1]
+    assert kind == "information" and msg.startswith("복원했습니다. (화면 KPI 를 그리지 못함")
+    assert win.db is not db0
+    pages = {k: win.stack.widget(i) for k, i in win.index.items()}
+    assert not set(pages.values()) & set(old_pages)
+    assert isinstance(pages["kpi"], MW.Placeholder)
+    assert all(p.db is win.db for k, p in pages.items() if k in MW.PAGES and k != "kpi")
+    monkeypatch.setitem(MW.PAGES, "kpi", real)
+    page = pages["data"]
+    page.go_tab("general")
+    put(page, "setS('dept'", "새 부서")
+    s = _settings(env["data"])
+    assert s["dept"] == "새 부서" and s.get("company", "") == old.get("company", "") != "백업 뒤 회사"   # 옛 설정이 쓰이지 않음
+
+
+def test_restore_broken_goes_readonly(env, monkeypatch):
+    """되돌린 뒤 DB 를 다시 열지 못하면 메모리는 그대로 두고 보기 전용으로 (닫힌 Writer 로 저장하지 않게)."""
+    win = env["win"]
+    src, _ = _backup_then_change(env)
+    db0, mem0 = win.db, json.dumps(win.db.settings, sort_keys=True)
+    monkeypatch.setattr(win, "_load_db", lambda: (_ for _ in ()).throw(ValueError("읽기 실패 (시험)")))
+    n = {"i": 0}
+    real_reopen = Writer.reopen
+
+    def reopen(self):
+        n["i"] += 1
+        if n["i"] == 2:
+            raise RuntimeError("다시 열기 실패 (시험)")
+        real_reopen(self)
+    monkeypatch.setattr(Writer, "reopen", reopen)
+    monkeypatch.setattr(DT, "PICK_FILE", [lambda *a: str(src)])
+    pane(env).btn["restore"].click()
+    kind, _, msg = env["boxes"][-1]
+    assert kind == "warning" and "다시 켜세요" in msg
+    assert win.writer is None and "보기 전용" in win.readonly_reason and win.db is db0
+    assert json.dumps(win.db.settings, sort_keys=True) == mem0
+    page = win.stack.widget(win.index["data"])
+    assert page.writer is None and page.ro
+    assert _settings(env["data"])["company"] == "백업 뒤 회사"                 # qis.db 는 원래 것

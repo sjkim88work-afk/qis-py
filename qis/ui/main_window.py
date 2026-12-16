@@ -74,10 +74,11 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
 
 
 class Placeholder(QWidget):
-    def __init__(self, label: str):
+    def __init__(self, label: str, text: str = ""):
         super().__init__(objectName="page")
         v = QVBoxLayout(self)
-        msg = QLabel(f"{label} — 파이썬판에서 아직 만들지 않은 화면입니다. 지금은 v6.1 에서 쓰세요.", objectName="muted")
+        msg = QLabel(f"{label} — {text or '파이썬판에서 아직 만들지 않은 화면입니다. 지금은 v6.1 에서 쓰세요.'}", objectName="muted",
+                     wordWrap=True)
         v.addWidget(msg, 0, Qt.AlignCenter)
 
 
@@ -207,20 +208,36 @@ class MainWindow(QMainWindow):
         dash = self.stack.widget(self.index["dash"])
         if hasattr(dash, "rev_flush"):
             dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
-        res, db = B.restore(self.writer.data_dir, Path(self.store.path), Path(src), close=self._close_db, reopen=self._reopen_db,
-                            load=self._load_db, files_from=[Path(x) for x in files_from])
-        self._install_db(db)
+        try:
+            res, db = B.restore(self.writer.data_dir, Path(self.store.path), Path(src), close=self._close_db, reopen=self._reopen_db,
+                                load=self._load_db, files_from=[Path(x) for x in files_from])
+        except B.RestoreError as e:
+            if e.broken:                     # DB 를 다시 열지 못함 — 메모리의 기록은 그대로 두고 보기 전용으로 (저장하지 않게)
+                self.writer = None
+                self.readonly_reason = f"보기 전용 — {e}"
+                self._install_db(self.db)
+            raise
+        res["pages_failed"] = self._install_db(db)
         return res
 
-    def _install_db(self, db: Db) -> None:
+    def _install_db(self, db: Db) -> list[str]:
+        """새 기록으로 화면을 모두 다시 만듦. 만들지 못한 화면은 오류 안내로 바꿈 — 옛 기록을 쥔 화면은 하나도 남기지 않음
+        (옛 설정 화면에서 저장하면 옛 설정이 새 qis.db 에 쓰이므로). 돌려줌: 만들지 못한 화면 이름."""
         cur = self.current
         self.db = db
-        db.listeners.append(self._saved)
+        if self._saved not in db.listeners:
+            db.listeners.append(self._saved)
+        labels = {k: lb for _, items in MENU for k, lb in items}
+        failed = []
         for key, i in self.index.items():
             if key not in PAGES:
                 continue
             old = self.stack.widget(i)
-            new = PAGES[key](self.store, self)
+            try:
+                new = PAGES[key](self.store, self)
+            except Exception as e:
+                failed.append(labels.get(key, key))
+                new = Placeholder(labels.get(key, key), f"이 화면을 그리지 못했습니다: {e} — 프로그램을 다시 켜세요.")
             self.stack.insertWidget(i, new)
             self.stack.removeWidget(old)
             old.deleteLater()
@@ -228,6 +245,7 @@ class MainWindow(QMainWindow):
         page = self.stack.widget(self.index["data"])
         if cur == "data" and hasattr(page, "go_tab"):
             page.go_tab("backup")
+        return failed
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)

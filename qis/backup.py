@@ -22,7 +22,9 @@ import json
 import os
 import shutil
 import sqlite3
+import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -39,7 +41,11 @@ class BackupError(Exception):
 
 
 class RestoreError(Exception):
-    pass
+    """broken: 되돌린 뒤 DB 를 다시 열지 못함 (또는 되돌리지 못함) — 프로그램은 저장하지 말아야 함 (보기 전용으로)."""
+
+    def __init__(self, msg: str, broken: bool = False):
+        super().__init__(msg)
+        self.broken = broken
 
 
 def now() -> str:
@@ -48,15 +54,14 @@ def now() -> str:
 
 # ---------------------------------------------------------------- 파일 도우미
 def free_name(p: Path) -> Path:
-    """있는 파일을 덮어쓰지 않을 이름 — 없으면 그대로, 있으면 이름_2 · 이름_3 … (같은 묶음의 이름순 = 만든 순서)."""
+    """있는 파일을 덮어쓰지 않을 이름 — 없으면 그대로, 있으면 이름_002 · 이름_003 … (세 자리 — 이름순 = 만든 순서라 보관 개수 정리와 맞음)."""
     if not p.exists():
         return p
-    n = 2
-    while True:
-        q = p.with_name(f"{p.stem}_{n}{p.suffix}")
+    for n in range(2, 1000):
+        q = p.with_name(f"{p.stem}_{n:03d}{p.suffix}")
         if not q.exists():
             return q
-        n += 1
+    raise BackupError(f"같은 이름의 파일이 너무 많습니다: {p}")
 
 
 def _tmp_of(p: Path) -> Path:
@@ -78,33 +83,56 @@ def _move(a: Path, b: Path) -> None:
         if e.errno != errno.EXDEV:
             raise
         t = _tmp_of(b)
-        shutil.copy2(a, t)
-        os.replace(t, b)
+        try:
+            shutil.copy2(a, t)
+            os.replace(t, b)
+        finally:
+            t.unlink(missing_ok=True)              # 디스크가 차서 복사가 끊겨도 반쪽 파일을 남기지 않음
         os.unlink(a)
 
 
-def _ro_uri(path: Path) -> str:
-    """읽기 전용으로 여는 주소. -wal 이 없으면 immutable (백업 폴더에 -shm 을 만들지 않음 — v6 inspect_file 과 같음)."""
-    u = Path(path).resolve().as_uri() + "?mode=ro"
+def _integrity(con: sqlite3.Connection) -> str:
+    return con.execute("PRAGMA integrity_check").fetchone()[0]
+
+
+@contextmanager
+def open_ro(path: Path, tmp_root: Path | None = None):
+    """원본 폴더를 전혀 바꾸지 않고 DB 를 읽음.
+    -wal 이 없으면 immutable 로 바로 엶 (-shm 을 만들지 않음 — v6 inspect_file 과 같음).
+    -wal 이 있으면 (서버판이 켜져 있다 꺼진 채) qis.db · -wal 을 임시 폴더에 복사해 거기서 엶 — 원본의 -shm 도 건드리지 않음."""
+    path = Path(path)
     wal = Path(str(path) + "-wal")
-    return u if wal.exists() and wal.stat().st_size > 0 else u + "&immutable=1"
+    if not (wal.exists() and wal.stat().st_size > 0):
+        con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True, timeout=10)
+        try:
+            yield con
+        finally:
+            con.close()
+        return
+    with tempfile.TemporaryDirectory(dir=tmp_root, prefix="qis_read_") as d:
+        q = Path(d) / path.name
+        shutil.copy2(path, q)
+        shutil.copy2(wal, Path(str(q) + "-wal"))
+        con = sqlite3.connect(str(q), timeout=10)
+        try:
+            yield con
+        finally:
+            con.close()
 
 
 def inspect_file(path: Path) -> dict:
     """QIS DB 파일을 읽기 전용으로 열어 무결성 · 스키마 · 순번 · 건수 · 사용자 수 (v6 SqliteDB.inspect_file + 관계형 표 판 · 표 목록)."""
-    con = sqlite3.connect(_ro_uri(path), uri=True)
-    con.row_factory = sqlite3.Row
     try:
-        ok = con.execute("PRAGMA integrity_check").fetchone()[0]
-        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        meta = {r["k"]: r["v"] for r in con.execute("SELECT k,v FROM meta")}
-        colls = {r["coll"]: r["n"] for r in con.execute(
-            "SELECT coll, COUNT(*) n FROM records WHERE deleted=0 GROUP BY coll ORDER BY coll")}
-        users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        with open_ro(path) as con:
+            con.row_factory = sqlite3.Row
+            ok = _integrity(con)
+            tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            meta = {r["k"]: r["v"] for r in con.execute("SELECT k,v FROM meta")}
+            colls = {r["coll"]: r["n"] for r in con.execute(
+                "SELECT coll, COUNT(*) n FROM records WHERE deleted=0 GROUP BY coll ORDER BY coll")}
+            users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     except sqlite3.DatabaseError as e:
         raise RestoreError(f"QIS 백업 DB가 아닙니다: {e}") from e
-    finally:
-        con.close()
     try:
         schema, seq = int(meta.get("schema") or 0), int(meta.get("seq") or 0)
     except ValueError as e:
@@ -138,25 +166,22 @@ def check(src: Path) -> dict:
 
 def copy_db(src: Path, dest: Path) -> None:
     """DB 파일을 원본은 바꾸지 않고 WAL 내용까지 담아 한 파일로 복사 (v6 SqliteDB.copy_file)."""
-    con = sqlite3.connect(_ro_uri(src), uri=True, timeout=10)
-    try:
+    with open_ro(src, tmp_root=Path(dest).parent) as con:
         out = sqlite3.connect(str(dest))
         try:
             con.backup(out)
         finally:
             out.close()
-    finally:
-        con.close()
 
 
 def records_text(path_or_conn) -> str:
     """시험 · 확인용: 지워지지 않은 기록 전체를 한 글자로."""
-    con = path_or_conn if isinstance(path_or_conn, sqlite3.Connection) else sqlite3.connect(_ro_uri(path_or_conn), uri=True)
-    try:
-        rows = con.execute("SELECT coll,id,rev,seq,data,deleted FROM records ORDER BY coll,id").fetchall()
-    finally:
-        if con is not path_or_conn:
-            con.close()
+    sql = "SELECT coll,id,rev,seq,data,deleted FROM records ORDER BY coll,id"
+    if isinstance(path_or_conn, sqlite3.Connection):
+        rows = path_or_conn.execute(sql).fetchall()
+    else:
+        with open_ro(path_or_conn) as con:
+            rows = con.execute(sql).fetchall()
     return json.dumps([list(r) for r in rows], ensure_ascii=False)
 
 
@@ -212,10 +237,6 @@ def prune(d: Path, pat: str, keep: int) -> None:
             f.unlink()
         except OSError:
             pass
-
-
-def _integrity(con: sqlite3.Connection) -> str:
-    return con.execute("PRAGMA integrity_check").fetchone()[0]
 
 
 def _backup_db(conn: sqlite3.Connection, dest: Path) -> None:
@@ -362,17 +383,18 @@ def _aside(dest: Path, keep: Path) -> list[str]:
                 _move(f, keep / f.name)
                 moved.append(f.name)
     except BaseException:
-        _back(dest, keep, moved)
+        _back(dest, keep, moved, restored=False)
         raise
     return moved
 
 
-def _back(dest: Path, keep: Path, moved: list[str]) -> None:
-    """keep 에 옮겨 둔 파일을 제자리로. 복원한 파일의 -wal · -shm 은 지움 (원래 DB 위에 다시 적용되지 않게)."""
-    for suf in ("-wal", "-shm"):
-        f = Path(str(dest) + suf)
-        if f.name not in moved and f.exists():
-            f.unlink()
+def _back(dest: Path, keep: Path, moved: list[str], restored: bool = True) -> None:
+    """keep 에 옮겨 둔 파일을 제자리로.
+    restored: 옮기기를 마친 뒤 (그 자리의 -wal · -shm 은 복원한 DB 의 것) — 먼저 지움 (원래 DB 위에 적용되지 않게).
+    옮기다 실패한 경우 (restored=False) 그 자리에 남은 -wal · -shm 은 원래 DB 의 것이라 건드리지 않음."""
+    if restored:
+        for suf in ("-wal", "-shm"):
+            Path(str(dest) + suf).unlink(missing_ok=True)
     for name in sorted(moved, key=len):         # qis.db 먼저, 그다음 -wal · -shm
         _move(keep / name, dest.parent / name)
     try:
@@ -399,11 +421,11 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
         except Exception as e:
             raise RestoreError(f"백업을 복사하지 못했습니다: {e}") from e
         close()
-        keep = keep_dir(data_dir)
         try:
+            keep = keep_dir(data_dir)
             moved = _aside(dest, keep)
         except BaseException as e:
-            reopen()
+            _reopen_or_fail(reopen, f"지금 DB 는 제자리({dest})에 그대로 있습니다")
             raise RestoreError(f"지금 DB 를 보관 폴더로 옮기지 못했습니다 (그대로 둠): {e}") from e
         try:
             os.replace(tmp, dest)
@@ -416,9 +438,9 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
             try:
                 close()
                 _back(dest, keep, moved)
-                reopen()
             except BaseException as e2:
-                raise RestoreError(f"복원하지 못했고 되돌리지도 못했습니다: {e2} — 원래 DB 는 {keep} 에 있습니다") from e
+                raise RestoreError(f"복원하지 못했고 되돌리지도 못했습니다: {e2} — 원래 DB 는 {keep} 에 있습니다", broken=True) from e
+            _reopen_or_fail(reopen, f"원래 DB 는 제자리({dest})로 되돌렸습니다")
             if isinstance(e, RestoreError):
                 raise
             raise RestoreError(f"복원하지 못했습니다 (원래 DB 로 되돌림): {e}") from e
@@ -431,6 +453,39 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
         failed += f
     res = {k: info[k] for k in ("records", "schema", "seq", "users")}
     return {**res, "kept": str(keep) if moved else "", "moved": moved, "files_filled": filled, "files_failed": failed}, out
+
+
+def _reopen_or_fail(reopen: Callable[[], None], where: str) -> None:
+    try:
+        reopen()
+    except BaseException as e:
+        raise RestoreError(f"복원하지 못했고 DB 를 다시 열지도 못했습니다: {e} — {where}. 프로그램을 다시 켜세요", broken=True) from e
+
+
+def recover(data_dir: Path, dest: Path) -> str:
+    """켤 때: 지난번 복원이 qis.db 를 보관 폴더로 옮긴 뒤 · 바꾸기 전에 멈췄으면 (전원이 꺼짐 같은) 원래 DB 를 되돌림.
+    표시: qis.db 가 없고 qis.db.restoring 이 있음. 사용자는 복원 성공을 본 적이 없으므로 원래 DB 가 안전한 쪽.
+    .restoring 은 지우지 않고 이름을 바꿔 둠. 빈 DB 를 만들지 않음. 돌려줌: 알릴 글 (할 일이 없었으면 "")."""
+    dest = Path(dest)
+    tmp = dest.with_name(dest.name + ".restoring")
+    if dest.exists() or not tmp.exists():
+        return ""
+    keeps = sorted(d for d in Path(data_dir).glob("restore_before_*") if (d / dest.name).is_file())
+    if not keeps:
+        return (f"{dest.name} 가 없고 복원하던 사본 {tmp} 만 있습니다. 원래 DB 를 찾지 못해 그대로 둡니다 — "
+                "백업에서 다시 복원하세요")
+    keep = keeps[-1]
+    aside = free_name(dest.with_name(f"{dest.name}.restoring.{datetime.now().strftime('%Y%m%d_%H%M%S')}"))
+    os.replace(tmp, aside)
+    for name in (dest.name, dest.name + "-wal", dest.name + "-shm"):        # qis.db 먼저
+        if (keep / name).exists() and not (dest.parent / name).exists():
+            _move(keep / name, dest.parent / name)
+    try:
+        keep.rmdir()
+    except OSError:
+        pass
+    return (f"지난번 복원이 끝나지 못해 원래 DB 를 되돌렸습니다 ({keep} 에서).\n"
+            f"복원하던 사본은 {aside} 에 그대로 둡니다. 복원하려면 다시 하세요.")
 
 
 def find_server_db(folder: Path) -> Path | None:

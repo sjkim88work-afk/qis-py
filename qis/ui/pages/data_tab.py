@@ -180,7 +180,7 @@ class DataPane(QWidget):
         except Exception as e:
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
-        self._tell("복원했습니다." + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+        self._tell("복원했습니다." + _pages(r) + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
 
     def import_server(self) -> None:
         if self.ro or self.host is None:
@@ -209,8 +209,13 @@ class DataPane(QWidget):
         except Exception as e:
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
-        self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개"
+        self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개" + _pages(r)
                    + (f"\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+
+def _pages(r: dict) -> str:
+    f = r.get("pages_failed") or []
+    return f" (화면 {', '.join(f)} 를 그리지 못함 — 프로그램을 다시 켜세요)" if f else ""
 
 
 def _failed(r: dict) -> str:
