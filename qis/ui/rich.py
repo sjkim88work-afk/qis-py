@@ -26,7 +26,15 @@ _STY = {
 _DOT = {"warn", "bad", "svA"}
 
 
+_BG = {"bad": "b_bad", "svA": "b_bad", "warn": "b_warn", "ok": "b_ok", "mut": "b_mut", "svC": "b_mut", "svB": "b_mut"}
+
+
 def badge(text: str, cls: str) -> str:
+    """v6.1 테마: 글자색 + ■ (27-plain.css). 새 스타일: ■ 없이 옅은 바탕 (theme 의 b_* 값이 있을 때)."""
+    bg = T.get(_BG.get(cls, ""), "")
+    if bg:
+        return (f"<span style=\"{_STY.get(cls, '')};background-color:{bg};white-space:nowrap\">"
+                f"&nbsp;{escape(text)}&nbsp;</span>")
     dot = "<span style='font-size:9px'>■</span>&nbsp;" if cls in _DOT else ""
     return f"<span style=\"{_STY.get(cls, '')};white-space:nowrap\">{dot}{escape(text)}</span>"
 
