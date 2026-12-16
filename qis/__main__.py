@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     except WriteError as e:
         ro_reason = str(e)
     try:
-        win = MainWindow(store, writer, ro_reason, data_dir=data)
+        win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
             win.show()

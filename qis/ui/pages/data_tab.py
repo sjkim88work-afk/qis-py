@@ -1,0 +1,218 @@
+"""설정 › 데이터 · 백업 탭 (6단계-사2a) — v6.1 srvPanel 의 묶음 셋 + v6 메뉴 '파일 › 백업' 의 일 (지금 백업 · 백업 폴더 열기 · 복원 · 서버판 가져오기).
+
+파이썬판에는 메뉴 막대가 없어 v6 메뉴의 일을 이 탭의 단추로 둔다. 데이터를 바꾸는 일 (복원 · 가져오기) 은 v6 과 같은 확인을 거친 뒤
+주 창(host)의 swap_db 로 한다 — 실패하면 qis.db · 메모리 모두 그대로 (qis/backup.py).
+보기 전용이면 쓰는 단추를 모두 끔. 공유 파일 · SQL 내보내기 · JSON 가져오기는 6단계-사2b.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from html import escape
+from pathlib import Path
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+
+from ... import backup as B
+from ..theme import T
+
+LATER_B = "6단계-사2b 에서 넣습니다 (지금은 v6.1 에서 하세요)"
+NO_ADMIN = "파이썬판에는 아직 없습니다 (v6.1 의 관리 화면에서 보세요)"
+
+T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
+T_AUTO = "하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다."
+T_RESTORE = "백업 DB 파일(backup/db/qis_*.sqlite)로 지금 데이터를 바꿉니다. 지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다."
+T_SERVER = ("기존 서버판의 data 폴더(qis.db · 첨부)를 가져옵니다 (사용자 · 이력 포함). 지금 DB는 restore_before_날짜 폴더에 보관하고, "
+            "원본 폴더는 바꾸지 않습니다.")
+T_JSON = "개인판 HTML 의 백업 파일(QIS_최신백업.json · QIS_data.json)을 가져옵니다."
+T_AUDIT = "언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다."
+T_SHARE = "지금 데이터와 사진 · 첨부를 HTML 파일 하나로 만듭니다. 밖으로 나가는 사본이니 받을 사람을 가려서 보내세요. 기준정보는 빼고 만듭니다. 사진이 많으면 파일이 큽니다."
+T_SQL = "SQLite DB 파일로 내려받습니다 — DB Browser · Excel · Power BI(ODBC)에서 조회"
+
+
+# 시험에서 바꿔 끼움
+def _pick_file(parent, title: str, folder: str, filt: str) -> str:
+    return QFileDialog.getOpenFileName(parent, title, folder, filt)[0]
+
+
+def _pick_dir(parent, title: str, folder: str) -> str:
+    return QFileDialog.getExistingDirectory(parent, title, folder)
+
+
+def _ask(parent, title: str, text: str) -> bool:
+    return QMessageBox.question(parent, title, text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+
+def _open(path: Path) -> None:
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+
+PICK_FILE, PICK_DIR, ASK, OPEN = [_pick_file], [_pick_dir], [_ask], [_open]
+
+
+def recs_text(records: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in records.items())
+
+
+def _local(at: str) -> str:
+    try:
+        return datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return str(at)
+
+
+class DataPane(QWidget):
+    """page: SettingsPage (writer · ro · host · note). host: 주 창 (data_dir · swap_db · flush)."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.page = page
+        self.writer, self.ro, self.host = page.writer, page.ro, page.host
+        self.btn: dict[str, QPushButton] = {}
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        w = self.writer
+        data_dir = self.data_dir
+        self.place = self._group(v, "이 PC (QIS 프로그램)", [
+            ("저장 위치", f"{T_PLACE}<br><span style='color:{T['sub']}'>{escape(str(data_dir) if data_dir else '')}</span>",
+             [("folder", "데이터 폴더 열기", self.open_data, bool(data_dir), "")]),
+        ])
+        last = B.last(w) if w is not None else None
+        lb = f"마지막 백업: {_local(last['at'])} · {escape(str(last.get('db', '')))}" if last else "마지막 백업: 없음"
+        root = w.backup_root if w is not None else None
+        self._group(v, "백업 · 변경 이력", [
+            ("자동 백업", f"{T_AUTO}<br><span style='color:{T['sub']}'>{lb}<br>백업 폴더: {escape(str(root) if root else '')}</span>",
+             [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
+            ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
+            ("가져오기: 서버판 data 폴더", T_SERVER, [("server", "폴더 고르기…", self.import_server, not self.ro and self.host is not None, "")]),
+            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", None, False, LATER_B)]),
+            ("변경 이력", T_AUDIT, [("audit", "관리 화면 열기", None, False, NO_ADMIN)]),
+        ])
+        self._group(v, "공유 · 내보내기", [
+            ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", None, False, LATER_B)]),
+            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", None, False, LATER_B)]),
+        ])
+
+    @property
+    def data_dir(self) -> Path | None:
+        if self.writer is not None:
+            return self.writer.data_dir
+        return getattr(self.page.db, "data_dir", None)
+
+    def _group(self, v, head: str, rows) -> QFrame:
+        v.addWidget(QLabel(f"<b>{escape(head)}</b>"))
+        box = QFrame(objectName="panel")
+        bv = QVBoxLayout(box)
+        bv.setContentsMargins(12, 6, 12, 6)
+        for i, (t, d, btns) in enumerate(rows):
+            if i:
+                line = QFrame(frameShape=QFrame.HLine)
+                line.setStyleSheet(f"color:{T['line']}")
+                bv.addWidget(line)
+            r = QWidget()
+            h = QHBoxLayout(r)
+            h.setContentsMargins(0, 6, 0, 6)
+            info = QVBoxLayout()
+            info.addWidget(QLabel(escape(t)))
+            dl = QLabel(d, wordWrap=True, objectName="muted")
+            info.addWidget(dl)
+            h.addLayout(info, 1)
+            for key, label, fn, on, tip in btns:
+                b = QPushButton(label)
+                b.setEnabled(bool(on) and fn is not None)
+                if tip:
+                    b.setToolTip(tip)
+                if fn is not None:
+                    b.clicked.connect(fn)
+                self.btn[key] = b
+                h.addWidget(b)
+            bv.addWidget(r)
+        v.addWidget(box)
+        return box
+
+    # ---- 알림 ----
+    def _tell(self, text: str, bad: bool = False) -> None:
+        (QMessageBox.warning if bad else QMessageBox.information)(self.window(), "QIS", text)
+
+    # ---- 일 ----
+    def open_data(self) -> None:
+        if self.data_dir:
+            OPEN[0](self.data_dir)
+
+    def open_backup(self) -> None:
+        if self.ro:
+            return
+        root = self.writer.backup_root
+        root.mkdir(parents=True, exist_ok=True)
+        OPEN[0](root)
+
+    def backup_now(self) -> None:
+        if self.ro:
+            return
+        try:
+            info = B.run(self.writer, "manual")
+        except Exception as e:
+            self._tell(f"백업 실패: {e}", bad=True)
+            return
+        self._tell(f"백업했습니다.\n\n폴더: {info['dir']}\nDB: {info['db']} · 첨부 {info['files_copied']}개 복사")
+        self.page.refresh()
+
+    def restore(self) -> None:
+        if self.ro or self.host is None:
+            return
+        root = self.writer.backup_root
+        d = root / "db"
+        p = PICK_FILE[0](self.window(), "백업에서 복원", str(d if d.is_dir() else root), "QIS 백업 DB (*.sqlite)")
+        if not p:
+            return
+        p = Path(p)
+        try:
+            info = B.check(p)
+        except B.RestoreError as e:
+            self._tell(f"복원할 수 없습니다: {e}", bad=True)
+            return
+        if not ASK[0](self.window(), "QIS — 복원", f"{p.name}\n기록: {recs_text(info['records']) or '없음'}\n\n"
+                      "지금 데이터를 이 백업으로 바꿀까요? (지금 DB는 restore_before_날짜 폴더에 보관)"):
+            return
+        try:
+            r = self.host.swap_db(p, [B.backup_files_dir(p)])
+        except Exception as e:
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        self._tell("복원했습니다." + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+    def import_server(self) -> None:
+        if self.ro or self.host is None:
+            return
+        folder = PICK_DIR[0](self.window(), "서버판 data 폴더 고르기", str(Path.home()))
+        if not folder:
+            return
+        src = B.find_server_db(Path(folder))
+        if not src:
+            self._tell("이 폴더에서 qis.db 를 찾지 못했습니다.\n서버판의 data 폴더(qis.db 가 있는 폴더)를 고르세요.", bad=True)
+            return
+        if src.resolve() == Path(self.host.store.path).resolve():
+            self._tell("지금 쓰고 있는 데이터 폴더입니다", bad=True)
+            return
+        try:
+            info = B.check(src)
+        except B.RestoreError as e:
+            self._tell(f"가져올 수 없습니다: {e}", bad=True)
+            return
+        if not ASK[0](self.window(), "QIS — 서버판 데이터 가져오기",
+                      f"{src}\n기록: {recs_text(info['records']) or '없음'}\n\n지금 데이터를 이것으로 바꿀까요? "
+                      "(지금 DB는 restore_before_날짜 폴더에 보관 · 원본 폴더는 바꾸지 않음)\n먼저 기존 서버판을 끈 뒤 하세요."):
+            return
+        try:
+            r = self.host.swap_db(src, [src.parent / "files"])
+        except Exception as e:
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개"
+                   + (f"\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+
+def _failed(r: dict) -> str:
+    f = r.get("files_failed") or []
+    return f"\n\n첨부 {len(f)}개는 채우지 못했습니다 (백업 폴더에 그대로 있음)" if f else ""

@@ -10,11 +10,12 @@ from pathlib import Path
 
 from typing import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from .. import __version__
+from .. import backup as B
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
@@ -43,6 +44,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
+AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
 SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
@@ -67,7 +69,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "copq": lambda s, w: CopqPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
-    "data": lambda s, w: SettingsPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "data": lambda s, w: SettingsPage(w.db, w.writer, w.readonly_reason, nav=w.go, host=w),
 }
 
 
@@ -80,9 +82,10 @@ class Placeholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None):
+    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None, auto_backup: bool = False):
         """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__).
-        data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더."""
+        data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더.
+        auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔)."""
         super().__init__()
         self.store = store
         self.writer = writer
@@ -158,6 +161,73 @@ class MainWindow(QMainWindow):
         prog_nav.PROG_OPEN[:] = [self._prog_open]               # 창의 '전체 이력 · A3 보고서' → 진행 현황 (v6 progOpen)
         self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.go("dash")
+        self.auto_timer = None
+        if auto_backup and writer is not None:
+            self.auto_timer = QTimer(self, interval=AUTO_EVERY_MS)
+            self.auto_timer.timeout.connect(self.auto_backup)
+            self.auto_timer.start()
+            QTimer.singleShot(5000, self.auto_backup)
+
+    # ---- 백업 · 복원 (6단계-사2a) ----
+    def auto_backup(self) -> dict | None:
+        """정한 시각 이후 오늘 첫 확인이면 백업 (v6 Backup.start 의 loop). 실패는 meta 에 기록만."""
+        w = self.writer
+        if w is None:
+            return None
+        try:
+            if not B.due(w):
+                return None
+            info = B.run(w, "auto")
+        except Exception as e:
+            B.note_error(w, e)
+            return None
+        page = self.stack.widget(self.index["data"])
+        if page is self.stack.currentWidget() and getattr(page, "tab", "") == "backup":
+            page.refresh()
+        return info
+
+    def _close_db(self) -> None:
+        self.writer.close()
+        self.store.close()
+
+    def _reopen_db(self) -> None:
+        self.store.reopen()
+        self.writer.reopen()
+
+    def _load_db(self) -> Db:
+        db = Db.from_store(self.store, lock=True)
+        db.data_dir = self.db.data_dir
+        return db
+
+    def swap_db(self, src, files_from=()) -> dict:
+        """지금 DB 를 src (백업 DB · 서버판 qis.db) 로 바꿈 (qis/backup.py restore). 성공하면 새 기록으로 화면을 모두 다시 만듦.
+        실패하면 RestoreError — qis.db · 메모리의 기록 (self.db) · 화면 모두 그대로."""
+        if self.writer is None:
+            raise B.RestoreError("보기 전용입니다")
+        dash = self.stack.widget(self.index["dash"])
+        if hasattr(dash, "rev_flush"):
+            dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
+        res, db = B.restore(self.writer.data_dir, Path(self.store.path), Path(src), close=self._close_db, reopen=self._reopen_db,
+                            load=self._load_db, files_from=[Path(x) for x in files_from])
+        self._install_db(db)
+        return res
+
+    def _install_db(self, db: Db) -> None:
+        cur = self.current
+        self.db = db
+        db.listeners.append(self._saved)
+        for key, i in self.index.items():
+            if key not in PAGES:
+                continue
+            old = self.stack.widget(i)
+            new = PAGES[key](self.store, self)
+            self.stack.insertWidget(i, new)
+            self.stack.removeWidget(old)
+            old.deleteLater()
+        self.go(cur)
+        page = self.stack.widget(self.index["data"])
+        if cur == "data" and hasattr(page, "go_tab"):
+            page.go_tab("backup")
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)

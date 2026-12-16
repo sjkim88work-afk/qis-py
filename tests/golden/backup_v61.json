@@ -1,0 +1,571 @@
+{
+ "cases": {
+  "base": {
+   "inspect": {
+    "integrity": "ok",
+    "schema": 4,
+    "seq": 15,
+    "records": {
+     "defects": 5,
+     "doc": 1,
+     "ncrs": 2,
+     "parts": 1,
+     "receipts": 3,
+     "suppliers": 3
+    },
+    "users": 1
+   },
+   "export": {
+    "suppliers": [
+     {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지"
+     },
+     {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리"
+     },
+     {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링"
+     }
+    ],
+    "parts": [
+     {
+      "id": "p1",
+      "partNo": "QP-10299",
+      "name": "SPRING CLIP",
+      "supplierId": "s3",
+      "model": "C/O"
+     }
+    ],
+    "defects": [
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d3",
+      "date": "2026-10-15",
+      "source": "출하검사",
+      "partNo": "QP-20410",
+      "partName": "HINGE ASSY-RR DR LWR RH",
+      "fgNo": "QF-55017",
+      "model": "MX1",
+      "supplierId": "s2",
+      "type": "외관(스크래치)",
+      "qty": 0,
+      "disposition": "선별",
+      "resp": "협력사",
+      "ncrId": "n1"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d4",
+      "date": "2026-10-02",
+      "source": "공정",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "fgNo": "QF-55020",
+      "model": "C/O",
+      "supplierId": "s3",
+      "type": "치수",
+      "qty": 12,
+      "disposition": "반품",
+      "resp": "협력사",
+      "ncrId": "n2",
+      "costs": [
+       {
+        "id": "c1",
+        "date": "2026-10-03",
+        "cat": "선별",
+        "amt": 610000
+       }
+      ],
+      "claim": {
+       "reqDate": "2026-10-05",
+       "reqAmt": 610000,
+       "recvDate": "2026-10-20",
+       "recvAmt": 610000
+      }
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정"
+     }
+    ],
+    "ncrs": [
+     {
+      "id": "n1",
+      "no": "QNCN-2026-002",
+      "issueDate": "2026-10-15",
+      "supplierId": "s2",
+      "partNo": "QP-20410",
+      "partName": "HINGE ASSY-RR DR LWR RH",
+      "title": "외관 스크래치",
+      "reqType": "단순 통보",
+      "owner": "홍길동",
+      "verifyDue": "2026-11-15",
+      "defectIds": [
+       "d3"
+      ]
+     },
+     {
+      "id": "n2",
+      "no": "QNCN-2026-001",
+      "issueDate": "2026-10-02",
+      "supplierId": "s3",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "title": "치수 불량",
+      "reqType": "8D 보고서",
+      "requestDate": "2026-10-02",
+      "dueDate": "2026-10-09",
+      "d3Due": "2026-10-03",
+      "owner": "홍길동",
+      "verifyDue": "2026-10-23",
+      "defectIds": [
+       "d4"
+      ]
+     }
+    ],
+    "receipts": [
+     {
+      "id": "rs1",
+      "supplierId": "s1",
+      "month": "2026-10",
+      "qty": 5000
+     },
+     {
+      "id": "rs2",
+      "supplierId": "s2",
+      "month": "2026-10",
+      "qty": 5000
+     },
+     {
+      "id": "rs3",
+      "supplierId": "s3",
+      "month": "2026-10",
+      "qty": 5000
+     }
+    ],
+    "reviews": [],
+    "cases": [],
+    "actions": [],
+    "issues": [],
+    "qrqcs": [],
+    "inspections": [],
+    "settings": {
+     "owners": [
+      "홍길동"
+     ]
+    },
+    "bom": {
+     "updatedAt": "",
+     "rows": []
+    },
+    "meta": {
+     "version": 1,
+     "saved": "",
+     "exportedFrom": "QIS"
+    },
+    "deleted": []
+   },
+   "check_ours": {
+    "integrity": "ok",
+    "schema": 4,
+    "seq": 15,
+    "records": {
+     "defects": 5,
+     "doc": 1,
+     "ncrs": 2,
+     "parts": 1,
+     "receipts": 3,
+     "suppliers": 3
+    },
+    "users": 1
+   }
+  },
+  "extra": {
+   "inspect": {
+    "integrity": "ok",
+    "schema": 4,
+    "seq": 21,
+    "records": {
+     "defects": 6,
+     "doc": 2,
+     "foo": 1,
+     "issues": 1,
+     "ncrs": 2,
+     "parts": 1,
+     "receipts": 3,
+     "suppliers": 4
+    },
+    "users": 1
+   },
+   "export": {
+    "suppliers": [
+     {
+      "id": "s1",
+      "name": "한빛정밀",
+      "code": "E1",
+      "items": "힌지"
+     },
+     {
+      "id": "s2",
+      "name": "Nordwind Automotive GmbH",
+      "code": "AH",
+      "items": "힌지 어셈블리"
+     },
+     {
+      "id": "s3",
+      "name": "대성스프링",
+      "code": "SG",
+      "items": "스프링"
+     },
+     {
+      "id": "sx_new",
+      "name": "새 협력사 <&>",
+      "grade": "B"
+     }
+    ],
+    "parts": [
+     {
+      "id": "p1",
+      "partNo": "QP-10299",
+      "name": "SPRING CLIP",
+      "supplierId": "s3",
+      "model": "C/O"
+     }
+    ],
+    "defects": [
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d1",
+      "date": "2026-10-21",
+      "source": "수입검사",
+      "partNo": "QP-20305",
+      "partName": "HINGE ASSY-RR DR LWR LH",
+      "model": "RX",
+      "supplierId": "s1",
+      "type": "외관(스크래치)",
+      "qty": 10,
+      "disposition": "선별",
+      "resp": "협력사"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d2",
+      "date": "2026-10-20",
+      "source": "수입검사",
+      "type": "치수",
+      "qty": 0,
+      "resp": "협력사"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d3",
+      "date": "2026-10-15",
+      "source": "출하검사",
+      "partNo": "QP-20410",
+      "partName": "HINGE ASSY-RR DR LWR RH",
+      "fgNo": "QF-55017",
+      "model": "MX1",
+      "supplierId": "s2",
+      "type": "외관(스크래치)",
+      "qty": 0,
+      "disposition": "선별",
+      "resp": "협력사",
+      "ncrId": "n1"
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d4",
+      "date": "2026-10-02",
+      "source": "공정",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "fgNo": "QF-55020",
+      "model": "C/O",
+      "supplierId": "s3",
+      "type": "치수",
+      "qty": 12,
+      "disposition": "반품",
+      "resp": "협력사",
+      "ncrId": "n2",
+      "costs": [
+       {
+        "id": "c1",
+        "date": "2026-10-03",
+        "cat": "선별",
+        "amt": 610000
+       }
+      ],
+      "claim": {
+       "reqDate": "2026-10-05",
+       "reqAmt": 610000,
+       "recvDate": "2026-10-20",
+       "recvAmt": 610000
+      }
+     },
+     {
+      "photos": [],
+      "owner": "홍길동",
+      "inspQty": 100,
+      "id": "d5",
+      "date": "2026-10-12",
+      "source": "고객(클레임)",
+      "partNo": "P-77",
+      "partName": "도어 체커",
+      "supplierId": "s3",
+      "type": "소음/NVH",
+      "qty": 3,
+      "resp": "미정"
+     },
+     {
+      "id": "dx2",
+      "status": "완료",
+      "qty": 3
+     }
+    ],
+    "ncrs": [
+     {
+      "id": "n1",
+      "no": "QNCN-2026-002",
+      "issueDate": "2026-10-15",
+      "supplierId": "s2",
+      "partNo": "QP-20410",
+      "partName": "HINGE ASSY-RR DR LWR RH",
+      "title": "외관 스크래치",
+      "reqType": "단순 통보",
+      "owner": "홍길동",
+      "verifyDue": "2026-11-15",
+      "defectIds": [
+       "d3"
+      ]
+     },
+     {
+      "id": "n2",
+      "no": "QNCN-2026-001",
+      "issueDate": "2026-10-02",
+      "supplierId": "s3",
+      "partNo": "QP-10299",
+      "partName": "SPRING CLIP",
+      "title": "치수 불량",
+      "reqType": "8D 보고서",
+      "requestDate": "2026-10-02",
+      "dueDate": "2026-10-09",
+      "d3Due": "2026-10-03",
+      "owner": "홍길동",
+      "verifyDue": "2026-10-23",
+      "defectIds": [
+       "d4"
+      ]
+     }
+    ],
+    "receipts": [
+     {
+      "id": "rs1",
+      "supplierId": "s1",
+      "month": "2026-10",
+      "qty": 5000
+     },
+     {
+      "id": "rs2",
+      "supplierId": "s2",
+      "month": "2026-10",
+      "qty": 5000
+     },
+     {
+      "id": "rs3",
+      "supplierId": "s3",
+      "month": "2026-10",
+      "qty": 5000
+     }
+    ],
+    "reviews": [],
+    "cases": [],
+    "actions": [],
+    "issues": [
+     {
+      "id": "ix1",
+      "no": "ISS-1",
+      "title": "이슈 \"하나\"",
+      "n": 5.0
+     }
+    ],
+    "qrqcs": [],
+    "inspections": [],
+    "settings": {
+     "owners": [
+      "홍길동"
+     ]
+    },
+    "bom": {
+     "updatedAt": "2026-12-01",
+     "rows": [
+      {
+       "fg": "A",
+       "child": "B",
+       "qty": 2
+      }
+     ],
+     "fg": {}
+    },
+    "meta": {
+     "version": 1,
+     "saved": "",
+     "exportedFrom": "QIS"
+    },
+    "deleted": []
+   },
+   "check_ours": {
+    "integrity": "ok",
+    "schema": 4,
+    "seq": 21,
+    "records": {
+     "defects": 6,
+     "doc": 2,
+     "foo": 1,
+     "issues": 1,
+     "ncrs": 2,
+     "parts": 1,
+     "receipts": 3,
+     "suppliers": 4
+    },
+    "users": 1
+   }
+  }
+ },
+ "extra": [
+  [
+   "defects",
+   "dx_del",
+   2,
+   16,
+   {
+    "id": "dx_del",
+    "status": "접수",
+    "note": "지운 불량"
+   },
+   1
+  ],
+  [
+   "doc",
+   "bom",
+   1,
+   17,
+   {
+    "updatedAt": "2026-12-01",
+    "rows": [
+     {
+      "fg": "A",
+      "child": "B",
+      "qty": 2
+     }
+    ],
+    "fg": {}
+   },
+   0
+  ],
+  [
+   "suppliers",
+   "sx_new",
+   1,
+   18,
+   {
+    "id": "sx_new",
+    "name": "새 협력사 <&>",
+    "grade": "B"
+   },
+   0
+  ],
+  [
+   "foo",
+   "f1",
+   1,
+   19,
+   {
+    "id": "f1"
+   },
+   0
+  ],
+  [
+   "issues",
+   "ix1",
+   3,
+   20,
+   {
+    "id": "ix1",
+    "no": "ISS-1",
+    "title": "이슈 \"하나\"",
+    "n": 5.0
+   },
+   0
+  ],
+  [
+   "defects",
+   "dx2",
+   1,
+   21,
+   {
+    "id": "dx2",
+    "status": "완료",
+    "qty": 3
+   },
+   0
+  ]
+ ]
+}

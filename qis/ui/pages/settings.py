@@ -5,7 +5,8 @@
   qis.db 에 쓰는 것은 설정 문서 (와 읽을 때 정리돼 아직 저장하지 않은 기록 — v6 save() 와 같음). 거부되면 qis.db · 메모리 모두 그대로, 칸도 예전 값으로.
 - 안내 (숫자가 아님 · 최소값 / 최대값으로 맞춤 · 확인 필요) 는 v6 toast 와 같은 글로 아래 줄에.
 - 보기 전용이면 모든 칸을 끄고 쓰지 않음.
-아직 없는 것: 로고 · 서명 파일 올리기 · 삭제 (있는 그림은 보임), '데이터 · 백업' 탭 (6단계-사2).
+- '데이터 · 백업' 탭은 data_tab.py (6단계-사2a — 지금 백업 · 복원 · 서버판 가져오기).
+아직 없는 것: 로고 · 서명 파일 올리기 · 삭제 (있는 그림은 보임), 공유 파일 · SQL 내보내기 · JSON 가져오기 (6단계-사2b).
 """
 from __future__ import annotations
 
@@ -27,8 +28,7 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
 
-LATER = "6단계-사2 에서 넣습니다 (지금은 v6.1 에서 하세요)"
-BACKUP_NOTE = "데이터 · 백업 (지금 백업 · 복원 · 가져오기 · 공유 파일 · SQL 내보내기) 은 6단계-사2 에서 넣습니다. 지금은 v6.1 의 메뉴 '파일 › 백업' 에서 하세요."
+LATER = "6단계-사2b 에서 넣습니다 (지금은 v6.1 에서 하세요)"
 _BG = re.compile(r'<span class="bg (\w+)">(.*?)</span>')
 
 
@@ -63,9 +63,10 @@ class ListEdit(QPlainTextEdit):
 
 
 class SettingsPage(QWidget):
-    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None, host=None):
+        """host: 주 창 (복원 · 가져오기 — swap_db). 없으면 그 단추를 끔."""
         super().__init__(objectName="page")
-        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.db, self.writer, self.readonly_reason, self.host = db, writer, readonly_reason, host
         self.ro = readonly_reason or ("" if writer is not None else "이 DB 에는 저장할 수 없습니다")
         self.tab = "general"
         self.case_seq = 0
@@ -131,8 +132,9 @@ class SettingsPage(QWidget):
         if self.tab == "backup":
             self.view = {"title": ST.TITLE["backup"], "groups": [], "help": ""}
             self.title.setText(f"<h2>{escape(self.view['title'])}</h2>")
-            lb = QLabel(escape(BACKUP_NOTE), wordWrap=True)
-            v.addWidget(lb)
+            from .data_tab import DataPane
+            self.pane = DataPane(self)
+            v.addWidget(self.pane)
         else:
             V = self.view = ST.view(self.db, self.tab, self.case_seq)
             self.title.setText(f"<h2>{escape(V['title'])}</h2>")

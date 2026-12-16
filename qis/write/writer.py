@@ -161,7 +161,8 @@ class _Conn:
 
 
 # v6 config.Config 의 항목 중 저장에 쓰는 것 (기본값 · 형식이 v6 과 같아야 함)
-CFG_DEFAULTS = {"db_url": "", "backup_dir": "", "max_record_mb": 5.0, "max_bom_mb": 60.0, "rules_mode": "warn"}
+CFG_DEFAULTS = {"db_url": "", "backup_dir": "", "max_record_mb": 5.0, "max_bom_mb": 60.0, "rules_mode": "warn",
+                "backup_keep": 30, "backup_hour": 2}
 KEEP_SAFETY = 10        # 저장 전 사본 보관 개수 (이 프로그램이 만든 것만 셈)
 
 
@@ -191,6 +192,7 @@ class Writer:
         """data_dir: 데이터 폴더 (qis.json 이 있는 곳). DB 파일은 v6 과 같은 규칙으로 정함 (qis.json · QIS_DB_URL 의 db_url).
         rules_mode 를 주지 않으면 qis.json · QIS_RULES_MODE 의 값 (기본 warn)."""
         self.data_dir = Path(data_dir).resolve()
+        self._args = (rules_mode, user_name)           # 다시 열 때 (reopen) 같은 값으로
         try:
             self.cfg = load_cfg(self.data_dir)
             self.db_path = _db_path(self.data_dir)
@@ -440,3 +442,10 @@ class Writer:
         except sqlite3.Error:
             pass
         self.db.close()
+
+    def reopen(self) -> None:
+        """닫은 뒤 같은 데이터 폴더의 DB 를 다시 엶 (복원 · 가져오기 뒤, 또는 실패해서 되돌린 뒤). 화면들이 같은 Writer 를 계속 씀.
+        열 수 없으면 WriteError — 이때 연결은 닫힌 채."""
+        self.close()
+        rules_mode, user_name = self._args
+        self.__init__(self.data_dir, rules_mode=rules_mode, user_name=user_name, backup=self.backup, today=self.today)
