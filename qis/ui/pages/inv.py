@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGrou
 
 from ...domain import Db, rules as R
 from ..attach_box import PhotoPicker
+from ..attach_box import head as att_head
 from ...domain import inv as V
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
@@ -294,8 +295,7 @@ class InvDialog(QDialog):
         self.cost.toggled.connect(lambda on: setattr(self.f, "cost_notice", on))
         self.w["costNotice"] = self.cost
         g.addWidget(self.cost, 6, 0, 1, 3)
-        g.addWidget(QLabel(f"FAR 요청서에 넣을 사진 <span style='color:#5B6577'>(불량 사진 · 진행 기록 사진 · 체크 해제하면 제외 · 최대 {FAR_PH_MAX}장)</span>",
-                           objectName="muted"), 7, 0, 1, 3)
+        g.addWidget(att_head("FAR 요청서에 넣을 사진", f"(불량 사진 · 진행 기록 사진 · 체크 해제하면 제외 · 최대 {FAR_PH_MAX}장)"), 7, 0, 1, 3)
         # v6 renderInvPhotos — 불량 사진 + 취소되지 않은 진행 기록의 사진 (겹치면 한 번)
         ids = list(dict.fromkeys([*(d.get("photos") or []), *(p for x in (d.get("logs") or []) if not x.get("void") for p in (x.get("photos") or []))]))
         self.picker = PhotoPicker(db, ids, f.photo_excl, limit=FAR_PH_MAX, editable=self.writer is not None,

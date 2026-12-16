@@ -20,6 +20,7 @@ from ...domain import Db
 from ...domain import issue_form as IF
 from ...write.attach import FileOps
 from ..attach_box import AttachBox, photo_puts
+from ..attach_box import head as att_head
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
@@ -125,7 +126,7 @@ class IssueFormDialog(QDialog):
                       objectName="muted", wordWrap=True)
         v.addWidget(hint)
         # 사진 (v6 editIssue 의 photoBox) — 저장할 때 기록과 함께
-        v.addWidget(QLabel("<b>사진</b> <span style='color:#5B6577;font-size:12px'>클릭 · 끌어다 놓기 · Ctrl+V</span>"))
+        v.addWidget(att_head("사진", "클릭 · 끌어다 놓기 · Ctrl+V"))
         self.photos = AttachBox(db, (i or {}).get("photos") or [], editable=writer is not None, mode="photo", paste="window",
                                 notify=lambda m: QMessageBox.information(self, "사진", m),
                                 confirm_remove="이슈 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")

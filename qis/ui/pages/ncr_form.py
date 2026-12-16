@@ -27,6 +27,7 @@ from ...domain.progress import sup_name
 from ... import attach as A
 from ...write.attach import FileOps
 from ..attach_box import AttachBox, PhotoPicker
+from ..attach_box import head as att_head
 from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
@@ -243,7 +244,7 @@ class NcrDialog(QDialog):
         rb.clicked.connect(self._fill_req)
         rb.setEnabled(not self.ro)
         g2.addWidget(rb, 0, 2)
-        lay.addWidget(QLabel("통보서에 넣을 사진 <span style='color:#5B6577'>(연결된 불량의 사진 · 체크 해제하면 제외)</span>", objectName="muted"))
+        lay.addWidget(att_head("통보서에 넣을 사진", "(연결된 불량의 사진 · 체크 해제하면 제외)"))
         self.ph_host = QVBoxLayout()
         lay.addLayout(self.ph_host)
         self.picker: PhotoPicker | None = None
@@ -282,8 +283,7 @@ class NcrDialog(QDialog):
         rw = QWidget()
         rl = QVBoxLayout(rw)
         rl.setContentsMargins(0, 0, 0, 0)
-        rl.addWidget(QLabel("<b>협력사 대책서 파일</b> <span style='font-size:12px;color:#5B6577'>— 받은 8D · 간이 대책서 원본 "
-                            "(PDF · PPT · Excel · Word · 이미지, 파일당 20MB) · 끌어다 놓아도 됩니다</span>", wordWrap=True))
+        rl.addWidget(att_head("협력사 대책서 파일", "— 받은 8D · 간이 대책서 원본 (PDF · PPT · Excel · Word · 이미지, 파일당 20MB) · 끌어다 놓아도 됩니다"))
         self._doc_box(rl, "reply", "+ 대책서 파일 첨부", A.DOC_MB, A.RD_ACCEPT, "replyDocs")
         g.addWidget(rw, 3, 0, 1, 3)
         self.d8_title = QLabel("<b>협력사 대책서 (8D) 회신 내용</b>")
@@ -346,8 +346,7 @@ class NcrDialog(QDialog):
         self.conc_wrap = QWidget()          # v6 concWrap — 특채 '없음' 이면 숨김
         cl = QVBoxLayout(self.conc_wrap)
         cl.setContentsMargins(0, 0, 0, 0)
-        cl.addWidget(QLabel("특채 신청서 · 고객 승인 문서 <span style='color:#5B6577'>(PDF · 이미지 · 엑셀 · 워드 등 · 끌어다 놓기 가능)</span>",
-                            objectName="muted"))
+        cl.addWidget(att_head("특채 신청서 · 고객 승인 문서", "(PDF · 이미지 · 엑셀 · 워드 등 · 끌어다 놓기 가능)"))
         self._doc_box(cl, "conc", "+ 문서 첨부", A.CONC_MB, "", "concDocs")
         lay.addWidget(self.conc_wrap)
         lay.addWidget(QLabel("유효성 검증 LOT — 대책 적용 후 입고 LOT 별 결과", objectName="muted"))

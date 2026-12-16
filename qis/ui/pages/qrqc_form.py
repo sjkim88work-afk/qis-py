@@ -22,6 +22,7 @@ from ...domain import qrqc_form as QF
 from ... import attach as A
 from ...write.attach import FileOps
 from ..attach_box import AttachBox
+from ..attach_box import head as att_head
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
@@ -310,7 +311,7 @@ class QrqcDialog(QDialog):
         g.addWidget(QLabel("상세내용"), 1, 0)
         g.addWidget(self.ed_note, 1, 1, 1, 3)
         v.addLayout(g)
-        v.addWidget(QLabel("<b>첨부</b> <span style='color:#5B6577;font-size:12px'>사진 · PDF · 엑셀 · 파워포인트 (파일당 20MB)</span>"))
+        v.addWidget(att_head("첨부", "사진 · PDF · 엑셀 · 파워포인트 (파일당 20MB)"))
         self.ed_host = QVBoxLayout()           # v6 qqFiles — 항목 저장 때 기록과 함께 저장
         self.ed_host.setContentsMargins(0, 0, 0, 0)
         v.addLayout(self.ed_host)

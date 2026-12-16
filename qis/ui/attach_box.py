@@ -262,7 +262,9 @@ class AttachBox(QFrame):
         """mode: photo · doc · chip. accept: 파일 고르기 창의 확장자 (v6 accept). paste: None · 'window' · 'focus'.
         confirm_remove: photo 의 삭제 물음 아래 글 (저장 전 사진은 묻지 않음 — v6 removePhoto). empty: 첨부가 없을 때 글 (chip)."""
         super().__init__(parent)
-        self.setObjectName("attachBox")
+        self.setObjectName("attachBox")              # 모양은 theme.py QSS (objectName · drag 속성) — 여기서 색을 쓰지 않음
+        self.setProperty("mode", mode)
+        self.setProperty("drag", False)
         self.db, self.mode, self.editable, self.max_mb, self.accept_ext = db, mode, editable, max_mb, accept
         self.paste, self.empty_text, self.confirm_note = paste, empty, confirm_remove
         self.paste_scope: QWidget | None = None       # paste='focus' 일 때 초점이 이 안에 있어야 붙여넣음 (없으면 상자 자신)
@@ -277,7 +279,7 @@ class AttachBox(QFrame):
         self.lay.setContentsMargins(4, 4, 4, 4)
         self.body = QWidget()
         self.lay.addWidget(self.body)
-        self.extra = QLabel(objectName="muted", wordWrap=True)      # 아래 안내 (특채 문서 경고 등)
+        self.extra = QLabel(objectName="attachWarn", wordWrap=True)      # 아래 안내 (특채 문서 경고 등 — v6 docwarn)
         self.extra.hide()
         self.lay.addWidget(self.extra)
         if paste:
@@ -393,8 +395,19 @@ class AttachBox(QFrame):
     def dragEnterEvent(self, e) -> None:  # noqa: N802
         if self.editable and (e.mimeData().hasUrls() or e.mimeData().hasImage()):
             e.acceptProposedAction()
+            self._drag(True)
+
+    def dragLeaveEvent(self, e) -> None:  # noqa: N802
+        self._drag(False)
+
+    def _drag(self, on: bool) -> None:
+        """끌어다 놓는 동안 상자를 강조 (v6 .docbox.drag) — QSS 의 [drag="true"]."""
+        self.setProperty("drag", on)
+        self.style().unpolish(self)
+        self.style().polish(self)
 
     def dropEvent(self, e) -> None:  # noqa: N802
+        self._drag(False)
         srcs = sources_from_mime(e.mimeData())
         if srcs or self.mode == "photo":
             e.acceptProposedAction()
@@ -428,7 +441,7 @@ class AttachBox(QFrame):
                 if not self.items and self.empty_text:
                     f.addWidget(QLabel(self.empty_text, objectName="muted"))
                 if self.editable:
-                    b = QPushButton(self.add_label)
+                    b = QPushButton(self.add_label, objectName="attachAddChip")
                     b.clicked.connect(self.pick)
                     f.addWidget(b)
         self.lay.replaceWidget(old, self.body)
@@ -470,14 +483,15 @@ class AttachBox(QFrame):
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(2)
         if A.is_doc(r):
-            b = QPushButton(f"{A.doc_icon(r)}  {r.get('name') or ''}" + (f"  {A.fmt_bytes(r['size'])}" if r.get("size") else ""))
+            b = QPushButton(f"{A.doc_icon(r)}  {r.get('name') or ''}" + (f"  {A.fmt_bytes(r['size'])}" if r.get("size") else ""),
+                            objectName="attachChipDoc")
             b.setToolTip(f"{r.get('name') or ''} — 열기")
             b.clicked.connect(lambda _=False, k=i: self.open(k))
             h.addWidget(b)
         else:
             h.addWidget(self._thumb(i, r, 64, 48))
         if self.editable:
-            x = QToolButton(text="✕")
+            x = QToolButton(text="✕", objectName="attachRemove")
             x.setToolTip("빼기")
             x.setAccessibleName("첨부 빼기")
             x.clicked.connect(lambda _=False, k=i: self.remove(k))
@@ -491,9 +505,14 @@ class AttachBox(QFrame):
         h.addWidget(QLabel(A.doc_icon(r) if not r.get("_missing") else "?", objectName="attachKind"))
         name = r.get("name") or ("없는 첨부" if r.get("_missing") else "")
         sub = (A.fmt_bytes(r["size"]) + " · " if r.get("size") else "") + str(r.get("createdAt") or "")[:10] + (" · 저장 전" if r.get("isNew") else "")
-        lb = QLabel(f"<b>{_esc(name)}</b><br><span style='color:#667'>{_esc(sub)}</span>")
+        nv = QVBoxLayout()
+        nv.setContentsMargins(0, 0, 0, 0)
+        nv.setSpacing(1)
+        lb = QLabel(str(name), objectName="attachName")
         lb.setToolTip(str(name))
-        h.addWidget(lb, 1)
+        nv.addWidget(lb)
+        nv.addWidget(QLabel(sub, objectName="muted"))
+        h.addLayout(nv, 1)
         o = QPushButton("열기")
         o.setEnabled(not r.get("_missing"))
         o.clicked.connect(lambda _=False, k=i: self.open(k))
@@ -509,9 +528,20 @@ class AttachBox(QFrame):
         self.extra.setVisible(bool(text))
 
 
-def _esc(s: str) -> str:
-    from html import escape
-    return escape(str(s or ""))
+def head(title: str, hint: str = "") -> QWidget:
+    """첨부 칸 제목 (굵은 제목 + 옅은 안내) — 화면마다 같은 모양 (색은 theme.py QSS)."""
+    w = QWidget(objectName="attachHead")
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 0, 0, 0)
+    h.setSpacing(6)
+    if title:
+        h.addWidget(QLabel(title, objectName="attachTitle"))
+    if hint:
+        lb = QLabel(hint, objectName="muted", wordWrap=True)
+        h.addWidget(lb, 1)
+    else:
+        h.addStretch(1)
+    return w
 
 
 class PhotoPicker(QWidget):
