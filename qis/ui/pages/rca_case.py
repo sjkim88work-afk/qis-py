@@ -864,7 +864,7 @@ class CaseDialog(ActRunner, QDialog):
         elif t in ("text", "number"):
             inp = _line(f["value"], lambda val, key=key: self.set(key, val), ro)
             if f.get("combo") == "parts":
-                inp.setPlaceholderText("번호·품명·협력사로 검색")
+                inp.setPlaceholderText("품번으로 검색")          # 목록은 품번만 (v6 은 품명 · 협력사로도 — 입력 칸 다듬기에서)
                 cp = QCompleter([p.get("partNo") for p in self.db.c["parts"] if p.get("partNo")], inp)
                 cp.setCaseSensitivity(Qt.CaseInsensitive)
                 cp.setFilterMode(Qt.MatchContains)
