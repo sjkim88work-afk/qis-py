@@ -84,7 +84,9 @@ def main(argv: list[str] | None = None) -> int:
                           readonly_reason=ro_reason)
             if a.selftest:
                 result["pdf"] = pdf_check(win.db)               # 출력(QtWebEngine → PDF)이 묶음 안에서 도는지
-                result["ok"] = result["pdf"]["ok"]
+                from .share import check_app
+                result["share"] = check_app()                   # 공유본 원본 (v6.1 앱 HTML) 이 묶음 안에 있고 v6.1 과 같은지
+                result["ok"] = result["pdf"]["ok"] and result["share"]["ok"]
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 0 if result["ok"] else 1
         if full:
@@ -102,15 +104,16 @@ def main(argv: list[str] | None = None) -> int:
 def open_store(data: Path) -> tuple[Store, str]:
     """잠금을 잡은 뒤: 끝나지 못한 복원이 있으면 원래 DB 를 되돌리고 (qis/backup.py recover) DB 를 엶.
     돌려줌: (Store, 알릴 글). DB 가 없으면 DBError (빈 DB 를 만들지 않음) — 이때 알릴 글은 예외의 note."""
-    from .backup import recover
+    from .backup import missing_hint, recover, unfinished_notice
     p = db_path(data)
     note = recover(data, p)
     try:
-        return Store(p), note
+        store = Store(p)
     except DBError as e:
-        if note:
-            raise DBError(f"{note}\n\n{e}") from e
-        raise
+        hint = missing_hint(data, p)                  # qis.db 가 없으면 보관된 DB (restore_before_*/qis.db) 의 자리를 알림
+        msg = "\n\n".join(x for x in (note, str(e), hint) if x)
+        raise DBError(msg) from e
+    return store, note or unfinished_notice(data)
 
 
 def pdf_check(db) -> dict:

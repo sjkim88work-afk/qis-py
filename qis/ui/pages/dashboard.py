@@ -26,6 +26,7 @@ from ..theme import T
 from ..widgets import page, panel
 from .issues import KPI_COL, Kpi
 from ..fit import fit_dialog
+from ..grid import AutoGrid
 
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
                  "‘자동 요약 초안’을 누르면 데이터 기반 요약이 들어갑니다.")
@@ -177,8 +178,7 @@ class DashboardPage(ActRunner, QWidget):
         self.month_btn.clicked.connect(self.month_report)
         top.addWidget(self.month_btn)
         v.addLayout(top)
-        self.grid = QGridLayout()
-        self.grid.setSpacing(10)
+        self.grid = AutoGrid(min_w=300, hgap=12, vgap=12, fill=True)   # v6 .kgs auto-fit minmax(300px,1fr) — 넓으면 4열, 좁으면 2 · 1열
         v.addLayout(self.grid)
         box, pv = panel()
         head = QHBoxLayout()
@@ -220,8 +220,7 @@ class DashboardPage(ActRunner, QWidget):
         pv.addWidget(self.more)
         v.addWidget(box)
         v.addWidget(self._review_box())
-        self.charts = QGridLayout()
-        self.charts.setSpacing(10)
+        self.charts = AutoGrid(cols=2, narrow=(1000, 1), hgap=10, vgap=10, fill=True)   # v6 .g2 2열, 화면 1000 이하 1열
         v.addLayout(self.charts)
         v.addStretch(1)
         self.refresh()

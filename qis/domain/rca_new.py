@@ -378,7 +378,7 @@ def new_case(db: Db, form: dict, now: str | None = None, new_id: Callable[[], st
 
 
 # ---- 삭제 (v6 czDelCase) ----
-DEL_NOTE = "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제하면 되돌릴 수 없습니다."
+DEL_NOTE = "기록을 남기려면 상태를 ‘취소’로 바꾸는 편이 낫습니다. 삭제 후 10초 안에 되돌릴 수 있습니다."
 
 
 def del_ask(db: Db, cid: str) -> dict | None:

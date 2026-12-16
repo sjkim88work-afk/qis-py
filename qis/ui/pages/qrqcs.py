@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLine
 
 from ...domain import Db
 from ...domain import qrqc as Q
+from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
@@ -214,9 +215,7 @@ class QrqcPage(QWidget):
         rows = Q.filter_qrqcs(self.db, self.current_filter())
         self.proxy.sort(-1)
         self.model.set_rows(rows)
-        self.table.resizeColumnsToContents()
-        for c, wd in ((C_ISSUE, 260), (C_ACTION, 220)):
-            self.table.setColumnWidth(c, max(160, min(self.table.columnWidth(c), wd)))
+        fit_columns(self.table, C_ISSUE, ((C_ISSUE, 260), (C_ACTION, 220)), ((C_ISSUE, 160), (C_ACTION, 160)))   # 남는 너비는 문제내용 (마감 2)
         self.table.resizeRowsToContents()
         self.empty.setText(Q.empty_text(self.db, self.writer is None))
         self.empty.setVisible(not rows)

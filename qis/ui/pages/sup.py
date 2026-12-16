@@ -4,11 +4,12 @@
 - 협력사별 품질 현황 (접고 펼침 · 제목 줄을 누르면 정렬, 다시 누르면 반대 — v6 msClick) · 협력사 이름을 누르면 품질 이력 카드.
 - 월별 입고수량 현황 (처음은 접힘 · 연도 · 정렬). 칸을 누르면 그 달 직접 입력 · 수정 (6단계-다2).
 - 입고 내역 (거래명세서 · 수입검사) — 기간 · 협력사 · 판정 · 검색, 500줄까지, '불량 N' 은 그 품번으로 불량 목록, '엑셀' (6단계-다2).
+  줄마다 '불량 등록' — 그 입고 건으로 채운 불량 등록 창 (v6 rcvDefect, 6단계-자).
 - 윗줄 단추 (6단계-다2): 입고 내역 가져오기 · 월별 입고수량 가져오기 · 직접 입력·수정 · 엑셀 내보내기 (창은 qis/ui/pages/rcv.py).
 - 품질 이력 카드: 연락처 (종료된 사람 빼고) · 불량 유형 파레토 · 최근 12개월 불량수량 · 불량 이력 · NCR 이력.
   '연락처 · 변경 이력' 단추 → 연락처 카드 (종료된 사람 포함 · 최근 변경 이력 30건).
 글 · 숫자 · 순서는 qis/domain/sup.py · rcv.py 가 만든다 (v6.1 과 같음 — tests/test_sup_golden.py · test_rcv_golden.py).
-가져오기 · 직접 입력만 qis.db 에 씀 (입고 · 협력사 기록, 미리보기 뒤 한 묶음).
+가져오기 · 직접 입력 · '불량 등록' 창만 qis.db 에 씀 (입고 · 협력사 기록은 미리보기 뒤 한 묶음).
 """
 from __future__ import annotations
 
@@ -506,9 +507,37 @@ class SupPage(QWidget):
             for k, h in enumerate(vals):
                 if x["ng"]:
                     h = f"<span style='background:#fdf2f2'>{h}</span>" if h else h
-                t.setItem(r, k, _item(h, right=k == 7))
+                t.setItem(r, k, _item(h if k < len(RC.RL_HEAD) else "", right=k == 7))
+            t.setCellWidget(r, len(RC.RL_HEAD), self._line_acts(r, vals[-1], x))
         _fit(t)
         self.rl_more.setText(o["more"])
+
+    def _line_acts(self, r: int, dbadge: str, x: dict) -> QWidget:
+        """마지막 칸: '불량 N' (불량 목록) · '불량 등록' 단추 (v6 rcvLinesCard 의 noprint 칸). 불합격 줄은 단추를 눈에 띄게."""
+        box = QWidget()
+        h = QHBoxLayout(box)
+        h.setContentsMargins(2, 0, 2, 0)
+        if dbadge:
+            lb = QLabel(f"<a href='d' style='text-decoration:none'>{dbadge}</a>", cursor=Qt.PointingHandCursor)
+            lb.linkActivated.connect(lambda _l, r=r: self._line_clicked(r, len(RC.RL_HEAD)))
+            h.addWidget(lb)
+        b = QPushButton("불량 등록", objectName="primary" if x["ng"] else "")
+        b.clicked.connect(lambda _=False, rid=x["id"]: self.rcv_defect(rid))
+        b.setEnabled(self.writer is not None and not self.readonly_reason)
+        h.addWidget(b)
+        return box
+
+    def rcv_defect(self, rid) -> bool:
+        """입고 건 → 불량 등록 창 (v6 rcvDefect). 저장하면 화면을 다시 그림."""
+        from .defect_form import DefectForm
+        if self.writer is None or self.readonly_reason or not self.db.by_id("receipts", rid):
+            return False
+        dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.note, rcv_id=rid)
+        dlg.exec()
+        ch = bool(dlg.saved_any or dlg.saved_id)
+        if ch:
+            self.refresh()
+        return ch
 
     def _line_clicked(self, r: int, c: int) -> None:
         """'불량 N' → 그 품번으로 불량 목록 (v6 state.df={...state.df, q: 품번, from:'', to:''} · go('defect'))."""

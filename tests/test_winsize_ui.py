@@ -27,7 +27,7 @@ from test_dash_ui import TODAY, _load
 
 SCREENS = [(1280, 720), (1366, 768), (1024, 700)]
 # 1024 화면에서 아직 넘치는 창 (2단계 C — 칸 배치를 너비에 따라 바꿀 때 고침). 고쳐지면 이 시험이 알려 줌 → 여기서 지움
-WIDE_1024 = {"issue_form": "기록 칸과 처리 방향 칸이 늘 나란히 (가장 작은 너비 1066)"}
+WIDE_1024: dict[str, str] = {}                                     # 1024 화면에 안 들어가는 창 (마감 2 에서 이슈 창도 들어감 — 지금은 없음)
 SAVE = {"저장", "등록", "발행", "저장하고 항목 · 기록으로", "저장하고 기록 · 분류로", "PDF 로 저장"}
 
 
@@ -159,8 +159,14 @@ def test_pages_fit_1024(env):
     for k in ("case", "prog"):
         w.go(k)
         QApplication.processEvents()
+        assert w.stack.width() == 1440, w.stack.width()               # 본문은 v6 main{max-width:1440px} (마감 2)
         q = w.stack.currentWidget().q
-        assert q.minimumWidth() == 220 and q.width() > 260
+        row = q.parentWidget().layout()
+        line = [row.itemAt(i) for i in range(row.count())
+                if abs(row.itemAt(i).geometry().center().y() - q.geometry().center().y()) <= 12]
+        used = sum(it.geometry().width() for it in line) + row.spacing() * (len(line) - 1)
+        # 검색칸이 남는 너비를 가짐: 260 보다 넓거나, 1440 본문에서 그 줄이 꽉 찼음 (남는 너비가 없음)
+        assert q.minimumWidth() == 220 and (q.width() > 260 or used >= row.contentsRect().width() - 1), (k, q.width(), used)
     w.close()
 
 
@@ -326,7 +332,7 @@ def test_narrow_screen_opens_maximized(env, monkeypatch):
     assert d.windowState() & Qt.WindowMaximized                       # v6 .modal 760px 아래 전체 화면
     monkeypatch.setenv("QIS_SCREEN", "1366x728")
     d2 = defect_form.DefectForm(env["db"], env["writer"], env["db"].c["defects"][0]["id"])
-    assert not d2.windowState() & Qt.WindowMaximized and d2.size().toTuple() == (900, 728 - 48)
+    assert not d2.windowState() & Qt.WindowMaximized and d2.size().toTuple() == (1040, 728 - 48)   # 불량 창 v6 너비 1040 (마감 2)
 
 
 def test_dialog_remembers_size(env, monkeypatch, ui_ini):

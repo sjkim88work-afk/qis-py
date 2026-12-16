@@ -12,17 +12,16 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import shutil
-
 import pytest
 
 from qis import backup as B
-from qis.write.relational import REL_VERSION
 from qis.write import Writer
+from qis.write.relational import REL_VERSION
 
 sys_path = Path(__file__).resolve().parent.parent / "tools"
 import sys  # noqa: E402
@@ -237,8 +236,8 @@ def test_due(data, w):
     assert not B.due(w, n)                                     # 2시 전
     assert B.due(w, n.replace(hour=2))                         # 백업한 적 없음
     B.run(w, "auto")
-    assert not B.due(w, datetime.now().replace(hour=23))       # 오늘 했음
-    assert B.due(w, (datetime.now() + timedelta(days=1)).replace(hour=3))
+    assert not B.due(w, datetime.now().replace(hour=23))       # 오늘 했음  # noqa: DTZ005
+    assert B.due(w, (datetime.now() + timedelta(days=1)).replace(hour=3))  # noqa: DTZ005
     with w.db.tx() as c:
         c.execute("UPDATE meta SET v='깨짐' WHERE k='last_backup'")
     assert B.last(w) is None and B.due(w, n.replace(hour=2))
@@ -348,6 +347,7 @@ def test_restore_success(data):
         assert B.records_text(keep / "qis.db") == now_text                  # 지금 DB 는 보관 폴더에 그대로
         assert res["records"] == B.check(src)["records"] and fhash(src) == src_h
         assert not (data / "qis.db.restoring").exists()
+        assert (keep / B.DONE_MARK).exists() and B.unfinished_notice(data) == ""     # 마쳤다는 표시 — 켤 때 알리지 않음
         r = h.w.sync([{"coll": "suppliers", "id": "s_new", "data": {"id": "s_new", "name": "복원 뒤"}}])   # 다시 연 Writer 로 저장됨
         assert r["results"][0]["ok"] and "s_new" in B.records_text(data / "qis.db")
     finally:
@@ -487,7 +487,7 @@ def test_find_server_db(tmp_path):
     assert B.find_server_db(tmp_path / "srv" / "data") == tmp_path / "srv" / "data" / "qis.db"
 
 
-def test_server_db_with_wal_is_copied_whole(tmp_path, data):
+def test_server_db_with_wal_is_copied_whole(tmp_path, data, monkeypatch):
     """서버판 qis.db 에 WAL 이 남아 있으면 (켜져 있다 꺼진 채) 그 내용까지 가져옴 — 원본 폴더는 바꾸지 않음."""
     srv = tmp_path / "srv"
     MG.make(srv, "base")
@@ -499,9 +499,18 @@ def test_server_db_with_wal_is_copied_whole(tmp_path, data):
     keep_open = c                                    # 닫으면 WAL 이 합쳐지므로 연 채로 사본을 뜸
     t0 = tree(srv)
     h = Host(data)
+    copies = []
+    real_td = B.tempfile.TemporaryDirectory
+
+    def td(*a, **k):
+        copies.append(k.get("prefix"))
+        return real_td(*a, **k)
+    monkeypatch.setattr(B.tempfile, "TemporaryDirectory", td)
     try:
         res, loaded = B.restore(data, data / "qis.db", srv / "qis.db", close=h.close, reopen=h.reopen, load=h.load)
         assert "s_wal" in loaded and res["records"]["suppliers"] == 4
+        assert copies == ["qis_read_"]               # 원본은 복원 한 번에 한 번만 복사 (검사 · 사본 뜨기 모두 그 사본으로)
+        assert not [x for x in data.iterdir() if x.name.startswith("qis_read_")]
         assert tree(srv) == t0                       # -shm 까지 원본 폴더는 그대로
     finally:
         h.w.close()
@@ -661,10 +670,11 @@ B.restore(data, data / "qis.db", src, close=close, reopen=w.reopen, load=lambda:
 @pytest.mark.parametrize("at", ["replace", "wal"])
 def test_hard_crash_then_start_puts_original_back(tmp_path, at):
     import subprocess
+
     from qis.__main__ import open_store
     data, before = tmp_path / "data", tmp_path / "before.json"
     root = Path(__file__).resolve().parent.parent
-    r = subprocess.run([sys.executable, "-c", CRASH_SCRIPT, str(root), str(data), str(before), at], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-c", CRASH_SCRIPT, str(root), str(data), str(before), at], capture_output=True, text=True, check=False)
     assert r.returncode == 7, r.stderr
     keep = next(x for x in data.iterdir() if x.name.startswith("restore_before_"))
     assert not (data / "qis.db").exists() and (keep / "qis.db").exists() and (data / "qis.db.restoring").exists()
@@ -705,3 +715,84 @@ def test_recover_needs_restoring_marker(tmp_path):
     MG.make(data / "restore_before_20261201_000000", "base")
     assert B.recover(data, data / "qis.db") == ""
     assert not (data / "qis.db").exists() and (data / "restore_before_20261201_000000" / "qis.db").exists()
+
+
+def _crash_state(tmp_path) -> tuple[Path, Path, str]:
+    """복원이 qis.db (+ -wal) 를 보관 폴더로 옮긴 뒤 · 바꾸기 전에 꺼진 상태를 만듦."""
+    data = tmp_path / "data"
+    keep = data / "restore_before_20261201_000000"
+    MG.make(keep, "base")
+    before = B.records_text(keep / "qis.db")
+    Path(str(keep / "qis.db") + "-wal").write_bytes(b"")
+    (data / "qis.db.restoring").write_bytes(b"staged")
+    return data, keep, before
+
+
+def test_recover_move_fails_keeps_everything(tmp_path, monkeypatch):
+    """원래 DB 를 제자리로 옮기다 (-wal 에서) 실패하면 옮긴 qis.db 도 보관 폴더로 되돌리고 .restoring 도 그대로 — 다음에 다시 함."""
+    data, keep, before = _crash_state(tmp_path)
+    real = B._move
+
+    def move(a, b):
+        if str(a).endswith("-wal") and "restore_before_" in str(a):
+            raise OSError("옮기기 실패 (시험)")
+        return real(a, b)
+    monkeypatch.setattr(B, "_move", move)
+    note = B.recover(data, data / "qis.db")
+    assert "옮기지 못했습니다" in note and str(keep) in note
+    assert not (data / "qis.db").exists() and (keep / "qis.db").exists() and Path(str(keep / "qis.db") + "-wal").exists()
+    assert (data / "qis.db.restoring").read_bytes() == b"staged"
+    monkeypatch.setattr(B, "_move", real)
+    assert "원래 DB 를 되돌렸습니다" in B.recover(data, data / "qis.db")             # 다음에 켤 때
+    assert B.records_text(data / "qis.db") == before and not (data / "qis.db.restoring").exists()
+
+
+def test_recover_puts_original_back_before_renaming(tmp_path, monkeypatch):
+    """원래 DB 를 먼저 제자리로 — .restoring 의 이름을 바꾸지 못해도 원래 DB 로 켜짐."""
+    data, keep, before = _crash_state(tmp_path)
+    real = os.replace
+    order = []
+
+    def rep(a, b):
+        order.append(Path(a).name)
+        if str(a).endswith(".restoring"):
+            raise OSError("이름 바꾸기 실패 (시험)")
+        return real(a, b)
+    monkeypatch.setattr(os, "replace", rep)
+    note = B.recover(data, data / "qis.db")
+    assert order[:2] == ["qis.db", "qis.db-wal"] and order[-1] == "qis.db.restoring"
+    assert "원래 DB 를 되돌렸습니다" in note and B.records_text(data / "qis.db") == before
+    monkeypatch.setattr(os, "replace", real)
+    assert B.recover(data, data / "qis.db") == ""                                    # qis.db 가 있으면 다시 하지 않음
+
+
+def test_missing_db_names_kept_db(tmp_path):
+    """qis.db 가 없으면 (.restoring 이 없어도) 오류 글에 보관된 DB 의 자리를 알림. 아무것도 만들지 않음."""
+    from qis.__main__ import open_store
+    from qis.db import DBError
+    data = tmp_path / "data"
+    MG.make(data / "restore_before_20261201_000000", "base")
+    MG.make(data / "restore_before_20261202_000000", "base")
+    with pytest.raises(DBError) as ei:
+        open_store(data)
+    msg = str(ei.value)
+    assert "QIS 데이터 파일이 없습니다" in msg and "보관된 DB 가 있습니다" in msg
+    assert msg.index("20261202") < msg.index("20261201")                               # 가장 새 것부터
+    assert not (data / "qis.db").exists()
+
+
+def test_unfinished_notice(tmp_path):
+    import time
+    from qis.__main__ import open_store
+    data = tmp_path / "data"
+    MG.make(data, "base")
+    keep = data / "restore_before_20261201_000000"
+    MG.make(keep, "base")
+    t = keep.stat().st_mtime
+    assert "끝났다는 기록이 없습니다" in B.unfinished_notice(data, t + 60) and str(keep) in B.unfinished_notice(data, t + 60)
+    assert B.unfinished_notice(data, t + B.RECENT_SEC + 1) == ""                     # 오래된 보관 폴더는 알리지 않음
+    store, note = open_store(data)
+    store.close()
+    assert ("끝났다는 기록이 없습니다" in note) == (time.time() - t < B.RECENT_SEC)
+    (keep / B.DONE_MARK).write_text("x", encoding="utf-8")
+    assert B.unfinished_notice(data, t + 60) == ""

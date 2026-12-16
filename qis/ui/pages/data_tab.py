@@ -10,14 +10,13 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QStandardPaths, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from ... import backup as B
 from ..theme import T
 
-LATER_B = "6단계-사2b 에서 넣습니다 (지금은 v6.1 에서 하세요)"
 NO_ADMIN = "파이썬판에는 아직 없습니다 (v6.1 의 관리 화면에서 보세요)"
 
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
@@ -48,7 +47,11 @@ def _open(path: Path) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
-PICK_FILE, PICK_DIR, ASK, OPEN = [_pick_file], [_pick_dir], [_ask], [_open]
+def _pick_save(parent, title: str, path: str, filt: str) -> str:
+    return QFileDialog.getSaveFileName(parent, title, path, filt)[0]
+
+
+PICK_FILE, PICK_DIR, PICK_SAVE, ASK, OPEN = [_pick_file], [_pick_dir], [_pick_save], [_ask], [_open]
 
 
 def recs_text(records: dict) -> str:
@@ -58,7 +61,7 @@ def recs_text(records: dict) -> str:
 def _local(at: str) -> str:
     try:
         return datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
-    except Exception:
+    except Exception:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
         return str(at)
 
 
@@ -86,12 +89,12 @@ class DataPane(QWidget):
              [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
             ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
             ("가져오기: 서버판 data 폴더", T_SERVER, [("server", "폴더 고르기…", self.import_server, not self.ro and self.host is not None, "")]),
-            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", None, False, LATER_B)]),
+            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", self.import_json, not self.ro and self.host is not None, "")]),
             ("변경 이력", T_AUDIT, [("audit", "관리 화면 열기", None, False, NO_ADMIN)]),
         ])
         self._group(v, "공유 · 내보내기", [
-            ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", None, False, LATER_B)]),
-            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", None, False, LATER_B)]),
+            ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", self.export_share, not self.ro and self.host is not None, "")]),
+            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro and self.host is not None, "")]),
         ])
 
     @property
@@ -124,12 +127,34 @@ class DataPane(QWidget):
                 if tip:
                     b.setToolTip(tip)
                 if fn is not None:
-                    b.clicked.connect(fn)
+                    b.clicked.connect(lambda _=False, fn=fn: self._safe(fn))
                 self.btn[key] = b
                 h.addWidget(b)
             bv.addWidget(r)
         v.addWidget(box)
         return box
+
+    def _safe(self, fn) -> None:
+        """단추의 일 — 생각하지 못한 오류도 알림으로 (Qt 슬롯에서 예외가 새지 않게)."""
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알림
+            self._tell(f"하지 못했습니다: {type(e).__name__}: {e}", bad=True)
+
+    def _outside_data(self, p: Path) -> str:
+        """내보낼 자리가 데이터 폴더 (qis.db · 백업 · 첨부) 안이면 거부할 까닭. 밖이면 ''."""
+        q = p.resolve()
+        bad = []
+        if self.data_dir:
+            bad.append(Path(self.data_dir).resolve())
+        st = getattr(self.host, "store", None)
+        if st is not None:
+            dbp = Path(st.path).resolve()
+            bad.append(dbp.parent)
+        for d in bad:
+            if q == d or d in q.parents:
+                return f"데이터 폴더 ({d}) 안에는 만들 수 없습니다 — qis.db · 백업 · 첨부를 덮어쓸 수 있습니다. 다른 폴더를 고르세요"
+        return ""
 
     # ---- 알림 ----
     def _tell(self, text: str, bad: bool = False) -> None:
@@ -152,7 +177,7 @@ class DataPane(QWidget):
             return
         try:
             info = B.run(self.writer, "manual")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"백업 실패: {e}", bad=True)
             return
         self._tell(f"백업했습니다.\n\n폴더: {info['dir']}\nDB: {info['db']} · 첨부 {info['files_copied']}개 복사")
@@ -177,10 +202,86 @@ class DataPane(QWidget):
             return
         try:
             r = self.host.swap_db(p, [B.backup_files_dir(p)])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell("복원했습니다." + _pages(r) + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+    def import_json(self) -> None:
+        """v6 메뉴 '가져오기: 개인판 HTML 백업 (JSON)' — 기록이 있으면 바꿀지 물음."""
+        if self.ro or self.host is None:
+            return
+        from ...write import importer
+        p = PICK_FILE[0](self.window(), "QIS 백업 가져오기", str(Path.home()), "QIS 백업 (*.json);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        try:
+            data = importer.read_json(p)
+        except Exception as e:  # noqa: BLE001 — 거부 · 생각하지 못한 오류 모두 알림
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        replace = False
+        if importer.has_records(self.writer):
+            if not ASK[0](self.window(), "QIS — 가져오기", f"{p.name}\n\n이미 기록이 있습니다. 지금 데이터를 이 백업으로 바꿀까요?\n"
+                          "지금 DB는 지우지 않고 백업 폴더에 사본을 만든 뒤 바꿉니다 (이전 판도 DB 에 남음)."):
+                return
+            replace = True
+        try:
+            r = self.host.import_json(data, replace)
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        self._tell(_imported(r) + _pages(r))
+
+    def export_share(self) -> None:
+        """v6 makeShareFile — v6.1 앱 HTML + 지금 데이터 (기준정보 뺌) · 사진 · 첨부를 HTML 파일 하나로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
+        if self.ro or self.host is None or getattr(self.host, "db", None) is None:
+            return
+        from ... import __version__
+        from ... import share as SH
+        from ...domain.defect_form import now_iso
+        from ...files import Files
+        db = self.host.db
+        d = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        p = PICK_SAVE[0](self.window(), "읽기 전용 공유 파일로 저장", str(Path(d) / SH.file_name(db.today)), "HTML (*.html);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        why = self._outside_data(p)
+        if why:
+            self._tell(f"공유 파일을 만들지 못했습니다: {why}", bad=True)
+            return
+        try:
+            r = SH.build(db, SH.photos(self.host.store.con, Files(self.data_dir)), version=__version__, now=now_iso())
+            SH.write(p, r["html"])
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알림 (고른 자리의 파일은 그대로)
+            self._tell(f"공유 파일을 만들지 못했습니다: {e}", bad=True)
+            return
+        self._tell(SH.done_text(r) + f"\n\n저장: {p}")
+
+    def export_sqlite(self) -> None:
+        """v6 exportSqlite — 지금 데이터 (메모리의 기록) 를 QIS.sqlite 로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
+        if self.ro or self.host is None or getattr(self.host, "db", None) is None:
+            return
+        from ... import __version__
+        from ...domain import sqlite_export as SE
+        from ...domain.defect_form import now_iso
+        d = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        p = PICK_SAVE[0](self.window(), "SQLite 파일로 저장", str(Path(d) / "QIS.sqlite"), "SQLite DB (*.sqlite);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        why = self._outside_data(p)
+        if why:
+            self._tell(f"SQLite 만들기 실패: {why}", bad=True)
+            return
+        try:
+            r = SE.export(self.host.db, p, __version__, now_iso())
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
+            self._tell(f"SQLite 만들기 실패: {e}", bad=True)
+            return
+        self._tell(SE.done_text(p.name, r))
 
     def import_server(self) -> None:
         if self.ro or self.host is None:
@@ -206,11 +307,17 @@ class DataPane(QWidget):
             return
         try:
             r = self.host.swap_db(src, [src.parent / "files"])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개" + _pages(r)
                    + (f"\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+
+def _imported(r: dict) -> str:
+    """v6 메뉴 import_json 의 결과 글."""
+    cnt = ", ".join(f"{k} {v}" for k, v in r["imported"].items() if v)
+    return f"가져왔습니다: {cnt or '기록 없음'}" + (f"\n\n이전 DB 보관: {r['kept']}" if r["kept"] else "")
 
 
 def _pages(r: dict) -> str:

@@ -5,11 +5,13 @@
 - 직접 입력 · 수정: 월별 현황 칸을 누르면 그 달 · 칸을 비우면 묻고 지움 · 월 바꾸기 물음.
 - 망가진 파일 · DOCTYPE · 너무 큰 파일 · .xls → 안내만, qis.db 그대로. 보기 전용이면 단추를 끔.
 - 입고 내역 표 · '불량 N' → 불량 목록 (검색 = 품번) · 엑셀 내보내기 (v6 과 같은 바이트).
+- 입고 줄의 '불량 등록' (v6 rcvDefect) → 채워진 불량 창 → 저장하면 그 입고 건에 연결된 불량. 보기 전용이면 꺼짐.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import sqlite3
 
 import pytest
@@ -337,3 +339,52 @@ def test_defects_keep_filter(env):
     assert d.q.text() == "QP-1" and d.d_from.iso() == "" and d.sup.currentData() == sup
     d.apply_filter({"from": "2026-12-01", "to": "2026-12-15"})         # 대시보드 거르기는 그대로 모두 풂
     assert d.q.text() == "" and d.sup.currentData() in ("", None)
+
+
+def test_line_defect_button(env, monkeypatch):
+    """입고 줄의 '불량 등록' (v6 rcvDefect) — 수입검사 · 품번 · 입고 건을 채운 불량 창, 저장하면 실제 qis.db 에 그 입고 건과 연결된 불량."""
+    from qis.ui.pages import defect_form as UD
+    db, data = env["db"], env["data"]
+    seen = []
+
+    def run(dlg):
+        seen.append(dlg)
+        dlg._set("qty", "2")
+        dlg._set("type", "치수")
+        assert dlg.save()
+        return 1
+    monkeypatch.setattr(UD.DefectForm, "exec", run)
+    p = US.SupPage(db, env["writer"], "")
+    p.rl_m.setCurrentIndex(0)                                        # 전체 기간
+    r = next(i for i, x in enumerate(p.line_rows) if x["id"] == "L2")
+    box = p.lines.cellWidget(r, len(R.RL_HEAD))
+    b = next(w for w in box.findChildren(UD.QPushButton) if w.text() == "불량 등록")
+    assert b.objectName() == "primary" and b.isEnabled()             # 불합격 줄은 눈에 띄게
+    ok = next(i for i, x in enumerate(p.line_rows) if x["id"] == "L1")
+    assert next(w for w in p.lines.cellWidget(ok, len(R.RL_HEAD)).findChildren(UD.QPushButton)).objectName() == ""
+    n0, d0 = len(db.c["defects"]), p.line_rows[r]["dcnt"]
+    b.click()
+    f = seen[0].form
+    assert f.values["source"] == "수입검사" and f.values["partNo"] == "RP-100" and f.rcv_id == "L2"
+    assert f.values["delivDate"] == "2026-11-21" and f.values["supplierId"] == "sA"
+    did = seen[0].saved_id
+    rec = _rec(data, "defects", did)
+    assert rec["rcvId"] == "L2" and rec["partNo"] == "RP-100" and rec["source"] == "수입검사" and len(db.c["defects"]) == n0 + 1
+    r = next(i for i, x in enumerate(p.line_rows) if x["id"] == "L2")    # 다시 그린 표: 불량 수가 하나 늘어남
+    assert p.line_rows[r]["dcnt"] == d0 + 1
+
+
+def test_line_defect_button_readonly(env):
+    p = US.SupPage(env["db"], env["writer"], "다른 사람이 쓰는 중")
+    h0 = _hash(env["data"])
+    box = p.lines.cellWidget(0, len(R.RL_HEAD))
+    assert box is not None and not any(w.isEnabled() for w in box.findChildren(US.QPushButton))
+    assert not p.rcv_defect(p.line_rows[0]["id"]) and _hash(env["data"]) == h0
+    assert not US.SupPage(env["db"], None, "").rcv_defect(p.line_rows[0]["id"])
+
+
+def _rec(data, coll, rid):
+    c = sqlite3.connect(str(data / "qis.db"))
+    row = c.execute("SELECT data FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone()
+    c.close()
+    return json.loads(row[0]) if row else None

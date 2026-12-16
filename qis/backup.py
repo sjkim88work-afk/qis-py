@@ -268,11 +268,12 @@ def _write_new(dest: Path, text: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def run(writer, reason: str = "manual") -> dict:
-    """백업 한 번 (v6 Backup.run). writer: qis.write.Writer (그 연결로 사본을 뜨고 meta · 변경 이력을 씀)."""
+def run(writer, reason: str = "manual", note: bool = True) -> dict:
+    """백업 한 번 (v6 Backup.run). writer: qis.write.Writer (그 연결로 사본을 뜨고 meta · 변경 이력을 씀).
+    note=False: meta · 변경 이력을 쓰지 않음 — 가져오기 전 사본 (가져오기 묶음이 이력에 적고, 실패하면 DB 는 하나도 바뀌지 않게)."""
     root = writer.backup_root
     t0 = time.time()
-    dt = datetime.now()
+    dt = datetime.now()  # noqa: DTZ005 — 이 PC 의 시각 (v6 과 같음)
     stamp = dt.strftime("%Y%m%d_%H%M")
     day = stamp[:8]
     if reason not in ("auto", "manual"):
@@ -290,10 +291,11 @@ def run(writer, reason: str = "manual") -> dict:
     prune(root / "json", "QIS_서버백업_*.json", keep)
     info = {"at": now(), "reason": reason, "db": dbf.name, "files_copied": copied,
             "seconds": round(time.time() - t0, 1), "dir": str(root)}
-    with writer.db.tx() as c:
-        c.execute("INSERT INTO meta(k,v) VALUES('last_backup',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-                  (json.dumps(info, ensure_ascii=False),))
-        writer.db.audit(c, user=writer.user, action="backup", label=dbf.name, detail=info)
+    if note:
+        with writer.db.tx() as c:
+            c.execute("INSERT INTO meta(k,v) VALUES('last_backup',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                      (json.dumps(info, ensure_ascii=False),))
+            writer.db.audit(c, user=writer.user, action="backup", label=dbf.name, detail=info)
     return info
 
 
@@ -308,7 +310,7 @@ def last(writer) -> dict | None:
 
 def due(writer, now_dt: datetime | None = None) -> bool:
     """v6 Backup.due — 정한 시각(기본 2시) 이후이고 마지막 백업이 오늘 전이면."""
-    n = now_dt or datetime.now()
+    n = now_dt or datetime.now()  # noqa: DTZ005 — 이 PC 의 시각 (v6 과 같음)
     if n.hour < _cfg_int(writer, "backup_hour", 2):
         return False
     lb = last(writer)
@@ -316,7 +318,7 @@ def due(writer, now_dt: datetime | None = None) -> bool:
         return True
     try:
         at = datetime.fromisoformat(str(lb["at"]).replace("Z", "+00:00")).astimezone()
-    except Exception:
+    except Exception:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
         return True
     return at.date() < n.date()
 
@@ -327,14 +329,14 @@ def note_error(writer, e: Exception) -> None:
         with writer.db.tx() as c:
             c.execute("INSERT INTO meta(k,v) VALUES('last_backup_error',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
                       (json.dumps({"at": now(), "error": str(e)}, ensure_ascii=False),))
-    except Exception:
+    except Exception:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
         pass
 
 
 # ---------------------------------------------------------------- 복원
 def keep_dir(data_dir: Path) -> Path:
     """지금 DB 를 보관할 폴더 — data/restore_before_<시각>/ (이미 있으면 _2 …)."""
-    return free_name(Path(data_dir) / f"restore_before_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
+    return free_name(Path(data_dir) / f"restore_before_{datetime.now().strftime('%Y%m%d_%H%M%S')}")  # noqa: DTZ005 — 이 PC 의 시각 (v6 과 같음)
 
 
 def fill_files(files_dir: Path, src_files: Path) -> tuple[int, list[str]]:
@@ -411,11 +413,40 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
     src, dest = Path(src), Path(dest)
     if src.resolve() == dest.resolve():
         raise RestoreError("지금 쓰고 있는 DB 파일입니다")
-    info = check(src)
+    with _snapshot(src, dest.parent) as snap:
+        return _restore(data_dir, dest, src, snap, close=close, reopen=reopen, load=load, files_from=files_from)
+
+
+@contextmanager
+def _snapshot(src: Path, tmp_root: Path):
+    """복원 한 번에 원본을 한 번만 복사 — -wal 이 있으면 (서버판이 켜진 채 꺼짐) qis.db · -wal 을 임시 폴더에 복사하고
+    WAL 을 합쳐 한 파일로 만듦 (그 뒤의 검사 · 복사는 이 파일을 immutable 로 엶 — 다시 복사하지 않음). 원본 폴더는 바꾸지 않음."""
+    wal = Path(str(src) + "-wal")
+    if not (wal.exists() and wal.stat().st_size > 0):
+        yield src
+        return
+    with tempfile.TemporaryDirectory(dir=tmp_root, prefix="qis_read_") as d:
+        q = Path(d) / src.name
+        shutil.copy2(src, q)
+        shutil.copy2(wal, Path(str(q) + "-wal"))
+        try:
+            con = sqlite3.connect(str(q), timeout=10)
+            try:
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                con.execute("PRAGMA journal_mode=DELETE")
+            finally:
+                con.close()
+        except sqlite3.DatabaseError as e:
+            raise RestoreError(f"QIS 백업 DB가 아닙니다: {e}") from e
+        yield q
+
+
+def _restore(data_dir: Path, dest: Path, src: Path, snap: Path, *, close, reopen, load, files_from) -> tuple[dict, object]:
+    info = check(snap)
     tmp = dest.with_name(dest.name + ".restoring")
     try:
         try:
-            _stage(src, tmp, info)
+            _stage(snap, tmp, info)
         except RestoreError:
             raise
         except Exception as e:
@@ -434,11 +465,12 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
                 raise RestoreError("복원한 DB의 건수가 백업과 다릅니다")
             reopen()
             out = load()
+            _mark_done(keep, src)
         except BaseException as e:
             try:
                 close()
                 _back(dest, keep, moved)
-            except BaseException as e2:
+            except BaseException as e2:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
                 raise RestoreError(f"복원하지 못했고 되돌리지도 못했습니다: {e2} — 원래 DB 는 {keep} 에 있습니다", broken=True) from e
             _reopen_or_fail(reopen, f"원래 DB 는 제자리({dest})로 되돌렸습니다")
             if isinstance(e, RestoreError):
@@ -455,6 +487,14 @@ def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None],
     return {**res, "kept": str(keep) if moved else "", "moved": moved, "files_filled": filled, "files_failed": failed}, out
 
 
+def _mark_done(keep: Path, src: Path) -> None:
+    """복원을 마쳤다는 표시 (켤 때 unfinished_notice 가 봄). 쓰지 못해도 복원은 된 것 — 넘어감."""
+    try:
+        (keep / DONE_MARK).write_text(f"{now()} 복원을 마쳤습니다 — 원본: {src}\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def _reopen_or_fail(reopen: Callable[[], None], where: str) -> None:
     try:
         reopen()
@@ -465,27 +505,74 @@ def _reopen_or_fail(reopen: Callable[[], None], where: str) -> None:
 def recover(data_dir: Path, dest: Path) -> str:
     """켤 때: 지난번 복원이 qis.db 를 보관 폴더로 옮긴 뒤 · 바꾸기 전에 멈췄으면 (전원이 꺼짐 같은) 원래 DB 를 되돌림.
     표시: qis.db 가 없고 qis.db.restoring 이 있음. 사용자는 복원 성공을 본 적이 없으므로 원래 DB 가 안전한 쪽.
-    .restoring 은 지우지 않고 이름을 바꿔 둠. 빈 DB 를 만들지 않음. 돌려줌: 알릴 글 (할 일이 없었으면 "")."""
+    원래 DB 를 먼저 제자리로 (qis.db → -wal → -shm). 하나라도 못 옮기면 옮긴 것을 보관 폴더로 되돌리고 .restoring 도 그대로 둠
+    (다음에 켤 때 다시 함). 다 옮긴 뒤에야 .restoring 을 이름을 바꿔 둠 (지우지 않음). 빈 DB 를 만들지 않음.
+    돌려줌: 알릴 글 (할 일이 없었으면 "")."""
     dest = Path(dest)
     tmp = dest.with_name(dest.name + ".restoring")
     if dest.exists() or not tmp.exists():
         return ""
-    keeps = sorted(d for d in Path(data_dir).glob("restore_before_*") if (d / dest.name).is_file())
+    keeps = kept_dbs(data_dir, dest)
     if not keeps:
         return (f"{dest.name} 가 없고 복원하던 사본 {tmp} 만 있습니다. 원래 DB 를 찾지 못해 그대로 둡니다 — "
                 "백업에서 다시 복원하세요")
-    keep = keeps[-1]
-    aside = free_name(dest.with_name(f"{dest.name}.restoring.{datetime.now().strftime('%Y%m%d_%H%M%S')}"))
-    os.replace(tmp, aside)
-    for name in (dest.name, dest.name + "-wal", dest.name + "-shm"):        # qis.db 먼저
-        if (keep / name).exists() and not (dest.parent / name).exists():
-            _move(keep / name, dest.parent / name)
+    keep = keeps[-1].parent
+    moved: list[str] = []
+    try:
+        for name in (dest.name, dest.name + "-wal", dest.name + "-shm"):        # qis.db 먼저
+            if (keep / name).exists() and not (dest.parent / name).exists():
+                _move(keep / name, dest.parent / name)
+                moved.append(name)
+    except OSError as e:
+        for name in reversed(moved):                    # 반만 옮긴 채 (qis.db 만 있고 -wal 은 없는 채) 열지 않게 — 모두 보관 폴더로
+            try:
+                _move(dest.parent / name, keep / name)
+            except OSError:
+                pass
+        return (f"지난번 복원이 끝나지 못했습니다. 원래 DB 를 제자리로 옮기지 못했습니다: {e}\n"
+                f"원래 DB 는 {keep} 에 그대로 있습니다 (복원하던 사본: {tmp}).")
+    aside = free_name(dest.with_name(f"{dest.name}.restoring.{datetime.now().strftime('%Y%m%d_%H%M%S')}"))  # noqa: DTZ005 — 이 PC 의 시각 (v6 과 같음)
+    try:
+        os.replace(tmp, aside)
+    except OSError:
+        aside = tmp                                     # 원래 DB 는 이미 제자리 — 사본은 그 이름 그대로 (다음에 켤 때는 qis.db 가 있어 건드리지 않음)
     try:
         keep.rmdir()
     except OSError:
         pass
     return (f"지난번 복원이 끝나지 못해 원래 DB 를 되돌렸습니다 ({keep} 에서).\n"
             f"복원하던 사본은 {aside} 에 그대로 둡니다. 복원하려면 다시 하세요.")
+
+
+def kept_dbs(data_dir: Path, dest: Path) -> list[Path]:
+    """복원 · 가져오기 전에 보관한 DB (data/restore_before_*/qis.db) — 오래된 것부터."""
+    return sorted(d / Path(dest).name for d in Path(data_dir).glob("restore_before_*") if (d / Path(dest).name).is_file())
+
+
+def missing_hint(data_dir: Path, dest: Path) -> str:
+    """qis.db 가 없을 때 알릴 글 — 보관된 DB 가 있으면 그 자리 (가장 새 것부터)."""
+    ks = kept_dbs(data_dir, dest)
+    if Path(dest).exists() or not ks:
+        return ""
+    return ("보관된 DB 가 있습니다 (복원 · 가져오기 전에 옮겨 둔 것): " + " · ".join(str(k) for k in reversed(ks))
+            + f" — 이 파일을 {Path(dest).parent} 에 {Path(dest).name} 으로 옮기면 그때의 데이터로 켜집니다")
+
+
+DONE_MARK = "복원됨.txt"
+RECENT_SEC = 600
+
+
+def unfinished_notice(data_dir: Path, now_ts: float | None = None) -> str:
+    """켤 때: 10분 안에 만든 보관 폴더 (restore_before_*) 인데 복원을 마쳤다는 표시가 없으면 한 줄로 알림
+    (복원 · 되돌리기가 모두 실패했거나 그 사이에 꺼짐 — 원래 DB 는 그 폴더에 있음)."""
+    t = time.time() if now_ts is None else now_ts
+    for d in sorted(Path(data_dir).glob("restore_before_*"), reverse=True):
+        try:
+            if d.is_dir() and t - d.stat().st_mtime < RECENT_SEC and not (d / DONE_MARK).exists():
+                return f"방금 한 복원이 끝났다는 기록이 없습니다 — 그 전 DB 는 {d} 에 보관돼 있습니다. 데이터를 확인하세요."
+        except OSError:
+            continue
+    return ""
 
 
 def find_server_db(folder: Path) -> Path | None:

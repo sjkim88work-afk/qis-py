@@ -10,6 +10,7 @@ T = {
     "bg": "#F4F6F9", "card": "#FFFFFF", "ink": "#1D2433", "sub": "#5B6577", "line": "#E3E7EE", "line2": "#D8DCE3",
     "pri": "#007A78", "pri2": "#E3F3F2", "ok": "#157A4B", "warn": "#9A5B00", "bad": "#B9321F", "zero": "#6B7689",
     "nav": "#0B4F4D", "nav_ink": "#D2E8E6", "nav_gh": "#9FCBC8", "ctl": "#B8BEC9", "th": "#9AA2AF", "tool": "#F5F6F8",
+    "mark": "#FFF3B0",     # 검색 목록에서 찾은 글자 바탕 (v6 hiTxt <mark>)
 }
 FONT_FAMILIES = ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"]
 MONO = "Consolas, 'D2Coding', 'Menlo', monospace"
@@ -21,6 +22,30 @@ def app_font() -> QFont:
     f.setPointSizeF(10)
     return f
 
+
+_ARROW_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" '
+              'stroke="#5B6577" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+def _icon(name: str, svg: str) -> str:
+    """스타일시트가 읽을 작은 그림을 임시 폴더에 써 두고 그 경로 (/ 구분). 못 쓰면 '' (그 규칙을 빼고 Qt 기본 모양)."""
+    import tempfile
+    from pathlib import Path
+    try:
+        d = Path(tempfile.gettempdir()) / "qis-ui"
+        d.mkdir(exist_ok=True)
+        f = d / name
+        if not f.exists() or f.read_text(encoding="utf-8") != svg:
+            f.write_text(svg, encoding="utf-8")
+        return f.as_posix()
+    except OSError:
+        return ""
+
+
+_ARROW = _icon("arrow_down.svg", _ARROW_SVG)
+_CTL = "#D5DBE5"            # v6.1 칸 테두리
+_COMBO_ARROW = (f"QComboBox::drop-down {{ border: 0; width: 24px; background: transparent; }}\n"
+                f"QComboBox::down-arrow {{ image: url({_ARROW}); width: 10px; height: 6px; }}\n") if _ARROW else ""
 
 QSS = f"""
 QMainWindow, QWidget#page {{ background: {T['bg']}; }}
@@ -54,8 +79,42 @@ QFrame#vline {{ background: {T['line2']}; }}
 QPushButton {{ background: #fff; border: 1px solid {T['ctl']}; border-radius: 3px; padding: 5px 11px; }}
 QPushButton:hover {{ border-color: {T['sub']}; }}
 QPushButton:focus {{ border-color: {T['pri']}; }}
-QLineEdit, QComboBox, QDateEdit {{ background: #fff; border: 1px solid {T['ctl']}; border-radius: 3px; padding: 4px 8px; min-height: 22px; }}
-QLineEdit:focus, QComboBox:focus {{ border-color: {T['pri']}; }}
+QPushButton#primary {{ background: {T['pri']}; color: #fff; border-color: {T['pri']}; font-weight: 600; }}
+QPushButton#primary:hover {{ background: #00625F; border-color: #00625F; }}
+QPushButton#primary:disabled {{ background: #9FCBC8; border-color: #9FCBC8; color: #fff; }}
+QPushButton#danger {{ color: {T['bad']}; }}
+QPushButton#danger:disabled {{ color: #D9A49C; }}
+QPushButton:disabled {{ color: #A4ABB6; }}
+
+QDialog {{ background: #fff; }}
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {{ background: #fff; border: 1px solid {_CTL}; border-radius: 3px; padding: 6px 8px;
+  min-height: 21px; }}
+QPlainTextEdit, QTextEdit {{ background: #fff; border: 1px solid {_CTL}; border-radius: 3px; padding: 3px 4px; }}
+QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
+  border: 1px solid {T['pri']}; background: #FCFEFE; }}
+QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled, QLineEdit:read-only {{
+  background: {T['tool']}; color: {T['sub']}; }}
+{_COMBO_ARROW}{_COMBO_ARROW.replace("QComboBox", "QDateEdit")}QComboBox QAbstractItemView {{ background: #fff; border: 1px solid {_CTL}; selection-background-color: {T['pri2']}; selection-color: {T['ink']};
+  outline: 0; }}
+QCheckBox, QRadioButton {{ spacing: 6px; }}
+
+QGroupBox {{ background: #fff; border: 1px solid {T['line2']}; border-radius: 4px; margin-top: 22px; padding: 10px 8px 8px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 0; padding: 3px 10px; color: {T['ink']};
+  font-weight: 700; background: {T['tool']}; border: 1px solid {T['line2']}; border-bottom: 0; border-top-left-radius: 4px;
+  border-top-right-radius: 4px; }}
+QTabWidget::pane {{ border: 0; border-top: 1px solid {T['line2']}; }}
+QTabBar::tab {{ background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; color: {T['sub']}; }}
+QTabBar::tab:selected {{ color: {T['pri']}; border-bottom-color: {T['pri']}; font-weight: 600; }}
+QTabBar::tab:hover {{ color: {T['ink']}; }}
+QCalendarWidget QAbstractItemView {{ selection-background-color: {T['pri']}; selection-color: #fff; }}
+QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: #fff; border-bottom: 1px solid {T['line']}; }}
+QCalendarWidget QToolButton {{ color: {T['ink']}; background: transparent; border: 0; font-weight: 600; padding: 4px 6px; }}
+QCalendarWidget QToolButton:hover {{ background: {T['tool']}; }}
+QFrame#pickBox {{ background: #fff; border: 1px solid {T['ctl']}; }}
+QFrame#undoBar {{ background: {T['ink']}; border-radius: 8px; }}
+QFrame#undoBar QLabel {{ color: #fff; background: transparent; }}
+QFrame#undoBar QPushButton {{ background: #fff; color: {T['ink']}; border: 0; border-radius: 5px; padding: 5px 12px; font-weight: bold; }}
+QLabel#pickFoot {{ color: {T['sub']}; font-size: 11px; padding: 4px 8px; border-top: 1px solid {T['line']}; }}
 
 QTableView {{ background: #fff; border: 0; gridline-color: #ECEEF2; selection-background-color: {T['pri2']};
   selection-color: {T['ink']}; alternate-background-color: #FAFBFC; }}

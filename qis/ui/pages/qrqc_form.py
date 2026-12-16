@@ -4,7 +4,8 @@ qqToDefect · qqGo).
 저장할 묶음 · 확인 · 안내 글은 qis/domain/qrqc_form.py 가 만든다 (v6.1 과 같은 결과 — tests/test_qrqc_golden.py).
 상세 창: 위에 기본 정보, 가운데 Exit Criteria 9개 항목 (누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸), 아래 조치 · 진행 기록
 (불량 · NCR · 이슈 창과 같은 기록 부품 — 바로 저장). ▲ 이전 · ▼ 다음 은 목록의 순서.
-아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠), 삭제 뒤 되돌리기.
+삭제하면 10초 동안 되돌리기 (v6 offerUndo — qis/ui/undo.py).
+아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠).
 """
 from __future__ import annotations
 
@@ -12,17 +13,21 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
 from ..rich import badge
+from ..picker import part_picker
+from ..undo import Track
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .logbook import LogDialog
 from ..fit import fit_dialog
+from ..grid import FULL, AutoGrid
+from ..widgets import grow_text
 
 _SBTN = {"R": "#B42318", "Y": "#9A5B00", "G": "#157A4B", "NA": "#5B6577"}
 
@@ -42,7 +47,7 @@ class QrqcFormDialog(QDialog):
         self.setWindowTitle(f"{(r or {}).get('no') or ''} 기본 정보 수정" if rid else "신속대응 등록")
         fit_dialog(self, 780, 640, "qrqc_new")
         v = QVBoxLayout(self)
-        g = QGridLayout()
+        g = AutoGrid()                                   # v6 .fg — 이름표는 칸 위, 칸 190 이상으로 자동 열 (마감 2)
         v.addLayout(g)
         val, L = self.f.values, self.f.lists
         self.w: dict[str, QWidget] = {}
@@ -68,29 +73,24 @@ class QrqcFormDialog(QDialog):
             self.w[k] = d
             return d
         pn = line("partNo", "품번 · 품명 · 차종으로 검색")
-        comp = QCompleter([str(p.get("partNo")) for p in db.c["parts"] if p.get("partNo")], pn)
-        comp.setCaseSensitivity(Qt.CaseInsensitive)
-        pn.setCompleter(comp)
+        self.pick = part_picker(pn, db)                          # 품번 · 품명 · 차종으로 찾는 목록 (v6 data-combo="parts")
+        self.pick.picked.connect(lambda _t: self.part_fill())
         pn.editingFinished.connect(self.part_fill)
         owners = list(dict.fromkeys([*(db.settings.get("owners") or []), val["owner"]]))
         cells = [("발견일자 *", date("date")), ("품번", pn), ("품명 *", line("part", "예: 프론트 도어래치")), ("차종", line("model", "예: NE1")),
                  ("발견장소 *", combo("line", L["lines"], True)), ("재발유무", combo("recur", L["recur"])),
                  ("주관부서", combo("dept", L["depts"], True)), ("담당", combo("owner", [x for x in owners if x], True))]
-        for n, (lab, wd) in enumerate(cells):
-            g.addWidget(QLabel(lab), n // 2, (n % 2) * 2)
-            g.addWidget(wd, n // 2, (n % 2) * 2 + 1)
+        for lab, wd in cells:
+            g.add(QLabel(lab), wd)
         self.w["line"].lineEdit().setPlaceholderText("예: 도어래치 조립 2라인")
         self.w["dept"].lineEdit().setPlaceholderText("예: 생산")
-        r0 = 4
         for k, lab, ph in (("issue", "문제내용 (현상 · 수량) *", "예: 스트라이커 체결부 간섭으로 래치 걸림 불량 (3개/6,100개)"),
                            ("action", "조치사항 (봉쇄 · 원인 · 대책 요약)", "봉쇄: …\n원인: …\n대책: …")):
             t = QPlainTextEdit(val[k])
             t.setPlaceholderText(ph)
-            t.setFixedHeight(70)
+            grow_text(t, 70)          # 글에 맞춰 자람 (마감 2)
             self.w[k] = t
-            g.addWidget(QLabel(lab), r0, 0)
-            g.addWidget(t, r0, 1, 1, 3)
-            r0 += 1
+            g.add(QLabel(lab), t, span=FULL)
         cells = [("예상 완료일자", date("fc")), ("실제 완료일자", date("ac")), ("고객 완료일자", date("cc"))]
         ic = QComboBox()
         for iid, lab in L["issues"]:
@@ -98,9 +98,8 @@ class QrqcFormDialog(QDialog):
         ic.setCurrentIndex(max(0, ic.findData(val["issueId"])))
         self.w["issueId"] = ic
         cells.append(("관련 이슈 (선택)", ic))
-        for n, (lab, wd) in enumerate(cells):
-            g.addWidget(QLabel(lab), r0 + n // 2, (n % 2) * 2)
-            g.addWidget(wd, r0 + n // 2, (n % 2) * 2 + 1)
+        for lab, wd in cells:
+            g.add(QLabel(lab), wd)
         v.addWidget(QLabel("Exit Criteria 9개 항목의 계획일은 발견일자 기준으로 정해집니다 (24시간 · 2일 · 7일 · 9일 · 10일 · 14일). "
                            "실제 완료일자를 넣으면 종결로 봅니다.", objectName="muted", wordWrap=True))
         v.addStretch(1)
@@ -226,13 +225,13 @@ class QrqcDialog(QDialog):
         bv.addLayout(links)
         bv.addWidget(QLabel("<b>Exit Criteria</b> <span style='color:#5B6577;font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸이 "
                             "열립니다. 계획일은 발견일자 기준입니다.</span>", wordWrap=True))
-        grid = QGridLayout()
+        grid = AutoGrid(min_w=230, hgap=8, vgap=8, fill=True)    # v6 .qqg auto-fill minmax(230px,1fr) (마감 2 — 예전 3열 고정)
+        bv.addLayout(grid)
         self.cards = {}
-        for n, c in enumerate(Q.QQ_CRIT):
+        for c in Q.QQ_CRIT:
             cd = CritCard(lambda _=False, k=c["k"]: self.pick(k))
             self.cards[c["k"]] = cd
-            grid.addWidget(cd, n // 3, n % 3)
-        bv.addLayout(grid)
+            grid.add(cd)
         self.editor = self._editor()
         bv.addWidget(self.editor)
         bv.addWidget(QLabel("<b>조치 · 진행 기록</b> <span style='color:#5B6577;font-size:12px'>실제로 한 일과 결과를 날짜별로 남깁니다. "
@@ -241,7 +240,7 @@ class QrqcDialog(QDialog):
         bv.addLayout(self.logbox)
         self.logw: LogDialog | None = None
         bar = QHBoxLayout()
-        self.b_del = QPushButton("삭제")
+        self.b_del = QPushButton("삭제", objectName="danger")
         self.b_del.clicked.connect(self.delete)
         self.b_prev = QPushButton("▲ 이전")
         self.b_prev.clicked.connect(lambda: self.go(self._d.get("prev")))
@@ -290,21 +289,18 @@ class QrqcDialog(QDialog):
             sb.addWidget(b)
         sb.addStretch(1)
         v.addLayout(sb)
-        g = QGridLayout()
+        g = AutoGrid()                                   # v6 .fg (완료일자 · 확인자 · 상세내용 한 줄 전체)
         self.ed_done = DateField("")
         self.ed_done.dateChanged.connect(lambda _: self._loading or self.cset("done", self.ed_done.iso()))
         self.ed_checker = QLineEdit()
         self.ed_checker.textEdited.connect(lambda t: self.cset("checker", t))
         self.ed_note = QPlainTextEdit()
         self.ed_note.setPlaceholderText("무엇을 · 어떻게 했는지, 확인한 결과")
-        self.ed_note.setFixedHeight(96)
+        grow_text(self.ed_note, 96)          # 글에 맞춰 자람 (마감 2)
         self.ed_note.textChanged.connect(lambda: self._loading or self.cset("note", self.ed_note.toPlainText(), quiet=True))
-        g.addWidget(QLabel("완료일자"), 0, 0)
-        g.addWidget(self.ed_done, 0, 1)
-        g.addWidget(QLabel("확인자"), 0, 2)
-        g.addWidget(self.ed_checker, 0, 3)
-        g.addWidget(QLabel("상세내용"), 1, 0)
-        g.addWidget(self.ed_note, 1, 1, 1, 3)
+        g.add(QLabel("완료일자"), self.ed_done)
+        g.add(QLabel("확인자"), self.ed_checker)
+        g.add(QLabel("상세내용"), self.ed_note, span=FULL)
         v.addLayout(g)
         self.ed_files = QLabel(objectName="muted")
         v.addWidget(self.ed_files)
@@ -483,11 +479,13 @@ class QrqcDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=("qrqcs", self.rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        t.offer(b.message)                       # 10초 안에 되돌리기 (v6 offerUndo)
         self.changed = self.closed_by_delete = True
         self.accept()
         return True

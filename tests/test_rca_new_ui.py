@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog
 from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
 from test_rca_case_ui import _all, _rec, env  # noqa: F401
 
+from qis.domain import picker as PK
 from qis.domain import rca_new as N
 from qis.ui.pages import issue_form as IF
 from qis.ui.pages import ncr_print as UP
@@ -51,9 +52,12 @@ def test_new_case_dialog_saves_and_opens(env, monkeypatch):
     seen = _opened(monkeypatch)
     dlg = UN.NewCaseDialog(db, env["writer"])
     assert dlg.windowTitle() == "새 RCA" and dlg.w["Origin"].currentData() == "수입검사"
-    cp = dlg.w["part"].completer()                                                        # 검토 (PR #29): 안내 글이 목록과 맞음 (목록은 품번만)
-    items = cp.model().stringList()
-    assert dlg.w["part"].placeholderText() == "품번으로 검색" and items and set(items) <= {p.get("partNo") for p in db.c["parts"]}
+    # 검토 (PR #29): 안내 글이 목록과 맞음. 마감 2: v6 처럼 번호 · 품명 · 협력사로 찾는 목록 (data-combo="parts") — 고르면 품번이 들어감
+    items = dlg.pick.source()
+    assert dlg.w["part"].placeholderText() == "번호·품명·협력사로 검색" and items
+    assert {x["v"] for x in items} <= {p.get("partNo") for p in db.c["parts"]}
+    p0 = next(p for p in db.c["parts"] if p.get("name"))
+    assert any(x["v"] == p0["partNo"] for x in PK.pick(items, p0["name"])["items"])         # 품명으로도 찾음
     assert not dlg.register() and dlg.msg.text() == N.NEED_TITLE and not dlg.saved_id          # 제목 없음 — 저장하지 않음
     dlg.w["Title"].setText("  스프링 파단  ")
     dlg.w["Origin"].setCurrentIndex(dlg.w["Origin"].findData("고객사"))
@@ -225,7 +229,7 @@ def test_delete_case(env):
     files, mem = _snap(env)
     _yes(env, False)
     assert not dlg.delete_case() and _snap(env) == (files, mem) and env["asks"][-1][0] == f"{c['CaseNo']} RCA를 삭제할까요?"
-    assert "되돌릴 수 없습니다" in env["asks"][-1][1] and f"조치 {len(acts)}건 함께 삭제" in env["asks"][-1][1]
+    assert "삭제 후 10초 안에 되돌릴 수 있습니다" in env["asks"][-1][1] and f"조치 {len(acts)}건 함께 삭제" in env["asks"][-1][1]
     _yes(env, True)
     assert dlg.delete_case() and dlg.deleted and dlg.result() == QDialog.Accepted
     assert _rec(data, "cases", cid) is None and db.by_id("cases", cid) is None

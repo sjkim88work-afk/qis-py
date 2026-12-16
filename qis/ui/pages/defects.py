@@ -16,8 +16,10 @@ from ...domain import contain as K
 from ...domain import defect_list as L
 from ...domain.js import locale_num, num, or_, truthy
 from ...domain.progress import sup_name
+from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
+from ..dates import ko_dates
 from ..widgets import page, panel, toolbar
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -207,6 +209,7 @@ class DateBox(QDateEdit):
         self.setDisplayFormat("yyyy-MM-dd")
         self.setMinimumDate(self.EMPTY)
         self.setSpecialValueText("—")
+        ko_dates(self, self.EMPTY)
         self.setDate(self.EMPTY)
 
     def iso(self) -> str:
@@ -365,9 +368,7 @@ class DefectsPage(QWidget):
         rows = L.filter_defects(db, self.current_filter())
         self.proxy.sort(-1)  # 규칙의 순서(발생일 최근 순)로 되돌림
         self.model.set_rows(rows)
-        self.table.resizeColumnsToContents()
-        for c, wmax in ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)):
-            self.table.setColumnWidth(c, min(self.table.columnWidth(c), wmax))
+        fit_columns(self.table, C_ACT, ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)))   # 남는 너비는 '진행 · 다음 할 일' (마감 2)
         self.table.resizeRowsToContents()
         gc = {"A": 0, "B": 0, "C": 0}
         for d in rows:

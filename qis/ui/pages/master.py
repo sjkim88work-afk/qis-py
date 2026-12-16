@@ -25,23 +25,18 @@ from ...domain import master as M
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
-from ..widgets import page, panel, toolbar
+from ..undo import Track
+from ..widgets import grow_text, page, panel, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _arrow, _fit, _item, _table
 
 UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'sup' · 'part' · 'imp' (가져오기) · 'bom' (BOM 가져오기)
-NO_UNDO = "삭제하면 되돌릴 수 없습니다."
 _NUM_RX = QRegularExpression(r"^-?([0-9]+\.?[0-9]*|\.[0-9]+)?([eE][+-]?[0-9]*)?$")
 
 
-def _note(n: str) -> str:
-    """v6 의 '삭제 후 10초 안에 되돌릴 수 있습니다' — 이 프로그램은 되돌리기가 없음."""
-    return (n or "").replace("삭제 후 10초 안에 되돌릴 수 있습니다.", NO_UNDO)
-
-
 def _ask_body(a: dict) -> str:
-    return "\n".join(x for x in (a.get("msg", ""), "\n".join("· " + i for i in a.get("items", [])), _note(a.get("note", ""))) if x)
+    return "\n".join(x for x in (a.get("msg", ""), "\n".join("· " + i for i in a.get("items", [])), a.get("note", "")) if x)
 
 
 def _ro_of(writer, readonly_reason: str) -> str:
@@ -96,7 +91,7 @@ class SupDialog(QDialog):
         self.region.activated.connect(lambda _i: setattr(self.f, "region_touched", True))
         g.addWidget(self._lab("국내 · 국외", self.region), 1, 1)
         self.note_ed = QPlainTextEdit(self.f.vals["note"])
-        self.note_ed.setFixedHeight(64)
+        grow_text(self.note_ed, 64)          # 글에 맞춰 자람 (마감 2)
         g.addWidget(self._lab("메모", self.note_ed), 4, 0, 1, 3)
         v.addLayout(g)
         # 연락처
@@ -638,7 +633,7 @@ class MasterPage(QWidget):
         h.setContentsMargins(2, 0, 2, 0)
         e = QPushButton("수정")
         e.clicked.connect(lambda _=False: edit())
-        d = QPushButton("삭제")
+        d = QPushButton("삭제", objectName="danger")
         d.clicked.connect(lambda _=False: delete())
         d.setEnabled(not self.ro)
         h.addWidget(e)
@@ -803,25 +798,27 @@ class MasterPage(QWidget):
             return False
         first, mains, rcv, sup, msg = M.del_sup(self.db, sid)
         warns: list[str] = []
+        t = Track(self.db, self.writer)          # 나눠 저장해도 지우기 전 내용을 모아 한 번에 되돌림 (v6 offerUndo)
         if first:
-            ok, err, warns = save_changes(self.db, self.writer, first, main=mains)
+            ok, err, warns = t.save(first, main=mains)
             if not ok:
                 QMessageBox.critical(self, "저장하지 못했습니다", err + "\n\n협력사 칸을 다 비우지 못해 협력사는 지우지 않았습니다. 일부 기록은 이미 비워졌을 수 있습니다.")
                 self.refresh()
                 return False
         if rcv:
-            ok, err, w_rcv = save_changes(self.db, self.writer, rcv)
+            ok, err, w_rcv = t.save(rcv)
             warns = [*warns, *w_rcv]
             if not ok:
                 QMessageBox.critical(self, "저장하지 못했습니다", err + "\n\n월별 입고수량을 다 지우지 못해 협력사는 지우지 않았습니다.")
                 self.refresh()
                 return False
-        ok, err, warns2 = save_changes(self.db, self.writer, sup)
+        ok, err, warns2 = t.save(sup)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             self.refresh()
             return False
         self.note(" · ".join(x for x in (msg, *warns, *warns2) if x))      # 함께 맞추려던 다른 기록이 거부된 것 · 규칙 알림도 보임
+        t.offer(msg)
         self.refresh()
         return True
 
@@ -833,12 +830,14 @@ class MasterPage(QWidget):
         if not a or not _confirm(self, a["title"], _ask_body(a)):
             return False
         ch, msg = M.del_part(self.db, pid)
-        ok, err, warns = save_changes(self.db, self.writer, ch, main=("parts", pid))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(ch, main=("parts", pid))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             self.refresh()                       # 함께 보낸 다른 기록은 저장됐을 수 있음
             return False
         self.note(" · ".join(x for x in (msg, *warns) if x))
+        t.offer(msg)
         self.refresh()
         return True
 

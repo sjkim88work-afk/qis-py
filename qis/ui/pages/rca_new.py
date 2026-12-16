@@ -7,14 +7,15 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QVBoxLayout)
 
 from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_new as N
 from ..fit import fit_dialog
+from ..widgets import grow_text
+from ..picker import part_picker
 from .defect_form import save_changes
 from .issue_form import _confirm
 
@@ -129,12 +130,8 @@ class NewCaseDialog(QDialog):
         f.addRow("제목 *", self.w["Title"])
         self.w["Origin"] = self._combo(C.opts(db, "Origin"), N.NEW_DEFAULT["Origin"])
         f.addRow("발생원천", self.w["Origin"])
-        part = QLineEdit(placeholderText="품번으로 검색")             # v6 은 번호 · 품명 · 협력사로 찾는 목록 — 입력 칸 다듬기에서
-        items = [str(p.get("partNo") or "") for p in db.c["parts"] if p.get("partNo")]
-        cp = QCompleter(items, part)
-        cp.setCaseSensitivity(Qt.CaseInsensitive)
-        cp.setFilterMode(Qt.MatchContains)
-        part.setCompleter(cp)
+        part = QLineEdit(placeholderText="번호·품명·협력사로 검색")
+        self.pick = part_picker(part, db)
         self.w["part"] = part
         f.addRow("품번", part)
         self.w["DefectType"] = self._combo(C.opts(db, "DefectType"), "")
@@ -142,7 +139,7 @@ class NewCaseDialog(QDialog):
         self.w["DefectQty"] = QLineEdit()
         f.addRow("불량수량 (EA)", self.w["DefectQty"])
         self.w["Description"] = QPlainTextEdit()
-        self.w["Description"].setFixedHeight(90)
+        grow_text(self.w["Description"], 90)          # 글에 맞춰 자람 (마감 2)
         f.addRow("불량내용", self.w["Description"])
         for k, lab in (("SevS", "심각도 S"), ("ImpI", "영향도 I"), ("Response", "대응방향")):
             self.w[k] = self._combo(C.opts(db, k), "")

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from ...domain import Db
 from ...domain import logs as G
 from ...domain import ncr_actions as A
-from .defect_form import save_changes
+from ..widgets import grow_text
 
 
 def ask_box(parent, title: str, body: str, ok: str, alt: str = ""):
@@ -41,17 +41,21 @@ class Actions:
         self.on_start = on_start or (lambda: None)      # 빠른 처리를 시작할 때 (목록: 앞의 '지금 평가하기' 단추를 숨김 — 다른 NCR 을 가리키지 않게)
         self.ask = ask or (lambda title, body, ok, alt="": ask_box(parent, title, body, ok, alt))
 
-    def _save(self, b, nid: str, main: bool = True) -> bool:
+    def _save(self, b, nid: str, main: bool = True, undo: bool = False) -> bool:
         if b.error:
             QMessageBox.warning(self.parent, "저장 전 확인", b.error)
             return False
         if not b.changes:
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("ncrs", nid) if main else None)
+        from ..undo import Track
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=("ncrs", nid) if main else None)
         if not ok:
             QMessageBox.critical(self.parent, "저장하지 못했습니다", err)
             return False
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        if undo:
+            t.offer(b.message)                   # 10초 안에 되돌리기 (v6 offerUndo)
         if warns:
             QMessageBox.information(self.parent, "저장 알림", "\n".join(warns))
         self.refresh()
@@ -133,9 +137,9 @@ class Actions:
         q = A.question(self.db, "delete", nid)
         if not q or not self.can():
             return False
-        if not self.ask(q, "\n".join(A.delete_info(self.db, nid)) + "\n\n삭제하면 되돌릴 수 없습니다. 첨부 파일은 남겨 둡니다.", "삭제"):
+        if not self.ask(q, "\n".join(A.delete_info(self.db, nid)) + "\n\n삭제 후 10초 안에 되돌릴 수 있습니다. 첨부 파일은 남겨 둡니다.", "삭제"):
             return False
-        return self._save(A.delete_ncr(self.db, nid), nid)
+        return self._save(A.delete_ncr(self.db, nid), nid, undo=True)
 
     def rca(self, nid: str) -> str:
         """RCA 요청 · 열기. 돌려줌: 한 일 (open · link · none · new · '')."""
@@ -172,7 +176,7 @@ class NudgeDialog(QDialog):
         self.method.setCurrentIndex(max(0, self.method.findData(d["method"])))
         self.party = QLineEdit(d["party"])
         self.text = QPlainTextEdit(d["text"])
-        self.text.setFixedHeight(70)
+        grow_text(self.text, 70)          # 글에 맞춰 자람 (마감 2)
         f.addRow("방법", self.method)
         f.addRow("상대 (협력사 담당)", self.party)
         f.addRow("내용", self.text)
