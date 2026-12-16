@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessag
 
 from .. import __version__
 from .. import backup as B
+from .fit import BODY_MAX, cap_width
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
@@ -159,6 +160,7 @@ class MainWindow(QMainWindow):
         rv.setSpacing(0)
         rv.addWidget(self.top_nav)
         rv.addWidget(self.stack, 1)
+        self._cap = cap_width(right, BODY_MAX)                # v6 main{max-width:1440px} — 넓은 화면에서 본문은 가운데 1440
         h.addWidget(right, 1)
         self.setCentralWidget(root)
         prog_nav.PROG_OPEN[:] = [self._prog_open]               # 창의 '전체 이력 · A3 보고서' → 진행 현황 (v6 progOpen)

@@ -26,7 +26,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..undo import Track
-from ..widgets import page, panel, toolbar
+from ..widgets import grow_text, page, panel, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _arrow, _fit, _item, _table
@@ -91,7 +91,7 @@ class SupDialog(QDialog):
         self.region.activated.connect(lambda _i: setattr(self.f, "region_touched", True))
         g.addWidget(self._lab("국내 · 국외", self.region), 1, 1)
         self.note_ed = QPlainTextEdit(self.f.vals["note"])
-        self.note_ed.setFixedHeight(64)
+        grow_text(self.note_ed, 64)          # 글에 맞춰 자람 (마감 2)
         g.addWidget(self._lab("메모", self.note_ed), 4, 0, 1, 3)
         v.addLayout(g)
         # 연락처
@@ -633,7 +633,7 @@ class MasterPage(QWidget):
         h.setContentsMargins(2, 0, 2, 0)
         e = QPushButton("수정")
         e.clicked.connect(lambda _=False: edit())
-        d = QPushButton("삭제")
+        d = QPushButton("삭제", objectName="danger")
         d.clicked.connect(lambda _=False: delete())
         d.setEnabled(not self.ro)
         h.addWidget(e)

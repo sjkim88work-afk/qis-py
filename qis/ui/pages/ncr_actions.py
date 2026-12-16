@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from ...domain import Db
 from ...domain import logs as G
 from ...domain import ncr_actions as A
+from ..widgets import grow_text
 
 
 def ask_box(parent, title: str, body: str, ok: str, alt: str = ""):
@@ -175,7 +176,7 @@ class NudgeDialog(QDialog):
         self.method.setCurrentIndex(max(0, self.method.findData(d["method"])))
         self.party = QLineEdit(d["party"])
         self.text = QPlainTextEdit(d["text"])
-        self.text.setFixedHeight(70)
+        grow_text(self.text, 70)          # 글에 맞춰 자람 (마감 2)
         f.addRow("방법", self.method)
         f.addRow("상대 (협력사 담당)", self.party)
         f.addRow("내용", self.text)

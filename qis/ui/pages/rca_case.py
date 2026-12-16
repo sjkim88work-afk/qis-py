@@ -33,6 +33,9 @@ from ..theme import T
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm, _reason
 from ..fit import fit_dialog
+from ..grid import FULL, AutoGrid
+from ..widgets import grow_text
+from ..picker import part_picker
 from .rca_new import ask_text
 
 RED = "#B42318"
@@ -815,18 +818,10 @@ class CaseDialog(ActRunner, QDialog):
         retire(old, self._old)
 
     def _grid(self, v: QVBoxLayout, fields: list[dict]) -> None:
-        g = QGridLayout()
-        g.setHorizontalSpacing(12)
-        row, col = 0, 0
-        for f in fields:
-            span = {1: 1, 2: 2, 4: 4}[f["w"]]
-            if col + span > 4:
-                row, col = row + 1, 0
-            g.addWidget(self._field(f), row, col, 1, span)
-            col += span
-            if col >= 4:
-                row, col = row + 1, 0
+        g = AutoGrid(cols=4, narrow=(900, 2), hgap=14, vgap=8)       # v6 `.cz .grid` 4열, 화면 900 이하 2열 · w4 는 한 줄 전체
         v.addLayout(g)
+        for f in fields:
+            g.add(self._field(f), span={1: 1, 2: 2, 4: FULL}[f["w"]])
 
     def _field(self, f: dict) -> QWidget:
         w = QWidget()
@@ -867,18 +862,16 @@ class CaseDialog(ActRunner, QDialog):
         elif t in ("text", "number"):
             inp = _line(f["value"], lambda val, key=key: self.set(key, val), ro)
             if f.get("combo") == "parts":
-                inp.setPlaceholderText("품번으로 검색")          # 목록은 품번만 (v6 은 품명 · 협력사로도 — 입력 칸 다듬기에서)
-                cp = QCompleter([p.get("partNo") for p in self.db.c["parts"] if p.get("partNo")], inp)
-                cp.setCaseSensitivity(Qt.CaseInsensitive)
-                cp.setFilterMode(Qt.MatchContains)
-                inp.setCompleter(cp)
+                inp.setPlaceholderText("번호·품명·협력사로 검색")
+                pk = part_picker(inp, self.db)
+                pk.picked.connect(lambda t, key=key: self.set(key, t))
             if f.get("list") == "dlOwners":
                 inp.setCompleter(QCompleter(list(self.db.settings.get("owners") or []), inp))
         elif t == "date":
             inp = _date(f["value"], lambda val, key=key: self.set(key, val), ro)
         elif t == "textarea":
             inp = _Area(f["value"])
-            inp.setFixedHeight(64)
+            grow_text(inp, 64)          # 글에 맞춰 자람 (마감 2)
             inp.setReadOnly(ro)
             inp.left.connect(lambda e=inp, key=key, v0=f["value"]: self.set(key, e.toPlainText()) if e.toPlainText() != v0 else None)
         elif t == "button":

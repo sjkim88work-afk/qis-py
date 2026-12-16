@@ -12,7 +12,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from ...domain import rca_ana as A
+from ..flow import FlowRow
+from ..grid import AutoGrid
 from ..theme import T
+from ..widgets import grow_text
 
 if TYPE_CHECKING:
     from .rca_case import CaseDialog
@@ -65,7 +68,7 @@ class Tools:
         w = _Area(c["v"])
         w.setPlaceholderText(c.get("ph", ""))
         w.setReadOnly(self.ro)
-        w.setFixedHeight(64)
+        grow_text(w, 64)          # 글에 맞춰 자람 (마감 2)
         w.left.connect(lambda w=w, p=c["p"], v0=c["v"]: self.dlg.ana_set(aid, p, w.toPlainText()) if w.toPlainText() != v0 else None)
         self.dlg.w[f"ana:{aid}:{c['p']}"] = w
         return w
@@ -123,23 +126,23 @@ class Tools:
         if t["rec"]:
             hint = hint.replace("권장 표시는", f"<span style='color:{T['ok']}'>권장</span> 표시는")
         v.addWidget(QLabel(f"<b>{escape(t['head'])}</b> <span style='color:{T['sub']}'>{hint}</span>", textFormat=Qt.RichText, wordWrap=True))
-        g = QGridLayout()
-        for i, (s, k, n) in enumerate(t["guide"]):
+        g = FlowRow()                                    # v6 .cz .guide flex-wrap (마감 2 — 예전 4열 고정)
+        for s, k, n in t["guide"]:
             b = QPushButton(f"{s} → {n}", flat=True)
             b.setStyleSheet("text-align:left;border:1px solid #D0D5DD;border-radius:10px;padding:2px 8px")
             b.clicked.connect(lambda _=False, k=k: self.dlg.ana_add(k))
             b.setEnabled(not self.ro)
-            g.addWidget(b, i // 4, i % 4)
+            g.addWidget(b)
         v.addLayout(g)
-        g = QGridLayout()
-        for i, x in enumerate(t["tools"]):
+        g = AutoGrid(cols=3, narrow=(900, 1))            # v6 .cz .tools 3열, 화면 900 이하 1열
+        v.addLayout(g)
+        for x in t["tools"]:
             b = QPushButton(("[권장] " if x["rec"] else "") + f"{x['name']}  ({x['lv']})\n{x['when']}")
             b.setStyleSheet("text-align:left;padding:6px" + (f";border:1px solid {T['ok']}" if x["rec"] else ""))
             b.setProperty("tool", x["key"])
             b.clicked.connect(lambda _=False, k=x["key"]: self.dlg.ana_add(k))
             b.setEnabled(not self.ro)
-            g.addWidget(b, i // 3, i % 3)
-        v.addLayout(g)
+            g.add(b)
 
     # ---- 워크시트 ----
     def ws(self, w: dict) -> QFrame:
@@ -219,8 +222,9 @@ class Tools:
     def b_fishbone(self, v, aid, b):
         v.addWidget(self.lab("결과 (특성)", muted=True))
         v.addWidget(self.ctl(aid, b["effect"]))
-        g = QGridLayout()
-        for n, x in enumerate(b["cats"]):
+        g = AutoGrid(cols=3, narrow=(900, 1), fill=True)   # v6 .cz .fbg 3열, 화면 900 이하 1열
+        v.addLayout(g)
+        for x in b["cats"]:
             f = QFrame(objectName="fbc")
             f.setStyleSheet("QFrame#fbc{border:1px solid #E4E7EC;border-radius:4px}")
             fv = QVBoxLayout(f)
@@ -233,8 +237,7 @@ class Tools:
                 fv.addLayout(h)
             fv.addLayout(self.bar([self.add_b(aid, "fb", "+ 원인", cat=x["cat"])]))
             fv.addStretch(1)
-            g.addWidget(f, n // 3, n % 3)
-        v.addLayout(g)
+            g.add(f)
 
     def _tree(self, v, aid, b, fta: bool):
         for r in b["tree"]:

@@ -20,6 +20,7 @@ from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
+from ..widgets import grow_text
 
 
 class IcaDialog(QDialog):
@@ -110,7 +111,7 @@ class IcaDialog(QDialog):
         for k in I.TEXT8:
             lab = QLabel(I.LBL8[k])
             e = QPlainTextEdit(f.values.get(k, ""))
-            e.setFixedHeight(48)
+            grow_text(e, 48)          # 글에 맞춰 자람 (마감 2)
             self.text_lbl[k] = lab
             self.w[k] = e
             self.v.addWidget(lab)

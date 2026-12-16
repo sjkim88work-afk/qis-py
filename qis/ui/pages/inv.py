@@ -17,7 +17,7 @@ from ...domain import inv as V
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import panel, toolbar
+from ..widgets import grow_text, panel, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 
@@ -230,7 +230,7 @@ class InvDialog(QDialog):
     def _text(self, k, ph=""):
         e = QPlainTextEdit(self.f.values.get(k, ""))
         e.setPlaceholderText(ph)
-        e.setFixedHeight(64)
+        grow_text(e, 64)          # 글에 맞춰 자람 (마감 2)
         self.w[k] = e
         return e
 

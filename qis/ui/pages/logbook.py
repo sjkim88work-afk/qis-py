@@ -23,6 +23,9 @@ from ...domain.progress import def_label, sup_name
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
+from ..flow import FlowRow
+from ..grid import AutoGrid
+from ..widgets import grow_text
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -55,7 +58,7 @@ class LogDialog(QDialog):
         self.head = QLabel()
         self.head.setWordWrap(True)
         v.addWidget(self.head)
-        bar = QHBoxLayout()
+        bar = FlowRow()                                     # 좁은 창에서는 줄바꿈 (마감 2)
         self.count = QLabel()
         bar.addWidget(self.count)
         bar.addStretch(1)
@@ -102,31 +105,36 @@ class LogDialog(QDialog):
         self.e_result = QPlainTextEdit()
         self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
         for e in (self.e_text, self.e_result):
-            e.setFixedHeight(70)
+            grow_text(e, 70)          # 글에 맞춰 자람 (마감 2)
         self.e_reason = QLineEdit()
         self.l_reason = QLabel()
         self.fields = QWidget()
-        fg = QGridLayout(self.fields)
+        fv = QVBoxLayout(self.fields)
+        fv.setContentsMargins(0, 0, 0, 0)
+        top = AutoGrid(min_w=120, hgap=8, vgap=6)          # 좁은 창에서는 다음 줄로 (마감 2 — 예전 5열 고정이 이슈 창 최소 너비를 키움)
+        fv.addLayout(top)
+        for lab, wdg in [("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", self.e_kind), ("방법", self.e_method)]:
+            top.add(QLabel(lab) if lab else None, wdg)
+        fg = QGridLayout()
         fg.setContentsMargins(0, 0, 0, 0)
-        for col, (lab, wdg) in enumerate([("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", self.e_kind),
-                                          ("방법", self.e_method)]):
-            fg.addWidget(QLabel(lab), 0, col)
-            fg.addWidget(wdg, 1, col)
-        fg.addWidget(QLabel("상대방 · 참석"), 2, 0)
-        fg.addWidget(self.e_party, 2, 1, 1, 4)
-        fg.addWidget(QLabel(G.text_label(kind) + " *"), 3, 0, 1, 3)
-        fg.addWidget(QLabel("결과 · 합의 사항"), 3, 3, 1, 2)
-        fg.addWidget(self.e_text, 4, 0, 1, 3)
-        fg.addWidget(self.e_result, 4, 3, 1, 2)
-        g.addWidget(self.fields, 0, 0, 1, 4)
-        g.addWidget(self.l_reason, 1, 0)
-        g.addWidget(self.e_reason, 1, 1, 1, 3)
+        fv.addLayout(fg)
+        fg.addWidget(QLabel("상대방 · 참석"), 0, 0)
+        fg.addWidget(self.e_party, 0, 1, 1, 4)
+        fg.addWidget(QLabel(G.text_label(kind) + " *"), 1, 0, 1, 3)
+        fg.addWidget(QLabel("결과 · 합의 사항"), 1, 3, 1, 2)
+        fg.addWidget(self.e_text, 2, 0, 1, 3)
+        fg.addWidget(self.e_result, 2, 3, 1, 2)
+        self.form_note = QLabel(objectName="muted", wordWrap=True)   # 묶음 제목 옆 설명 — 줄바꿈되게 제목과 따로 (마감 2)
+        g.addWidget(self.form_note, 0, 0, 1, 4)
+        g.addWidget(self.fields, 1, 0, 1, 4)
+        g.addWidget(self.l_reason, 2, 0)
+        g.addWidget(self.e_reason, 2, 1, 1, 3)
         self.b_cancel = QPushButton("취소")
         self.b_cancel.clicked.connect(lambda: self._mode(None))
         self.b_save = QPushButton("저장")
         self.b_save.clicked.connect(self.commit)
-        g.addWidget(self.b_cancel, 2, 2)
-        g.addWidget(self.b_save, 2, 3)
+        g.addWidget(self.b_cancel, 3, 2)
+        g.addWidget(self.b_save, 3, 3)
         v.addWidget(self.form)
         close = QHBoxLayout()
         from .. import nav
@@ -258,6 +266,10 @@ class LogDialog(QDialog):
         self.e_result.setPlainText(v["result"])
         self.e_reason.setText("")
 
+    def _form_head(self, title: str, note: str) -> None:
+        self.form.setTitle(title)
+        self.form_note.setText(f"— {note}")
+
     def _mode(self, m: tuple | None) -> None:
         self.mode = m
         self.form.setVisible(m is not None and not self.ro)
@@ -270,18 +282,18 @@ class LogDialog(QDialog):
         self.e_reason.setVisible(kind != "add")
         if kind == "add":
             C = G.cfg(self.kind)
-            self.form.setTitle(f"{C['ch']}  —  {C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
+            self._form_head(C["ch"], f"{C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
             self._fill(G.draft_defaults(self.db, self.kind), G.kinds_of(self.kind))
         elif kind == "edit":
             x = self.book.own[m[1]]
-            self.form.setTitle("기록 수정  —  원문은 이력으로 보존됩니다")
+            self._form_head("기록 수정", "원문은 이력으로 보존됩니다")
             K = G.kinds_of(self.kind)
             ks = K if x.get("kind") in K else [str(x.get("kind") or "")] + K
             self._fill(G.edit_defaults(x), ks)
             self.l_reason.setText("수정 사유 *" if G.cfg(self.kind)["reason"] else "수정 사유 (선택)")
             self.e_reason.setPlaceholderText("예: 협력사 회신 메일 확인 후 수량 정정")
         else:
-            self.form.setTitle("기록 취소 처리  —  기록은 지우지 않고 취소 표시로 남습니다")
+            self._form_head("기록 취소 처리", "기록은 지우지 않고 취소 표시로 남습니다")
             self.l_reason.setText("취소 사유 *")
             self.e_reason.setText("")
             self.e_reason.setPlaceholderText("예: 다른 건 기록을 잘못 입력")

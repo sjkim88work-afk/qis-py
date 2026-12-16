@@ -20,14 +20,16 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 from test_write_golden import base_db
 
 from qis import backup as B
+from qis.db import Store
+from qis.domain.model import Db
+from qis.paths import db_path
+from qis.ui.main_window import MainWindow
+from qis.ui.pages import data_tab as DT
 from qis.write import Writer
 from qis.write import importer as IM
-from qis.domain.model import Db
-from qis.db import Store
-from qis.paths import db_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import make_import_golden as MG  # noqa: E402
+import make_import_golden as MG
 
 GOLD = json.loads((Path(__file__).parent / "golden" / "import_v61.json").read_text(encoding="utf-8"))
 
@@ -287,10 +289,6 @@ def test_photo_same_and_restored(tmp_path):
 
 
 # ---------------------------------------------------------------- 화면
-from qis.db import Store  # noqa: E402
-from qis.paths import db_path  # noqa: E402
-from qis.ui.main_window import MainWindow  # noqa: E402
-from qis.ui.pages import data_tab as DT  # noqa: E402
 
 
 @pytest.fixture
