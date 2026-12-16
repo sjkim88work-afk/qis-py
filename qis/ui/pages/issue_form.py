@@ -141,7 +141,7 @@ class IssueFormDialog(QDialog):
 
     def _band(self, _=None) -> None:
         self._collect()
-        IF.set_band(self.f, self.d_band.currentData())
+        IF.set_band(self.f, self.d_band.currentData(), self.db.now_min())   # 시계는 한 곳 (Db.now_min)
         self.d_time.setText(self.f.values["time"])
         self.d_time.setVisible(self.f.values["band"] == "")
 

@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QGridLayout, QHBo
 from ...domain import Db
 from ...domain import insp as IN
 from ...files import reader
+from ..fit import fit_dialog
+from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO
 from ..widgets import page, panel, toolbar
@@ -136,7 +138,7 @@ class InspPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         top.addWidget(QLabel("<b style='font-size:20px'>정기검사</b>"))
         intro = QLabel(IN.INTRO, objectName="muted", wordWrap=True)
         top.addWidget(intro, 1)
@@ -150,7 +152,7 @@ class InspPage(QWidget):
         v.addLayout(top)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
         v.addWidget(self.status_msg)
-        kr = QHBoxLayout()
+        kr = FlowRow()
         self.kpis = [Kpi(lambda n=n: self.kpi_go(n)) for n in range(5)]
         for k in self.kpis:
             kr.addWidget(k, 1)
@@ -334,7 +336,7 @@ class HistoryDialog(QDialog):
         self.ro = writer is None
         self.notify = notify or (lambda m: None)
         self.changed = False
-        self.resize(1000, 560)
+        fit_dialog(self, 1000, 560, "insp_history")
         v = QVBoxLayout(self)
         if self.ro:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted", wordWrap=True))
@@ -480,7 +482,7 @@ class InspFormDialog(QDialog):
         self.saved_any = False
         self._new_id: str | None = None     # 새 검사가 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self.setWindowTitle(self.f.title)
-        self.resize(760, 620)
+        fit_dialog(self, 760, 620, "insp_form")
         v = QVBoxLayout(self)
         g = QGridLayout()
         v.addLayout(g)
@@ -583,7 +585,7 @@ class ModelCyclesDialog(QDialog):
         self.notify = notify or (lambda m: None)
         self.saved = False
         self.setWindowTitle("정기검사 차종별 기본 주기")
-        self.resize(520, 520)
+        fit_dialog(self, 520, 520, "insp_model_cycles")
         v = QVBoxLayout(self)
         v.addWidget(QLabel(IN.MC_HELP, objectName="muted", wordWrap=True))
         rows = IN.model_cycles(db)
@@ -639,7 +641,7 @@ class PartCycleDialog(QDialog):
         self.notify = notify or (lambda m: None)
         self.saved = False
         self.setWindowTitle("부품 예외 주기")
-        self.resize(520, 240)
+        fit_dialog(self, 520, 240, "insp_part_cycle")
         v = QVBoxLayout(self)
         val = IN.part_cycle_form(db, part_no)
         g = QGridLayout()

@@ -29,8 +29,10 @@ def test_open_from_list_in_stage_view(env):
     assert dlg.f.mode == "reply" and _tabs(dlg) == ["r", "b", "d"]          # 대책요청 → 협력사 회신 화면
     assert dlg.windowTitle() == "NCR QNCN-2026-101 — 협력사 회신" and dlg.logw is not None
     assert dlg.track.count() == 7 and "D+7 초과" in dlg.track.itemAt(3).widget().text()
+    old = [dlg.track.itemAt(i).widget() for i in range(dlg.track.count())]
     dlg.track.itemAt(0).widget().click()                                    # 단계 막대의 '발행' → 발행 정보 화면
     assert dlg.f.mode == "issue" and _tabs(dlg) == ["a", "n", "t", "d"]
+    assert all(w.isHidden() and w.parent() is None for w in old)           # 옛 단추는 숨기고 떼어 냄 (지워지기 전 (0,0) 에 보이지 않게)
     assert UN.NcrPage(db, env["writer"]).open_form("없는 번호") is None
     z3 = page.open_form("z3")
     assert z3.f.mode == "verify" and "종결" in z3.banner.text()
