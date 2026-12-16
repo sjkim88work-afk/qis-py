@@ -268,8 +268,9 @@ def _write_new(dest: Path, text: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def run(writer, reason: str = "manual") -> dict:
-    """백업 한 번 (v6 Backup.run). writer: qis.write.Writer (그 연결로 사본을 뜨고 meta · 변경 이력을 씀)."""
+def run(writer, reason: str = "manual", note: bool = True) -> dict:
+    """백업 한 번 (v6 Backup.run). writer: qis.write.Writer (그 연결로 사본을 뜨고 meta · 변경 이력을 씀).
+    note=False: meta · 변경 이력을 쓰지 않음 — 가져오기 전 사본 (가져오기 묶음이 이력에 적고, 실패하면 DB 는 하나도 바뀌지 않게)."""
     root = writer.backup_root
     t0 = time.time()
     dt = datetime.now()
@@ -290,10 +291,11 @@ def run(writer, reason: str = "manual") -> dict:
     prune(root / "json", "QIS_서버백업_*.json", keep)
     info = {"at": now(), "reason": reason, "db": dbf.name, "files_copied": copied,
             "seconds": round(time.time() - t0, 1), "dir": str(root)}
-    with writer.db.tx() as c:
-        c.execute("INSERT INTO meta(k,v) VALUES('last_backup',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-                  (json.dumps(info, ensure_ascii=False),))
-        writer.db.audit(c, user=writer.user, action="backup", label=dbf.name, detail=info)
+    if note:
+        with writer.db.tx() as c:
+            c.execute("INSERT INTO meta(k,v) VALUES('last_backup',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                      (json.dumps(info, ensure_ascii=False),))
+            writer.db.audit(c, user=writer.user, action="backup", label=dbf.name, detail=info)
     return info
 
 

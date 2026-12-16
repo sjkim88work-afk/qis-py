@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessage
 from ... import backup as B
 from ..theme import T
 
-LATER_B = "6단계-사2b 에서 넣습니다 (지금은 v6.1 에서 하세요)"
+LATER_B = "6단계-아 에서 넣습니다 (지금은 v6.1 에서 하세요)"
 NO_ADMIN = "파이썬판에는 아직 없습니다 (v6.1 의 관리 화면에서 보세요)"
 
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
@@ -86,7 +86,7 @@ class DataPane(QWidget):
              [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
             ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
             ("가져오기: 서버판 data 폴더", T_SERVER, [("server", "폴더 고르기…", self.import_server, not self.ro and self.host is not None, "")]),
-            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", None, False, LATER_B)]),
+            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", self.import_json, not self.ro and self.host is not None, "")]),
             ("변경 이력", T_AUDIT, [("audit", "관리 화면 열기", None, False, NO_ADMIN)]),
         ])
         self._group(v, "공유 · 내보내기", [
@@ -182,6 +182,33 @@ class DataPane(QWidget):
             return
         self._tell("복원했습니다." + _pages(r) + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
 
+    def import_json(self) -> None:
+        """v6 메뉴 '가져오기: 개인판 HTML 백업 (JSON)' — 기록이 있으면 바꿀지 물음."""
+        if self.ro or self.host is None:
+            return
+        from ...write import importer
+        p = PICK_FILE[0](self.window(), "QIS 백업 가져오기", str(Path.home()), "QIS 백업 (*.json);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        try:
+            data = importer.read_json(p)
+        except importer.ImportRefused as e:
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        replace = False
+        if importer.has_records(self.writer):
+            if not ASK[0](self.window(), "QIS — 가져오기", f"{p.name}\n\n이미 기록이 있습니다. 지금 데이터를 이 백업으로 바꿀까요?\n"
+                          "지금 DB는 지우지 않고 백업 폴더에 사본을 만든 뒤 바꿉니다 (이전 판도 DB 에 남음)."):
+                return
+            replace = True
+        try:
+            r = self.host.import_json(data, replace)
+        except Exception as e:
+            self._tell(f"하지 못했습니다: {e}", bad=True)
+            return
+        self._tell(_imported(r) + _pages(r))
+
     def import_server(self) -> None:
         if self.ro or self.host is None:
             return
@@ -211,6 +238,12 @@ class DataPane(QWidget):
             return
         self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개" + _pages(r)
                    + (f"\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
+
+
+def _imported(r: dict) -> str:
+    """v6 메뉴 import_json 의 결과 글."""
+    cnt = ", ".join(f"{k} {v}" for k, v in r["imported"].items() if v)
+    return f"가져왔습니다: {cnt or '기록 없음'}" + (f"\n\n이전 DB 보관: {r['kept']}" if r["kept"] else "")
 
 
 def _pages(r: dict) -> str:

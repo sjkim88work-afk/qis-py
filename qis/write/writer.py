@@ -162,7 +162,7 @@ class _Conn:
 
 # v6 config.Config 의 항목 중 저장에 쓰는 것 (기본값 · 형식이 v6 과 같아야 함)
 CFG_DEFAULTS = {"db_url": "", "backup_dir": "", "max_record_mb": 5.0, "max_bom_mb": 60.0, "rules_mode": "warn",
-                "backup_keep": 30, "backup_hour": 2}
+                "backup_keep": 30, "backup_hour": 2, "max_file_mb": 30.0}
 KEEP_SAFETY = 10        # 저장 전 사본 보관 개수 (이 프로그램이 만든 것만 셈)
 
 

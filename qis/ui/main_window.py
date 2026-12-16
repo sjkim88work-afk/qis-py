@@ -220,6 +220,25 @@ class MainWindow(QMainWindow):
         res["pages_failed"] = self._install_db(db)
         return res
 
+    def import_json(self, data: dict, replace: bool) -> dict:
+        """JSON 백업 가져오기 (qis/write/importer.py) → 성공하면 새 기록으로 화면을 모두 다시 만듦. 거부 · 실패하면 qis.db · 메모리 · 화면 그대로."""
+        from ..write import importer
+        if self.writer is None:
+            raise importer.ImportRefused("보기 전용입니다")
+        dash = self.stack.widget(self.index["dash"])
+        if hasattr(dash, "rev_flush"):
+            dash.rev_flush()
+        res = importer.import_backup(self.writer, data, replace=replace)
+        try:
+            db = self._load_db()
+        except Exception as e:                 # 쓴 뒤 읽지 못함 — 옛 기록으로 저장하지 않게 보기 전용으로
+            self.writer = None
+            self.readonly_reason = f"보기 전용 — 가져온 기록을 읽지 못했습니다: {e}. 프로그램을 다시 켜세요"
+            self._install_db(self.db)
+            raise
+        res["pages_failed"] = self._install_db(db)
+        return res
+
     def _install_db(self, db: Db) -> list[str]:
         """새 기록으로 화면을 모두 다시 만듦. 만들지 못한 화면은 오류 안내로 바꿈 — 옛 기록을 쥔 화면은 하나도 남기지 않음
         (옛 설정 화면에서 저장하면 옛 설정이 새 qis.db 에 쓰이므로). 돌려줌: 만들지 못한 화면 이름."""
