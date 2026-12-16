@@ -299,11 +299,13 @@ class KpiPage(QWidget):
         if not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
             return False
         r = K.kpi_preset(self.db, self.ids)
-        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+        tr = Track(self.db, self.writer)
+        ok, err, warns = tr.save(r.changes, main=("doc", "settings"))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             self.refresh()
             return False
+        tr.offer("KPI 설정표 예시를 넣었습니다")              # v6 offerUndo(snap, 'KPI 설정표 예시를 넣었습니다') — 10초 안에 되돌리기
         self.note(" · ".join([r.message, *warns]))
         self.refresh()
         return True

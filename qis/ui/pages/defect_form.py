@@ -21,6 +21,7 @@ from ...domain import defect_form as F
 from ...domain import defect_list as L
 from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
+from ...domain.model import sup_referenced
 from ...write.writer import diff
 from ..rich import badge
 from ..fit import fit_dialog
@@ -49,35 +50,47 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
     main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈)."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
-    payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
-    res = writer.sync(payload)
-    main_err, side, saved = [], [], set()
-    for ch, r in zip(changes, res["results"]):
-        coll, rid, data = ch
-        if not r.get("ok"):
-            m = r.get("message") or "저장하지 못했습니다"
-            if mains is None or (coll, rid) in mains:
-                main_err.append(m)
-            else:
-                side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
-            continue
-        saved.add(coll)
-        if data is None:
-            db.remove(coll, rid)
-            continue
-        data = r.get("data") or data          # 규칙이 번호를 다시 매긴 경우 그 내용
-        if coll == "doc":
-            if rid != "settings" or diff(db.settings, data):
+    # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
+    # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
+    drops = set(getattr(db, "read_drops", []))
+    held = [ch for ch in changes if ch[2] is None and (ch[0], ch[1]) in drops]
+    main_err, side, saved, notes = [], [], set(), []
+
+    def send(chs: list) -> None:
+        res = writer.sync([{"coll": c, "id": i, "data": d} for c, i, d in chs])
+        notes.extend(res.get("warnings") or [])
+        for ch, r in zip(chs, res["results"]):
+            coll, rid, data = ch
+            if not r.get("ok"):
+                m = r.get("message") or "저장하지 못했습니다"
+                if mains is None or (coll, rid) in mains:
+                    main_err.append(m)
+                else:
+                    side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
+                continue
+            saved.add(coll)
+            if data is None:
+                db.remove(coll, rid)
+                continue
+            data = r.get("data") or data          # 규칙이 번호를 다시 매긴 경우 그 내용
+            if coll == "doc":
+                if rid != "settings" or diff(db.settings, data):
+                    db.put(coll, data, rid)
+                continue
+            old = db.stored.get(coll, {}).get(rid)   # DB 에 저장돼 있던 내용 (읽을 때의 정리 · 동기화 전)
+            if old is None or diff(old, data):       # 실제로 저장됨 → seq 가 커지므로 메모리에서도 맨 뒤로 (다시 열 때와 같은 순서)
                 db.put(coll, data, rid)
-            continue
-        old = db.stored.get(coll, {}).get(rid)   # DB 에 저장돼 있던 내용 (읽을 때의 정리 · 동기화 전)
-        if old is None or diff(old, data):       # 실제로 저장됨 → seq 가 커지므로 메모리에서도 맨 뒤로 (다시 열 때와 같은 순서)
-            db.put(coll, data, rid)
-        else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
-            db.mark_saved(coll, rid, data)
+            else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
+                db.mark_saved(coll, rid, data)
+
+    first = [ch for ch in changes if ch not in held]
+    if first:
+        send(first)
+    later = [ch for ch in held if not sup_referenced(db.stored, ch[1])]   # 저장된 기록 중 아직 가리키는 것이 없을 때만
+    if later:
+        send(later)
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
-    notes = list(res.get("warnings") or [])
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     return not main_err, "\n".join(main_err), notes

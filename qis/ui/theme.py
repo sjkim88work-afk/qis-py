@@ -111,6 +111,9 @@ QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: #fff; border-bo
 QCalendarWidget QToolButton {{ color: {T['ink']}; background: transparent; border: 0; font-weight: 600; padding: 4px 6px; }}
 QCalendarWidget QToolButton:hover {{ background: {T['tool']}; }}
 QFrame#pickBox {{ background: #fff; border: 1px solid {T['ctl']}; }}
+QFrame#undoBar {{ background: {T['ink']}; border-radius: 8px; }}
+QFrame#undoBar QLabel {{ color: #fff; background: transparent; }}
+QFrame#undoBar QPushButton {{ background: #fff; color: {T['ink']}; border: 0; border-radius: 5px; padding: 5px 12px; font-weight: bold; }}
 QLabel#pickFoot {{ color: {T['sub']}; font-size: 11px; padding: 4px 8px; border-top: 1px solid {T['line']}; }}
 
 QTableView {{ background: #fff; border: 0; gridline-color: #ECEEF2; selection-background-color: {T['pri2']};

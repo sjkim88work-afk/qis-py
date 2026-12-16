@@ -110,3 +110,64 @@ def test_readonly_writes_nothing(env):
     assert not f.save()
     store.close()
     assert _hash(env) == h0
+
+
+class _Refuse:
+    """Writer 감싸기 — 정한 기록 (coll, id) 은 쓰지 않고 거부한 것처럼 돌려줌 (규칙 거부 · 잠김 등)."""
+
+    def __init__(self, w, refuse):
+        self.w, self.refuse = w, set(refuse)
+
+    def sync(self, payload):
+        keep = [p for p in payload if (p["coll"], p["id"]) not in self.refuse]
+        res = self.w.sync(keep) if keep else {"results": []}
+        it = iter(res["results"])
+        return {**res, "results": [next(it) if (p["coll"], p["id"]) not in self.refuse else {"ok": False, "message": "거부"} for p in payload]}
+
+    def __getattr__(self, k):
+        return getattr(self.w, k)
+
+
+def test_merged_supplier_kept_until_all_pointing_records_saved(env):
+    """검토 (6단계-자): 합친 협력사를 가리키던 기록 (부품 p1) 이 거부되면 협력사 b 를 지우지 않고 다음 저장 때 다시.
+    (전에는 b 를 지우고 p1 은 저장된 그대로 'b' 를 가리킨 채 남음.)"""
+    w = Writer(env, rules_mode="off", today=TODAY, backup=False)
+    store = Store(db_path(env))
+    db = Db.from_store(store, today=TODAY)
+    f = UD.DefectForm(db, _Refuse(w, {("parts", "p1")}), None)
+    f._set("partNo", "QP-1")
+    f._set("type", "치수")
+    f._set("qty", "1")
+    assert f.save()                                                            # 고친 불량은 저장됨 (p1 거부는 알림)
+    got = _dump(env)
+    assert got[("parts", "p1")][1]["supplierId"] == "b"
+    assert got[("suppliers", "b")][0] == 0                                     # b 는 남음 — 가리키는 기록이 있으니
+    assert got[("defects", "d1")][1]["supplierId"] == "a"                      # 다른 기록은 옮겨 저장
+    assert "b" in db.stored["suppliers"] and ("suppliers", "b", None) in UD.F.changed(db)   # 다음 저장 때 다시
+    f2 = UD.DefectForm(db, w, None)                                            # 다음 저장 (거부 없음): p1 을 옮기고 b 를 지움
+    f2._set("partNo", "QP-1")
+    f2._set("type", "치수")
+    f2._set("qty", "2")
+    assert f2.save()
+    got = _dump(env)
+    assert got[("parts", "p1")][1]["supplierId"] == "a" and got[("suppliers", "b")][0] == 1
+    assert "b" not in db.stored["suppliers"] and not UD.F.changed(db)
+    w.close()
+    store.close()
+
+
+def test_merged_supplier_drop_refused_is_retried(env):
+    """협력사 지우기 자체가 거부되면 메모리 · qis.db 모두 그대로 두고 다음 저장 때 다시 보냄."""
+    w = Writer(env, rules_mode="off", today=TODAY, backup=False)
+    store = Store(db_path(env))
+    db = Db.from_store(store, today=TODAY)
+    f = UD.DefectForm(db, _Refuse(w, {("suppliers", "b")}), None)
+    f._set("partNo", "QP-1")
+    f._set("type", "치수")
+    f._set("qty", "1")
+    assert f.save()
+    got = _dump(env)
+    assert got[("suppliers", "b")][0] == 0 and got[("parts", "p1")][1]["supplierId"] == "a"
+    assert [c for c in UD.F.changed(db)] == [("suppliers", "b", None)]
+    w.close()
+    store.close()

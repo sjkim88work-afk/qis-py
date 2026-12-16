@@ -30,15 +30,23 @@ from .dates import DateField
 
 
 class _CellDelegate(QStyledItemDelegate):
-    """칸 종류에 맞는 입력 상자 — 날짜는 달력 날짜 칸, 숫자는 숫자만 받는 칸 (v6 표 칸의 type=date · inputmode=numeric)."""
+    """칸 종류에 맞는 입력 상자 — 날짜는 달력 날짜 칸, 숫자는 숫자만 받는 칸 (v6 표 칸의 type=date · inputmode=numeric).
+
+    칸에 들어갔다 나오기만 하면 아무것도 쓰지 않음 (v6 처럼 고치지 않은 값은 그대로) — 연 때의 값과 같으면 넣지 않음.
+    저장된 날짜가 달력으로 나타낼 수 없는 값 (YYYY-MM-DD 가 아님 · 2000-01-01 이전 — 달력 칸의 '없음' 자리) 이면
+    그 값을 잃지 않게 글 칸으로 엶 (고쳐 쓰면 다른 날짜 칸처럼 정리)."""
 
     def __init__(self, table: RowTable):
         super().__init__(table.table)
         self.rt = table
 
+    @staticmethod
+    def calendar_ok(v: str) -> bool:
+        return v == "" or (is_date(v) and v > "2000-01-01")
+
     def createEditor(self, parent, option, index):
         kind = self.rt.cols[index.column()][2] if index.column() < len(self.rt.cols) else ""
-        if kind == "date":
+        if kind == "date" and self.calendar_ok(index.data() or ""):
             e = DateField("")
             e.setParent(parent)
             e.setFrame(False)
@@ -50,13 +58,18 @@ class _CellDelegate(QStyledItemDelegate):
         return e
 
     def setEditorData(self, editor, index):
+        v = index.data() or ""
+        editor.setProperty("orig", v)                 # 연 때의 값 — 바꾸지 않았으면 나올 때 쓰지 않음
         if isinstance(editor, DateField):
-            editor.set_iso(index.data() or "")
+            editor.set_iso(v)
         else:
-            editor.setText(index.data() or "")
+            editor.setText(v)
 
     def setModelData(self, editor, model, index):
-        model.setData(index, editor.iso() if isinstance(editor, DateField) else editor.text())
+        new = editor.iso() if isinstance(editor, DateField) else editor.text()
+        if new == (editor.property("orig") or ""):
+            return
+        model.setData(index, new)
 
 
 class RowTable(QWidget):

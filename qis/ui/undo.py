@@ -30,12 +30,35 @@ def _state(db: Db, coll: str, rid):
     return copy.deepcopy(db.stored.get(coll, {}).get(rid))
 
 
+def _mem(db: Db, coll: str, rid):
+    """메모리 (db.c) 의 그 기록과 자리 — 읽을 때 정리된 값 (저장된 값과 다를 수 있음)."""
+    if coll == "doc":
+        return None
+    for n, x in enumerate(db.c.get(coll, [])):
+        if x.get("id") == rid:
+            return n, copy.deepcopy(x)
+    return None, None
+
+
+def _restore_mem(db: Db, coll: str, rid, mem) -> None:
+    """되돌린 뒤 메모리를 지우기 전 메모리로 — 저장된 값 (정리 전) 이 메모리에 들어가 읽을 때의 정리가 풀리지 않게.
+    저장된 값과 다르면 v6 처럼 다음 저장 때 다시 보냄."""
+    if coll == "doc" or mem is None:
+        return
+    pos, rec = mem
+    lst = db.c.setdefault(coll, [])
+    lst[:] = [x for x in lst if x.get("id") != rid]
+    if rec is not None:
+        lst.insert(min(pos, len(lst)), copy.deepcopy(rec))
+
+
 @dataclass
 class Undo:
     db: Db
     writer: object
     msg: str
     items: list = field(default_factory=list)       # [(coll, id, 지우기 전, 지운 뒤)] — 실제로 바뀐 것만
+    mem: dict = field(default_factory=dict)         # {(coll, id): (자리, 지우기 전 메모리 기록)}
 
     def run(self) -> tuple[bool, str]:
         """되돌림. 돌려줌: (성공, 실패 이유)."""
@@ -46,6 +69,10 @@ class Undo:
             if _state(self.db, k, i) != a:
                 return False, f"{STALE} ({COLL_KO.get(k, k)} {i})"
         ok, err, _w = save_changes(self.db, self.writer, [(k, i, b) for k, i, b, _a in self.items])
+        for k, i, b, _a in self.items:
+            if _state(self.db, k, i) == b:              # 되돌려 저장된 것만
+                _restore_mem(self.db, k, i, self.mem.get((k, i)))
+        self.db.changed()
         return ok, err
 
 
@@ -55,11 +82,13 @@ class Track:
     def __init__(self, db: Db, writer):
         self.db, self.writer = db, writer
         self.before: dict = {}
+        self.mem: dict = {}
 
     def save(self, changes: list, main=None) -> tuple[bool, str, list[str]]:
         from .pages.defect_form import save_changes
         for k, i, _d in changes:
             self.before.setdefault((k, i), _state(self.db, k, i))
+            self.mem.setdefault((k, i), _mem(self.db, k, i))
         return save_changes(self.db, self.writer, changes, main=main)
 
     def offer(self, msg: str) -> Undo | None:
@@ -70,7 +99,7 @@ class Track:
                 items.append((k, i, b, a))
         if not items or self.writer is None:
             return None
-        u = Undo(self.db, self.writer, msg, items)
+        u = Undo(self.db, self.writer, msg, items, {(k, i): self.mem.get((k, i)) for k, i, _b, _a in items})
         LAST[:] = [u]
         for bar in BARS:
             bar.show_undo(u)
@@ -83,9 +112,6 @@ class UndoBar(QFrame):
     def __init__(self, parent=None, done=None):
         super().__init__(parent, objectName="undoBar")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet("QFrame#undoBar{background:#1D2433;border-radius:8px}"
-                           "QFrame#undoBar QLabel{color:#fff;background:transparent}"
-                           "QFrame#undoBar QPushButton{background:#fff;color:#1D2433;border:0;border-radius:5px;padding:5px 12px;font-weight:bold}")
         h = QHBoxLayout(self)
         h.setContentsMargins(16, 9, 10, 9)
         h.setSpacing(12)

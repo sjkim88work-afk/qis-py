@@ -24307,16 +24307,16 @@ false
 ]
 ],
 "rcvId": "L1",
-"ret": "mxoh0o00lct21g2",
+"ret": "mxoh0o000hr6qm0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00lct21g2",
+"mxoh0o000hr6qm0",
 {
-"id": "mxoh0o00lct21g2",
+"id": "mxoh0o000hr6qm0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "B2",
@@ -24480,16 +24480,16 @@ false
 ]
 ],
 "rcvId": "L2",
-"ret": "mxoh0o009av1h23",
+"ret": "mxoh0o000zidh80",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o009av1h23",
+"mxoh0o000zidh80",
 {
-"id": "mxoh0o009av1h23",
+"id": "mxoh0o000zidh80",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "A1",
@@ -24653,16 +24653,16 @@ false
 ]
 ],
 "rcvId": "L3",
-"ret": "mxoh0o00v8z4tcx",
+"ret": "mxoh0o001h9k7u0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00v8z4tcx",
+"mxoh0o001h9k7u0",
 {
-"id": "mxoh0o00v8z4tcx",
+"id": "mxoh0o001h9k7u0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "A1",
@@ -24826,16 +24826,16 @@ false
 ]
 ],
 "rcvId": "L4",
-"ret": "mxoh0o00m3tmfx8",
+"ret": "mxoh0o001z0qyg0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00m3tmfx8",
+"mxoh0o001z0qyg0",
 {
-"id": "mxoh0o00m3tmfx8",
+"id": "mxoh0o001z0qyg0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "A1",
@@ -24999,16 +24999,16 @@ false
 ]
 ],
 "rcvId": "L8",
-"ret": "mxoh0o00pqcvgso",
+"ret": "mxoh0o002grxp20",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00pqcvgso",
+"mxoh0o002grxp20",
 {
-"id": "mxoh0o00pqcvgso",
+"id": "mxoh0o002grxp20",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "A1",
@@ -25171,16 +25171,16 @@ false
 ]
 ],
 "rcvId": "L9",
-"ret": "mxoh0o00wcfgrrf",
+"ret": "mxoh0o002yj4fo0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00wcfgrrf",
+"mxoh0o002yj4fo0",
 {
-"id": "mxoh0o00wcfgrrf",
+"id": "mxoh0o002yj4fo0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "",
@@ -25340,16 +25340,16 @@ false
 ]
 ],
 "rcvId": "",
-"ret": "mxoh0o00lelyw1h",
+"ret": "mxoh0o003gab6a0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00lelyw1h",
+"mxoh0o003gab6a0",
 {
-"id": "mxoh0o00lelyw1h",
+"id": "mxoh0o003gab6a0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "",
@@ -25512,16 +25512,16 @@ false
 ]
 ],
 "rcvId": "X1",
-"ret": "mxoh0o0043z7hzk",
+"ret": "mxoh0o003y1hww0",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o0043z7hzk",
+"mxoh0o003y1hww0",
 {
-"id": "mxoh0o0043z7hzk",
+"id": "mxoh0o003y1hww0",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "M9",
@@ -25685,16 +25685,16 @@ false
 ]
 ],
 "rcvId": "X2",
-"ret": "mxoh0o00y6gptir",
+"ret": "mxoh0o004fsoni1",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00y6gptir",
+"mxoh0o004fsoni1",
 {
-"id": "mxoh0o00y6gptir",
+"id": "mxoh0o004fsoni1",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "",
@@ -25858,16 +25858,16 @@ false
 ]
 ],
 "rcvId": "X3",
-"ret": "mxoh0o00xup1jdx",
+"ret": "mxoh0o004xjve41",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00xup1jdx",
+"mxoh0o004xjve41",
 {
-"id": "mxoh0o00xup1jdx",
+"id": "mxoh0o004xjve41",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "B2",
@@ -26031,16 +26031,16 @@ false
 ]
 ],
 "rcvId": "X4",
-"ret": "mxoh0o001c3ylfr",
+"ret": "mxoh0o005fb24q1",
 "toast": [
 "심각도 C (6점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o001c3ylfr",
+"mxoh0o005fb24q1",
 {
-"id": "mxoh0o001c3ylfr",
+"id": "mxoh0o005fb24q1",
 "date": "2026-12-15",
 "source": "수입검사",
 "model": "",
@@ -26331,16 +26331,16 @@ false
 ]
 ],
 "rcvId": "L2",
-"ret": "mxoh0o00d7zykzd",
+"ret": "mxoh0o005x28vc1",
 "toast": [
 "심각도 C (7점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00d7zykzd",
+"mxoh0o005x28vc1",
 {
-"id": "mxoh0o00d7zykzd",
+"id": "mxoh0o005x28vc1",
 "date": "2026-12-15",
 "source": "공정",
 "model": "A1",
@@ -26512,16 +26512,16 @@ false
 ]
 ],
 "rcvId": "L5",
-"ret": "mxoh0o00r32h0jp",
+"ret": "mxoh0o006etfly1",
 "toast": [
 "심각도 B (8점) → 처리 대기"
 ],
 "changes": [
 [
 "defects",
-"mxoh0o00r32h0jp",
+"mxoh0o006etfly1",
 {
-"id": "mxoh0o00r32h0jp",
+"id": "mxoh0o006etfly1",
 "date": "2026-12-15",
 "source": "수입 검사",
 "model": "A1",

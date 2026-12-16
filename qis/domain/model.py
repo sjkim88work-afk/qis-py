@@ -98,6 +98,17 @@ def merge_code_suppliers(colls: dict) -> list:
     return list(drop)
 
 
+def sup_referenced(stored: dict, sid) -> bool:
+    """저장된 기록 (db.stored) 중 협력사 sid 를 가리키는 것이 있는지 (합친 협력사를 지워도 되는지 — 다 옮겨 저장된 뒤에만)."""
+    for c in COLLS:
+        if c == "suppliers":
+            continue
+        for o in (stored.get(c) or {}).values():
+            if isinstance(o, dict) and any(o.get(k) == sid for k in _SUP_KEYS):
+                return True
+    return False
+
+
 def type_days(t, S: dict) -> int:
     """대책서 회신 기한 일수 (v6 typeDays)."""
     if t == "간이 대책서":

@@ -153,3 +153,24 @@ def test_undo_bom_clear_and_logo(env):
     assert t.save(B.bom_clear(db))[0] and db.bom["rows"] == []
     assert t.offer("BOM 전체 삭제").run() == (True, "")
     assert json.loads(json.dumps(db.bom)) == b0 and _live(env["data"])[("doc", "bom")]["rows"] == bom["rows"]
+
+
+def test_undo_keeps_read_time_cleanup_in_memory(env):
+    """검토 (6단계-자): 삭제 묶음에 읽을 때의 정리 ('코드: 이름' 협력사 나누기) 가 함께 저장됐어도, 되돌린 뒤 메모리는 정리된 값
+    (전에는 저장된 옛 이름 'ZQ-77: 잘못된 이름' 이 다시 프로그램을 열 때까지 보였음). qis.db 는 지우기 전 그대로, 정리는 다음 저장 때 다시."""
+    data = env["data"]
+    assert all(x.get("ok") for x in env["writer"].sync([{"coll": "suppliers", "id": "sx", "data": {"id": "sx", "name": "ZQ-77: 잘못된 이름"}}])["results"])
+    db = Db.from_store(env["store"], today=TODAY)
+    env["db"] = db
+    sx = next(s for s in db.c["suppliers"] if s["id"] == "sx")
+    assert (sx.get("code"), sx.get("name")) == ("ZQ-77", "잘못된 이름")
+    before = _live(data)
+    pos = [s["id"] for s in db.c["suppliers"]]
+    _del_defect_with_ncr(env)
+    assert _live(data)[("suppliers", "sx")]["code"] == "ZQ-77"                  # 삭제 묶음에 정리가 함께 저장됨 (v6 과 같음)
+    assert U.LAST[0].run() == (True, "")
+    assert _live(data) == before                                              # qis.db 는 지우기 전 그대로
+    sx = next(s for s in db.c["suppliers"] if s["id"] == "sx")
+    assert (sx.get("code"), sx.get("name")) == ("ZQ-77", "잘못된 이름")           # 메모리는 정리된 값 그대로
+    assert [s["id"] for s in db.c["suppliers"]] == pos                        # 자리도 그대로
+    assert ("suppliers", "sx") in {(k, i) for k, i, _d in UF.F.changed(db)}  # 다음 저장 때 다시 정리를 저장

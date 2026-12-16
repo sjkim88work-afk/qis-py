@@ -19,6 +19,7 @@ from qis.domain import Db
 from qis.domain import kpi as K
 from qis.paths import db_path
 from qis.ui.pages import issue_form as UI
+from qis.ui import undo as UN
 from qis.ui.pages import kpi as UK
 from qis.write import Writer
 from test_kpi2_golden import GOLD, SETS, form_out, ids_of, records, strict
@@ -227,6 +228,13 @@ def test_preset(env):
         assert strict(after["kpi"]) == strict(g["kpi"]) and strict(env["db"].settings["kpi"]) == strict(g["kpi"])
         assert {k: v for k, v in after.items() if k != "kpi"} == {k: v for k, v in before.items() if k != "kpi"}
         assert p.status_msg.text() == g["toasts"][0] and not p.btn_preset.isVisibleTo(p)   # 가중치가 생겨 예시 단추가 사라짐
+        u = UN.LAST[0]                                              # v6 offerUndo — 10초 안에 되돌리기 (검토 6단계-자)
+        assert u.msg == "KPI 설정표 예시를 넣었습니다"
+        s0 = _settings(env["data"])
+        assert u.run() == (True, "")
+        back = _settings(env["data"])
+        assert back != s0 and back == before                       # 넣기 전 설정으로 (v6 처럼 읽을 때 채운 기본값을 포함한 메모리의 설정)
+        assert env["db"].settings == before
         return                                                      # 넣은 뒤에는 같은 DB 로 다음 경우를 볼 수 없음
 
 

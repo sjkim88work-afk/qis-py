@@ -7,6 +7,7 @@
 2. 장면마다 화면 데이터를 새로 읽고 (migrate · lockSev · czSyncAll) rcvDefect(id) → 창의 칸 값 · 연결된 입고 →
    (불량수량 등) 칸을 넣고 saveDefect → 바뀐 기록 (메모리 비교) · 안내 글
 3. 협력사 합치기: 작은 기록 묶음을 migrate 에 넣고 협력사 (id · 코드 · 이름) 와 모든 기록의 협력사 칸, 지운 id
+uid 는 Math.random 을 정해진 값으로 바꿔 만듦 (시계도 고정) — 다시 만들어도 같은 파일.
 결과: tests/golden/rest_v61.json
 """
 from __future__ import annotations
@@ -28,6 +29,8 @@ PORT = 8818
 NOW = golden_data.TODAY + "T09:00:00.000Z"
 
 JS = r"""async ([recs, opts]) => {
+  let seq = 0;
+  Math.random = () => { seq += 1; return (seq * 0.0137) % 1; };   // uid 를 정해진 값으로 — 다시 만들어도 같은 파일 (시계는 NOW 로 고정)
   const raw0 = {};
   for (const r of recs) {
     if (r.coll === 'doc') { if (r.id === 'settings' || r.id === 'bom') raw0[r.id] = JSON.parse(JSON.stringify(r.data)); continue; }
