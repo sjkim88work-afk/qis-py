@@ -30,6 +30,7 @@ from .pages.prog import ProgPage
 from .pages.rca import RcaPage
 from .pages.sup import SupPage
 from .pages.copq import CopqPage
+from .pages.kpi import KpiPage
 from .pages.master import MasterPage
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
@@ -63,6 +64,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "insp": lambda s, w: InspPage(w.db, w.writer, w.readonly_reason),
     "sup": lambda s, w: SupPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "copq": lambda s, w: CopqPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
 }
 
