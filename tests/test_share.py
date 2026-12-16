@@ -168,3 +168,15 @@ def test_ui_readonly(tmp_path, qapp):
         m.close()
     finally:
         store.close()
+
+
+@pytest.mark.parametrize("name", ["qis.db", "qis.db-wal", "backup/x.html", "files/a.html", "공유.html"])
+def test_ui_refuses_data_folder(win, monkeypatch, name):
+    p = _pane(win)
+    t = win.data / name
+    t.parent.mkdir(parents=True, exist_ok=True)
+    before = {x: x.read_bytes() for x in win.data.rglob("*") if x.is_file()}
+    monkeypatch.setattr(DT, "PICK_SAVE", [lambda *a: str(t)])
+    p.btn["share"].click()
+    assert win.boxes[-1][0] == "warning" and "데이터 폴더" in win.boxes[-1][2]
+    assert {x: x.read_bytes() for x in win.data.rglob("*") if x.is_file()} == before

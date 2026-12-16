@@ -248,6 +248,10 @@ class DataPane(QWidget):
         if not p:
             return
         p = Path(p)
+        why = self._outside_data(p)
+        if why:
+            self._tell(f"공유 파일을 만들지 못했습니다: {why}", bad=True)
+            return
         try:
             r = SH.build(db, SH.photos(self.host.store.con, Files(self.data_dir)), version=__version__, now=now_iso())
             SH.write(p, r["html"])
