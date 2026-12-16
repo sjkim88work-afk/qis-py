@@ -59,7 +59,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "case": lambda s, w: RcaPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "insp": lambda s, w: InspPage(w.db, w.writer, w.readonly_reason),
-    "sup": lambda s, w: SupPage(w.db, w.writer, w.readonly_reason),
+    "sup": lambda s, w: SupPage(w.db, w.writer, w.readonly_reason, nav=w.go),
 }
 
 
