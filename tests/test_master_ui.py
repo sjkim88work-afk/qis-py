@@ -132,7 +132,7 @@ def test_tables_match_golden(env):
     assert p.part_n.text() == g["n"] and p.parts.columnCount() == 8
     assert _cells(p.parts, 7) == [[_ws(c) for c in r["cells"][:7]] for r in g["rows"]]
     assert p.sup_h.text() == f"<b>협력사 ({len(env['db'].c['suppliers'])})</b>" and "부품 (" in p.part_h.text()
-    assert not p.part_clear.isVisibleTo(p) and not p.btn_si.isEnabled() and not p.btn_pi.isEnabled()
+    assert not p.part_clear.isVisibleTo(p) and p.btn_si.isEnabled() and p.btn_pi.isEnabled()      # 엑셀 가져오기 (6단계-마2)
 
 
 def test_sort_search_and_filters(env):
@@ -289,7 +289,8 @@ def test_delete_supplier_like_v6(env):
             assert got["supplierId"] == "" and {k: v for k, v in got.items() if k not in ("updatedAt", "createdAt")} == \
                 {k: v for k, v in d.items() if k not in ("updatedAt", "createdAt")}, (coll, rid)
     assert not any(r.get("supplierId") == "s1" for c in ("defects", "parts", "ncrs", "receipts") for r in _all(env["data"], c).values())
-    assert p.status_msg.text() == "협력사 '협력사s1'을(를) 삭제했습니다"
+    msg = p.status_msg.text()                            # 협력사 칸을 비운 NCR 의 규칙 알림도 보임 (검토 후속 — 전에는 빠졌음)
+    assert msg.startswith("협력사 '협력사s1'을(를) 삭제했습니다 · ") and "감사·PPM 근거 NCR은 협력사를 선택하세요" in msg
 
 
 def test_delete_filtered_supplier_clears_part_filter(env):

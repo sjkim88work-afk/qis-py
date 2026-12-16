@@ -7,7 +7,7 @@
 기록 묶음
 - 기본: tools/golden_data.py 의 무작위 기록 (협력사 5 · 부품 30 · BOM — 표기가 다른 품번).
 - 기준: 기본 + make_sup_golden.enrich (연락처 · 옛 형식 · 이름 순서) + 약어 · 국가 · 국외 · 단가 (통화 · 환율 있음/없음 · 소수 넷째 자리 반올림) ·
-  안전특성 · C/O · 없는 협력사 · 제품 (레벨 0) 품번 · 12개를 넘는 제품.
+  안전특성 · C/O · 없는 협력사 · 제품 (레벨 0) 품번 · 12개를 넘는 제품 · 꼭 12개 제품.
 - 빈: 협력사 · 부품 · BOM 없음.
 uid 는 Math.random 을 정해진 값으로 바꿔 만든 것 (만든 순서대로 uids 에 적음). 저장 · 그리기 · 되돌리기는 막고 바뀐 기록을 적음.
 결과: tests/golden/master_v61.json
@@ -254,6 +254,8 @@ def enrich(recs: list[dict]) -> list[dict]:
     for k in range(14):                                                   # 제품 13개를 넘는 품번 (풍선 도움말은 12개까지 + …)
         bom["rows"].append({"fgNo": f"FG-{30 + k}", "model": "Z" + str(k % 3), "seq": n + k, "partNo": "UP-1" if k % 2 else "up 1", "level": 1, "qty": 1})
     bom["rows"].append({"fgNo": "UP-2", "model": "A1", "seq": n + 20, "partNo": "UP-2", "level": 1, "qty": 1})    # 자기 자신은 제품에서 뺌
+    for k in range(12):                                                   # 꼭 12개 제품 (풍선 도움말에 … 없음 — 경계)
+        bom["rows"].append({"fgNo": f"FG-{50 + k}", "model": "Y", "seq": n + 30 + k, "partNo": "UP-3", "level": 1, "qty": 1})
     bom["fg"]["FG-9"] = {"model": "Z9"}                                  # 줄 없이 제품 목록에만 있는 제품
     return recs
 
