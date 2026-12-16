@@ -292,7 +292,16 @@ def enrich(recs: list[dict], seed: int = 11) -> list[dict]:
     for k, mdl in enumerate(["M1", "M2", "M3", "M4", "M5", "M6"]):
         bom["fg"][f"FG-M{k}"] = {"model": mdl}
         bom["rows"].append({"fgNo": f"FG-M{k}", "fgName": "제품", "model": mdl, "seq": 900 + k, "partNo": "QP-91", "level": 1, "qty": 1})
-    by[("doc", "settings")]["inspCycles"] = {**by[("doc", "settings")].get("inspCycles", {}), "X9": 24, "C3": 3, "가나10": 6, "가나9": 12, "b2": 5, "M3": 4}
+    # 띄어쓰기 · 기호 · 숫자가 섞인 차종 이름 (v6 kcmp — ICU 'ko' 순서: 공백 · 기호 → 숫자 → 한글 → 영문)
+    names = ["-가", "(주)가", "1가", "가 나", "가_1", "가-1", "가1", "가9", "가10", "가나", "아이오닉 6", "아이오닉5", "a1", "Z-9", "Z-10", "가#1", "가.1"]
+    for k, mdl in enumerate(names):
+        add("parts", f"pn{k}", {"id": f"pn{k}", "partNo": f"QN-{k:02d}", "name": f"차종 {mdl}", "model": mdl, "supplierId": "s1"})
+    add("parts", "pnc", {"id": "pnc", "partNo": "QN-CO", "name": "기호 차종 공용", "model": "C/O", "supplierId": "s2"})
+    for k, mdl in enumerate(["아이오닉5", "가-1", "(주)가", "가 나", "아이오닉 6"]):
+        bom["fg"][f"FG-N{k}"] = {"model": mdl}
+        bom["rows"].append({"fgNo": f"FG-N{k}", "fgName": "제품", "model": mdl, "seq": 950 + k, "partNo": "QN-CO", "level": 1, "qty": 1})
+    by[("doc", "settings")]["inspCycles"] = {**by[("doc", "settings")].get("inspCycles", {}), "X9": 24, "C3": 3, "가나10": 6, "가나9": 12, "b2": 5, "M3": 4,
+                                         "가 나": 6, "(주)가": 3, "아이오닉 6": 12, "아이오닉5": 12, "-가": 1, "가_1": 2}
     return recs
 
 

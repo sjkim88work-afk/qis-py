@@ -5,9 +5,8 @@ rca/27a-rca-model.js · master/21-bom.js · records/15e-defect-log.js 에서 옮
 """
 from __future__ import annotations
 
-import re
-
 from . import rules as R
+from .collate import kcmp_key
 from .js import add_days, add_months, diff_days, has, js_str, js_trim, locale_num, mkey, num, or_, s, truthy
 from .model import Db
 
@@ -93,15 +92,9 @@ def bom_fg_model(db: Db, fg) -> str:
     return or_(meta.get("model"), next((r["model"] for r in rs if truthy(r.get("model"))), ""))
 
 
-def _hangul(c: str) -> bool:
-    return "\uac00" <= c <= "\ud7a3" or "\u1100" <= c <= "\u11ff" or "\u3131" <= c <= "\u318e"
-
-
 def _natkey(v):
-    """한글 · 숫자 섞인 이름을 사람 순서로 (v6 kcmp = localeCompare(…, 'ko', {numeric, sensitivity: 'base'}) 와 비슷 —
-    숫자는 크기로, 대소문자 무시, 한국어 순서라 한글이 영문보다 앞)."""
-    return [(0, int(t), ()) if t.isdigit() else (1, 0, tuple((0 if _hangul(c) else 1, c.lower()) for c in t))
-            for t in re.split(r"(\d+)", str(v)) if t]
+    """차종 같은 이름의 순서 — v6 kcmp = localeCompare(…, 'ko', {numeric, sensitivity: 'base'}) 와 같음 (qis/domain/collate.py)."""
+    return kcmp_key(v)
 
 
 def insp_models_of(db: Db, p: dict) -> list[str]:
