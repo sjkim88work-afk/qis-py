@@ -125,7 +125,18 @@ class _Conn:
                 return conn
 
             def __exit__(self_, et, e, tb):
-                conn.execute("ROLLBACK" if et else "COMMIT")
+                if et:
+                    conn.execute("ROLLBACK")
+                    return False
+                try:
+                    conn.execute("COMMIT")
+                except BaseException:                   # COMMIT 자체가 실패 (디스크 가득 등) — 묶음을 확실히 거두고 알림
+                    if conn.in_transaction:
+                        try:
+                            conn.execute("ROLLBACK")
+                        except Exception:
+                            pass
+                    raise
                 return False
         return _Tx()
 
@@ -305,22 +316,65 @@ class Writer:
     def delete(self, coll: str, rid: str) -> dict:
         return self.save(coll, rid, None)
 
-    def sync(self, changes: list) -> dict:
+    def sync(self, changes: list, files=None, owners=None) -> dict:
+        """files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
+        owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
+        (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
+        결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
         self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
-        with self.db.tx() as c:
-            for ch in changes:
-                try:
-                    results.append(self._apply(c, self.user, ch))
-                except ValueError as e:
-                    results.append(self._reject(c, ch, "invalid", str(e)))
+        st = None
+        if files:
+            from .attach import Staged
+            st = Staged(self.files_root, files).write(float(self.cfg.get("max_file_mb", 30.0)))
+        saved = keep = False
+        try:
+            with self.db.tx() as c:
+                if st:
+                    c.execute("SAVEPOINT att")
+                    st.apply_db(c, self.db, self.user, now())
+                results = self._run(c, changes)
+                if st:
+                    own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
+                    if all(r.get("ok") for r in own):
+                        keep = True
+                    else:                                   # 주인 기록 하나라도 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
+                        c.execute("ROLLBACK TO att")       # 주인 기록은 모두 저장하지 않음 — 저장된 주인이 없는 첨부를 가리키지 않게
+                        is_own = [owners is None or (ch.get("coll"), ch.get("id")) in owners for ch in changes]
+                        rest = iter(self._run(c, [ch for ch, o in zip(changes, is_own) if not o]))
+                        results = [(r if not r.get("ok") else self._reject(c, ch, "linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다"))
+                                   if o else next(rest) for ch, r, o in zip(changes, results, is_own)]
+                    c.execute("RELEASE att")
+            saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
+        finally:
+            if st and not saved:
+                st.undo()
+        if st and saved:
+            st.trash()
         seq = self.db.seq()
         for r in results:
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
         if len(rule_warns) > 3:
             warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
-        return {"seq": seq, "results": results, "warnings": warns}
+        out = {"seq": seq, "results": results, "warnings": warns}
+        if st:
+            out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
+        return out
+
+    @property
+    def files_root(self) -> Path:
+        """첨부 저장소 (v6 cfg.files_dir = 데이터 폴더/files)."""
+        return self.data_dir / "files"
+
+    def _run(self, c, changes: list) -> list:
+        out = []
+        for ch in changes:
+            try:
+                out.append(self._apply(c, self.user, ch))
+            except ValueError as e:
+                out.append(self._reject(c, ch, "invalid", str(e)))
+        return out
 
     def _reject(self, c, ch, code, msg):
         coll, rid = ch.get("coll"), ch.get("id")

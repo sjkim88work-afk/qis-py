@@ -5,7 +5,7 @@
 다른 칸의 바꾼 값은 이 창의 '저장'에서만 저장한다 (v6 과 같음). 저장하지 않은 바꾼 값이 있으면 아래에 표시한다.
 협력사 회신 화면의 대책서 평가 입력은 ncr_eval.py (평가는 창의 '저장'에서 함께 저장).
 통보서 · 8D 출력은 ncr_print.py (v6 과 같은 HTML → PDF 파일).
-아직 없는 것: 첨부 파일 붙이기 · 사진 고르기.
+첨부: 통보서 · 대책서 · 특채 문서 상자와 통보서 사진 고르기 (qis/ui/attach_box.py — 저장할 때 기록과 함께, v6 과 같은 모양).
 """
 from __future__ import annotations
 
@@ -24,6 +24,10 @@ from ...domain import ncr_form as F
 from ...domain import ncr_list as NL
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
+from ... import attach as A
+from ...write.attach import FileOps
+from ..attach_box import AttachBox, PhotoPicker
+from ..attach_box import head as att_head
 from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
@@ -63,6 +67,7 @@ class NcrDialog(QDialog):
         self.tabs = QTabWidget()
         v.addWidget(self.tabs, 1)
         self.pages: dict[str, QWidget] = {}
+        self.docbox: dict[str, AttachBox] = {}       # 첨부 상자 (noticeDocs · replyDocs · concDocs)
         for k, lab in F.NCR_TABS:
             sc = QScrollArea()
             sc.setWidgetResizable(True)
@@ -243,7 +248,21 @@ class NcrDialog(QDialog):
         rb.clicked.connect(self._fill_req)
         rb.setEnabled(not self.ro)
         g2.addWidget(rb, 0, 2)
+        lay.addWidget(att_head("통보서에 넣을 사진", "(연결된 불량의 사진 · 체크 해제하면 제외)"))
+        self.ph_host = QVBoxLayout()
+        lay.addLayout(self.ph_host)
+        self.picker: PhotoPicker | None = None
+        self._pick_ids: list | None = None
         lay.addStretch(1)
+
+    def _doc_box(self, lay, key: str, add: str, max_mb: float, accept: str, field: str) -> AttachBox:
+        """NCR 첨부 파일 상자 (v6 dkInit · concInit) — 모든 파일을 문서로. 저장할 때 기록과 함께."""
+        b = AttachBox(self.db, self.f.docs.get(field) or [], editable=not self.ro, mode="doc", add_label=add, max_mb=max_mb, accept=accept,
+                      notify=lambda m: QMessageBox.information(self, "첨부", m))
+        b.changed.connect(lambda k=key: self._doc_changed(k))
+        self.docbox[field] = b
+        lay.addWidget(b)
+        return b
 
     def _build_t(self):
         g = self._grid("t")
@@ -251,7 +270,12 @@ class NcrDialog(QDialog):
         self._put(g, 1, 0, "통보 여부", "notifyYN")
         self._put(g, 1, 1, "통보일", "notifyDate")
         self._put(g, 1, 2, "통보 방법", "notifyMethod")
-        self._page("t").addStretch(1)
+        lay = self._page("t")
+        lay.addWidget(QLabel("순서: 발행 정보 → 통보서 내용 → 창 아래 ‘저장 후 통보서 출력’으로 통보서를 보냄 → 여기에 통보일 · 방법을 기록하고 보낸 파일을 첨부",
+                             objectName="muted", wordWrap=True))
+        lay.addWidget(QLabel("발송한 통보서 파일 — 보낸 PDF · 메일(.msg) · 엑셀 등 (파일당 20MB, 끌어다 놓아도 됨)", objectName="muted"))
+        self._doc_box(lay, "notice", "+ 발송한 통보서 첨부", A.DOC_MB, A.RD_ACCEPT, "noticeDocs")
+        lay.addStretch(1)
 
     def _build_r(self):
         g = self._grid("r")
@@ -260,8 +284,14 @@ class NcrDialog(QDialog):
         g.addWidget(self.resub, 1, 0, 1, 3)
         self._put(g, 2, 0, "대책서 회신일", "replyDate")
         self._put(g, 2, 1, "대책 타당성", "validity")
+        rw = QWidget()
+        rl = QVBoxLayout(rw)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.addWidget(att_head("협력사 대책서 파일", "— 받은 8D · 간이 대책서 원본 (PDF · PPT · Excel · Word · 이미지, 파일당 20MB) · 끌어다 놓아도 됩니다"))
+        self._doc_box(rl, "reply", "+ 대책서 파일 첨부", A.DOC_MB, A.RD_ACCEPT, "replyDocs")
+        g.addWidget(rw, 3, 0, 1, 3)
         self.d8_title = QLabel("<b>협력사 대책서 (8D) 회신 내용</b>")
-        g.addWidget(self.d8_title, 3, 0, 1, 3)
+        g.addWidget(self.d8_title, 30, 0, 1, 3)
         self.d8_lab = {}
         for i, (key, lab) in enumerate(F.D8):
             box = QVBoxLayout()
@@ -272,7 +302,7 @@ class NcrDialog(QDialog):
             holder = QWidget()
             holder.setLayout(box)
             self.d8_lab[key + "_w"] = holder
-            g.addWidget(holder, 4 + i, 0, 1, 3)
+            g.addWidget(holder, 31 + i, 0, 1, 3)
         lay = self._page("r")
         lay.addWidget(QLabel("<b>대책서 평가 (점검 기준·점수)</b> <span style='font-size:12px;color:#5B6577'>— 항목별 미흡/부분/충족 → 총점·판정 자동</span>"))
         self.evalbox = EvalBox(self.db, self.f, self._other, readonly=self.ro)
@@ -317,6 +347,12 @@ class NcrDialog(QDialog):
         self._put(g, 3, 0, "특채 여부", "concession")
         self._put(g, 3, 1, "협력사 평가 감점 (점)", "penalty")
         lay = self._page("c")
+        self.conc_wrap = QWidget()          # v6 concWrap — 특채 '없음' 이면 숨김
+        cl = QVBoxLayout(self.conc_wrap)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.addWidget(att_head("특채 신청서 · 고객 승인 문서", "(PDF · 이미지 · 엑셀 · 워드 등 · 끌어다 놓기 가능)"))
+        self._doc_box(cl, "conc", "+ 문서 첨부", A.CONC_MB, "", "concDocs")
+        lay.addWidget(self.conc_wrap)
         lay.addWidget(QLabel("유효성 검증 LOT — 대책 적용 후 입고 LOT 별 결과", objectName="muted"))
         self.lots = RowTable(self.f.vlots, [("lot", "LOT No.", "text"), ("date", "입고일", "date"), ("insp", "검사 (EA)", "text"),
                                             ("ng", "불량 (EA)", "text"), ("_v", "판정", "view", lambda r: I.vlot_verdict(r) or "-")],
@@ -401,6 +437,7 @@ class NcrDialog(QDialog):
                            if old and isinstance(old.get("resubPending"), dict) else "")
         self.evalbox.render()
         self._links()
+        self._attach_refresh()
         self._banner()
         self._track()
         self.dirty.setText("저장하지 않은 바꾼 값이 있습니다 — 진행 기록과 달리 다른 칸은 '저장'을 눌러야 저장됩니다" if f.other else "")
@@ -486,6 +523,38 @@ class NcrDialog(QDialog):
                               f"{locale_num(num(d.get('qty')))}개", d.get("id"))
         self.cand.setEnabled(not self.ro)
         self.add_btn.setEnabled(not self.ro)
+
+    def _attach_refresh(self) -> None:
+        """특채 문서 칸 (v6 concShow · renderConc) · 통보서 사진 고르기 (v6 renderNcrPhotos — 연결 불량이 바뀌면 다시)."""
+        f = self.f
+        self.conc_wrap.setVisible(f.values.get("concession") != "없음")
+        cb = self.docbox["concDocs"]
+        cb.set_extra("특채 승인으로 표시했지만 승인 문서가 없습니다. 특채 신청서나 고객 승인 문서를 첨부하세요."
+                     if f.values.get("concession") == "특채 승인" and not cb.items else "")
+        ids = [p for i in f.links for p in ((self.db.by_id("defects", i) or {}).get("photos") or [])]
+        if ids == self._pick_ids:
+            return
+        self._pick_ids = ids
+        if self.picker is not None:
+            self.picker.setParent(None)
+            self.picker.deleteLater()
+        self.picker = PhotoPicker(self.db, ids, f.excl, editable=not self.ro,
+                                  empty="연결된 불량에 사진이 없습니다. 불량 기록에 사진을 첨부하면 여기에 나타납니다.")
+        self.picker.excl = f.excl                     # 같은 목록 (고르면 바로 f.excl)
+        self.picker.changed.connect(self._other)
+        self.ph_host.addWidget(self.picker)
+
+    def _doc_changed(self, k: str) -> None:
+        """v6 dkAdd · dkRemove — 바뀐 값 표시. 새 파일을 붙였는데 날짜가 비어 있으면 오늘로 (고칠 수 있음)."""
+        b = self.docbox[{"notice": "noticeDocs", "reply": "replyDocs", "conc": "concDocs"}[k]]
+        if self._ready and b.new_recs():
+            if k == "notice" and not self.f.values.get("notifyDate"):
+                self.set("notifyDate", self.db.today)
+                self.notify("통보일을 오늘로 넣었습니다 (통보 완료) — 실제 보낸 날짜로 고칠 수 있습니다")
+            elif k == "reply" and not self.f.values.get("replyDate"):
+                self.set("replyDate", self.db.today)
+                self.notify("대책서 회신일을 오늘로 넣었습니다 — 실제 받은 날짜로 고칠 수 있습니다")
+        self._other()
 
     def set_mode(self, m: str, tab: str | None = None) -> None:
         if m == "reply" and self.f.values["reqType"] == "단순 통보":
@@ -638,15 +707,23 @@ class NcrDialog(QDialog):
         if self.ro:
             return False
         draft = self.logw.draft() if self.logw is not None else None      # 진행 기록에 쓰던 내용도 함께 — 한 번에 저장 (v6 tlPushDraft · 내용이 있을 때만)
+        boxes = [self.docbox[k] for k in ("concDocs", "noticeDocs", "replyDocs")]       # v6 concCommit · dkCommit 순서
+        for k, b in self.docbox.items():
+            self.f.docs[k] = b.ids()
         r = F.save_ncr(self.db, self.f, draft=draft)
         if r.error:
             self.go_tab(r.tab)
             QMessageBox.warning(self, "저장 전 확인", r.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("ncrs", r.nid))
+        files = FileOps(put=[A.strip_new(x) for b in boxes for x in b.new_recs()], drop=[i for b in boxes for i in b.removed])
+        if self.logw is not None:
+            self.logw.add_files(files)
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("ncrs", r.nid), files=files)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
+        for b in boxes:
+            b.committed()
         self.saved_id, self.changed, self.follow = r.nid, True, r.follow
         msg = r.message
         saved = self.db.by_id("ncrs", r.nid) or {}

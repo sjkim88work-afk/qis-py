@@ -4,8 +4,8 @@ qqToDefect · qqGo).
 저장할 묶음 · 확인 · 안내 글은 qis/domain/qrqc_form.py 가 만든다 (v6.1 과 같은 결과 — tests/test_qrqc_golden.py).
 상세 창: 위에 기본 정보, 가운데 Exit Criteria 9개 항목 (누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸), 아래 조치 · 진행 기록
 (불량 · NCR · 이슈 창과 같은 기록 부품 — 바로 저장). ▲ 이전 · ▼ 다음 은 목록의 순서.
+항목 첨부: 파일 선택 · 끌어다 놓기 · 열기 · 빼기 (qis/ui/attach_box.py — '항목 저장' 때 기록과 함께 저장, 뺀 첨부는 휴지통으로).
 삭제하면 10초 동안 되돌리기 (v6 offerUndo — qis/ui/undo.py).
-아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠).
 """
 from __future__ import annotations
 
@@ -19,6 +19,10 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
+from ... import attach as A
+from ...write.attach import FileOps
+from ..attach_box import AttachBox
+from ..attach_box import head as att_head
 from ..rich import badge
 from ..picker import part_picker
 from ..undo import Track
@@ -302,8 +306,12 @@ class QrqcDialog(QDialog):
         g.add(QLabel("확인자"), self.ed_checker)
         g.add(QLabel("상세내용"), self.ed_note, span=FULL)
         v.addLayout(g)
-        self.ed_files = QLabel(objectName="muted")
-        v.addWidget(self.ed_files)
+        v.addWidget(att_head("첨부", "사진 · PDF · 엑셀 · 파워포인트 (파일당 20MB)"))
+        self.ed_host = QVBoxLayout()           # v6 qqFiles — 항목 저장 때 기록과 함께 저장
+        self.ed_host.setContentsMargins(0, 0, 0, 0)
+        v.addLayout(self.ed_host)
+        self.ed_files: AttachBox | None = None
+        self._files_of = None
         bar = QHBoxLayout()
         bar.addStretch(1)
         self.ed_fold = QPushButton("접기")
@@ -340,9 +348,31 @@ class QrqcDialog(QDialog):
         for w in (self.ed_done, self.ed_checker, self.ed_note):
             w.setEnabled(not self.ro)
         self._loading = False
-        self.ed_files.setText(f"첨부 {len(d.photos)}개 — 파일 올리기 · 빼기는 아직 없음 (v6.1 에서)" if d.photos else "첨부 없음")
+        if self._files_of is not d:            # 항목을 새로 열 때만 다시 만듦 (붙인 새 파일은 항목 저장까지 상자에)
+            if self.ed_files is not None:
+                self.ed_files.setParent(None)
+                self.ed_files.deleteLater()
+            self.ed_files = AttachBox(self.db, d.photos, editable=not self.ro, mode="chip", accept=A.QQ_ACCEPT, empty="첨부 없음",
+                                      notify=lambda m: QMessageBox.information(self, "첨부", m))
+            self.ed_files.changed.connect(self._files_changed)
+            self.ed_host.addWidget(self.ed_files)
+            self._files_of = d
         self.ed_fold.setVisible(not self.ro)
         self.ed_save.setVisible(not self.ro)
+
+    def _files_changed(self) -> None:
+        """v6 qqAddFiles · qqRmFile — 항목의 첨부가 바뀜 (저장은 '항목 저장')."""
+        if self.draft is not None and self.ed_files is not None:
+            self.draft.photos = self.ed_files.ids()
+            self.draft.dirty = True
+
+    def _crit_files(self, rid: str) -> FileOps:
+        """항목 저장 때의 첨부 (v6 qqAddFiles 가 올린 모양 그대로 — {…attImgRec/attDocRec, isNew:true, defectId}).
+        뺀 기존 첨부는 v6 attDrop 처럼 휴지통으로. 붙였다 뺀 새 파일은 저장하지 않음 (v6 은 올렸다가 지움)."""
+        b = self.ed_files
+        if b is None or self._files_of is not self.draft:
+            return FileOps()
+        return FileOps(put=[{**r, "defectId": rid} for r in b.new_recs()], drop=list(b.removed))
 
     def cset(self, key: str, v, quiet: bool = False) -> None:
         """v6 qqSet — 완료(G)로 바꾸면 비어 있는 완료일자 · 확인자를 채움."""
@@ -370,10 +400,12 @@ class QrqcDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid), files=self._crit_files(self.rid))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
+        if self.ed_files is not None and self._files_of is self.draft:
+            self.ed_files.committed()
         self.changed = True
         self.draft = None
         if not quiet:

@@ -2,7 +2,9 @@
 실행 기록: 추가 · 수정(이력) · 취소 처리 · 삭제 · 같은 날 순서 바꿈, 자동 기록 · NCR · 이슈 기록 함께 보기.
 
 기록은 v6 처럼 할 때마다 바로 저장한다. 순서 · 저장할 기록은 qis/domain/logs.py (v6.1 과 같음 — tests/test_costlog_golden.py).
-아직 없는 것: 증빙 첨부(사진 · 문서) 붙이기, 기록 출력. 있던 증빙은 그대로 둔다.
+증빙 첨부 (사진 · 문서 — 파일 선택 · 끌어다 놓기 · 쓰는 칸에서 Ctrl+V): 기록을 저장할 때 함께 저장 (qis/ui/attach_box.py).
+고른 기록의 증빙은 표 아래에 (누르면 크게 보기 · 열기). 기록에서 빼도 파일은 지우지 않음 (v6 과 같음).
+아직 없는 것: 기록 출력.
 """
 from __future__ import annotations
 
@@ -20,6 +22,9 @@ from ...domain import defect_list as L
 from ...domain import logs as G
 from ...domain.js import locale_num, num
 from ...domain.progress import def_label, sup_name
+from ... import attach as A
+from ...write.attach import FileOps
+from ..attach_box import AttachBox
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
@@ -85,6 +90,11 @@ class LogDialog(QDialog):
         hh.setSectionResizeMode(3, QHeaderView.Stretch)
         self.table.itemSelectionChanged.connect(self._sel)
         v.addWidget(self.table, 1)
+        self.sel_ev = QVBoxLayout()           # 고른 기록의 증빙 (v6 lgThumbs — 누르면 크게 보기 · 열기)
+        self.sel_ev.setContentsMargins(0, 0, 0, 0)
+        v.addLayout(self.sel_ev)
+        self._sel_box: AttachBox | None = None
+        self.pending: dict[str, dict] = {}    # 붙였지만 아직 저장하지 않은 증빙 (새 건 — 창을 저장할 때 함께)
         # 쓰는 칸 (새 기록 · 수정 · 취소 사유)
         self.form = QGroupBox()
         g = QGridLayout(self.form)
@@ -129,12 +139,16 @@ class LogDialog(QDialog):
         g.addWidget(self.fields, 1, 0, 1, 4)
         g.addWidget(self.l_reason, 2, 0)
         g.addWidget(self.e_reason, 2, 1, 1, 3)
+        self.ev_host = QVBoxLayout()           # 증빙 첨부 (v6 lgAddFiles — 메일 · 성적서 · 현장 사진, 캡처 후 Ctrl+V)
+        self.ev_host.setContentsMargins(0, 0, 0, 0)
+        g.addLayout(self.ev_host, 3, 0, 1, 4)
+        self.ev: AttachBox | None = None
         self.b_cancel = QPushButton("취소")
         self.b_cancel.clicked.connect(lambda: self._mode(None))
         self.b_save = QPushButton("저장")
         self.b_save.clicked.connect(self.commit)
-        g.addWidget(self.b_cancel, 3, 2)
-        g.addWidget(self.b_save, 3, 3)
+        g.addWidget(self.b_cancel, 4, 2)
+        g.addWidget(self.b_save, 4, 3)
         v.addWidget(self.form)
         close = QHBoxLayout()
         from .. import nav
@@ -209,7 +223,8 @@ class LogDialog(QDialog):
             body = G._t(x.get("text")).strip() + (f"\n결과: {x['result']}" if x.get("result") else "")
             tags = [("취소됨 — " + str((x.get("void") or {}).get("reason") or "")) if x.get("void") else "",
                     f"수정 {len(x['hist'])}회" if x.get("hist") else "", "사후 기록" if G.is_late(x) else "",
-                    "자동" if x.get("auto") else ("원본에서 수정" if x.get("ro") else "")]
+                    "자동" if x.get("auto") else ("원본에서 수정" if x.get("ro") else ""),
+                    f"첨부 {len(x['photos'])}" if x.get("photos") else ""]
             for c, val in enumerate([G.lg_when(x), str(x.get("kind") or ""), who, body, " · ".join(v for v in tags if v)]):
                 it = QTableWidgetItem(val)
                 if x.get("auto") or x.get("void"):
@@ -238,6 +253,19 @@ class LogDialog(QDialog):
                 return
 
     def _sel(self) -> None:
+        r = self.table.currentRow()
+        ids = list((self.rows[r].get("photos") or [])) if 0 <= r < len(self.rows) else []
+        if self._sel_box is None or self._sel_box.ids() != ids:
+            if self._sel_box is not None:
+                self._sel_box.setParent(None)
+                self._sel_box.deleteLater()
+            self._sel_box = AttachBox(self.db, ids, editable=False, mode="chip")
+            for j, x in enumerate(self._sel_box.items):
+                if x.get("_missing") and x["id"] in self.pending:
+                    self._sel_box.items[j] = dict(self.pending[x["id"]])
+            self._sel_box.render()
+            self._sel_box.setVisible(bool(ids))
+            self.sel_ev.addWidget(self._sel_box)
         i = self.selected()
         x = self.book.own[i] if i is not None else None
         busy = self.mode is not None
@@ -277,6 +305,7 @@ class LogDialog(QDialog):
             self._sel()
             return
         kind = m[0]
+        self._ev_box(list((self.book.own[m[1]].get("photos") or [])) if kind == "edit" else [], kind)
         self.fields.setVisible(kind != "void")
         self.l_reason.setVisible(kind != "add")
         self.e_reason.setVisible(kind != "add")
@@ -299,10 +328,48 @@ class LogDialog(QDialog):
             self.e_reason.setPlaceholderText("예: 다른 건 기록을 잘못 입력")
         self._sel()
 
+    def _ev_box(self, ids: list, kind: str) -> None:
+        if self.ev is not None:
+            self.ev.setParent(None)
+            self.ev.deleteLater()
+            self.ev = None
+        if kind == "void" or self.ro:
+            return
+        self.ev = AttachBox(self.db, ids, mode="chip", paste="focus", accept=A.RD_ACCEPT,
+                            add_label="📎 증빙 첨부" if kind == "add" else "📎 증빙 추가",
+                            empty="메일 · 성적서 · 현장 사진 (캡처 후 Ctrl+V 가능)" if kind == "add" else "",
+                            notify=lambda m: QMessageBox.information(self, "증빙", m))
+        for j, r in enumerate(self.ev.items):          # 아직 저장하지 않은 새 증빙 (새 건)
+            if r.get("_missing") and r["id"] in self.pending:
+                self.ev.items[j] = dict(self.pending[r["id"]])
+        self.ev.paste_scope = self.form
+        self.ev.render()
+        self.ev_host.addWidget(self.ev)
+
+    def _ev_recs(self) -> dict:
+        """아직 저장하지 않은 새 증빙 (앞서 붙인 것 + 지금 칸의 것)."""
+        recs = dict(self.pending)
+        if self.ev is not None:
+            recs.update({r["id"]: r for r in self.ev.new_recs()})
+        return recs
+
+    @staticmethod
+    def _used(logs) -> set:
+        return {i for x in logs or [] for i in [*(x.get("photos") or []), *(j for h in (x.get("hist") or []) for j in (h.get("photos") or []))]}
+
+    def add_files(self, ops: FileOps) -> None:
+        """새 건 (NCR 발행) 을 저장할 때: 기록이 쓰는 새 증빙을 함께 (v6 tlCommit — 쓰던 기록에 붙인 것까지, isNew 를 뺀 모양)."""
+        used = self._used(self.book.own) if self.book else set()
+        if self.draft() is not None and self.ev is not None:
+            used |= set(self.ev.ids())
+        have = {x["id"] for x in ops.put}
+        ops.put += [A.strip_new(r) for k, r in self._ev_recs().items() if k in used and k not in have]
+
     def draft(self) -> dict | None:
         """쓰는 칸(새 기록)에 쓰던 값 — 없으면 None (v6 tlDraftHas: 내용 · 결과 · 상대방).
         창을 저장할 때 함께 저장하는 것은 내용이 있을 때뿐이다 (v6 saveNcr — ncr_form.save_ncr 이 거름)."""
-        if self.mode != ("add",) or not any(x.strip() for x in (self.e_text.toPlainText(), self.e_result.toPlainText(), self.e_party.text())):
+        if self.mode != ("add",) or not (any(x.strip() for x in (self.e_text.toPlainText(), self.e_result.toPlainText(), self.e_party.text()))
+                                         or (self.ev is not None and self.ev.items)):
             return None
         return self._values()
 
@@ -315,7 +382,7 @@ class LogDialog(QDialog):
         t = self.e_time.text().strip()
         return {"date": self.e_date.iso(), "band": band, "time": t if (band == "" and _HM.match(t)) else "", "kind": self.e_kind.currentData() or "",
                 "party": self.e_party.text(), "method": self.e_method.currentData() or "", "text": self.e_text.toPlainText(),
-                "result": self.e_result.toPlainText()}
+                "result": self.e_result.toPlainText(), "photos": self.ev.ids() if self.ev is not None else []}
 
     def _act(self, k: str) -> None:
         i = self.selected()
@@ -341,6 +408,7 @@ class LogDialog(QDialog):
         if self.ro or self.mode is None:
             return False
         kind = self.mode[0]
+        files = FileOps(put=[A.strip_new(r) for r in self._ev_recs().values()]) if kind in ("add", "edit") else None
         if kind == "add":
             b = G.add_log(self.db, self.book, **self._values())
         elif kind == "edit":
@@ -350,13 +418,16 @@ class LogDialog(QDialog):
                 return True
         else:
             b = G.void_log(self.db, self.book, self.mode[1], self.e_reason.text())
-        if not self._persist(b):
+        if self.deferred and self.ev is not None and not b.error:
+            self.pending.update({r["id"]: r for r in self.ev.new_recs()})
+        if not self._persist(b, files):
             return False
         self._mode(None)
         return True
 
-    def _persist(self, b) -> bool:
-        """바로 저장 (v6 tlPersist). 확인에 걸리거나 저장하지 못하면 화면의 기록을 저장된 상태로 되돌림."""
+    def _persist(self, b, files: FileOps | None = None) -> bool:
+        """바로 저장 (v6 tlPersist). files: 기록이 쓰는 새 증빙 — 기록과 함께 저장 (기록이 거부되면 증빙도 저장하지 않음).
+        확인에 걸리거나 저장하지 못하면 화면의 기록을 저장된 상태로 되돌림."""
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             self._reload()
@@ -367,7 +438,10 @@ class LogDialog(QDialog):
             return True
         if not b.changes and not b.message:
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(self.coll, self.did))
+        if files is not None:                    # 저장할 기록이 쓰는 새 증빙만 (v6 tlCommit — 기록에서 뺀 새 증빙은 저장하지 않음)
+            used = set().union(*[self._used(d.get("logs")) for c, _, d in b.changes if c == self.coll and d] or [set()])
+            files.put = [r for r in files.put if r["id"] in used]
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(self.coll, self.did), files=files or None)
         self._reload()
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)

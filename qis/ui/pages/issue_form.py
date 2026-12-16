@@ -4,7 +4,8 @@
 상세 창: 위에 이슈 내용, 왼쪽에 기록 (불량 · NCR 창과 같은 기록 부품 — 바로 저장), 오른쪽에 처리 방향 · 후속 건.
 처리 방향: '불량 등록' (불량 창을 이슈 내용으로 채워 엶 — 저장하면 이슈에 연결) · '종결' (사유를 물음).
 '신속대응' (신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 신속대응 창이 열림).
-'RCA 요청' 은 RCA 를 만들고 그 창을 엶 (qis/ui/pages/rca_new.py, 6단계-가4). 사진 붙이기도 아직 없음 (있던 사진은 그대로).
+'RCA 요청' 은 RCA 를 만들고 그 창을 엶 (qis/ui/pages/rca_new.py, 6단계-가4).
+사진: 등록 · 수정 창의 사진 칸 (qis/ui/attach_box.py — 저장할 때 기록과 함께), 상세 창 위에 작은 그림 (누르면 크게 보기).
 """
 from __future__ import annotations
 
@@ -13,10 +14,13 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget)
+                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import issue_form as IF
+from ...write.attach import FileOps
+from ..attach_box import AttachBox, photo_puts
+from ..attach_box import head as att_head
 from ..rich import badge
 from ..picker import part_picker
 from ..undo import Track
@@ -64,7 +68,13 @@ class IssueFormDialog(QDialog):
         i = db.by_id("issues", iid) if iid else None
         self.setWindowTitle(f"{(i or {}).get('no') or ''} 수정" if iid else "이슈 등록")
         fit_dialog(self, 760, 620, "issue_new")
-        v = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        sc = QScrollArea(widgetResizable=True)       # 사진 칸이 붙어 길어짐 — 작은 화면에서는 굴려 봄 (저장 단추는 늘 아래에)
+        sc.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        sc.setWidget(body)
+        outer.addWidget(sc, 1)
+        v = QVBoxLayout(body)
         g = QGridLayout()
         v.addLayout(g)
         val = self.f.values
@@ -125,6 +135,12 @@ class IssueFormDialog(QDialog):
         hint = QLabel("모르는 칸은 비워 두세요. 품목 · 귀책 · 불량 유형은 처리 방향을 정할 때 정합니다. 긴급 · 특별특성 건은 즉시 조치 내용을 꼭 남기세요.",
                       objectName="muted", wordWrap=True)
         v.addWidget(hint)
+        # 사진 (v6 editIssue 의 photoBox) — 저장할 때 기록과 함께
+        v.addWidget(att_head("사진", "클릭 · 끌어다 놓기 · Ctrl+V"))
+        self.photos = AttachBox(db, (i or {}).get("photos") or [], editable=writer is not None, mode="photo", paste="window",
+                                notify=lambda m: QMessageBox.information(self, "사진", m),
+                                confirm_remove="이슈 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
+        v.addWidget(self.photos)
         v.addStretch(1)
         bar = QHBoxLayout()
         bar.addStretch(1)
@@ -141,7 +157,7 @@ class IssueFormDialog(QDialog):
             b.clicked.connect(lambda _=False, x=lab: self.reject() if x == "취소" else self.save(open_after=x != "저장 (분류는 나중에)"))
             bar.addWidget(b)
             self.buttons[lab] = b
-        v.addLayout(bar)
+        outer.addLayout(bar)
 
     def _band(self, _=None) -> None:
         self._collect()
@@ -165,11 +181,13 @@ class IssueFormDialog(QDialog):
             return False
         if IF.needs_confirm(self.f) and not _confirm(self, *IF.URG_MSG, ok="그래도 저장"):
             return False
-        b = IF.save_issue(self.db, self.f)
+        b = IF.save_issue(self.db, self.f, photos=self.photos.ids())
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("issues", b.record["id"]))
+        ph = self.photos
+        files = FileOps(put=photo_puts(ph, b.record["id"]), drop=list(ph.removed), replace=set(ph.dirty))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("issues", b.record["id"]), files=files)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
@@ -231,6 +249,10 @@ class IssueDialog(QDialog):
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
         self.head = QLabel(wordWrap=True, textFormat=Qt.RichText)
         v.addWidget(self.head)
+        self.ph_host = QVBoxLayout()           # 이슈 사진 (v6 issPhotos — 누르면 크게 보기). 붙이기 · 빼기는 '수정' 창에서
+        self.ph_host.setContentsMargins(0, 0, 0, 0)
+        v.addLayout(self.ph_host)
+        self.ph_box: AttachBox | None = None
         body = QHBoxLayout()
         v.addLayout(body, 1)
         self.logbox = QVBoxLayout()
@@ -307,6 +329,14 @@ class IssueDialog(QDialog):
         desc = (f"<div style='background:#F4F6F9;padding:8px 10px;margin-top:8px'>{escape(d['desc']).replace(chr(10), '<br>')}</div>"
                 if d["desc"] else "")
         self.head.setText(" ".join(bits) + f"<table><tr>{kv}</tr></table>" + desc)
+        ids = list((self.db.by_id("issues", self.iid) or {}).get("photos") or [])
+        if self.ph_box is None or self.ph_box.ids() != ids:
+            if self.ph_box is not None:
+                self.ph_box.setParent(None)
+                self.ph_box.deleteLater()
+            self.ph_box = AttachBox(self.db, ids, editable=False, mode="chip")
+            self.ph_box.setVisible(bool(ids))
+            self.ph_host.addWidget(self.ph_box)
         # 기록 (닫힌 이슈 · 보기 전용이면 보기만)
         if self.logw is None or self.logw.ro != ro:
             if self.logw is not None:

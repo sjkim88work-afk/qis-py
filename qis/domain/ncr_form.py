@@ -229,7 +229,7 @@ class NcrForm:
     excl: list = field(default_factory=list)        # 통보서에서 뺀 사진 (curExcl)
     evals: list = field(default_factory=list)       # 대책서 평가 (curEvals)
     ev_idx: int = 0                                 # 보고 있는 평가 회차 (curEvIdx — 열 때는 마지막 회차)
-    docs: dict = field(default_factory=dict)        # 첨부: concDocs · noticeDocs · replyDocs (붙이기는 아직 없음 — 있던 것은 그대로)
+    docs: dict = field(default_factory=dict)        # 첨부: concDocs · noticeDocs · replyDocs (화면의 첨부 상자가 저장 직전에 채움)
     far: dict | None = None                         # 위쪽 FAR 요약 (보기만)
     sev: dict | None = None                         # 연결 불량 중 가장 높은 심각도 (권장 대응)
     prev: dict = field(default_factory=dict)        # data-prev (발행일 · 통보일의 바로 전 값)
