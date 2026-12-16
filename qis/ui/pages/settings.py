@@ -6,7 +6,7 @@
 - 안내 (숫자가 아님 · 최소값 / 최대값으로 맞춤 · 확인 필요) 는 v6 toast 와 같은 글로 아래 줄에.
 - 보기 전용이면 모든 칸을 끄고 쓰지 않음.
 - '데이터 · 백업' 탭은 data_tab.py (6단계-사2a — 지금 백업 · 복원 · 서버판 가져오기).
-아직 없는 것: 로고 · 서명 파일 올리기 · 삭제 (있는 그림은 보임), 공유 파일 · SQL 내보내기 · JSON 가져오기 (6단계-사2b).
+- 로고 · 서명 올리기 · 삭제 (6단계-사2b): 그림은 qis/ui/images.py 가 v6 과 같은 규칙으로 만들고 설정 저장과 같은 길로 씀.
 """
 from __future__ import annotations
 
@@ -28,7 +28,20 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
 
-LATER = "6단계-사2b 에서 넣습니다 (지금은 v6.1 에서 하세요)"
+LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
+
+
+def _pick_image(parent, title: str) -> str:
+    from PySide6.QtWidgets import QFileDialog
+    return QFileDialog.getOpenFileName(parent, title, "", "그림 (*.png *.jpg *.jpeg *.gif *.webp *.bmp);;모든 파일 (*)")[0]
+
+
+def _ask_delete(parent, title: str, msg: str) -> bool:
+    from PySide6.QtWidgets import QMessageBox
+    return QMessageBox.question(parent, title, msg or title, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+
+PICK_IMAGE, ASK_DELETE = [_pick_image], [_ask_delete]          # 시험에서 바꿔 끼움
 _BG = re.compile(r'<span class="bg (\w+)">(.*?)</span>')
 
 
@@ -233,9 +246,15 @@ class SettingsPage(QWidget):
         if tag in ("label", "button"):
             text = " ".join(x for x in n.get("k", []) if isinstance(x, str))
             b = QPushButton(text, objectName="danger" if "d" in (a.get("class") or "").split() else "")
-            b.setEnabled(False)
-            b.setToolTip(LATER)
-            return [b]
+            on = a.get("onclick") or next((x["a"].get("onchange") for x in n.get("k", []) if isinstance(x, dict)
+                                           and x["a"].get("type") == "file"), "")
+            act = ST.file_action(on)
+            if act is None:
+                b.setEnabled(False)
+                b.setToolTip(LATER)
+                return [b]
+            b.clicked.connect(lambda _=False, act=act: self.image_action(*act))
+            return self._ctl(on, b)
         if tag in ("div", "span") and n.get("k") and any(isinstance(x, dict) for x in n["k"]):
             out = []
             for x in n["k"]:
@@ -259,6 +278,45 @@ class SettingsPage(QWidget):
     def find(self, needle: str) -> QWidget | None:
         """onchange 글에 needle 이 든 칸 (시험)."""
         return next((w for on, w in self.ctl.items() if needle in on), None)
+
+    # ---- 로고 · 서명 (6단계-사2b) ----
+    def image_action(self, kind: str, nm=None) -> bool:
+        """파일 고르기 → 그림 만들기 → 저장 (v6 setLogo · setSign), 또는 확인 → 지우기 (clearLogo · clearSign). 돌려줌: 저장했는지."""
+        if self.ro or self._busy:
+            return False
+        from ..images import ImageError, logo_url, sign_url
+        if kind in ("logo", "sign"):
+            path = PICK_IMAGE[0](self, "로고 선택" if kind == "logo" else f"{nm} 서명 선택")
+            if not path:
+                return False
+            try:
+                url = logo_url(path) if kind == "logo" else sign_url(path)
+            except ImageError as e:
+                self.note(("로고 적용 실패: " if kind == "logo" else "서명 등록 실패: ") + str(e))
+                return False
+            r = ST.set_logo(self.db, url) if kind == "logo" else ST.set_sign(self.db, nm, url)
+        else:
+            title, msg = ST.ask_text(kind, nm)
+            if not ASK_DELETE[0](self, title, msg):
+                return False
+            r = ST.clear_logo(self.db) if kind == "clear_logo" else ST.clear_sign(self.db, nm)
+        return self._save(r)
+
+    def _save(self, r) -> bool:
+        self._busy = True
+        try:
+            ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+            if not ok:
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.critical(self, "저장하지 못했습니다", err)
+            self.note(" · ".join([*(r.toasts if ok else []), *warns]))
+            if ok:
+                self.saved_lb.setText("✓ 저장됨")
+                self._flash.start()
+            self.refresh()
+            return ok
+        finally:
+            self._busy = False
 
     # ---- 바꾸기 ----
     def commit(self, node: dict, text: str) -> bool:

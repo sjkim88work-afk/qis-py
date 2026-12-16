@@ -405,6 +405,38 @@ def set_impact(db: Db, t: str, v) -> Applied:
     return Applied(_bundle(db, st), [], st)
 
 
+def set_logo(db: Db, url: str) -> Applied:
+    """v6 setLogo — 그림 (qis/ui/images.py logo_url 이 만든 PNG data URL) 을 로고로."""
+    st = copy.deepcopy(db.settings)
+    st["logo"] = url
+    return Applied(_bundle(db, st), ["로고가 적용되었습니다"], st)
+
+
+def clear_logo(db: Db) -> Applied:
+    """v6 clearLogo (확인은 화면에서)."""
+    st = copy.deepcopy(db.settings)
+    st["logo"] = ""
+    return Applied(_bundle(db, st), [], st)
+
+
+def set_sign(db: Db, nm, url: str) -> Applied:
+    """v6 setSign — 이름의 서명 (흰 배경을 지운 PNG data URL)."""
+    st = copy.deepcopy(db.settings)
+    g = dict(st.get("signs") or {}) if isinstance(st.get("signs"), dict) else {}
+    g[js_str(nm)] = url
+    st["signs"] = g
+    return Applied(_bundle(db, st), [f"{js_str(nm)} 서명이 등록되었습니다 (흰 배경 자동 제거)"], st)
+
+
+def clear_sign(db: Db, nm) -> Applied:
+    """v6 clearSign (확인은 화면에서)."""
+    st = copy.deepcopy(db.settings)
+    g = dict(st.get("signs") or {}) if isinstance(st.get("signs"), dict) else {}
+    g.pop(js_str(nm), None)
+    st["signs"] = g
+    return Applied(_bundle(db, st), [], st)
+
+
 _ON_S = re.compile(r"^setS\('(\w+)',this\.value,'(num|str|list)'(,this)?\)(;render\(\))?$")
 _ON_FX = re.compile(r"^setFx\('(\w+)',this\.value\)$")
 _ON_IMP = re.compile(r'^setImpact\((".*"),this\.value\)$')
@@ -444,3 +476,32 @@ def find(v: dict, needle: str) -> dict | None:
             if x:
                 return x
     return None
+
+
+_ON_LOGO = re.compile(r"^setLogo\(this\.files\[0\]\);this\.value=''$")
+_ON_SIGN = re.compile(r"^setSign\((\".*\"),this\.files\[0\]\);this\.value=''$")
+_ON_CLEAR_LOGO = re.compile(r"^clearLogo\(\)$")
+_ON_CLEAR_SIGN = re.compile(r"^clearSign\((\".*\")\)$")
+
+
+def file_action(on: str) -> tuple[str, str | None] | None:
+    """파일 칸 · 삭제 단추의 할 일: ('logo', None) · ('sign', 이름) · ('clear_logo', None) · ('clear_sign', 이름). 모르면 None."""
+    if _ON_LOGO.match(on or ""):
+        return ("logo", None)
+    m = _ON_SIGN.match(on or "")
+    if m:
+        return ("sign", json.loads(m.group(1)))
+    if _ON_CLEAR_LOGO.match(on or ""):
+        return ("clear_logo", None)
+    m = _ON_CLEAR_SIGN.match(on or "")
+    if m:
+        return ("clear_sign", json.loads(m.group(1)))
+    return None
+
+
+def ask_text(kind: str, nm) -> tuple[str, str]:
+    """삭제 확인 글 (v6 askConfirm 의 title · msg)."""
+    if kind == "clear_logo":
+        return "로고를 삭제할까요?", "상단 바와 출력물에서 로고가 빠집니다."
+    return f"{js_str(nm)} 서명을 삭제할까요?", ""
+
