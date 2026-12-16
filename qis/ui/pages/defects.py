@@ -8,7 +8,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+from PySide6.QtWidgets import (QComboBox, QDateEdit, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
@@ -17,6 +17,7 @@ from ...domain import defect_list as L
 from ...domain.js import locale_num, num, or_, truthy
 from ...domain.progress import sup_name
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -229,7 +230,7 @@ class DefectsPage(QWidget):
         S = db.settings
 
         # 보기 줄: 전체 · 귀책 조사 중 (v6 의 FAR 메뉴)
-        views = QHBoxLayout()
+        views = FlowRow()               # 좁으면 줄바꿈 (v6 .row flex-wrap)
         self.add_btn = QPushButton("+ 불량 등록", objectName="primary")
         self.add_btn.setEnabled(writer is not None)
         self.add_btn.setToolTip("" if writer is not None else "보기 전용 — " + (readonly_reason or "저장할 수 없습니다"))
@@ -271,6 +272,7 @@ class DefectsPage(QWidget):
             self.status.addItem(lab, val)
         self.q = QLineEdit(placeholderText="검색 (부품 · 납품일 · 내용 · 담당)")
         self.q.setMinimumWidth(220)
+        self.q.setMaximumWidth(420)
         for wdg in (self.sup, self.typ, self.sev, self.status):
             bh.addWidget(wdg)
             wdg.currentIndexChanged.connect(lambda _: self.refresh())

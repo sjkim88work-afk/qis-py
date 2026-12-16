@@ -17,6 +17,7 @@ from ...domain import Db
 from ...domain import issue as I
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
@@ -119,7 +120,7 @@ class IssuePage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         top.addWidget(QLabel("<b style='font-size:20px'>이슈</b>"))
         top.addWidget(QLabel("원인 · 처리 방향이 아직 정해지지 않은 이상 건. 일상 불량은 불량 관리에서 바로 등록합니다.", objectName="muted"))
         top.addStretch(1)
@@ -150,6 +151,7 @@ class IssuePage(QWidget):
         self.hot = QCheckBox("긴급 · 특별특성만")
         self.q = QLineEdit(placeholderText="번호 · 제목 · 품목 · 기록 내용")
         self.q.setMinimumWidth(240)
+        self.q.setMaximumWidth(420)
         for wdg in (self.status, self.src):
             bh.addWidget(wdg)
             wdg.currentIndexChanged.connect(lambda _: self.refresh())

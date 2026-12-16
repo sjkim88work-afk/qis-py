@@ -28,6 +28,7 @@ from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from .ncr_eval import EvalBox
+from ..fit import fit_dialog
 
 TAB_KEYS = [k for k, _ in F.NCR_TABS]
 
@@ -47,7 +48,7 @@ class NcrDialog(QDialog):
         self._ready = False
         self.w: dict[str, QWidget] = {}
         self.lab: dict[str, QLabel] = {}
-        self.resize(1040, 860)
+        fit_dialog(self, 1040, 860, "ncr_form")
         v = QVBoxLayout(self)
         if self.ro:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))

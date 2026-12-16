@@ -19,6 +19,7 @@ from ...domain.progress import sup_name
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import panel, toolbar
 from .defect_form import DateField, save_changes
+from ..fit import fit_dialog
 
 HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
 ID_ROLE = Qt.UserRole + 2
@@ -92,6 +93,7 @@ class InvView(QWidget):
             bh.addWidget(b)
         self.q = QLineEdit(placeholderText="검색 (부품·품명·유형·협력사·판정)")
         self.q.setMinimumWidth(240)
+        self.q.setMaximumWidth(420)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())
@@ -178,7 +180,7 @@ class InvDialog(QDialog):
         d = db.by_id("defects", did)
         self.ro = writer is None
         self.setWindowTitle(f"{V.INV_STG[self.f.stage]} — {or_(d.get('date'), '')} {or_(d.get('partName'), d.get('partNo'), d.get('fgName'), d.get('fgNo'), '')}")
-        self.resize(860, 720)
+        fit_dialog(self, 860, 720, "inv")
         outer = QVBoxLayout(self)
         if self.ro:
             outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))

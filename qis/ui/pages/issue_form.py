@@ -20,6 +20,7 @@ from ...domain import issue_form as IF
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
+from ..fit import fit_dialog
 
 UI_ASK: dict[str, Callable] = {}       # 시험에서 물음을 바꿔 끼움: 'confirm'(제목, 글) → bool · 'reason'(제목, 글, 안내) → str | None
 
@@ -59,7 +60,7 @@ class IssueFormDialog(QDialog):
         self.open_after = False
         i = db.by_id("issues", iid) if iid else None
         self.setWindowTitle(f"{(i or {}).get('no') or ''} 수정" if iid else "이슈 등록")
-        self.resize(760, 620)
+        fit_dialog(self, 760, 620, "issue_new")
         v = QVBoxLayout(self)
         g = QGridLayout()
         v.addLayout(g)
@@ -218,7 +219,7 @@ class IssueDialog(QDialog):
         self.changed = False
         self.closed_by_delete = False
         self.route = IF.first_route(db, iid, route)
-        self.resize(1180, 860)
+        fit_dialog(self, 1180, 860, "issue_form")
         v = QVBoxLayout(self)
         if writer is None:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
