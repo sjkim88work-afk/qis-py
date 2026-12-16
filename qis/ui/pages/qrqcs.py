@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLine
 from ...domain import Db
 from ...domain import qrqc as Q
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 from .issues import Kpi
@@ -119,7 +120,7 @@ class QrqcPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         top.addWidget(QLabel("<b style='font-size:20px'>신속대응</b>"))
         top.addWidget(QLabel("공정품질 신속대응회의(QRQC) 추적표 — Exit Criteria 9개 항목을 24시간부터 14일까지 추적", objectName="muted"))
         top.addStretch(1)
@@ -157,6 +158,7 @@ class QrqcPage(QWidget):
         bh.addStretch(1)
         self.q = QLineEdit(placeholderText="번호 · 품명 · 품번 · 담당 · 기록 내용")
         self.q.setMinimumWidth(240)
+        self.q.setMaximumWidth(420)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())

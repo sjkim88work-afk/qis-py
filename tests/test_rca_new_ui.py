@@ -5,6 +5,7 @@ qis/domain/rca_new.py 의 결과를 실제 qis.db 에 저장하는지, 묻는 �
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 from PySide6.QtWidgets import QDialog
 from test_dash_ui import boxes  # noqa: F401  (시험 준비를 같이 씀)
@@ -50,6 +51,9 @@ def test_new_case_dialog_saves_and_opens(env, monkeypatch):
     seen = _opened(monkeypatch)
     dlg = UN.NewCaseDialog(db, env["writer"])
     assert dlg.windowTitle() == "새 RCA" and dlg.w["Origin"].currentData() == "수입검사"
+    cp = dlg.w["part"].completer()                                                        # 검토 (PR #29): 안내 글이 목록과 맞음 (목록은 품번만)
+    items = cp.model().stringList()
+    assert dlg.w["part"].placeholderText() == "품번으로 검색" and items and set(items) <= {p.get("partNo") for p in db.c["parts"]}
     assert not dlg.register() and dlg.msg.text() == N.NEED_TITLE and not dlg.saved_id          # 제목 없음 — 저장하지 않음
     dlg.w["Title"].setText("  스프링 파단  ")
     dlg.w["Origin"].setCurrentIndex(dlg.w["Origin"].findData("고객사"))
@@ -258,9 +262,22 @@ def test_report_pdf(env, monkeypatch, tmp_path):
     asked = []
     monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or str(tmp_path / default.name))
     monkeypatch.setattr(UP, "ask_open", lambda parent, path: asked.append("열기?") and False)
-    path = dlg.btns["report"].click() or dlg.report()
-    assert asked[0] == f"8D_{c['CaseNo']}.pdf" and path.endswith(".pdf")
+    files, mem = _snap(env)                                                               # 보고서 전 (DB 파일 · 메모리)
+    dlg.btns["report"].click()                                                            # 단추 → 같은 일
+    path = dlg.report()
+    assert asked == [f"8D_{c['CaseNo']}.pdf", "열기?"] * 2 and path.endswith(".pdf")
     data = open(path, "rb").read()
     assert data.startswith(b"%PDF") and len(data) > 3000
-    files, mem = _snap(env)
-    assert _snap(env) == (files, mem)                                                     # 보고서는 아무것도 저장하지 않음
+    assert _snap(env) == (files, mem) and not dlg.changed                                 # 보고서는 아무것도 저장하지 않음
+    c["CaseNo"] = 'RCA/2026:01*"x"'                                                       # 검토 (PR #29): 번호에 경로 글자가 있어도 폴더로 갈라지지 않음
+    asked.clear()
+    p2 = dlg.report()
+    assert asked[0] == "8D_RCA_2026_01__x_.pdf" and Path(p2).parent == tmp_path and open(p2, "rb").read(4) == b"%PDF"
+
+
+def test_safe_file_names():
+    from qis.ui.pages.ncr_print import default_path, safe_name
+    assert safe_name("NCR_QNCN-2026-101.pdf") == "NCR_QNCN-2026-101.pdf"                  # 보통 이름은 그대로 (v6 과 같음)
+    assert safe_name("8D_A/B\\C:D*E?F\"G<H>I|J\tK.pdf") == "8D_A_B_C_D_E_F_G_H_I_J_K.pdf"
+    assert safe_name("CON.pdf") == "_CON.pdf" and safe_name("lpt1") == "_lpt1" and safe_name("x. ") == "x" and safe_name("") == "_"
+    assert default_path("NCR_1/2.html").name == "NCR_1_2.pdf"

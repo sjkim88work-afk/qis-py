@@ -27,6 +27,7 @@ from ...domain import rca_list as RL
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defect_form import save_changes
 
@@ -127,7 +128,7 @@ class RcaPage(ActRunner, QWidget):
         w, v = page()
         outer.addWidget(w)
 
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         self.seg: dict[str, QPushButton] = {}
         for k in ("cases", "actions"):
             b = QPushButton(checkable=True)
@@ -163,7 +164,8 @@ class RcaPage(ActRunner, QWidget):
             th.addWidget(b)
             self.todo[k] = b
         self.q = QLineEdit(placeholderText="번호 · 제목 · 부품 · 협력사 검색")
-        self.q.setFixedWidth(260)
+        self.q.setMinimumWidth(220)          # 고정 260 → 최소 220 + 늘어남 (좁은 창에서 줄바꿈)
+        self.q.setMaximumWidth(420)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(lambda: self._set(q=self.q.text()))
         self.q.textChanged.connect(lambda _: self._deb.start())

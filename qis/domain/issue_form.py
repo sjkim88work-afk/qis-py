@@ -82,7 +82,7 @@ def open_form(db: Db, iid: str | None = None, now_min: str | None = None) -> Iss
     if iid:
         i = copy.deepcopy(db.by_id("issues", iid) or {})
     else:
-        i = {"at": now_min or now_local_min(), "source": next((x for x in src if "공정" in str(x)), src[0] if src else ""), "urg": "높음",
+        i = {"at": now_min or db.now_min(), "source": next((x for x in src if "공정" in str(x)), src[0] if src else ""), "urg": "높음",
              "owner": me(db), "special": False, "contain": False}
     lists = {"source": choice_list(src, i.get("source")), "urg": choice_list(I.ISS_URG, i.get("urg"))}
     at = _html_text(i.get("at"))
@@ -129,7 +129,7 @@ def needs_confirm(f: IssueForm) -> bool:
 
 def save_issue(db: Db, f: IssueForm, now: str | None = None, now_min: str | None = None, ids: list[str] | None = None) -> Built:
     """v6 saveIssue (물음은 needs_confirm 으로 먼저). ids: 새 기록 · 기록의 번호 (시험용)."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     ids = list(ids or [])
     nid = lambda: ids.pop(0) if ids else uid()  # noqa: E731
     g = {k: js_trim(f.values.get(k, "")) for k in TEXT}
@@ -257,7 +257,7 @@ def _one(db: Db, iid: str, now: str, fn) -> Built:
 
 def close_issue(db: Db, iid: str, reason: str, now: str | None = None, now_min: str | None = None, new_id: str | None = None) -> Built:
     """종결 — 사유가 기록에 남음 (빈 사유면 아무것도 안 함: v6 askConfirm 의 입력은 비우면 닫히지 않음)."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     r = js_trim(reason)
     if not r:
         return Built(error="종결 사유를 입력하세요")
@@ -271,7 +271,7 @@ def close_issue(db: Db, iid: str, reason: str, now: str | None = None, now_min: 
 
 
 def reopen_issue(db: Db, iid: str, reason: str, now: str | None = None, now_min: str | None = None, new_id: str | None = None) -> Built:
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     r = js_trim(reason)
     if not r:
         return Built(error="다시 여는 사유를 입력하세요")
@@ -343,7 +343,7 @@ def defect_preset(db: Db, iid: str) -> dict:
 def link_defect(db: Db, b: Built, iid: str, now: str | None = None, now_min: str | None = None, new_id: str | None = None) -> Built:
     """새 불량을 저장하는 묶음에 이슈 연결을 더함 (v6 issAfterDefect: 불량에 issueId, 이슈에 defectIds · '분류' 기록).
     돌려줌: 묶음과, 귀책 미정이면 'FAR 요청' 안내 (b.action = 'FAR 요청')."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     i0 = db.by_id("issues", iid)
     if not i0 or b.error or not b.record:
         return b

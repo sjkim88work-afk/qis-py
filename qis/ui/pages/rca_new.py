@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFormLayout, QHBo
 from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_new as N
+from ..fit import fit_dialog
 from .defect_form import save_changes
 from .issue_form import _confirm
 
@@ -120,7 +121,7 @@ class NewCaseDialog(QDialog):
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.saved_id: str | None = None
         self.setWindowTitle("새 RCA")
-        self.resize(640, 560)
+        fit_dialog(self, 640, 560, "rca_new")
         v = QVBoxLayout(self)
         f = QFormLayout()
         self.w: dict[str, object] = {}
@@ -128,7 +129,7 @@ class NewCaseDialog(QDialog):
         f.addRow("제목 *", self.w["Title"])
         self.w["Origin"] = self._combo(C.opts(db, "Origin"), N.NEW_DEFAULT["Origin"])
         f.addRow("발생원천", self.w["Origin"])
-        part = QLineEdit(placeholderText="번호 · 품명으로 검색")
+        part = QLineEdit(placeholderText="품번으로 검색")             # v6 은 번호 · 품명 · 협력사로 찾는 목록 — 입력 칸 다듬기에서
         items = [str(p.get("partNo") or "") for p in db.c["parts"] if p.get("partNo")]
         cp = QCompleter(items, part)
         cp.setCaseSensitivity(Qt.CaseInsensitive)

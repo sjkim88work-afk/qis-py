@@ -22,6 +22,7 @@ from ...domain.js import locale_num, num
 from ...domain.progress import def_label, sup_name
 from ..rich import badge
 from .defect_form import DateField, save_changes
+from ..fit import fit_dialog
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -47,7 +48,7 @@ class LogDialog(QDialog):
         who = sup_name(db, d.get('supplierId')) or '-'
         self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"이슈 기록 — {d.get('no') or ''}" if kind == "issue"
                             else f"신속대응 기록 — {d.get('no') or ''}" if kind == "qrqc" else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
-        self.resize(980, 800)
+        fit_dialog(self, 980, 800, "logbook")
         v = QVBoxLayout(self)
         if writer is None:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))

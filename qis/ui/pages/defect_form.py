@@ -24,6 +24,7 @@ from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
 from ...write.writer import diff
 from ..rich import badge
+from ..fit import fit_dialog
 
 NUM_RX = QRegularExpression(r"^-?(\d+(\.\d*)?|\.\d+)?$")
 SEV_LABELS = {
@@ -117,7 +118,7 @@ class DefectForm(QDialog):
         self._new_id: str | None = None   # 새 불량이 일부만 저장된 뒤 다시 저장할 때 같은 번호(id)로 — 두 건이 생기지 않게
         self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
         self.setWindowTitle("불량 상세" if rid else "불량 등록")
-        self.resize(900, 820)
+        fit_dialog(self, 900, 820, "defect_form")
         outer = QVBoxLayout(self)
         if self.ro:
             msg = QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted")

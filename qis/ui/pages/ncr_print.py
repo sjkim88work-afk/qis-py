@@ -5,6 +5,7 @@ v6.1 은 HTML 을 새 창에 띄워 인쇄 창에서 'PDF로 저장'을 고르�
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -20,9 +21,21 @@ from ..report_pdf import html_to_pdf
 _last_dir: list[str] = []          # 마지막에 저장한 폴더 (프로그램을 켜 둔 동안)
 
 
+_BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def safe_name(fname: str) -> str:
+    """파일 이름에 쓸 수 없는 글자 (/ \\ : * ? " < > | 와 제어 문자) 를 _ 로 — 번호에 '/' 가 있어도 폴더로 갈라지지 않게 (검토 PR #29).
+    끝의 점 · 빈칸은 지움 (윈도), 윈도 예약 이름 (CON 등) 은 앞에 _."""
+    s = _BAD.sub("_", str(fname)).strip().rstrip(". ")
+    stem = s.split(".")[0].upper()
+    return ("_" + s if stem in _RESERVED else s) or "_"
+
+
 def default_path(fname: str) -> Path:
     base = _last_dir[-1] if _last_dir else QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or str(Path.home())
-    return Path(base) / (fname[:-5] + ".pdf" if fname.endswith(".html") else fname)
+    return Path(base) / safe_name(fname[:-5] + ".pdf" if fname.endswith(".html") else fname)
 
 
 def _ask_path(parent, default: Path) -> str:

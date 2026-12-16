@@ -13,13 +13,14 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
 from ...domain import Db
 from ...domain import ncr_actions as A
 from ...domain import ncr_list as N
 from ...domain.js import or_
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defects import ID_ROLE, SORT_ROLE, DateBox, SortProxy
 
@@ -100,7 +101,7 @@ class NcrPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         self.add_btn = QPushButton("+ NCR 발행", objectName="primary")
         self.add_btn.setEnabled(writer is not None)
         self.add_btn.clicked.connect(lambda: self.open_form(None))
@@ -135,6 +136,7 @@ class NcrPage(QWidget):
         self.d_from, self.d_to = DateBox(), DateBox()
         self.q = QLineEdit(placeholderText="검색 (번호 · 제목 · 부품 · 협력사 · 담당 · 차종)")
         self.q.setMinimumWidth(240)
+        self.q.setMaximumWidth(420)
         for wdg in (self.status, self.sup, self.typ):
             bh.addWidget(wdg)
             wdg.currentIndexChanged.connect(lambda _: self.refresh())

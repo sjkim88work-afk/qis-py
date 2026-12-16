@@ -13,6 +13,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # PDF 출력 시험(QtWebEngine): 컨테이너 · CI 의 리눅스는 크롬 샌드박스를 못 쓰는 경우가 있어 시험에서만 끔 (프로그램은 그대로 씀)
 os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+# 창 크기 (qis/ui/fit.py): offscreen 화면은 800×800 이라 시험에서는 화면을 1920×1080 으로 봄. 크기 시험은 시험마다 바꿈
+os.environ["QIS_SCREEN"] = "1920x1080"
 from PySide6.QtCore import QCoreApplication, Qt  # noqa: E402
 
 QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # QtWebEngine 은 QApplication 을 만들기 전에 이것이 필요
@@ -57,6 +59,14 @@ def qapp():
     app.setFont(app_font())
     app.setStyleSheet(QSS)
     return app
+
+
+@pytest.fixture(autouse=True)
+def ui_ini(tmp_path, monkeypatch):
+    """창 크기 기억 (qis/ui/fit.py) 을 시험마다 새 파일에 — 사용자 설정을 건드리지 않고, 앞 시험의 크기가 새지 않게."""
+    p = tmp_path / "ui.ini"
+    monkeypatch.setenv("QIS_UI_INI", str(p))
+    return p
 
 
 @pytest.fixture(autouse=True)

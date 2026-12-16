@@ -310,9 +310,8 @@ def issue_ask(db: Db, iid: str) -> dict | None:
 
 
 def from_issue(db: Db, iid: str, now: str | None = None, now_min: str | None = None, new_id: Callable[[], str] | None = None, seq0=0) -> Done:
-    from .issue_form import now_local_min
     now, new_id = now or now_iso(), new_id or uid
-    now_min = now_min or now_local_min()
+    now_min = now_min or db.now_min()
     colls = _work_copy(db)
     colls["issues"] = copy.deepcopy(db.c.get("issues", []))
     i = next((x for x in colls["issues"] if x.get("id") == iid), None)
