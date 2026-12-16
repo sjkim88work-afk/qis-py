@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QHeaderView, QLa
 from ...domain import Db
 from ...domain import sup as SU
 from ...domain.js import js_str, locale_num
+from ..fit import fit_dialog
+from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import page, panel, toolbar
 from .dashboard import Chart
@@ -100,7 +102,7 @@ class ContactDialog(QDialog):
         o = SU.contact_card(db, sid)
         self.card = o
         self.setWindowTitle(o["title"])
-        self.resize(820, 520)
+        fit_dialog(self, 820, 520, "sup_contact")
         v = QVBoxLayout(self)
         if o["contacts"]:
             self.table = _table(len(SU.C_HEAD))
@@ -137,7 +139,7 @@ class DetailDialog(QDialog):
         o = SU.detail(db, sid, frm, to)
         self.card = o
         self.setWindowTitle(o["title"])
-        self.resize(1000, 860)
+        fit_dialog(self, 1000, 860, "sup_detail")
         outer = QVBoxLayout(self)
         sc = QScrollArea(widgetResizable=True)
         body = QWidget()
@@ -241,7 +243,7 @@ class SupPage(QWidget):
         self.rcv_body = QWidget()
         rv = QVBoxLayout(self.rcv_body)
         rv.setContentsMargins(0, 0, 0, 0)
-        yr = QHBoxLayout()
+        yr = FlowRow()
         yr.addWidget(QLabel("<b>연도</b>"))
         self.year_box = QComboBox()
         self.year_box.currentIndexChanged.connect(self._year)

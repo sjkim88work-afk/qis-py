@@ -216,3 +216,11 @@ def test_main_window_go_sup_and_nothing_written(env):
     assert sp.d_from.iso() == "2026-12-01" and sp.f.k == "ppm"
     win.close()
     assert _hash(env["data"]) == h0                               # 읽기만 함
+
+
+def test_cards_fit_small_screen(env, monkeypatch):
+    """품질 이력 · 연락처 카드는 화면에 맞춤 (fit_dialog — v6 .modal 처럼 화면보다 크지 않게)."""
+    monkeypatch.setenv("QIS_SCREEN", "1280x680")
+    d = US.DetailDialog(env["db"], "s1", "2026-01-01", TODAY)
+    c = US.ContactDialog(env["db"], "s1")
+    assert d.width() <= 1280 - 32 and d.height() <= 680 - 48 and c.width() <= 820 and c.height() <= 520
