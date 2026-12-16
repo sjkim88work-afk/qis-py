@@ -4,7 +4,9 @@
 칸의 글 · 순서 · 묶음 · 저장할 묶음 · 안내 글은 qis/domain/insp.py 가 만든다 (v6.1 과 같은 결과 — tests/test_insp_golden.py).
 줄을 두 번 누르거나 '이력' 을 누르면 이력 창. 불합격을 저장하면 v6 처럼 불량으로 등록할지 묻고, 예면 불량 등록 창 (저장하면 검사 기록에 연결).
 재검사 합격이면 그 불합격의 열린 NCR 유효성 검증으로 갈지 묻는다 (v6 은 12초 안내 단추).
-아직 없는 것: 성적서 · 첨부 올리기 · 빼기 · 열기 (있던 첨부는 이름만 보이고 그대로 둠), 삭제 뒤 되돌리기.
+성적서 · 첨부: 등록 · 수정 창의 항목별 상자 (파일 선택 · 끌어다 놓기 · 열기 · 빼기 — 저장할 때 기록과 함께, 뺀 첨부는 휴지통으로),
+이력 표의 이름을 누르면 열기.
+아직 없는 것: 삭제 뒤 되돌리기.
 """
 from __future__ import annotations
 
@@ -18,7 +20,10 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QGridLayout, QHBo
 
 from ...domain import Db
 from ...domain import insp as IN
+from ... import attach as A
 from ...files import reader
+from ...write.attach import FileOps
+from ..attach_box import AttachBox, open_rec, store_of
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
@@ -33,7 +38,6 @@ GRP_BG = QColor("#F3F5F8")
 HEAD = ["상태", "품번", "품명", "협력사", "주기", "최근 검사", "다음 예정일", ""]
 H_HEAD = ["검사일", "결과 (외관 · 치수 / 재질 / 중금속)", "검사자", "비고", "성적서 · 첨부", "불량", ""]
 NUM_RE = QRegularExpression(r"^\d{0,3}(\.\d{0,2})?$")      # 주기 (개월) — 숫자만
-NO_FILES = "첨부 올리기 · 빼기는 아직 없습니다 — 있던 첨부는 그대로 둡니다"
 
 
 def _nl(t: str) -> str:
@@ -350,7 +354,6 @@ class HistoryDialog(QDialog):
         t.setWordWrap(True)
         t.setItemDelegate(HtmlDelegate(t))
         v.addWidget(t, 1)
-        v.addWidget(QLabel("첨부는 이름만 보입니다 (열기 · 올리기는 아직 없음).", objectName="muted"))
         bar = QHBoxLayout()
         bar.addStretch(1)
         b = QPushButton("닫기")
@@ -391,11 +394,15 @@ class HistoryDialog(QDialog):
             _cell(t, i, 2, r["inspector"], escape(r["inspector"]))
             _cell(t, i, 3, r["note"], _nl(r["note"]))
             fg = IN.file_groups(rec, files) if r["doc_n"] else []
-            if fg:
-                html = "<br>".join(muted(lab) + " " + ", ".join(escape(n) for _, n in links) for lab, links in fg)
+            if fg:                                   # v6 inspFillFiles — 항목별 이름 · 누르면 열기
+                html = "<br>".join(muted(lab) + " " + ", ".join(f"<a href='{escape(fid)}'>{escape(n)}</a>" for fid, n in links) for lab, links in fg)
+                _cell(t, i, 4, "", html)
+                lb = QLabel(html, textFormat=Qt.RichText, wordWrap=True)
+                lb.setAutoFillBackground(True)
+                lb.linkActivated.connect(lambda fid, fs=files: open_rec(self, fs.get(fid), store_of(self.db), [x for x in fs.values()]))
+                t.setCellWidget(i, 4, lb)
             else:
-                html = muted(f"첨부 {r['doc_n']}개") if r["doc_n"] else ""
-            _cell(t, i, 4, "", html)
+                _cell(t, i, 4, "", muted(f"첨부 {r['doc_n']}개") if r["doc_n"] else "")
             _cell(t, i, 5)
             _cell(t, i, 6)
             if r["defect"]:
@@ -505,7 +512,7 @@ class InspFormDialog(QDialog):
             g.addWidget(QLabel(lab), n // 2, (n % 2) * 2)
             g.addWidget(wd, n // 2, (n % 2) * 2 + 1)
         g.addWidget(QLabel("검사 항목 — 항목마다 결과와 성적서를 남깁니다. 하나라도 불합격이면 전체 불합격", objectName="muted", wordWrap=True), 2, 0, 1, 4)
-        files = _files_of(db, [i for ids in self.f.keep.values() for i in ids])
+        self.boxes: dict[str, AttachBox] = {}    # 항목별 성적서 · 기타 첨부 (v6 inspDraft — 저장할 때 기록과 함께)
         r0 = 3
         for k, lab in IN.INSP_ITEMS:
             c = self.w["it_" + k] = QComboBox()
@@ -514,7 +521,7 @@ class InspFormDialog(QDialog):
             c.setCurrentIndex(max(0, c.findData(val["it_" + k])))
             g.addWidget(QLabel(f"<b>{escape(lab)}</b>"), r0, 0)
             g.addWidget(c, r0, 1)
-            g.addWidget(self._names(self.f.keep[k], files), r0, 2, 1, 2)
+            g.addWidget(self._box(k), r0, 2, 1, 2)
             r0 += 1
         note = self.w["note"] = QPlainTextEdit(val["note"])
         note.setPlaceholderText(IN.NOTE_PH)
@@ -522,8 +529,7 @@ class InspFormDialog(QDialog):
         g.addWidget(QLabel("비고 (측정 요약 · 불합격 내용)"), r0, 0)
         g.addWidget(note, r0, 1, 1, 3)
         g.addWidget(QLabel("기타 첨부"), r0 + 1, 0)
-        g.addWidget(self._names(self.f.keep[""], files), r0 + 1, 1, 1, 3)
-        v.addWidget(QLabel(NO_FILES, objectName="muted", wordWrap=True))
+        g.addWidget(self._box(""), r0 + 1, 1, 1, 3)
         v.addStretch(1)
         bar = QHBoxLayout()
         bar.addStretch(1)
@@ -535,10 +541,11 @@ class InspFormDialog(QDialog):
         bar.addWidget(self.b_save)
         v.addLayout(bar)
 
-    @staticmethod
-    def _names(ids: list, files: dict) -> QLabel:
-        names = [IN.draft_name(files.get(i)) for i in ids]
-        return QLabel(", ".join(names) if names else "-", objectName="muted", wordWrap=True)
+    def _box(self, k: str) -> AttachBox:
+        b = AttachBox(self.db, self.f.keep[k], editable=self.writer is not None, mode="chip", accept=A.INSP_ACCEPT,
+                      notify=lambda m: QMessageBox.information(self, "첨부", m))
+        self.boxes[k] = b
+        return b
 
     def _collect(self) -> None:
         v = self.f.values
@@ -555,12 +562,17 @@ class InspFormDialog(QDialog):
 
     def save(self) -> bool:
         self._collect()
+        order = [k for k, _ in IN.INSP_ITEMS] + [""]
+        for k in order:
+            self.f.keep[k] = self.boxes[k].ids()
         b = IN.save_insp(self.db, self.f, new_id=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
         rid = b.record["id"]
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("inspections", rid))
+        # v6 saveInsp: 새 첨부는 고른 그대로 (isNew 포함) 항목 순서 → 기타, 뺀 첨부는 휴지통으로 (attDrop)
+        files = FileOps(put=[r for k in order for r in self.boxes[k].new_recs()], drop=[i for k in order for i in self.boxes[k].removed])
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("inspections", rid), files=files)
         if not ok:
             if not self.rid:
                 self._new_id = rid

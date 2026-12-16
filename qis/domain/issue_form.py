@@ -127,8 +127,9 @@ def needs_confirm(f: IssueForm) -> bool:
     return (f.special or f.values.get("urg") == "긴급") and not f.contain
 
 
-def save_issue(db: Db, f: IssueForm, now: str | None = None, now_min: str | None = None, ids: list[str] | None = None) -> Built:
-    """v6 saveIssue (물음은 needs_confirm 으로 먼저). ids: 새 기록 · 기록의 번호 (시험용)."""
+def save_issue(db: Db, f: IssueForm, now: str | None = None, now_min: str | None = None, ids: list[str] | None = None,
+               photos: list | None = None) -> Built:
+    """v6 saveIssue (물음은 needs_confirm 으로 먼저). ids: 새 기록 · 기록의 번호 (시험용). photos: 사진 칸의 첨부 id (None 이면 그대로)."""
     now, now_min = now or now_iso(), now_min or db.now_min()
     ids = list(ids or [])
     nid = lambda: ids.pop(0) if ids else uid()  # noqa: E731
@@ -159,7 +160,7 @@ def save_issue(db: Db, f: IssueForm, now: str | None = None, now_min: str | None
         if g["shareTo"]:
             iss_log(i, "공유", f"{o['title']} — 현상 · 사진 · 즉시 조치 공유", by, now, now_min, nid(), who=g["shareTo"])
         colls["issues"].append(i)
-    i["photos"] = list(_arr(i.get("photos")))
+    i["photos"] = list(photos) if photos is not None else list(_arr(i.get("photos")))
     _touch(i, now)
     _after_save(db, colls, db.today, now)
     changes = _changed(db, colls)

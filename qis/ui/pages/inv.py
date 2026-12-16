@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGrou
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableView, QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
+from ..attach_box import PhotoPicker
 from ...domain import inv as V
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
@@ -24,6 +25,7 @@ from ..fit import fit_dialog
 HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
 ID_ROLE = Qt.UserRole + 2
 NEXT_ROLE = Qt.UserRole + 3
+FAR_PH_MAX = 6          # v6 FAR_PH_MAX — FAR 요청서에 들어가는 사진 수 (고르기 칸의 안내)
 STATUS = [("open", "조사 중", "open"), ("late", "기한 경과", "chipLate"), ("done", "판정 완료", "chipDone"), ("all", "전체", "all")]
 
 
@@ -292,7 +294,16 @@ class InvDialog(QDialog):
         self.cost.toggled.connect(lambda on: setattr(self.f, "cost_notice", on))
         self.w["costNotice"] = self.cost
         g.addWidget(self.cost, 6, 0, 1, 3)
-        g.addWidget(QLabel("FAR 요청서 출력 · 사진 고르기는 뒤 단계에서 넣습니다 (지금은 v6.1 에서 출력).", objectName="muted"), 7, 0, 1, 3)
+        g.addWidget(QLabel(f"FAR 요청서에 넣을 사진 <span style='color:#5B6577'>(불량 사진 · 진행 기록 사진 · 체크 해제하면 제외 · 최대 {FAR_PH_MAX}장)</span>",
+                           objectName="muted"), 7, 0, 1, 3)
+        # v6 renderInvPhotos — 불량 사진 + 취소되지 않은 진행 기록의 사진 (겹치면 한 번)
+        ids = list(dict.fromkeys([*(d.get("photos") or []), *(p for x in (d.get("logs") or []) if not x.get("void") for p in (x.get("photos") or []))]))
+        self.picker = PhotoPicker(db, ids, f.photo_excl, limit=FAR_PH_MAX, editable=self.writer is not None,
+                                  empty="이 불량에 등록된 사진이 없습니다. 불량 화면의 사진 칸이나 진행 기록에 사진을 첨부하면 여기에 나타나고 FAR 요청서에 들어갑니다.",
+                                  missing="사진을 불러오지 못했습니다. 사진이 든 백업 파일로 복원하면 다시 나타납니다.")
+        self.picker.excl = f.photo_excl
+        g.addWidget(self.picker, 8, 0, 1, 3)
+        g.addWidget(QLabel("FAR 요청서 출력은 뒤 단계에서 넣습니다 (지금은 v6.1 에서 출력).", objectName="muted"), 9, 0, 1, 3)
         # 회신
         g = self._sec("FAR 회신", "협력사 분석 결과와 당사 검토", "reply")
         if not iv.get("farReq"):

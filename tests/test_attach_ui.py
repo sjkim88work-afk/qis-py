@@ -25,6 +25,7 @@ from qis.domain import Db
 from qis.paths import db_path
 from qis.ui import attach_box as AB
 from qis.ui.pages import defect_form as UF
+from qis.ui.pages import issue_form as UI
 from qis.write import Writer
 
 TODAY = "2026-12-15"
@@ -50,10 +51,38 @@ def png(tmp_path, name="사진.png", w=40, h=30, color=0xFF3366CC) -> Path:
     return p
 
 
+GOLD = Path(__file__).parent / "golden"
+
+
+def _seed(kind: str):
+    """화면마다 쓰는 시험 기록 (다른 화면 시험과 같은 데이터) — (기록, 첨부 저장소에 미리 둘 파일)."""
+    if kind == "issue":
+        return json.loads((GOLD / "issueform_v61.json").read_text(encoding="utf-8"))["base"], {}
+    if kind == "qrqc":
+        return json.loads((GOLD / "qrqc_v61.json").read_text(encoding="utf-8"))["base"], {}
+    if kind == "insp":
+        g = json.loads((GOLD / "insp_v61.json").read_text(encoding="utf-8"))
+        return next(s for s in g["sets"] if s["name"] == "검사")["records"], g["files"]
+    if kind == "ncr":
+        from test_ncr_ui import NCRS
+        return [{"coll": "ncrs", "id": n["id"], "data": n} for n in NCRS], {}
+    return [], {}
+
+
 @pytest.fixture()
-def env(tmp_path, qapp, monkeypatch):
+def env(tmp_path, qapp, monkeypatch, request):
     data = tmp_path / "data"
     base_db(data)
+    recs, files = _seed(getattr(request, "param", ""))
+    if recs:
+        w0 = Writer(data, rules_mode="off", today=TODAY, backup=False)
+        r = w0.sync([{"coll": x["coll"], "id": x["id"], "data": x["data"]} for x in recs])
+        assert all(x.get("ok") for x in r["results"])
+        w0.close()
+    for fid, rec in files.items():
+        p = data / "files" / fid[:2] / f"{fid}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
     store = Store(db_path(data))
     db = Db.from_store(store, today=TODAY)
     db.data_dir = data
@@ -61,8 +90,10 @@ def env(tmp_path, qapp, monkeypatch):
     boxes, asked, opened, saved_as = [], [], [], []
     for kind in ("warning", "critical", "information"):
         monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *a, k=kind: boxes.append((k, title, text))))
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))
     monkeypatch.setattr(QDialog, "exec", lambda self: self.result())
     ans = {"confirm": True, "pick": [], "save_as": ""}
+    monkeypatch.setitem(UI.UI_ASK, "confirm", lambda title, body: ans["confirm"])
     monkeypatch.setitem(AB.UI, "pick", lambda parent, title, flt: ans["pick"])
     monkeypatch.setitem(AB.UI, "confirm", lambda parent, title, body: asked.append((title, body)) or ans["confirm"])
     monkeypatch.setitem(AB.UI, "open_url", lambda p: opened.append(Path(p)))
@@ -340,3 +371,239 @@ def test_defect_readonly_has_no_attach_controls(env):
     d = next(x for x in db.defects)
     f = UF.DefectForm(db, None, d["id"])
     assert not f.photos.editable and not f.photos.findChildren(AB.QPushButton)
+
+
+def _pdf(tmp_path, name="통보서.pdf", body=b"%PDF-1.4 test") -> Path:
+    p = tmp_path / name
+    p.write_bytes(body)
+    return p
+
+
+DOC_KEYS = ["id", "kind", "name", "mime", "size", "data", "thumb", "createdAt"]       # v6 attDocRec (isNew 뺀 모양)
+
+
+# ---------------------------------------------------------------- 이슈 사진
+@pytest.mark.parametrize("env", ["issue"], indirect=True)
+def test_issue_photos_and_copy_to_defect(env):
+    from qis.domain import issue_form as IF
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    f = UI.IssueFormDialog(db, w, "u1")
+    env["ans"]["pick"] = [str(png(tmp, "현장.png"))]
+    assert f.photos.pick() == 1 and f.save()
+    ids = _rec(data, "issues", "u1")["photos"]
+    p = _file(data, ids[0])
+    assert len(ids) == 1 and p["defectId"] == "u1" and p["name"] == "현장.png"           # v6 saveIssue — defectId 칸에 이슈 번호
+    assert list(p) == ["id", "defectId", "name", "caption", "data", "thumb", "createdAt", "updatedAt"]
+    dlg = UI.IssueDialog(db, w, "u1")
+    assert dlg.ph_box.ids() == ids and not dlg.ph_box.editable
+    # 이슈 → 불량 등록: 사진을 새 번호로 복사 (같은 그림, 다른 파일)
+    d = UF.DefectForm(db, w, None, preset=IF.defect_preset(db, "u1"), issue_id="u1")
+    it = d.photos.items
+    assert len(it) == 1 and it[0]["id"] != ids[0] and it[0]["isNew"] and it[0]["data"] == p["data"] and it[0]["name"] == "현장.png"
+    ro = UI.IssueFormDialog(db, None, "u1")
+    assert not ro.photos.editable and not ro.photos.findChildren(AB.QPushButton)
+
+
+# ---------------------------------------------------------------- NCR 첨부 · 통보서 사진
+@pytest.mark.parametrize("env", ["ncr"], indirect=True)
+def test_ncr_docs_dates_conc_and_photo_pick(env):
+    from qis.ui.pages import ncr_form as UN
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    # 연결 불량 (d4) 에 사진 둘 — 통보서 사진 고르기에 나옴
+    d = UF.DefectForm(db, w, "d4")
+    env["ans"]["pick"] = [str(png(tmp, "a.png")), str(png(tmp, "b.png"))]
+    d.photos.pick()
+    assert d.save()
+    phs = _rec(data, "defects", "d4")["photos"]
+    seen = []
+    dlg = UN.NcrDialog(db, w, "z1", notify=seen.append)
+    assert dlg.picker is not None and list(dlg.picker.boxes) == phs
+    dlg.picker.boxes[phs[1]].setChecked(False)
+    assert dlg.f.excl == [phs[1]] and dlg.f.other
+    # 대책서 파일 → 회신일이 비어 있으면 오늘
+    env["ans"]["pick"] = [str(_pdf(tmp, "8D.pdf"))]
+    assert dlg.docbox["replyDocs"].pick() == 1
+    assert dlg.f.values["replyDate"] == TODAY and seen[-1] == "대책서 회신일을 오늘로 넣었습니다 — 실제 받은 날짜로 고칠 수 있습니다"
+    # 특채: '없음' 이면 숨김, '특채 승인' 인데 문서가 없으면 경고
+    dlg.show()
+    dlg.set("concession", "없음")
+    assert dlg.conc_wrap.isHidden()
+    dlg.set("concession", "특채 승인")
+    assert not dlg.conc_wrap.isHidden() and "승인 문서가 없습니다" in dlg.docbox["concDocs"].extra.text()
+    env["ans"]["pick"] = [str(_pdf(tmp, "승인.pdf", b"%PDF-1.4 ok"))]
+    assert dlg.docbox["concDocs"].pick() == 1
+    assert dlg.docbox["concDocs"].extra.text() == ""
+    a0 = _a0(data)
+    assert dlg.save()
+    n = _rec(data, "ncrs", "z1")
+    assert n["photoExcl"] == [phs[1]] and n["replyDate"] == TODAY and len(n["replyDocs"]) == 1 and len(n["concDocs"]) == 1
+    rd = _file(data, n["replyDocs"][0])
+    assert list(rd) == DOC_KEYS and (rd["kind"], rd["name"], rd["mime"], rd["thumb"]) == ("doc", "8D.pdf", "application/pdf", "")
+    assert rd["data"] == "data:application/pdf;base64," + __import__("base64").b64encode(b"%PDF-1.4 test").decode()
+    assert [a[2] for a in _audit(data, a0) if a[0] == "file.add"] == [n["concDocs"][0], n["replyDocs"][0]]     # v6 concCommit → dkCommit
+    assert {r[0]: r[4] for r in _files_rows(data)}[n["replyDocs"][0]] == "doc"
+    # 빼기 → 저장하면 휴지통으로 · 기록에서 열쇠가 빠짐 (v6 — 비면 쓰지 않음)
+    dlg = UN.NcrDialog(db, w, "z1")
+    assert dlg.docbox["replyDocs"].remove(0)
+    assert dlg.save()
+    fid = n["replyDocs"][0]
+    assert not _rec(data, "ncrs", "z1").get("replyDocs") and list((data / "files" / "_trash").glob(f"{fid}_*.json"))
+    # 통보서 파일 → 통보일이 비어 있으면 오늘 (z2)
+    seen.clear()
+    dlg = UN.NcrDialog(db, w, "z2", notify=seen.append)
+    env["ans"]["pick"] = [str(_pdf(tmp, "통보.pdf"))]
+    dlg.docbox["noticeDocs"].pick()
+    assert dlg.f.values["notifyDate"] == TODAY and seen[-1].startswith("통보일을 오늘로 넣었습니다")
+    # 보기 전용
+    ro = UN.NcrDialog(db, None, "z1", readonly_reason="시험")
+    assert all(not b.editable for b in ro.docbox.values()) and all(not c.isEnabled() for c in ro.picker.boxes.values())
+
+
+# ---------------------------------------------------------------- 진행 기록 증빙
+def test_log_evidence_add_edit(env):
+    from qis.ui.pages import logbook as UL
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    did = _defect(db)["id"]
+    dlg = UL.LogDialog(db, w, did)
+    dlg._act("add")
+    assert dlg.ev is not None and dlg.ev.paste_scope is dlg.form
+    env["ans"]["pick"] = [str(_pdf(tmp, "성적서.pdf")), str(png(tmp, "현장.png"))]
+    assert dlg.ev.pick() == 2
+    dlg.e_text.setPlainText("성적서 받음")
+    assert dlg.commit()
+    lg = _rec(data, "defects", did)["logs"][-1]
+    assert lg["text"] == "성적서 받음" and len(lg["photos"]) == 2
+    a, b = (_file(data, i) for i in lg["photos"])
+    assert list(a) == DOC_KEYS and a["name"] == "성적서.pdf"
+    assert list(b) == ["id", "name", "caption", "data", "thumb", "createdAt"] and b["name"] == "현장.png"   # v6 attImgRec (isNew 뺌)
+    # 고른 기록의 증빙은 표 아래에
+    i = len(dlg.book.own) - 1
+    dlg.select_own(i)
+    assert dlg._sel_box is not None and dlg._sel_box.ids() == lg["photos"]
+    # 수정 — 하나 빼고 하나 더함. 뺀 파일은 지우지 않음 (v6 과 같음 — 이력이 씀)
+    dlg._act("edit")
+    assert dlg.ev.ids() == lg["photos"]
+    dlg.ev.remove(0)
+    env["ans"]["pick"] = [str(_pdf(tmp, "추가.pdf"))]
+    dlg.ev.pick()
+    dlg.e_reason.setText("증빙 바꿈")
+    assert dlg.commit()
+    lg2 = _rec(data, "defects", did)["logs"][-1]
+    assert lg2["photos"][0] == lg["photos"][1] and len(lg2["photos"]) == 2 and lg2["hist"][-1]["photos"] == lg["photos"]
+    assert (data / "files" / lg["photos"][0][:2] / f"{lg['photos'][0]}.json").exists()
+    assert _file(data, lg2["photos"][1])["name"] == "추가.pdf"
+    ro = UL.LogDialog(db, None, did, readonly_reason="시험")
+    assert ro.ev is None
+
+
+@pytest.mark.parametrize("env", ["ncr"], indirect=True)
+def test_log_evidence_new_ncr_waits_for_save(env):
+    from qis.ui.pages import ncr_form as UN
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    dlg = UN.NcrDialog(db, w, None)
+    lw = dlg.logw
+    assert lw.deferred and lw.mode == ("add",)
+    lw.e_text.setPlainText("현장 확인")
+    env["ans"]["pick"] = [str(png(tmp, "현장.png"))]
+    lw.ev.pick()
+    t0 = tree(data / "files")
+    assert lw.commit() and tree(data / "files") == t0                        # 새 건 — 창을 저장할 때 함께
+    # 둘째 기록 (증빙 있음) 을 붙였다가 지움 → 그 증빙은 저장하지 않음
+    lw._act("add")
+    lw.e_text.setPlainText("지울 기록")
+    env["ans"]["pick"] = [str(_pdf(tmp, "버림.pdf"))]
+    lw.ev.pick()
+    gone = lw.ev.ids()[0]
+    assert lw.commit()
+    lw.select_own(len(lw.book.own) - 1)
+    lw._act("del")
+    assert [x["text"] for x in lw.book.own] == ["현장 확인"]
+    # 쓰던 기록 (증빙만) 도 창 저장에 함께
+    lw._act("add")
+    env["ans"]["pick"] = [str(_pdf(tmp, "메일.pdf"))]
+    lw.ev.pick()
+    lw.e_text.setPlainText("메일 회신")
+    dlg.set("supplierId", "s3")
+    assert dlg.save()
+    logs = _rec(data, "ncrs", dlg.saved_id)["logs"]
+    assert [x["text"] for x in logs] == ["현장 확인", "메일 회신"]
+    names = [_file(data, x["photos"][0])["name"] for x in logs]
+    assert names == ["현장.png", "메일.pdf"] and "isNew" not in _file(data, logs[0]["photos"][0])
+    assert not (data / "files" / gone[:2] / f"{gone}.json").exists() and gone not in {r[0] for r in _files_rows(data)}
+
+
+# ---------------------------------------------------------------- 신속대응 항목 첨부
+@pytest.mark.parametrize("env", ["qrqc"], indirect=True)
+def test_qrqc_item_files(env):
+    from qis.ui.pages import qrqc_form as UQ
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    dlg = UQ.QrqcDialog(db, w, "w3", crit="cont")
+    env["ans"]["pick"] = [str(_pdf(tmp, "봉쇄.pdf")), str(png(tmp, "현장.png"))]
+    assert dlg.ed_files.pick() == 2 and dlg.draft.dirty and len(dlg.draft.photos) == 2
+    assert dlg.crit_save()
+    ids = _rec(data, "qrqcs", "w3")["crit"]["cont"]["photos"]
+    a, b = (_file(data, i) for i in ids)
+    assert list(a) == [*DOC_KEYS, "isNew", "defectId"] and a["isNew"] is True and a["defectId"] == "w3"    # v6 qqAddFiles 모양 그대로
+    assert list(b) == ["id", "name", "caption", "data", "thumb", "createdAt", "isNew", "defectId"]
+    # 빼기 → 항목 저장 때 휴지통으로
+    dlg = UQ.QrqcDialog(db, w, "w3", crit="cont")
+    assert dlg.ed_files.ids() == ids and dlg.ed_files.remove(0)
+    assert dlg.crit_save()
+    assert _rec(data, "qrqcs", "w3")["crit"]["cont"]["photos"] == ids[1:] and list((data / "files" / "_trash").glob(f"{ids[0]}_*.json"))
+    ro = UQ.QrqcDialog(db, None, "w3", readonly_reason="시험", crit="cont")
+    assert ro.ed_files is None or not ro.ed_files.editable
+
+
+# ---------------------------------------------------------------- 정기검사 성적서 · 첨부
+@pytest.mark.parametrize("env", ["insp"], indirect=True)
+def test_insp_boxes_and_history_links(env):
+    from qis.domain import insp as IN
+    from qis.ui.pages import insp as UP
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    dlg = UP.InspFormDialog(db, w, "x3")
+    k0, k1 = (k for k, _ in IN.INSP_ITEMS[:2])
+    keep = dlg.boxes[""].ids()
+    assert keep == ["fA6", "fA9"]
+    env["ans"]["pick"] = [str(_pdf(tmp, "기타.pdf"))]
+    dlg.boxes[""].pick()
+    env["ans"]["pick"] = [str(_pdf(tmp, "성적서1.pdf"))]
+    dlg.boxes[k1].pick()
+    env["ans"]["pick"] = [str(_pdf(tmp, "성적서0.pdf"))]
+    dlg.boxes[k0].pick()
+    assert dlg.boxes[""].remove(0)                                            # 있던 첨부 빼기
+    a0 = _a0(data)
+    assert dlg.save()
+    r = _rec(data, "inspections", "x3")
+    assert r["reportDocs"][0] == "fA9" and len(r["reportDocs"]) == 2
+    f0, f1 = r["items"][k0]["certDocs"][0], r["items"][k1]["certDocs"][0]
+    assert _file(data, f0)["isNew"] is True and list(_file(data, f0)) == [*DOC_KEYS, "isNew"]    # v6 saveInsp — 고른 그대로
+    adds = [a[2] for a in _audit(data, a0) if a[0] == "file.add"]
+    assert adds == [f0, f1, r["reportDocs"][1]]                              # 항목 순서 → 기타
+    assert list((data / "files" / "_trash").glob("fA6_*.json"))           # 시험 파일은 files 표에 없어 이력은 없음 (v6 delete_many 와 같음)
+    # 이력 표의 이름 → 열기
+    h = UP.HistoryDialog(db, w, r["partNo"])
+    row = next(i for i in range(h.table.rowCount()) if isinstance(h.table.cellWidget(i, 4), AB.QLabel)
+               and "성적서0.pdf" in h.table.cellWidget(i, 4).text())
+    h.table.cellWidget(row, 4).linkActivated.emit(f0)
+    assert env["opened"][-1].name == "성적서0.pdf"
+    ro = UP.InspFormDialog(db, None, "x3")
+    assert all(not b.editable for b in ro.boxes.values())
+
+
+# ---------------------------------------------------------------- FAR 요청서 사진 고르기
+def test_far_photo_picker(env):
+    from qis.ui.pages import inv as UV
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    d = UF.DefectForm(db, w, "d5")
+    env["ans"]["pick"] = [str(png(tmp, f"{i}.png")) for i in range(7)]
+    d.photos.pick()
+    assert d.save()
+    phs = _rec(data, "defects", "d5")["photos"]
+    dlg = UV.InvDialog(db, w, "d5", stage="req")
+    assert list(dlg.picker.boxes) == phs and dlg.picker.note.text() == "선택 7장 — 앞의 6장만 출력됩니다"
+    dlg.picker.boxes[phs[0]].setChecked(False)
+    assert dlg.picker.note.text() == "선택 6장" and dlg.f.photo_excl == [phs[0]]
+    assert dlg.save()
+    assert _rec(data, "defects", "d5")["inv"]["photoExcl"] == [phs[0]]
+    ro = UV.InvDialog(db, None, "d5", readonly_reason="시험")
+    assert all(not c.isEnabled() for c in ro.picker.boxes.values()) and ro.picker.excl == [phs[0]]

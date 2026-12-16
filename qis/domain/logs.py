@@ -317,9 +317,9 @@ def _persist(db: Db, b: LogBook, now: str, msg: str) -> Built:
 
 
 def add_log(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
-            now: str | None = None, new_id: str | None = None) -> Built:
+            now: str | None = None, new_id: str | None = None, photos: list | None = None) -> Built:
     now = now or now_iso()
-    x, err = draft_entry(db, b, date, band, time, kind, party, method, text, result, now, new_id)
+    x, err = draft_entry(db, b, date, band, time, kind, party, method, text, result, now, new_id, photos)
     if err:
         return Built(error=err)
     b.own.append(x)
@@ -327,8 +327,8 @@ def add_log(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, part
 
 
 def draft_entry(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
-                now: str, new_id: str | None = None) -> tuple[dict | None, str]:
-    """쓰는 칸의 값 → 새 기록 (v6 tlPushDraft). 돌려줌: (기록, '') 또는 (None, 확인 문구)."""
+                now: str, new_id: str | None = None, photos: list | None = None) -> tuple[dict | None, str]:
+    """쓰는 칸의 값 → 새 기록 (v6 tlPushDraft). photos: 붙인 증빙 id (v6 tl.draftPh). 돌려줌: (기록, '') 또는 (None, 확인 문구)."""
     t = js_trim(text)
     if not t:
         return None, f"{text_label(b.kind)}을 입력하세요"
@@ -337,12 +337,12 @@ def draft_entry(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, 
     if d > db.today:
         return None, "실행일은 오늘 이후일 수 없습니다. 실제로 한 일만 기록합니다."
     return ({"id": new_id or uid(), "date": d, "time": at[11:16], "band": bnd, "kind": kind, "party": js_trim(party), "method": method,
-             "text": t, "result": js_trim(result), "photos": [], "by": b.me, "at": now}, "")
+             "text": t, "result": js_trim(result), "photos": list(photos or []), "by": b.me, "at": now}, "")
 
 
 def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
-             reason: str = "", now: str | None = None) -> Built:
-    """v6 saveLog. 바뀐 것이 없으면 아무것도 하지 않음 (Built 의 changes 가 비고 message 도 빔)."""
+             reason: str = "", now: str | None = None, photos: list | None = None) -> Built:
+    """v6 saveLog. photos: 증빙 id (v6 tl.editPh — None 이면 그대로). 바뀐 것이 없으면 아무것도 하지 않음 (Built 의 changes 가 비고 message 도 빔)."""
     now = now or now_iso()
     x = b.own[i]
     t = js_trim(text)
@@ -353,8 +353,10 @@ def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: 
     if s(d) > db.today:
         return Built(error="실행일은 오늘 이후일 수 없습니다")
     nv = {"date": d, "time": at[11:16] if at else or_(x.get("time"), ""), "band": bnd if at else or_(x.get("band"), ""), "kind": kind,
-          "party": js_trim(party), "method": method, "text": t, "result": js_trim(result), "photos": list(x.get("photos") or [])}
-    same = all(_t(x.get(k)) == _t(nv.get(k)) for k in ("date", "time", "band", "kind", "party", "method", "text", "result"))
+          "party": js_trim(party), "method": method, "text": t, "result": js_trim(result),
+          "photos": list(photos) if photos is not None else list(x.get("photos") or [])}
+    same = all(_t(x.get(k)) == _t(nv.get(k)) for k in ("date", "time", "band", "kind", "party", "method", "text", "result")) \
+        and list(x.get("photos") or []) == nv["photos"]
     if same:
         return Built()
     r = js_trim(reason)

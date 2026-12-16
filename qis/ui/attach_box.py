@@ -17,7 +17,13 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QImage, QKeySequence, QPixmap
+from PySide6.QtGui import (
+    QDesktopServices,
+    QGuiApplication,
+    QImage,
+    QKeySequence,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -230,7 +236,8 @@ class _Paste(QObject):
                 return False
         except RuntimeError:
             return False
-        if b.paste == "focus" and not (obj is b or b.isAncestorOf(obj)):
+        scope = b.paste_scope or b
+        if b.paste == "focus" and not (obj is scope or scope.isAncestorOf(obj)):
             return False
         srcs = sources_from_mime(QGuiApplication.clipboard().mimeData(), images_only=b.mode == "photo")
         if not srcs:
@@ -258,6 +265,7 @@ class AttachBox(QFrame):
         self.setObjectName("attachBox")
         self.db, self.mode, self.editable, self.max_mb, self.accept_ext = db, mode, editable, max_mb, accept
         self.paste, self.empty_text, self.confirm_note = paste, empty, confirm_remove
+        self.paste_scope: QWidget | None = None       # paste='focus' 일 때 초점이 이 안에 있어야 붙여넣음 (없으면 상자 자신)
         self.add_label = add_label or {"photo": "＋ 사진 추가", "doc": "+ 문서 첨부", "chip": "파일 선택"}[mode]
         self.notify = notify or (lambda m: QMessageBox.information(self, "첨부", m))
         self.store = store_of(db)
@@ -280,7 +288,8 @@ class AttachBox(QFrame):
     def load(self, ids) -> None:
         """id → 기록 (저장소에서). 없는 첨부는 자리만 둠 — 기록의 id 는 그대로 남음 (v6 은 저장할 때 뺌 — 여기서는 지우지 않음)."""
         got = {r.get("id"): r for r in (self.store.get_many(list(ids or [])) if self.store else [])}
-        self.items = [dict(got.get(i) or {"id": i, "_missing": True}) for i in (ids or [])]
+        # 저장소에서 읽은 것은 새 첨부가 아님 — 신속대응 · 정기검사 파일은 v6 처럼 isNew:true 를 품고 저장되므로 뺌
+        self.items = [{k: v for k, v in got[i].items() if k != "isNew"} if i in got else {"id": i, "_missing": True} for i in (ids or [])]
         self.removed, self.dirty = [], set()
         self.render()
 
