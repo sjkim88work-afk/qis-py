@@ -123,7 +123,6 @@ class MainWindow(QMainWindow):
                 bl.setContentsMargins(0, 0, 8, 0)
                 bl.addStretch(1)
                 n = QLabel(objectName="navBadge")
-                n.setStyleSheet("QLabel#navBadge{background:#B42318;color:#fff;border-radius:8px;padding:0 6px;font-size:11px;font-weight:600}")
                 n.hide()
                 bl.addWidget(n)
                 self.badges[key] = n
@@ -133,13 +132,12 @@ class MainWindow(QMainWindow):
                 self.index[key] = self.stack.addWidget(page)
         nv.addStretch(1)
         nv.addWidget(QLabel(f"© 2026 kimseonjung\nver {__version__}", objectName="navFoot"))
-        scroll = QScrollArea()
+        scroll = QScrollArea(objectName="navScroll")
         scroll.setWidget(nav)
         scroll.setWidgetResizable(True)
         scroll.setFixedWidth(200)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("QScrollArea{background:#0B4F4D;border:0}")
         h.addWidget(scroll)
         # 좁은 창의 위쪽 가로 메뉴 (v6.1 1400px 미만). 같은 단추를 옮겨 씀 — 새로 만들지 않음 (누른 상태 · 숫자 그대로)
         self.side, self.nav_v = scroll, nv

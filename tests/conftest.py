@@ -54,10 +54,11 @@ def data_dir(tmp_path):
 @pytest.fixture(scope="session")
 def qapp():
     from PySide6.QtWidgets import QApplication
-    from qis.ui.theme import QSS, app_font
+    from qis.ui import theme
     app = QApplication.instance() or QApplication([])
-    app.setFont(app_font())
-    app.setStyleSheet(QSS)
+    theme.load_fonts()
+    app.setStyleSheet(theme.use("v61"))         # 화면 시험은 v6.1 테마로 (골든 · 모양 비교 기준)
+    app.setFont(theme.app_font())
     return app
 
 

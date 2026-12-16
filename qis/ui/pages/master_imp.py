@@ -25,12 +25,13 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..widgets import panel, toolbar
+from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .rcv import _Base, save_file
 from .sup import _fit, _item, _table
 
-_WARN = "#93370D"
+_WARN = T["warn2"]
 
 
 def _combo_grid(fields, combos: dict, cols: int, on_change) -> QGridLayout:
@@ -61,7 +62,7 @@ def _fill_combos(combos: dict, head: list, m: dict) -> None:
 
 
 def _banner(lab: QLabel, ok: bool, lines: list) -> None:
-    bg = "#EEF4FF" if ok else "#FEF3F2"
+    bg = T["info_bg"] if ok else T["red_bg2"]
     lab.setText(f"<div style='background:{bg};padding:6px'>{'<br>'.join(escape(x) for x in lines)}</div>")
 
 
@@ -261,7 +262,7 @@ class MasterImportDialog(_Base):
                         h += "<br>" + muted(cell["extra"])
                     it = _item(h)
                 elif cell["kind"] == "diff":
-                    it = _item(f"<span style='color:#667085'><s>{escape(cell['o'])}</s> →</span> <b>{escape(cell['n'])}</b>")
+                    it = _item(f"<span style='color:{T['sub2']}'><s>{escape(cell['o'])}</s> →</span> <b>{escape(cell['n'])}</b>")
                     it.setToolTip(cell["title"])
                 elif cell["kind"] == "muted":
                     it = _item(muted(cell["text"], 13))
@@ -611,7 +612,7 @@ class BomCard(QWidget):
                     escape(x["name"]), escape(x["sup"]) if x["sup"] else muted("-"), escape(x["unit"]), escape(x["qty"])]
             for c, val in enumerate(vals):
                 if x["hit"]:
-                    val = f"<span style='background:#FEF0C7'>{val}</span>"
+                    val = f"<span style='background:{T['chg_bg']}'>{val}</span>"
                 it = _item(val, right=c == 8)
                 if c == 8 and x["title"]:
                     it.setToolTip(x["title"])

@@ -32,8 +32,9 @@ from .logbook import LogDialog
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
 from ..widgets import grow_text
+from ..theme import T
 
-_SBTN = {"R": "#B42318", "Y": "#9A5B00", "G": "#157A4B", "NA": "#5B6577"}
+_SBTN = {"R": T["red"], "Y": T["warn"], "G": T["ok"], "NA": T["sub"]}
 
 
 class QrqcFormDialog(QDialog):
@@ -188,10 +189,10 @@ class CritCard(QPushButton):
     def set(self, c: dict, on: bool) -> None:
         self.setChecked(on)
         bits = [f"<b>{escape(c['title'])}</b> &nbsp; {badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])}",
-                f"<span style='color:#5B6577;font-size:12px'>계획 {escape(c['plan'])}"
-                + (" · <span style='color:#B42318'>초과</span>" if c["over"] else "") + (f" · 완료 {escape(c['done'])}" if c["done"] else "") + "</span>",
-                escape(c["note"]) if c["note"] else "<span style='color:#5B6577'>상세내용 없음</span>",
-                f"<span style='color:#5B6577;font-size:12px'>{escape(c['meta'])}</span>"]
+                f"<span style='color:{T['sub']};font-size:12px'>계획 {escape(c['plan'])}"
+                + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + (f" · 완료 {escape(c['done'])}" if c["done"] else "") + "</span>",
+                escape(c["note"]) if c["note"] else f"<span style='color:{T['sub']}'>상세내용 없음</span>",
+                f"<span style='color:{T['sub']};font-size:12px'>{escape(c['meta'])}</span>"]
         self.lab.setText("<br>".join(bits))
 
 
@@ -227,7 +228,7 @@ class QrqcDialog(QDialog):
         links.addLayout(self.def_box)
         links.addStretch(1)
         bv.addLayout(links)
-        bv.addWidget(QLabel("<b>Exit Criteria</b> <span style='color:#5B6577;font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸이 "
+        bv.addWidget(QLabel(f"<b>Exit Criteria</b> <span style='color:{T['sub']};font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸이 "
                             "열립니다. 계획일은 발견일자 기준입니다.</span>", wordWrap=True))
         grid = AutoGrid(min_w=230, hgap=8, vgap=8, fill=True)    # v6 .qqg auto-fill minmax(230px,1fr) (마감 2 — 예전 3열 고정)
         bv.addLayout(grid)
@@ -238,7 +239,7 @@ class QrqcDialog(QDialog):
             grid.add(cd)
         self.editor = self._editor()
         bv.addWidget(self.editor)
-        bv.addWidget(QLabel("<b>조치 · 진행 기록</b> <span style='color:#5B6577;font-size:12px'>실제로 한 일과 결과를 날짜별로 남깁니다. "
+        bv.addWidget(QLabel(f"<b>조치 · 진행 기록</b> <span style='color:{T['sub']};font-size:12px'>실제로 한 일과 결과를 날짜별로 남깁니다. "
                             "상태 변경 · 등록 · 종결은 프로그램이 함께 남깁니다.</span>", wordWrap=True))
         self.logbox = QVBoxLayout()
         bv.addLayout(self.logbox)
@@ -334,8 +335,8 @@ class QrqcDialog(QDialog):
         c = next(x for x in self._d["cards"] if x["k"] == d.k)
         r = self.db.by_id("qrqcs", self.rid) or {}
         cc = Q.QQ_CK[d.k]
-        self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:#5B6577;font-size:12px'>계획일 "
-                              f"{escape(Q.qq_plan(r, cc))}" + (" · <span style='color:#B42318'>초과</span>" if c["over"] else "") + "</span>")
+        self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:{T['sub']};font-size:12px'>계획일 "
+                              f"{escape(Q.qq_plan(r, cc))}" + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + "</span>")
         self._loading = True
         for st, b in self.sbtn.items():
             b.setChecked(d.s == st)
@@ -421,18 +422,18 @@ class QrqcDialog(QDialog):
             return
         self._d = d
         self.setWindowTitle(d["title"])
-        bits = [f"<span style='color:#5B6577;font-family:monospace'>{escape(d['no'])}</span>", badge(Q.qq_sn(d["ov"]), Q.QQ_SCLS[d["ov"]])]
+        bits = [f"<span style='color:{T['sub']};font-family:monospace'>{escape(d['no'])}</span>", badge(Q.qq_sn(d["ov"]), Q.QQ_SCLS[d["ov"]])]
         if d["recur"]:
             bits.append(badge("재발", "bad"))
         bits.append(f"<b style='font-size:17px'>{escape(d['part'])}</b>")
-        kv = "".join(f"<td style='padding:6px 18px 0 0;vertical-align:top'><span style='color:#5B6577;font-size:12px'>{escape(k)}</span><br>"
-                     + (f"<b style='color:#157A4B'>{escape(val)}</b>" if cls == "ok" else f"<b>{escape(val)}</b>")
+        kv = "".join(f"<td style='padding:6px 18px 0 0;vertical-align:top'><span style='color:{T['sub']};font-size:12px'>{escape(k)}</span><br>"
+                     + (f"<b style='color:{T['ok']}'>{escape(val)}</b>" if cls == "ok" else f"<b>{escape(val)}</b>")
                      + (f"<br>{escape(s)}" if s else "") + "</td>" for k, val, s, cls in d["kv"])
         box = ""
-        for lab, t, bg in (("문제내용", d["issue"], "#F4F6F9"), ("조치사항", d["action"], "#FFFFFF")):
+        for lab, t, bg in (("문제내용", d["issue"], T["bg"]), ("조치사항", d["action"], T["card"])):
             if t:
-                box += (f"<div style='background:{bg};border:1px solid #E3E7EE;padding:8px 10px;margin-top:8px'>"
-                        f"<span style='color:#5B6577;font-size:12px'>{lab}</span><br>{escape(t).replace(chr(10), '<br>')}</div>")
+                box += (f"<div style='background:{bg};border:1px solid {T['line']};padding:8px 10px;margin-top:8px'>"
+                        f"<span style='color:{T['sub']};font-size:12px'>{lab}</span><br>{escape(t).replace(chr(10), '<br>')}</div>")
         self.head.setText(" ".join(bits) + f"<table><tr>{kv}</tr></table>" + box)
         iss = next((x for x in d["kv"] if x[0] == "관련 이슈"), None)
         self.b_issue.setVisible(iss is not None)

@@ -28,6 +28,7 @@ from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
 from ..widgets import grow_text
+from ..theme import T
 
 UI_ASK: dict[str, Callable] = {}       # 시험에서 물음을 바꿔 끼움: 'confirm'(제목, 글) → bool · 'reason'(제목, 글, 안내) → str | None
 
@@ -261,7 +262,7 @@ class IssueDialog(QDialog):
         body.addLayout(side, 2)
         self.route_box = QFrame(objectName="panel")
         rv = QVBoxLayout(self.route_box)
-        rv.addWidget(QLabel("<b>처리 방향</b> <span style='color:#5B6577;font-size:12px'>이슈 내용이 넘어갑니다. 여러 번 보낼 수 있습니다. "
+        rv.addWidget(QLabel(f"<b>처리 방향</b> <span style='color:{T['sub']};font-size:12px'>이슈 내용이 넘어갑니다. 여러 번 보낼 수 있습니다. "
                             "FAR · NCR은 불량 등록 뒤에 합니다</span>", wordWrap=True))
         self.rgroup = QButtonGroup(self)
         self.rbtn: dict[str, QRadioButton] = {}
@@ -319,14 +320,14 @@ class IssueDialog(QDialog):
             return
         ro = self.writer is None or d["closed"]
         self.setWindowTitle(f"{d['no']} 이슈")
-        bits = [f"<span style='color:#5B6577;font-family:monospace'>{escape(d['no'])}</span>", badge(*d["urg"])]
+        bits = [f"<span style='color:{T['sub']};font-family:monospace'>{escape(d['no'])}</span>", badge(*d["urg"])]
         if d["special"]:
             bits.append(badge("CC/SC 특별특성", "svA"))
         bits += [badge(*d["status"]), f"<b style='font-size:17px'>{escape(d['title'])}</b>"]
-        kv = "".join(f"<td style='padding:6px 18px 0 0;vertical-align:top'><span style='color:#5B6577;font-size:12px'>{escape(k)}</span><br>"
-                     + (f"<b style='color:{'#157A4B' if c == 'ok' else '#B42318'}'>{escape(val)}</b>" if c else f"<b>{escape(val)}</b>")
+        kv = "".join(f"<td style='padding:6px 18px 0 0;vertical-align:top'><span style='color:{T['sub']};font-size:12px'>{escape(k)}</span><br>"
+                     + (f"<b style='color:{T['ok'] if c == 'ok' else T['red']}'>{escape(val)}</b>" if c else f"<b>{escape(val)}</b>")
                      + (f"<br>{escape(s)}" if s else "") + "</td>" for k, val, s, c in d["kv"])
-        desc = (f"<div style='background:#F4F6F9;padding:8px 10px;margin-top:8px'>{escape(d['desc']).replace(chr(10), '<br>')}</div>"
+        desc = (f"<div style='background:{T['bg']};padding:8px 10px;margin-top:8px'>{escape(d['desc']).replace(chr(10), '<br>')}</div>"
                 if d["desc"] else "")
         self.head.setText(" ".join(bits) + f"<table><tr>{kv}</tr></table>" + desc)
         ids = list((self.db.by_id("issues", self.iid) or {}).get("photos") or [])
@@ -355,9 +356,9 @@ class IssueDialog(QDialog):
             b.setChecked(k == self.route)
             b.blockSignals(False)
         r = IF.ROUTE_BY[self.route]
-        warn = (f"<div style='color:#9A5B00'>진행 중인 후속 건 {len(d['open'])}건 — 종결해도 후속 건은 각자 계속 진행됩니다</div>"
+        warn = (f"<div style='color:{T['warn']}'>진행 중인 후속 건 {len(d['open'])}건 — 종결해도 후속 건은 각자 계속 진행됩니다</div>"
                 if self.route == "close" and d["open"] else "")
-        self.prev.setText("<span style='color:#5B6577;font-size:12px'><b>누르면 만들어지는 것</b></span><ul style='margin:2px 0'>"
+        self.prev.setText(f"<span style='color:{T['sub']};font-size:12px'><b>누르면 만들어지는 것</b></span><ul style='margin:2px 0'>"
                           + "".join(f"<li>{escape(x)}</li>" for x in r["m"]) + "</ul>" + warn)
         self.cta.setText(r["cta"])
         # 후속 건
@@ -365,7 +366,7 @@ class IssueDialog(QDialog):
             it = self.fv.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        self.fv.addWidget(QLabel("<b>후속 건</b> <span style='color:#5B6577;font-size:12px'>이 이슈에서 만든 기록</span>"))
+        self.fv.addWidget(QLabel(f"<b>후속 건</b> <span style='color:{T['sub']};font-size:12px'>이 이슈에서 만든 기록</span>"))
         self.follow_btns: list[QPushButton] = []
         for x in d["follow"]:
             b = QPushButton(f"[{x['tag'][0]}] {x['text']}  " + " · ".join(t for t, _ in x["badges"]))

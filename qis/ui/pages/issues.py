@@ -23,8 +23,8 @@ from ..widgets import page, panel, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
 C_NO, C_TITLE, C_AT, C_URG, C_ST, C_LOGS, C_FOL, C_OWNER, C_AGE = range(len(I.HEAD))
-LATE_BG = QColor("#FDF3F2")
-KPI_COL = {"bad": "#B42318", "warn": "#9A5B00"}
+LATE_BG = QColor(T["red_bg"])
+KPI_COL = {"bad": T["red"], "warn": T["warn"]}
 
 
 def cell_html(lines, bold_first: bool = False) -> str:
@@ -93,7 +93,6 @@ class Kpi(QFrame):
     def __init__(self, on_click):
         super().__init__(objectName="kpi")
         self.setCursor(Qt.PointingHandCursor)
-        self.setStyleSheet(f"QFrame#kpi{{background:#fff;border:1px solid {T['line']};border-radius:8px}}")
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 8, 12, 8)
         v.setSpacing(2)

@@ -7,6 +7,8 @@ QIS는 아래 오픈소스 소프트웨어를 사용합니다. 각 소프트웨�
   PySide6 / Qt for Python   LGPL-3.0   https://www.qt.io/qt-for-python
   Qt 6                      LGPL-3.0   https://www.qt.io
   PyInstaller (빌드 도구)    GPL-2.0 + bootloader 예외   https://pyinstaller.org
+  Pretendard 글꼴            SIL OFL 1.1   https://github.com/orioncactus/pretendard
+                            (qis/resources/fonts/Pretendard-LICENSE.txt)
 
 PySide6 · Qt 는 LGPL-3.0 에 따라 동적 연결(별도 파일)로 배포합니다. 배포 묶음 안의 Qt 라이브러리는
 사용자가 같은 판의 다른 Qt 라이브러리로 바꿀 수 있습니다.

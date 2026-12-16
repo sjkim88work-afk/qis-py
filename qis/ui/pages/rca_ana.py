@@ -20,7 +20,7 @@ from ..widgets import grow_text
 if TYPE_CHECKING:
     from .rca_case import CaseDialog
 
-RED = "#C0392B"
+RED = T["red2"]
 STY = {"color:var(--red)": f"color:{RED}", "color:var(--amb)": f"color:{T['warn']}", A.RED_B: f"color:{RED};font-weight:600"}
 
 
@@ -129,7 +129,7 @@ class Tools:
         g = FlowRow()                                    # v6 .cz .guide flex-wrap (마감 2 — 예전 4열 고정)
         for s, k, n in t["guide"]:
             b = QPushButton(f"{s} → {n}", flat=True)
-            b.setStyleSheet("text-align:left;border:1px solid #D0D5DD;border-radius:10px;padding:2px 8px")
+            b.setStyleSheet(f"text-align:left;border:1px solid {T['box']};border-radius:10px;padding:2px 8px")
             b.clicked.connect(lambda _=False, k=k: self.dlg.ana_add(k))
             b.setEnabled(not self.ro)
             g.addWidget(b)
@@ -148,7 +148,7 @@ class Tools:
     def ws(self, w: dict) -> QFrame:
         aid, dlg = w["id"], self.dlg
         box = QFrame(objectName="ws")
-        box.setStyleSheet("QFrame#ws{border:1px solid #D0D5DD;border-radius:4px}")
+        box.setStyleSheet(f"QFrame#ws{{border:1px solid {T['box']};border-radius:{T['r_group']}px}}")
         box.setProperty("aid", aid)
         bv = QVBoxLayout(box)
         h = QHBoxLayout()
@@ -170,7 +170,7 @@ class Tools:
             return box
         if w["how"] is not None:
             how = QLabel("<ol style='margin:0'>" + "".join(f"<li>{escape(x)}</li>" for x in w["how"]) + "</ol>", textFormat=Qt.RichText, wordWrap=True)
-            how.setStyleSheet("background:#F4F6F9;padding:4px")
+            how.setStyleSheet(f"background:{T['bg']};padding:4px")
             bv.addWidget(how)
         getattr(self, "b_" + str(w["tool"]), lambda *a: None)(bv, aid, w["body"])
         if w["tool"] == "5why":
@@ -226,7 +226,7 @@ class Tools:
         v.addLayout(g)
         for x in b["cats"]:
             f = QFrame(objectName="fbc")
-            f.setStyleSheet("QFrame#fbc{border:1px solid #E4E7EC;border-radius:4px}")
+            f.setStyleSheet(f"QFrame#fbc{{border:1px solid {T['box2']};border-radius:{T['r_group']}px}}")
             fv = QVBoxLayout(f)
             fv.addWidget(QLabel(f"<b>{escape(x['cat'])}</b> <span style='color:{T['sub']}'>{x['n']}</span>", textFormat=Qt.RichText))
             for r in x["rows"]:
@@ -353,6 +353,6 @@ def draw(dlg: "CaseDialog", v: QVBoxLayout, t: dict, empty_note: str) -> None:
             v.addWidget(box)
     elif empty_note:
         lab = QLabel(empty_note, wordWrap=True)
-        lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
+        lab.setStyleSheet(f"background:{T['bg']};padding:6px;color:{T['ink']}")
         v.addWidget(lab)
     v.addWidget(QLabel(f"<b>{escape(t['concl_head'])}</b> <span style='color:{T['sub']}'>{escape(t['concl_hint'])}</span>", textFormat=Qt.RichText))

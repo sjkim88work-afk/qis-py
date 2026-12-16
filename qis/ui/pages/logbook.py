@@ -31,6 +31,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..grid import AutoGrid
 from ..widgets import grow_text
+from ..theme import T
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -183,7 +184,7 @@ class LogDialog(QDialog):
         for lab, key in (("회신 기한", "dueDate"), ("회신일", "replyDate"), ("유효성 기한", "verifyDue")):
             if n.get(key):
                 bits.append(badge(f"{lab} {n[key]}", "mut"))
-        return (f"<b>{escape(str(n.get('no') or ''))}</b> {escape(str(n.get('title') or ''))}<br><span style='color:#5B6577'>부품</span> "
+        return (f"<b>{escape(str(n.get('no') or ''))}</b> {escape(str(n.get('title') or ''))}<br><span style='color:{T['sub']}'>부품</span> "
                 f"{escape(str(n.get('partNo') or '-'))} {escape(str(n.get('partName') or ''))}<br>" + " &nbsp;".join(bits))
 
     def _head(self) -> str:
@@ -206,7 +207,7 @@ class LogDialog(QDialog):
         if cs:
             bits.append(badge(f"구상 {cs}", L.CLAIM_CLS[cs]))
         nl = lambda t: escape(str(t)).replace("\n", "<br>")  # noqa: E731
-        return (f"<span style='color:#5B6577'>현상</span> {nl(d.get('desc') or '-')}<br><span style='color:#5B6577'>임시조치</span> "
+        return (f"<span style='color:{T['sub']}'>현상</span> {nl(d.get('desc') or '-')}<br><span style='color:{T['sub']}'>임시조치</span> "
                 f"{nl(K.def_contain_text(db, d) or '-')}<br>" + " &nbsp;".join(bits))
 
     def refresh(self) -> None:

@@ -38,10 +38,10 @@ from ..widgets import grow_text
 from ..picker import part_picker
 from .rca_new import ask_text
 
-RED = "#B42318"
+RED = T["red"]
 CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
         "svA": f"color:{RED};font-weight:600", "svB": f"color:{T['ink']};font-weight:600", "svC": f"color:{T['sub']}"}
-STG = {"done": T["sub"], "cur": T["pri"], "skip": "#B8BEC6", "": T["ink"]}
+STG = {"done": T["sub"], "cur": T["pri"], "skip": T["skip"], "": T["ink"]}
 UNDO_MS = 10000                     # 워크시트 삭제 뒤 '되돌리기' 를 보이는 시간 (v6 offerUndo)
 LATE_NOTES = ("사내 분석 대상이 ‘없음’", "아직 작성한 워크시트가 없습니다")
 
@@ -781,7 +781,7 @@ class CaseDialog(ActRunner, QDialog):
             if n in late:
                 continue
             lab = QLabel(n, wordWrap=True)
-            lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
+            lab.setStyleSheet(f"background:{T['bg']};padding:6px;color:{T['ink']}")
             v.addWidget(lab)
         if b["vf"]:
             v.addWidget(QLabel(f"<span style='color:{T['sub']}'>{escape(b['vf'])}</span>", textFormat=Qt.RichText, wordWrap=True))
@@ -804,7 +804,7 @@ class CaseDialog(ActRunner, QDialog):
         if t is None:
             for n in late:
                 lab = QLabel(n, wordWrap=True)
-                lab.setStyleSheet(f"background:#F4F6F9;padding:6px;color:{T['ink']}")
+                lab.setStyleSheet(f"background:{T['bg']};padding:6px;color:{T['ink']}")
                 v.addWidget(lab)
         else:
             UA.draw(self, v, t, late[0] if late else "")
@@ -902,7 +902,7 @@ class CaseDialog(ActRunner, QDialog):
         c, ro = self.c, self.ro
         o = L.link_box(self.db, c)
         box = QFrame(objectName="lkbox")
-        box.setStyleSheet("QFrame#lkbox{border:1px solid #D0D5DD;border-radius:4px}")
+        box.setStyleSheet(f"QFrame#lkbox{{border:1px solid {T['box']};border-radius:{T['r_group']}px}}")
         lv = QVBoxLayout(box)
         lv.addWidget(QLabel(f"<b>연결된 불량 · NCR</b> <span style='color:{T['sub']}'>비용·구상은 불량 기록에서, 대책서 회신·평가는 NCR에서 관리합니다</span>",
                             textFormat=Qt.RichText, wordWrap=True))

@@ -1,8 +1,9 @@
-"""QIS 실행 — python -m qis [--data 폴더] [--selftest 결과.json] [--shot 폴더]
+"""QIS 실행 — python -m qis [--data 폴더] [--selftest 결과.json] [--shot 폴더] [--theme v61|new]
 
   --data       데이터 폴더 (기본: v6 과 같은 곳, paths.user_data_dir)
   --selftest   창을 화면에 띄우지 않고 열어 본 뒤 결과를 JSON 으로 적고 끝냄 (빌드 점검용)
   --shot       각 화면을 그림 파일로 저장하고 끝냄 (화면 확인용)
+  --theme      이번 실행만 이 화면 스타일로 (v61 · new — 기억하지 않음. 없으면 설정에서 고른 것)
 """
 from __future__ import annotations
 
@@ -22,21 +23,24 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", help="데이터 폴더")
     ap.add_argument("--selftest", metavar="JSON")
     ap.add_argument("--shot", metavar="DIR")
+    ap.add_argument("--theme", choices=["v61", "new"], help="이번 실행만 이 화면 스타일로 (기억하지 않음)")
     a = ap.parse_args(argv)
 
     from PySide6.QtCore import QCoreApplication, Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from .ui import theme
     from .ui.fit import fit_main
-    from .ui.main_window import MENU, MainWindow
-    from .ui.theme import QSS, app_font
 
     if QApplication.instance() is None:
         QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # PDF 출력(QtWebEngine)이 쓰려면 앱을 만들기 전에
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("QIS")
-    app.setFont(app_font())
-    app.setStyleSheet(QSS)
+    fonts = theme.load_fonts()
+    qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
+    app.setFont(theme.app_font())
+    app.setStyleSheet(qss)
+    from .ui.main_window import MENU, MainWindow
 
     data = Path(a.data).resolve() if a.data else user_data_dir()
     result: dict = {"version": __version__, "data": str(data)}
@@ -86,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
                 result["pdf"] = pdf_check(win.db)               # 출력(QtWebEngine → PDF)이 묶음 안에서 도는지
                 from .share import check_app
                 result["share"] = check_app()                   # 공유본 원본 (v6.1 앱 HTML) 이 묶음 안에 있고 v6.1 과 같은지
-                result["ok"] = result["pdf"]["ok"] and result["share"]["ok"]
+                result["fonts"] = fonts                          # 새 스타일 글꼴 (Pretendard) 이 묶음 안에 있는지
+                result["ok"] = result["pdf"]["ok"] and result["share"]["ok"] and "Pretendard" in fonts
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 0 if result["ok"] else 1
         if full:

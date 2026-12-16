@@ -32,6 +32,7 @@ from ..grid import FULL, AutoGrid
 from ..widgets import grow_text
 from ..dates import DateField
 from ..picker import part_picker
+from ..theme import T
 
 NUM_RX = QRegularExpression(r"^-?(\d+(\.\d*)?|\.\d+)?$")
 SEV_LABELS = {
@@ -480,7 +481,7 @@ class DefectForm(QDialog):
                                         f"{' · 대책 종결 후 재발' if sv['rp']['re'] else ''} (자동)")
         forced = f"강제 A: {', '.join(sv['forced'])}" if sv["forced"] else f"(A ≥ {S.get('sevA')} · B ≥ {S.get('sevB')} · C 그 미만)"
         self.sev_sum.setText(f"합계 <b style='font-size:16px'>{sv['score']}</b>점 &nbsp; 자동 판정 "
-                             f"{badge(sv['auto'], 'sv' + sv['auto'])} <span style='color:#5B6577'>{escape(forced)}</span>")
+                             f"{badge(sv['auto'], 'sv' + sv['auto'])} <span style='color:{T["sub"]}'>{escape(forced)}</span>")
         self.reason.setVisible(bool(f.sev.get("override")))
         extra = " (NCR 발행 시 회신 불요 통보)" if sv["grade"] == "C" else ""
         self.sev_final.setText(f"최종 등급 {badge(sv['grade'], 'sv' + sv['grade'])} → 대응 수준 <b>{sv['resp']}</b>{extra}")

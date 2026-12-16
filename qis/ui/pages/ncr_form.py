@@ -36,6 +36,7 @@ from ..fit import fit_dialog
 from ..grid import AutoGrid
 from ..widgets import grow_text
 from ..picker import part_picker
+from ..theme import T
 
 TAB_KEYS = [k for k, _ in F.NCR_TABS]
 
@@ -304,7 +305,7 @@ class NcrDialog(QDialog):
             self.d8_lab[key + "_w"] = holder
             g.addWidget(holder, 31 + i, 0, 1, 3)
         lay = self._page("r")
-        lay.addWidget(QLabel("<b>대책서 평가 (점검 기준·점수)</b> <span style='font-size:12px;color:#5B6577'>— 항목별 미흡/부분/충족 → 총점·판정 자동</span>"))
+        lay.addWidget(QLabel(f"<b>대책서 평가 (점검 기준·점수)</b> <span style='font-size:12px;color:{T['sub']}'>— 항목별 미흡/부분/충족 → 총점·판정 자동</span>"))
         self.evalbox = EvalBox(self.db, self.f, self._other, readonly=self.ro)
         lay.addWidget(self.evalbox)
         lay.addStretch(1)
@@ -498,7 +499,7 @@ class NcrDialog(QDialog):
             go = F.NCR_STEP_GO.get(x["l"], ("issue", "a"))
             b.setChecked(go[0] == self.f.mode)
             if x["late"]:
-                b.setStyleSheet("color:#B42318;font-weight:600")
+                b.setStyleSheet(f"color:{T['red']};font-weight:600")
             b.clicked.connect(lambda _=False, go=go: self.set_mode(go[0], go[1]))
             self.track.addWidget(b)
 

@@ -25,6 +25,7 @@ from ...domain import xlsx as X
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
+from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _fit, _item, _table
@@ -298,7 +299,7 @@ class RlImportDialog(_Base):
             cb.setCurrentIndex(i + 1 if i is not None and 0 <= i < len(v["head"]) else 0)
         self._filling = False
         lines = [escape(x) for x in v["lines"]]
-        bg = "#EEF4FF" if v["ok"] else "#FEF3F2"
+        bg = T["info_bg"] if v["ok"] else T["red_bg2"]
         self.banner.setText(f"<div style='background:{bg};padding:6px'>{'<br>'.join(lines)}</div>")
         t = self.table
         t.clear()
@@ -309,7 +310,7 @@ class RlImportDialog(_Base):
             t.setItem(r, 0, _item(badge(row["st"], row["cls"])))
             for c, (txt, cls) in enumerate(row["cells"]):
                 f = [f for f, lab, _ in R.RL_F if lab == v["cols"][c]][0]
-                h = badge(txt, cls) if f == "verdict" else (f"<span style='color:#B42318'>{escape(txt)}</span>" if cls == "bad" else escape(txt))
+                h = badge(txt, cls) if f == "verdict" else (f"<span style='color:{T['red']}'>{escape(txt)}</span>" if cls == "bad" else escape(txt))
                 t.setItem(r, c + 1, _item(h, right=f == "qty"))
         t.setVisible(bool(v["rows"]))
         _fit(t)
@@ -462,7 +463,7 @@ class RiImportDialog(_Base):
         self.pv = p
         t = self.table
         if p["msg"]:
-            self.badges.setText(f"<div style='background:#FEF3F2;padding:6px'>{escape(p['msg'])}</div>")
+            self.badges.setText(f"<div style='background:{T['red_bg2']};padding:6px'>{escape(p['msg'])}</div>")
             t.setRowCount(0)
         elif self.st.rows:
             self.badges.setText(" ".join(badge(x, c) for c, x in p["badges"]) + " " + muted(p["src"]))
@@ -472,7 +473,7 @@ class RiImportDialog(_Base):
                 t.setSpan(0, 0, 1, 6)
                 t.setItem(0, 0, _item(muted("반영할 데이터가 없습니다.")))
             for r, x in enumerate(p["rows"]):
-                dim = (lambda h: f"<span style='color:#9AA3AF'>{h}</span>") if x["dim"] else (lambda h: h)
+                dim = (lambda h: f"<span style='color:{T['mute']}'>{h}</span>") if x["dim"] else (lambda h: h)
                 vals = [escape(x["label"]), x["m"], x["qty"] + (" " + muted(f"({x['rows']}행 합산)", 11) if x["rows"] > 1 else ""), x["cur"],
                         f"<b>{x['after']}</b>", badge(x["st"], x["cls"])]
                 for c, h in enumerate(vals):

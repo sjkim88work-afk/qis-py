@@ -31,8 +31,8 @@ from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defect_form import save_changes
 
-RED = "#B42318"
-LATE_BG = QColor("#FEF3F2")
+RED = T["red"]
+LATE_BG = QColor(T["red_bg2"])
 TIER_STY = {"t3": f"color:{RED};font-weight:600", "t2": f"color:{T['warn']};font-weight:600", "t1": f"color:{T['ink']}", "t0": f"color:{T['sub']}"}
 ST_STY = {"st-ing": f"color:{T['pri']};font-weight:600", "st-hold": f"color:{T['warn']}", "st-done": f"color:{T['sub']}",
           "st-cancel": f"color:{T['sub']};text-decoration:line-through"}
