@@ -43,7 +43,8 @@ def _cases(kind):
 
 
 def strict(x) -> str:
-    return json.dumps(x, ensure_ascii=False, sort_keys=True)
+    """JSON 글자 그대로 (키 순서 · 12 와 12.0 까지) — v6 이 저장하는 글과 같은지."""
+    return json.dumps(x, ensure_ascii=False)
 
 
 def test_plan_matches_tool():

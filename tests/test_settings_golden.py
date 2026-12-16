@@ -1,0 +1,86 @@
+"""설정 화면 골든 — v6.1 renderData (옵션 탭 여덟) · setS · setFx · setImpact 가 이 프로그램 (qis/domain/settings.py) 과 같은지.
+
+골든: tools/make_settings_golden.py 가 qis-desktop 6fe15b7 을 크롬에서 돌려 적은 tests/golden/settings_v61.json (묶음: 기본 · 설정 · 이상).
+화면은 칸 묶음 · 줄 (제목 · 설명 글 그대로) · 칸 나무 (태그 · 속성 · 보이는 값 · 고른 항목) 를 견줌.
+바꾸기는 그 칸 (onchange 글이 같은 칸) 에 브라우저가 받은 값을 넣고, 설정 전체를 JSON 글자까지 · 안내 글을 견줌.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from qis.domain import Db
+from qis.domain import settings as ST
+
+GOLD = json.loads((Path(__file__).parent / "golden" / "settings_v61.json").read_text(encoding="utf-8"))
+SETS = {s["name"]: s for s in GOLD["sets"]}
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import make_settings_golden as MS  # noqa: E402
+
+
+def records(name: str) -> list[dict]:
+    return MS.records(SETS[name]["settings"])
+
+
+def db_of(name: str) -> Db:
+    return Db.from_records(records(name), today=GOLD["today"], now=GOLD["now"])
+
+
+def strict(x) -> str:
+    return json.dumps(x, ensure_ascii=False, sort_keys=True)
+
+
+def test_plan_matches_tool():
+    assert GOLD["tabs"] == MS.TABS and GOLD["acts"] == json.loads(json.dumps(MS.ACTS))
+    assert [(n, json.loads(json.dumps(s))) for n, s in MS.sets()] == [(s["name"], s["settings"]) for s in GOLD["sets"]]
+
+
+@pytest.mark.parametrize("name,tab", [(n, t) for n in SETS for t in GOLD["tabs"]])
+def test_view(name, tab):
+    g = next(v["view"] for v in SETS[name]["out"]["views"] if v["tab"] == tab)
+    v = ST.view(db_of(name), tab)
+    assert v["title"] == g["title"] and v["nav"] == g["nav"] and v["help"] == g["help"]
+    assert len(v["groups"]) == len(g["groups"])
+    for a, b in zip(v["groups"], g["groups"]):
+        assert a["h"] == b["h"]
+        assert len(a["rows"]) == len(b["rows"]), [r["t"] for r in a["rows"]]
+        for x, y in zip(a["rows"], b["rows"]):
+            assert x == y
+
+
+def run_act(db: Db, tab: str, typed: list) -> tuple[list, list]:
+    """골든의 걸음마다: 그 칸을 찾아 값을 넣고, 저장된 것처럼 메모리에 넣음. 돌려줌: (안내, 걸음마다 찾은 칸 글)."""
+    toasts, found = [], []
+    for t in typed:
+        v = ST.view(db, tab)
+        if t is None:
+            found.append(None)
+            continue
+        node = ST.find(v, t[0])
+        found.append(node["a"]["onchange"] if node else None)
+        r = ST.apply(db, node, t[1])
+        toasts += r.toasts
+        for coll, rid, data in r.changes:
+            db.put(coll, data, rid)
+    return toasts, found
+
+
+@pytest.mark.parametrize("name,i", [pytest.param(n, i, id=f"{n}-{i}") for n in SETS for i in range(len(GOLD["acts"]))])
+def test_act(name, i):
+    g = SETS[name]["out"]["acts"][i]
+    db = db_of(name)
+    before = copy.deepcopy(db.settings)
+    # 골든에서 칸을 못 찾은 걸음은 여기서도 없어야 함
+    for (needle, _), t in zip(g["steps"], g["typed"]):
+        if t is None:
+            assert ST.find(ST.view(db, g["tab"]), needle) is None
+    toasts, found = run_act(db, g["tab"], g["typed"])
+    assert found == [t[0] if t else None for t in g["typed"]]
+    assert toasts == g["toasts"]
+    assert strict(db.settings) == strict(g["settings"])
+    if all(t is None for t in g["typed"]):
+        assert db.settings == before
