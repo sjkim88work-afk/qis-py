@@ -234,3 +234,48 @@ def test_fields_take_only_html_values(env):
     assert p.status_msg.text() == "숫자를 입력하세요 — 이전 값으로 되돌립니다" and _hash(env["data"]) == h0
     put(p, "setS('fxDate'", "2026-02-30")
     assert env["db"].settings["fxDate"] == "" and _settings(env["data"])["fxDate"] == ""
+
+
+def test_settings_save_also_writes_read_time_fixes(tmp_path, qapp):
+    """v6 setS 는 lockSev 뒤 save() — 읽을 때 등급이 고정된 불량 (qis.db 에는 아직 sevLock 없음) 도 설정과 함께 qis.db 에 씀."""
+    data = _load(tmp_path, "기본")
+    w0 = Writer(data, rules_mode="off", today=TODAY, backup=False)
+    d = next(x["data"] for x in records("기본") if x["coll"] == "defects")
+    d = {**d, "id": "d_lock", "status": "완료", "doneDate": TODAY}
+    d.pop("sevLock", None)
+    assert w0.sync([{"coll": "defects", "id": "d_lock", "data": d}])["results"][0]["ok"]
+    w0.close()
+
+    def stored(rid):
+        c = sqlite3.connect(str(data / "qis.db"))
+        row = c.execute("SELECT data FROM records WHERE coll='defects' AND id=?", (rid,)).fetchone()
+        c.close()
+        return json.loads(row[0])
+
+    assert "sevLock" not in stored("d_lock")
+    w = Writer(data, today=TODAY, backup=False)
+    store = Store(db_path(data))
+    try:
+        db = Db.from_store(store, today=TODAY, lock=True)
+        mem = next(x for x in db.c["defects"] if x["id"] == "d_lock")["sevLock"]       # 읽을 때 고정 (아직 저장 안 함)
+        p = US.SettingsPage(db, w, "")
+        put(p, "setS('company'", "묶음 시험 회사")
+        assert _settings(data)["company"] == "묶음 시험 회사"
+        assert stored("d_lock")["sevLock"] == mem and mem["at"] == TODAY
+        assert next(x for x in db.c["defects"] if x["id"] == "d_lock") == stored("d_lock")
+    finally:
+        w.close()
+        store.close()
+
+
+def test_flash_even_when_nothing_changed(env):
+    """v6 setFlash — 받아들인 값이면 바뀐 것이 없어도 '✓ 저장됨'. 거부한 값 (숫자 아님) 은 깜빡이지 않음."""
+    p = _page(env)
+    s0 = _settings(env["data"])
+    put(p, "setS('company'", env["db"].settings["company"])          # (읽을 때 고친 기록은 v6 처럼 함께 저장될 수 있음)
+    assert p.saved_lb.text() == "✓ 저장됨" and _settings(env["data"]) == s0
+    p.saved_lb.setText("")
+    h0 = _hash(env["data"])
+    p.nav_btns["defect"].click()
+    put(p, "setS('laborRate'", "abc")
+    assert p.saved_lb.text() == "" and _hash(env["data"]) == h0

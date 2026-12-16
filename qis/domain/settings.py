@@ -310,6 +310,8 @@ class Applied:
 
 def _jsnum(x):
     """JS 숫자를 JSON 에 쓴 모양 — 정수는 int."""
+    if isinstance(x, float) and not math.isfinite(x):
+        return None                       # JSON.stringify(NaN · Infinity) = null
     if isinstance(x, float) and x.is_integer() and abs(x) < 2 ** 53:
         return int(x)
     return x
@@ -398,7 +400,7 @@ def set_impact(db: Db, t: str, v) -> Applied:
     st = copy.deepcopy(db.settings)
     m = dict(st.get("impactMap") or {}) if isinstance(st.get("impactMap"), dict) else {}
     x = number(v)
-    m[t] = _jsnum(x) if x is not None else float("nan")
+    m[t] = _jsnum(x) if x is not None else None       # +v 가 NaN 이면 JSON 에는 null
     st["impactMap"] = m
     return Applied(_bundle(db, st), [], st)
 

@@ -277,7 +277,7 @@ class SettingsPage(QWidget):
                     from PySide6.QtWidgets import QMessageBox
                     QMessageBox.critical(self, "저장하지 못했습니다", err)
             self.note(" · ".join([*r.toasts, *warns]))
-            if ok and r.changes:
+            if ok and r.settings is not None:            # v6 setFlash: 받아들인 값이면 바뀐 것이 없어도 깜빡임
                 self.saved_lb.setText("✓ 저장됨")
                 self._flash.start()
             self.refresh()                                # 다시 그림 (거부 · 맞춤이면 예전 · 맞춘 값으로) — 옛 칸은 deleteLater
