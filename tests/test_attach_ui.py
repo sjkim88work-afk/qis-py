@@ -692,3 +692,29 @@ def test_staged_trash_checks_ids_and_skips_puts(tmp_path):
     assert WA.path_of(root, "keep1").exists()                         # 다시 넣는 첨부는 휴지통으로 옮기지 않음
     assert not WA.path_of(root, "gone1").exists() and [p.name.split("_")[0] for p in (root / "_trash").iterdir()] == ["gone1"]
     assert all(WA.path_of(root, fid).exists() for fid in bad) and st.trash_failed == []
+
+
+def test_owner_refused_saves_no_owner_and_no_files(env):
+    """주인 기록 둘 중 하나가 거부되면 다른 주인도 저장하지 않음 — 저장된 기록이 지운 첨부를 가리키지 않게."""
+    from qis.write import attach as WA
+    w, data = env["writer"], env["data"]
+    t0 = tree(data / "files")
+    ch = [{"coll": "defects", "id": "dx1", "data": {"id": "dx1", "photos": ["ph1"]}},
+          {"coll": "issues", "id": "ix1", "data": {"id": "다른번호"}},            # 번호가 맞지 않아 거부
+          {"coll": "parts", "id": "px1", "data": {"id": "px1"}}]                    # 주인이 아닌 기록은 따로 저장
+    r = w.sync(ch, files=WA.FileOps(put=[_doc("ph1")]), owners=[("defects", "dx1"), ("issues", "ix1")])
+    res = {x["coll"]: x for x in r["results"]}
+    assert r["files"]["saved"] is False
+    assert not res["defects"]["ok"] and res["defects"]["error"] == "linked" and not res["issues"]["ok"] and res["parts"]["ok"]
+    assert _rec(data, "defects", "dx1") is None and tree(data / "files") == t0
+
+
+def test_drop_of_reput_file_keeps_files_row(env):
+    from qis.write import attach as WA
+    w, data = env["writer"], env["data"]
+    assert w.sync([], files=WA.FileOps(put=[_doc("keep1")]))["files"]["saved"]
+    assert w.sync([], files=WA.FileOps(put=[_doc("keep1")], drop=["keep1"]))["files"]["saved"]
+    con = sqlite3.connect(data / "qis.db")
+    assert con.execute("SELECT deleted FROM files WHERE id='keep1'").fetchone()[0] == 0
+    con.close()
+    assert WA.path_of(data / "files", "keep1").exists()

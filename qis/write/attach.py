@@ -156,8 +156,9 @@ class Staged:
                 db.audit(c, user=user, action="file.restore", coll="files", rec_id=fid, label=label, detail={"size": size})
             elif replaced:
                 db.audit(c, user=user, action="file.replace", coll="files", rec_id=fid, label=label, detail={"size": size, "kept": "_versions"})
+        put_ids = {it.rec["id"] for it in self.items}
         for fid in self.ops.drop:
-            if not isinstance(fid, str) or not FILE_ID_RE.match(fid):
+            if not isinstance(fid, str) or not FILE_ID_RE.match(fid) or fid in put_ids:   # 다시 넣는 첨부는 지우지 않음 (trash 와 같게)
                 continue
             row = c.execute("SELECT name,deleted FROM files WHERE id=?", (fid,)).fetchone()
             if row and not row["deleted"]:

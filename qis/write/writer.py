@@ -318,7 +318,8 @@ class Writer:
 
     def sync(self, changes: list, files=None, owners=None) -> dict:
         """files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
-        owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부는 저장하지 않음 (파일 · 표 모두 처음 그대로).
+        owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
+        (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
         결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
         self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
@@ -337,9 +338,12 @@ class Writer:
                     own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
                     if all(r.get("ok") for r in own):
                         keep = True
-                    else:                                   # 고친 기록이 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
-                        c.execute("ROLLBACK TO att")
-                        results = self._run(c, changes)
+                    else:                                   # 주인 기록 하나라도 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
+                        c.execute("ROLLBACK TO att")       # 주인 기록은 모두 저장하지 않음 — 저장된 주인이 없는 첨부를 가리키지 않게
+                        is_own = [owners is None or (ch.get("coll"), ch.get("id")) in owners for ch in changes]
+                        rest = iter(self._run(c, [ch for ch, o in zip(changes, is_own) if not o]))
+                        results = [(r if not r.get("ok") else self._reject(c, ch, "linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다"))
+                                   if o else next(rest) for ch, r, o in zip(changes, results, is_own)]
                     c.execute("RELEASE att")
             saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
         finally:
