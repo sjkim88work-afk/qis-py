@@ -297,20 +297,26 @@ def test_delete_and_undo(env):
 
 
 def test_undo_timer_restarts_for_second_delete(env, monkeypatch):
-    """검토 (PR #28): 워크시트 A 를 지우고 10초 안에 B 를 지우면, A 의 시간이 B 의 '되돌리기' 를 일찍 숨기지 않음 (시간은 하나 — 다시 셈)."""
-    monkeypatch.setattr(UC, "UNDO_MS", 400)
+    """검토 (PR #28): 워크시트 A 를 지우고 10초 안에 B 를 지우면, A 의 시간이 B 의 '되돌리기' 를 일찍 숨기지 않음 (시간은 하나 — 다시 셈).
+    검토 (PR #29): 실제 시간을 기다리지 않음 — 시간이 하나뿐인지, 두 번째 삭제에서 다시 셈하는지, 끝나면 숨기는지를 직접 봄."""
+    late = []
+    monkeypatch.setattr(UC.QTimer, "singleShot", lambda *a: late.append(a))     # 따로 거는 시간 (예전 방식) 이 있으면 잡음
     db = env["db"]
     cid = next(c["id"] for c in db.c["cases"] if (A.cause_tools(db, c) or {}).get("ws") and len(A.cause_tools(db, c)["ws"]) >= 2)
     ws = A.cause_tools(db, db.by_id("cases", cid))["ws"]
     dlg = UC.CaseDialog(db, env["writer"], cid, tab="cause")
+    t = dlg.undo_timer
+    starts = []
+    monkeypatch.setattr(t, "start", lambda *a: (starts.append(1), UC.QTimer.start(t, *a)))
     env["ans"][:] = [True, True]
-    assert dlg.ana_del(ws[0]["id"])
-    QTest.qWait(250)
-    assert dlg.ana_del(ws[1]["id"]) and not dlg.b_undo.isHidden()
-    QTest.qWait(250)                                          # A 를 지운 뒤 500ms — 예전에는 여기서 A 의 시간이 숨김
-    assert not dlg.b_undo.isHidden() and dlg._undo[0]["id"] == ws[1]["id"]
-    QTest.qWait(300)                                          # B 를 지운 뒤 550ms — 이제 숨김
-    assert dlg.b_undo.isHidden() and dlg._undo is None and not dlg.undo_timer.isActive()
+    assert dlg.ana_del(ws[0]["id"]) and t.isActive() and starts == [1]
+    assert dlg.ana_del(ws[1]["id"]) and not dlg.b_undo.isHidden() and starts == [1, 1]
+    assert t.isSingleShot() and t.interval() == UC.UNDO_MS and t.remainingTime() > UC.UNDO_MS - 1000   # 두 번째 삭제에서 처음부터 다시 셈
+    active = [x for x in dlg.findChildren(UC.QTimer) if x.isActive() and x is not t]
+    assert not late and not any(x.interval() == UC.UNDO_MS for x in active)                             # A 의 시간이 따로 남아 있지 않음
+    assert dlg._undo[0]["id"] == ws[1]["id"]
+    t.timeout.emit()                                          # 시간이 다 됨 → B 의 '되돌리기' 숨김
+    assert dlg.b_undo.isHidden() and dlg._undo is None and not t.isActive()
 
 
 def test_toggles(env):

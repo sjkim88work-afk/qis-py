@@ -289,6 +289,11 @@ class Db:
         """규칙이 쓰는 '오늘' — 자정이 지나면 바뀜 (켜 둔 채로 날이 바뀌어도 v6 과 같은 날짜로 판정 · 저장)."""
         return self._today or _clock()
 
+    def now_min(self) -> str:
+        """v6 nowMin — 지금 'YYYY-MM-DDTHH:MM'. 날짜는 today 와 같음 (시험에서 오늘을 고정하면 이것도 그 날짜 — 시계는 한 곳)."""
+        from datetime import datetime
+        return f"{self.today}T{datetime.now().strftime('%H:%M')}"
+
     def memo(self, name: str) -> dict:
         """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다. 날이 바뀌면 새로 계산."""
         day = self.today
