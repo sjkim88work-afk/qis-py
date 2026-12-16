@@ -24,8 +24,9 @@ def test_chart_cards_drawn(env):
         if not cv.empty():                    # 칸 너비로 다시 그림 (v6 fitCharts)
             assert f'viewBox="0 0 {max(200, cv.width())} {cv.h}"' in cv.svg() and "paint-order" not in cv.svg()
     sup = next(c for c in p.chart_views if c.card.get("btn"))
-    sup.parent().findChildren(type(p.month_btn))[0].click()      # '협력사 품질' — 아직 없는 화면
-    assert env["boxes"][-1][1] == "협력사 품질"
+    n0 = len(env["boxes"])
+    sup.parent().findChildren(type(p.month_btn))[0].click()      # '협력사 품질' → 그 달 기간으로 협력사 품질 화면 (6단계-다1)
+    assert env["navs"][-1] == ("sup", {"from": "2026-12-01", "to": "2026-12-31"}) and len(env["boxes"]) == n0
     p.month.setDate(p.month.date().addMonths(-11))
     assert p.chart_views[0].card["labels"][-1] == "26.01" and "2026-01" in p.chart_views[2].card["h"]
 

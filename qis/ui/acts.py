@@ -1,7 +1,7 @@
 """누르면 하는 일 — v6 onclick (함수 이름, 인자…) 을 이 프로그램의 창 · 화면으로 잇는다 (대시보드 · 진행 현황이 같이 씀).
 
 쓰는 화면이 가진 것: db · writer · readonly_reason · nav(화면, 거르기) · refresh() · note(글). dashGo 는 대시보드의 m() (기준월) 을 씀.
-아직 없는 화면 · 창 (정기검사 · COPQ · 협력사 품질 등) 은 안내만 한다.
+아직 없는 화면 · 창 (정기검사 · COPQ · KPI 등) 은 안내만 한다.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..domain import dash as D
 
-NOT_YET = {"insp": "정기검사", "copq": "COPQ", "sup": "협력사 품질", "kpi": "KPI", "master": "기준정보",
+NOT_YET = {"insp": "정기검사", "copq": "COPQ", "kpi": "KPI", "master": "기준정보",
            "data": "설정 · 백업"}
 
 
@@ -32,7 +32,9 @@ class ActRunner:
             key = args[0]
             if key in NOT_YET:
                 return self._not_yet(NOT_YET[key])
-            return self.nav(key, {"ipf": args[1]} if len(args) > 1 else None)
+            if len(args) > 1:       # 협력사 품질은 기간 ({from, to} — 대시보드 파레토 카드), 그 밖은 정기검사 거르기 이름
+                return self.nav(key, args[1] if isinstance(args[1], dict) else {"ipf": args[1]})
+            return self.nav(key, None)
         if fn == "dashGo":
             key, filt = D.dash_go(args[0], self.m())
             if key in NOT_YET:

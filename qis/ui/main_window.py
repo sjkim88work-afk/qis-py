@@ -26,6 +26,7 @@ from .pages.qrqcs import QrqcPage
 from .pages.ncrs import NcrPage
 from .pages.prog import ProgPage
 from .pages.rca import RcaPage
+from .pages.sup import SupPage
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("dash", "대시보드")]),
@@ -54,6 +55,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
     "case": lambda s, w: RcaPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "sup": lambda s, w: SupPage(w.db, w.writer, w.readonly_reason),
 }
 
 
