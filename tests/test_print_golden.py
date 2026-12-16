@@ -76,6 +76,38 @@ def test_pdf_render(qapp, tmp_path):
     assert not ok and err
 
 
+def test_pdf_replaces_only_when_done(qapp, tmp_path, monkeypatch):
+    """검토 후속 (PR #29): PDF 는 같은 폴더의 임시 파일에 쓰고 다 쓰면 바꿔 넣음. 시간이 넘으면 있던 PDF 는 그대로, 임시 파일도 남지 않음."""
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QApplication
+    from qis.ui import report_pdf as R
+    html = BY[CASES[0]["name"]]["html"]
+    dst = tmp_path / "n.pdf"
+    dst.write_bytes(b"old pdf")
+    ok, err = R.html_to_pdf(html, dst, P.NOTICE_MARGIN_MM, timeout_ms=1)       # 그리기 전에 시간 초과
+    assert not ok and err == "시간 초과" and dst.read_bytes() == b"old pdf"
+    import uuid as _u
+    fixed = _u.UUID(int=0xABCDEF12 << 96)
+    monkeypatch.setattr(R.uuid, "uuid4", lambda: fixed)
+    part = tmp_path / f".n.pdf.{fixed.hex[:8]}.part"
+    part.write_bytes(b"%PDF- half")                                     # 쓰다 만 임시 파일이 있어도 실패면 바꿔 넣지 않고 지움
+    ok, err = R.html_to_pdf(html, dst, P.NOTICE_MARGIN_MM, timeout_ms=1)
+    assert not ok and dst.read_bytes() == b"old pdf" and not part.exists()
+    monkeypatch.undo()
+    loop = QEventLoop()                                                  # 늦은 쓰기가 있어도 덮어쓰지 않음
+    QTimer.singleShot(1500, loop.quit)
+    loop.exec()
+    QApplication.processEvents()
+    assert dst.read_bytes() == b"old pdf" and sorted(p.name for p in tmp_path.iterdir()) == ["n.pdf"]
+    ok, err = R.html_to_pdf(html, dst, P.NOTICE_MARGIN_MM)               # 다 쓰면 바꿔 넣음
+    assert ok, err
+    assert dst.read_bytes()[:5] == b"%PDF-" and sorted(p.name for p in tmp_path.iterdir()) == ["n.pdf"]
+    before = dst.read_bytes()
+    monkeypatch.setattr(R.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError("열려 있음")))
+    ok, err = R.html_to_pdf(html, dst, P.NOTICE_MARGIN_MM)               # 바꿔 넣기 실패 (다른 프로그램이 열고 있음)
+    assert not ok and "바꿔 넣지" in err and dst.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == ["n.pdf"]
+
+
 def test_pdf_reads_no_local_files(qapp, tmp_path):
     """검토 후속 (PR #17): 보고서는 data URL 사진만 씀 — HTML 안의 file:// 경로는 읽지 않음 (data URL 사진은 그대로 들어감)."""
     import base64

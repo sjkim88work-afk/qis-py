@@ -422,7 +422,7 @@ def draft_defaults(db: Db, kind: str = "defect", now_min: str | None = None) -> 
     C = cfg(kind)
     k = "인터뷰" if "인터뷰" in C["kinds"] else C["kinds"][0]
     if C["now"]:
-        nm = now_min or now_local_min()
+        nm = now_min or db.now_min()
         return {"date": nm[:10], "band": "", "time": nm[11:16], "kind": k, "party": "", "method": "", "text": "", "result": ""}
     return {"date": db.today, "band": "?", "time": "", "kind": k, "party": "", "method": "", "text": "", "result": ""}
 

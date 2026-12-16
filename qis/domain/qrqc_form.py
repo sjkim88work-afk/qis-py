@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from . import issue_form as IF
 from .defect_form import Built, _after_save, _changed, _html_date, _html_text, _work_copy, now_iso, uid
 from .js import js_str, js_trim, or_, truthy
-from .logs import now_local_min
 from .model import Db
 from .ncr_form import gen_doc_no
 from .progress import def_label, sup_name
@@ -130,7 +129,7 @@ def save_qrqc(db: Db, f: QqForm, now: str | None = None, now_min: str | None = N
               pin: dict | None = None) -> Built:
     """v6 saveQrqc. ids: 새 기록 · 기록의 번호 (시험용).
     pin = {id, no}: 새 등록이 일부만 저장된 뒤 다시 저장할 때 — 같은 번호 · 같은 기록을 고쳐 쓰고, 빠진 연결 · 기록만 더함."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     ids = list(ids or [])
     nid = lambda: ids.pop(0) if ids else uid()  # noqa: E731
     err = check(db, f)
@@ -254,7 +253,7 @@ def crit_set(db: Db, d: CritDraft, key: str, v) -> None:
 
 def crit_save(db: Db, d: CritDraft, now: str | None = None, now_min: str | None = None, new_id: str | None = None) -> Built:
     """v6 qqCritSave — 상태가 바뀌면 기록에 '상태 변경'."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     c = QQ_CK[d.k]
     if d.done and d.done > db.today:
         return Built(error="완료일자는 오늘 이후일 수 없습니다")
@@ -313,7 +312,7 @@ def defect_preset(db: Db, rid: str) -> dict:
 def link_defect(db: Db, b: Built, rid: str, now: str | None = None, now_min: str | None = None, new_ids: list[str] | None = None) -> Built:
     """새 불량을 저장하는 묶음에 신속대응 연결을 더함 (v6 qqAfterDefect: 불량에 qrqcId, 신속대응에 defectIds · '연결' 기록).
     신속대응에 관련 이슈가 있으면 이슈에도 연결 (v6 issPend → issAfterDefect). 안내에 '· 신속대응 {번호}에 연결'."""
-    now, now_min = now or now_iso(), now_min or now_local_min()
+    now, now_min = now or now_iso(), now_min or db.now_min()
     ids = list(new_ids or [])
     r0 = db.by_id("qrqcs", rid)
     if not r0 or b.error or not b.record:
