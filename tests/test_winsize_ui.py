@@ -144,10 +144,17 @@ def test_pages_fit_1024(env):
     assert w.width() == 1024                                          # 1600 으로 늘어나지 않음
     w.go("defect")                                                    # 위 줄의 안내 글은 좁으면 다음 줄로 (단추 옆에서 눌려 세로로 늘어지지 않음)
     p = w.stack.currentWidget()
-    p.status_msg.setText("안내 " * 80)
-    QApplication.processEvents()
-    QApplication.processEvents()
-    assert p.status_msg.width() >= p.width() - 2 * 20 - 10
+    m = p.status_msg
+    m.setText("안내 " * 80)
+    for width in (1024, 800):                                         # 800 → 가장 작은 너비
+        w.resize(width, 700)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        # 글꼴에 따라 단추 옆에 들어가기도 하고 다음 줄로 가기도 함 (CI 글꼴은 좁음). 어느 쪽이든 제 너비 (sizeHint) 보다 좁게 눌리지 않음
+        room = p.width() - 2 * 20
+        assert m.width() >= min(m.sizeHint().width(), room) and m.height() >= m.heightForWidth(m.width()), (width, m.width(), m.sizeHint())
+        if m.y() > p.add_btn.y() + p.add_btn.height():                # 다음 줄이면 줄 너비 전체
+            assert m.width() >= room - 10
     w.resize(1920, 1000)                                              # 넓은 창: 검색칸이 남는 너비를 가짐 (예전 고정 260 · 220 이 아님)
     for k in ("case", "prog"):
         w.go(k)
