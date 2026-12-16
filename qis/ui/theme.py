@@ -31,6 +31,8 @@ _V61 = {
     "box": "#D0D5DD", "box2": "#E4E7EC", "grp_bg": "#F3F5F8", "info_bg": "#EEF4FF",
     # 둥근 정도 (px)
     "r_btn": 3, "r_in": 3, "r_panel": 0, "r_group": 4, "r_card": 8,
+    # 배지 바탕 — v6.1 은 바탕 없이 글자색 + ■ (27-plain.css). 새 스타일만 옅은 바탕
+    "b_bad": "", "b_warn": "", "b_ok": "", "b_mut": "", "btn2": "", "btn2_h": "",
 }
 
 _NEW = {
@@ -48,6 +50,7 @@ _NEW = {
     "mute": "#A1A1A6", "mute2": "#86868B", "mute3": "#C7C7CC", "skip": "#C7C7CC", "sub2": "#6E6E73", "ink2": "#424245",
     "box": "#D2D2D7", "box2": "#E8E8ED", "grp_bg": "#F5F5F7", "info_bg": "#EEF5FE",
     "r_btn": 8, "r_in": 8, "r_panel": 12, "r_group": 10, "r_card": 12,
+    "b_bad": "#FDECEE", "b_warn": "#FDF1E4", "b_ok": "#E7F4EA", "b_mut": "#F2F2F5", "btn2": "#E8E8ED", "btn2_h": "#DCDCE1",
 }
 
 THEMES = {"v61": _V61, "new": _NEW}
@@ -237,8 +240,49 @@ QToolButton#attachRemove:hover {{ color: {T['bad']}; }}
 QScrollArea#navScroll {{ background: {T['nav']}; border: 0; }}
 QLabel#navBadge {{ background: {T['badge']}; color: {T['on_pri']}; border-radius: 8px; padding: 0 6px; font-size: 11px; font-weight: 600; }}
 QFrame#kpi {{ background: {T['card']}; border: 1px solid {T['line']}; border-radius: {T['r_card']}px; }}
-"""
+""" + (_new_extra() if CURRENT[0] == "new" else "")
 
+
+
+def _new_extra() -> str:
+    """새 스타일에만 더하는 모양 (디자인-2 공용 부품): 알약 단추 · 둥근 입력 칸 · 테두리 없는 카드 · 격자선 없는 표 · 세그먼트 같은 보기 단추.
+    v6.1 테마에는 더하지 않는다 (v6.1 모양은 그대로)."""
+    return f"""
+/* 단추: 보조 = 회색 알약, 주 = 강조색 알약 */
+QPushButton {{ background: {T['btn2']}; border: 0; border-radius: 15px; padding: 7px 16px; color: {T['ink']}; }}
+QPushButton:hover {{ background: {T['btn2_h']}; }}
+QPushButton:focus {{ border: 2px solid {T['pri']}; padding: 5px 14px; }}
+QPushButton:checked {{ background: {T['card']}; border: 1px solid {T['line2']}; padding: 6px 15px; font-weight: 600; }}
+QPushButton#primary {{ background: {T['pri']}; color: {T['on_pri']}; border: 0; font-weight: 600; }}
+QPushButton#primary:hover {{ background: {T['pri_h']}; }}
+QPushButton#primary:disabled {{ background: {T['pri_off']}; color: {T['on_pri']}; }}
+QPushButton#danger {{ color: {T['bad']}; }}
+QPushButton:flat {{ background: transparent; }}
+
+/* 입력 칸 */
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {{ border-radius: 8px; padding: 7px 10px; }}
+QPlainTextEdit, QTextEdit {{ border-radius: 8px; padding: 5px 7px; }}
+QComboBox QAbstractItemView {{ border-radius: 8px; padding: 4px; }}
+
+/* 카드 · 도구 줄 */
+QFrame#panel {{ border: 0; }}
+QWidget#toolbar {{ background: {T['card']}; border-bottom: 1px solid {T['line']}; border-top-left-radius: {T['r_panel']}px;
+  border-top-right-radius: {T['r_panel']}px; }}
+QGroupBox {{ border: 0; border-radius: {T['r_group']}px; margin-top: 26px; padding: 12px 10px 10px; }}
+QGroupBox::title {{ background: transparent; border: 0; padding: 4px 2px; font-size: 14px; }}
+QFrame#pickBox {{ border-radius: 10px; }}
+
+/* 탭: 고른 탭은 옅은 알약 */
+QTabBar::tab {{ border: 0; border-radius: 8px; margin: 4px 2px; padding: 6px 14px; }}
+QTabBar::tab:selected {{ background: {T['pri2']}; color: {T['pri']}; }}
+QTabWidget::pane {{ border-top: 1px solid {T['line']}; }}
+
+/* 표: 세로 격자선 없이 가로 줄만, 머리글은 작은 회색 */
+QTableView {{ gridline-color: {T['card']}; }}
+QTableView::item {{ border-bottom: 1px solid {T['line']}; padding: 0 4px; }}
+QHeaderView::section {{ font-weight: 500; border-bottom: 1px solid {T['line2']}; padding: 8px 6px; }}
+QLabel#sumbar {{ border-top: 1px solid {T['line']}; }}
+"""
 
 
 QSS = qss()          # v6.1 테마의 스타일시트 (예전 이름 — 새 코드는 use())

@@ -136,3 +136,30 @@ def test_settings_pick_saves_only_on_this_pc(tmp_path, qapp, ui_ini):
     finally:
         w.close()
         store.close()
+
+
+def test_new_extra_only_in_new_theme():
+    """디자인-2: 알약 단추 · 둥근 입력 칸 · 격자선 없는 표는 새 스타일에만 — v6.1 스타일시트는 그대로."""
+    v61 = theme.use("v61")
+    assert "border-radius: 15px" not in v61 and "QTableView::item" not in v61
+    new = theme.use("new")
+    assert "border-radius: 15px" in new and "QTableView::item" in new
+
+
+def test_badge_v61_has_no_background_new_has():
+    import importlib
+
+    from qis.ui import rich
+    try:
+        theme.use("v61")
+        importlib.reload(rich)
+        b = rich.badge("A 10", "svA")
+        assert "■" in b and "background" not in b
+        theme.use("new")
+        importlib.reload(rich)
+        b = rich.badge("A 10", "svA")
+        assert "■" not in b and f"background-color:{theme._NEW['b_bad']}" in b and theme._NEW["red"] in b
+        assert "background" not in rich.badge("기록", "inf")        # 바탕 없는 종류는 글자색만
+    finally:
+        theme.use("v61")
+        importlib.reload(rich)
