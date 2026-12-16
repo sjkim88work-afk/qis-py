@@ -152,6 +152,19 @@ def js_str(v) -> str:
     return str(v)
 
 
+def js_string(v) -> str:
+    """String(v) — 배열은 쉼표로 이음 (빈 값은 빈 글자), 객체는 '[object Object]'."""
+    if v is None:
+        return "null"
+    if isinstance(v, float) and math.isinf(v):
+        return "Infinity" if v > 0 else "-Infinity"
+    if isinstance(v, list):
+        return ",".join("" if x is None else js_string(x) for x in v)
+    if isinstance(v, dict):
+        return "[object Object]"
+    return js_str(v)
+
+
 def locale_num(x) -> str:
     """Number.toLocaleString() (en-US): 천 단위 쉼표, 소수는 3자리까지 (반올림)."""
     from decimal import ROUND_HALF_UP, Decimal

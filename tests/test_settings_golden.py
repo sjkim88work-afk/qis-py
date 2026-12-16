@@ -84,3 +84,20 @@ def test_act(name, i):
     assert strict(db.settings) == strict(g["settings"])
     if all(t is None for t in g["typed"]):
         assert db.settings == before
+
+
+def test_settings_lists_use_js_string():
+    """v6 migrate: 목록 설정은 .map(String) — 5.0 → '5', true → 'true' (node 로 확인한 값)."""
+    from qis.domain.model import normalize_settings
+    got = normalize_settings({"owners": [5.0, True, 1, [1, None, 2], {"a": 1}, "x", 1.5, -0.0, 1e21, None, ""]})["owners"]
+    assert got == ["5", "true", "1", "1,,2", "[object Object]", "x", "1.5", "0", "1e+21"]
+
+
+def test_impact_not_number_is_json_null():
+    """v6 setImpact: +v 가 NaN 이면 JSON 에는 null (NaN 을 쓰면 v6 이 읽지 못하는 JSON 이 됨)."""
+    db = db_of("기본")
+    r = ST.set_impact(db, "치수", "abc")
+    assert r.settings["impactMap"]["치수"] is None
+    data = next(d for c, i, d in r.changes if c == "doc")
+    json.dumps(data, allow_nan=False)
+    assert ST.set_impact(db, "치수", "3").settings["impactMap"]["치수"] == 3

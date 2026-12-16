@@ -54,3 +54,8 @@ class Store:
 
     def close(self) -> None:
         self.con.close()
+
+    def reopen(self) -> None:
+        """같은 파일을 다시 엶 (복원 · 가져오기 뒤). 열 수 없으면 DBError."""
+        self.close()
+        self.__init__(self.path)

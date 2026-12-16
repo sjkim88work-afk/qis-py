@@ -9,7 +9,7 @@ import copy
 import re
 from datetime import date
 
-from .js import add_days, is_finite_number, js_str, js_trim, number, num, or_, truthy
+from .js import add_days, is_finite_number, js_str, js_string, js_trim, number, num, or_, truthy
 
 COLLS = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
 
@@ -43,7 +43,7 @@ def normalize_settings(raw) -> dict:
     for k, dv in DEFAULT_SETTINGS.items():
         v = out.get(k)
         if isinstance(dv, list):
-            out[k] = [str(x) for x in v if x is not None and x != ""] if isinstance(v, list) else copy.deepcopy(dv)
+            out[k] = [js_string(x) for x in v if x is not None and x != ""] if isinstance(v, list) else copy.deepcopy(dv)
         elif isinstance(dv, dict):
             if not isinstance(v, dict):
                 out[k] = copy.deepcopy(dv)

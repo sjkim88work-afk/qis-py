@@ -1,0 +1,447 @@
+"""백업 · 복원 · 서버판 data 폴더 가져오기 (6단계-사2a) — v6.1 qis/backup.py · restore.py · desktop/core.py 와 같은 일.
+
+백업 (지금 백업 · 매일 자동):
+  backup/db/qis_YYYYMMDD_HHMM.sqlite      DB 전체 사본 (SQLite 온라인 백업 → 임시 파일 → 검사 → 이름 바꾸기)
+  backup/json/QIS_서버백업_YYYYMMDD.json   기록 전체 (v6 store.export 와 같은 모양, 사진 제외)
+  backup/files/…                          첨부 사본 (새 파일 · 바뀐 파일만)
+  있는 파일은 덮어쓰지 않음 — 같은 이름이 있으면 _2 · _3 … 를 붙임.
+
+복원 · 가져오기 (지금 DB 를 바꾸는 일):
+  1. 원본 검사 — integrity_check · 스키마 4 · 관계형 표 판 · 건수 (원본은 바꾸지 않음)
+  2. 원본을 qis.db.restoring 으로 복사 (SQLite 백업 — WAL 내용까지) 하고 다시 검사 · 건수 확인
+  3. 프로그램의 DB 연결을 닫고 지금 qis.db (+ -wal · -shm) 를 data/restore_before_<시각>/ 로 옮김 (지우지 않음)
+  4. os.replace 로 qis.db.restoring → qis.db (한 번에 바뀜 — 반쯤 쓴 qis.db 는 생기지 않음)
+  5. 다시 검사 · 건수 확인 · 다시 열기 · 기록 읽기
+  어느 걸음에서든 실패하면 옮겨 둔 파일을 제자리로 되돌리고 원래 DB 를 다시 엶 (메모리의 기록은 그대로).
+  6. 성공하면 백업 폴더의 files/ 에서 지금 없는 첨부만 채움 (있는 첨부는 덮어쓰지 않음)
+"""
+from __future__ import annotations
+
+import errno
+import json
+import os
+import shutil
+import sqlite3
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from .db import SUPPORTED_SCHEMA
+from .write.relational import REL_VERSION
+
+COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
+NEED_TABLES = ("meta", "records", "users", "record_versions", "audit")
+
+
+class BackupError(Exception):
+    pass
+
+
+class RestoreError(Exception):
+    pass
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+# ---------------------------------------------------------------- 파일 도우미
+def free_name(p: Path) -> Path:
+    """있는 파일을 덮어쓰지 않을 이름 — 없으면 그대로, 있으면 이름_2 · 이름_3 … (같은 묶음의 이름순 = 만든 순서)."""
+    if not p.exists():
+        return p
+    n = 2
+    while True:
+        q = p.with_name(f"{p.stem}_{n}{p.suffix}")
+        if not q.exists():
+            return q
+        n += 1
+
+
+def _tmp_of(p: Path) -> Path:
+    return p.with_name(p.name + ".tmp")
+
+
+def _put_new(tmp: Path, dest: Path) -> None:
+    """임시 파일을 dest 로 (os.replace — 한 번에). dest 가 이미 있으면 덮어쓰지 않고 멈춤."""
+    if dest.exists():
+        raise BackupError(f"같은 이름의 파일이 이미 있습니다: {dest}")
+    os.replace(tmp, dest)
+
+
+def _move(a: Path, b: Path) -> None:
+    """파일 옮기기. 다른 디스크면 (db_url 로 DB 를 다른 곳에 둔 경우) 복사 → 이름 바꾸기 → 원본 지우기."""
+    try:
+        os.replace(a, b)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        t = _tmp_of(b)
+        shutil.copy2(a, t)
+        os.replace(t, b)
+        os.unlink(a)
+
+
+def _ro_uri(path: Path) -> str:
+    """읽기 전용으로 여는 주소. -wal 이 없으면 immutable (백업 폴더에 -shm 을 만들지 않음 — v6 inspect_file 과 같음)."""
+    u = Path(path).resolve().as_uri() + "?mode=ro"
+    wal = Path(str(path) + "-wal")
+    return u if wal.exists() and wal.stat().st_size > 0 else u + "&immutable=1"
+
+
+def inspect_file(path: Path) -> dict:
+    """QIS DB 파일을 읽기 전용으로 열어 무결성 · 스키마 · 순번 · 건수 · 사용자 수 (v6 SqliteDB.inspect_file + 관계형 표 판 · 표 목록)."""
+    con = sqlite3.connect(_ro_uri(path), uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        ok = con.execute("PRAGMA integrity_check").fetchone()[0]
+        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        meta = {r["k"]: r["v"] for r in con.execute("SELECT k,v FROM meta")}
+        colls = {r["coll"]: r["n"] for r in con.execute(
+            "SELECT coll, COUNT(*) n FROM records WHERE deleted=0 GROUP BY coll ORDER BY coll")}
+        users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    except sqlite3.DatabaseError as e:
+        raise RestoreError(f"QIS 백업 DB가 아닙니다: {e}") from e
+    finally:
+        con.close()
+    try:
+        schema, seq = int(meta.get("schema") or 0), int(meta.get("seq") or 0)
+    except ValueError as e:
+        raise RestoreError(f"QIS 백업 DB가 아닙니다: {e}") from e
+    return {"integrity": ok, "schema": schema, "seq": seq, "records": colls, "users": users,
+            "rel": meta.get("rel"), "tables": sorted(tables)}
+
+
+def check(src: Path) -> dict:
+    """복원 · 가져오기 전에 원본 검사 (v6 restore.check + 이 프로그램이 저장할 수 있는 DB 인지)."""
+    src = Path(src)
+    if not src.is_file():
+        raise RestoreError(f"백업 파일이 없습니다: {src}")
+    info = inspect_file(src)
+    if info["integrity"] != "ok":
+        raise RestoreError(f"백업 파일이 손상됐습니다 (integrity_check: {info['integrity']})")
+    if info["schema"] != SUPPORTED_SCHEMA:
+        raise RestoreError(f"이 백업은 스키마 {info['schema']} 입니다. 이 프로그램은 스키마 {SUPPORTED_SCHEMA} (v6.0 · v6.1) 만 복원합니다 — "
+                           "v6.1 에서 복원하세요")
+    missing = [t for t in NEED_TABLES if t not in info["tables"]]
+    if missing:
+        raise RestoreError(f"v6 관계형 표가 없는 DB 입니다 ({', '.join(missing)}) — v6.1 에서 복원하세요")
+    try:
+        rel = int(info["rel"]) if info["rel"] is not None else 0
+    except ValueError:
+        rel = 0
+    if rel > int(REL_VERSION):
+        raise RestoreError(f"이 백업은 더 새 판의 QIS 가 만든 관계형 표(판 {info['rel']})를 씁니다 — 이 프로그램을 새 판으로 바꾼 뒤 복원하세요")
+    return info
+
+
+def copy_db(src: Path, dest: Path) -> None:
+    """DB 파일을 원본은 바꾸지 않고 WAL 내용까지 담아 한 파일로 복사 (v6 SqliteDB.copy_file)."""
+    con = sqlite3.connect(_ro_uri(src), uri=True, timeout=10)
+    try:
+        out = sqlite3.connect(str(dest))
+        try:
+            con.backup(out)
+        finally:
+            out.close()
+    finally:
+        con.close()
+
+
+def records_text(path_or_conn) -> str:
+    """시험 · 확인용: 지워지지 않은 기록 전체를 한 글자로."""
+    con = path_or_conn if isinstance(path_or_conn, sqlite3.Connection) else sqlite3.connect(_ro_uri(path_or_conn), uri=True)
+    try:
+        rows = con.execute("SELECT coll,id,rev,seq,data,deleted FROM records ORDER BY coll,id").fetchall()
+    finally:
+        if con is not path_or_conn:
+            con.close()
+    return json.dumps([list(r) for r in rows], ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- 백업
+def export(conn: sqlite3.Connection) -> dict:
+    """v6 Store.export — 종류별 기록 + 설정 · BOM + meta. 같은 SQL (같은 순서)."""
+    out: dict = {c: [] for c in COLLS}
+    for coll, rid, data in conn.execute("SELECT coll,id,data FROM records WHERE deleted=0").fetchall():
+        d = json.loads(data)
+        if coll == "doc":
+            out[rid] = d
+        elif coll in out:
+            out[coll].append(d)
+    out.setdefault("settings", {})
+    out.setdefault("bom", {"updatedAt": "", "rows": []})
+    out["meta"] = {"version": 1, "saved": now(), "exportedFrom": "QIS"}
+    out["deleted"] = []
+    return out
+
+
+def _cfg_int(writer, k: str, default: int) -> int:
+    try:
+        return int(writer.cfg.get(k, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def mirror_files(src: Path, dst: Path) -> int:
+    """첨부 사본 — 새 파일 · 바뀐 파일 (크기 · 시각) 만 복사, 지우지 않음 (v6 _mirror_files). 임시 파일 → 이름 바꾸기."""
+    n = 0
+    if not src.exists():
+        return 0
+    for p in src.rglob("*.json"):
+        q = dst / p.relative_to(src)
+        try:
+            st = p.stat()
+            if q.exists() and q.stat().st_size == st.st_size and q.stat().st_mtime >= st.st_mtime:
+                continue
+            q.parent.mkdir(parents=True, exist_ok=True)
+            t = _tmp_of(q)
+            shutil.copy2(p, t)
+            os.replace(t, q)
+            n += 1
+        except OSError:
+            pass
+    return n
+
+
+def prune(d: Path, pat: str, keep: int) -> None:
+    """같은 묶음의 오래된 사본 지우기 — 이름순 마지막 keep 개만 둠 (v6 _prune)."""
+    for f in sorted(d.glob(pat))[:-max(1, int(keep))]:
+        try:
+            f.unlink()
+        except OSError:
+            pass
+
+
+def _integrity(con: sqlite3.Connection) -> str:
+    return con.execute("PRAGMA integrity_check").fetchone()[0]
+
+
+def _backup_db(conn: sqlite3.Connection, dest: Path) -> None:
+    tmp = _tmp_of(dest)
+    tmp.unlink(missing_ok=True)
+    try:
+        out = sqlite3.connect(str(tmp))
+        try:
+            conn.backup(out)
+            ok = _integrity(out)
+        finally:
+            out.close()
+        if ok != "ok":
+            raise BackupError(f"백업 사본 검사 실패 (integrity_check: {ok})")
+        _put_new(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_new(dest: Path, text: str) -> None:
+    tmp = _tmp_of(dest)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        _put_new(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def run(writer, reason: str = "manual") -> dict:
+    """백업 한 번 (v6 Backup.run). writer: qis.write.Writer (그 연결로 사본을 뜨고 meta · 변경 이력을 씀)."""
+    root = writer.backup_root
+    t0 = time.time()
+    dt = datetime.now()
+    stamp = dt.strftime("%Y%m%d_%H%M")
+    day = stamp[:8]
+    if reason not in ("auto", "manual"):
+        stamp = dt.strftime("%Y%m%d_%H%M%S") + "_" + reason
+    (root / "db").mkdir(parents=True, exist_ok=True)
+    (root / "json").mkdir(parents=True, exist_ok=True)
+    conn = writer.db.conn
+    dbf = free_name(root / "db" / f"qis_{stamp}.sqlite")
+    _backup_db(conn, dbf)
+    jf = free_name(root / "json" / f"QIS_서버백업_{day}.json")
+    _write_new(jf, json.dumps(export(conn), ensure_ascii=False))
+    copied = mirror_files(writer.data_dir / "files", root / "files")
+    keep = _cfg_int(writer, "backup_keep", 30)
+    prune(root / "db", "qis_*.sqlite", keep)
+    prune(root / "json", "QIS_서버백업_*.json", keep)
+    info = {"at": now(), "reason": reason, "db": dbf.name, "files_copied": copied,
+            "seconds": round(time.time() - t0, 1), "dir": str(root)}
+    with writer.db.tx() as c:
+        c.execute("INSERT INTO meta(k,v) VALUES('last_backup',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                  (json.dumps(info, ensure_ascii=False),))
+        writer.db.audit(c, user=writer.user, action="backup", label=dbf.name, detail=info)
+    return info
+
+
+def last(writer) -> dict | None:
+    v = writer.db.get_meta("last_backup")
+    try:
+        x = json.loads(v) if v else None
+    except ValueError:
+        return None
+    return x if isinstance(x, dict) else None
+
+
+def due(writer, now_dt: datetime | None = None) -> bool:
+    """v6 Backup.due — 정한 시각(기본 2시) 이후이고 마지막 백업이 오늘 전이면."""
+    n = now_dt or datetime.now()
+    if n.hour < _cfg_int(writer, "backup_hour", 2):
+        return False
+    lb = last(writer)
+    if not lb:
+        return True
+    try:
+        at = datetime.fromisoformat(str(lb["at"]).replace("Z", "+00:00")).astimezone()
+    except Exception:
+        return True
+    return at.date() < n.date()
+
+
+def note_error(writer, e: Exception) -> None:
+    """자동 백업 실패는 기록만 (v6 last_backup_error)."""
+    try:
+        with writer.db.tx() as c:
+            c.execute("INSERT INTO meta(k,v) VALUES('last_backup_error',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                      (json.dumps({"at": now(), "error": str(e)}, ensure_ascii=False),))
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- 복원
+def keep_dir(data_dir: Path) -> Path:
+    """지금 DB 를 보관할 폴더 — data/restore_before_<시각>/ (이미 있으면 _2 …)."""
+    return free_name(Path(data_dir) / f"restore_before_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
+
+
+def fill_files(files_dir: Path, src_files: Path) -> tuple[int, list[str]]:
+    """src_files 의 첨부 중 지금 없는 것만 채움 (있는 첨부는 덮어쓰지 않음). 돌려줌: (채운 수, 못 채운 파일)."""
+    filled, failed = 0, []
+    if not src_files.is_dir():
+        return 0, []
+    for p in src_files.rglob("*.json"):
+        q = files_dir / p.relative_to(src_files)
+        if q.exists():
+            continue
+        t = _tmp_of(q)
+        try:
+            q.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, t)
+            os.replace(t, q)
+            filled += 1
+        except OSError:
+            failed.append(str(p))
+        finally:
+            t.unlink(missing_ok=True)
+    return filled, failed
+
+
+def _same(a: dict, b: dict) -> bool:
+    return a["records"] == b["records"] and a["users"] == b["users"] and a["seq"] == b["seq"]
+
+
+def _stage(src: Path, tmp: Path, info: dict) -> None:
+    """원본을 qis.db.restoring 으로 복사하고 다시 검사 — 원본과 건수 · 순번이 같아야 함."""
+    tmp.unlink(missing_ok=True)
+    copy_db(src, tmp)
+    got = check(tmp)
+    if not _same(got, info):
+        raise RestoreError("복사한 DB 의 건수가 원본과 다릅니다 — 원본을 쓰는 프로그램(QIS 서버판 등)을 끈 뒤 다시 하세요")
+
+
+def _aside(dest: Path, keep: Path) -> list[str]:
+    """dest (+ -wal · -shm) 를 keep 으로. 하나라도 못 옮기면 옮긴 것을 되돌리고 멈춤."""
+    keep.mkdir(parents=True, exist_ok=False)
+    moved: list[str] = []
+    try:
+        for suf in ("", "-wal", "-shm"):
+            f = Path(str(dest) + suf)
+            if f.exists():
+                _move(f, keep / f.name)
+                moved.append(f.name)
+    except BaseException:
+        _back(dest, keep, moved)
+        raise
+    return moved
+
+
+def _back(dest: Path, keep: Path, moved: list[str]) -> None:
+    """keep 에 옮겨 둔 파일을 제자리로. 복원한 파일의 -wal · -shm 은 지움 (원래 DB 위에 다시 적용되지 않게)."""
+    for suf in ("-wal", "-shm"):
+        f = Path(str(dest) + suf)
+        if f.name not in moved and f.exists():
+            f.unlink()
+    for name in sorted(moved, key=len):         # qis.db 먼저, 그다음 -wal · -shm
+        _move(keep / name, dest.parent / name)
+    try:
+        keep.rmdir()                            # 비었으면 (모두 되돌렸으면) 폴더도 지움
+    except OSError:
+        pass
+
+
+def restore(data_dir: Path, dest: Path, src: Path, *, close: Callable[[], None], reopen: Callable[[], None],
+            load: Callable[[], object], files_from: list[Path] | None = None) -> tuple[dict, object]:
+    """src (백업 DB 파일 · 서버판 qis.db) 로 지금 DB(dest) 를 바꿈. close · reopen: 프로그램의 DB 연결 닫기 · 다시 열기.
+    load: 다시 연 DB 에서 기록을 읽어 돌려줌 (화면에 넣을 것). 어느 걸음에서든 실패하면 원래 DB 로 되돌리고 다시 열고 RestoreError.
+    돌려줌: (결과, load 의 값)."""
+    src, dest = Path(src), Path(dest)
+    if src.resolve() == dest.resolve():
+        raise RestoreError("지금 쓰고 있는 DB 파일입니다")
+    info = check(src)
+    tmp = dest.with_name(dest.name + ".restoring")
+    try:
+        try:
+            _stage(src, tmp, info)
+        except RestoreError:
+            raise
+        except Exception as e:
+            raise RestoreError(f"백업을 복사하지 못했습니다: {e}") from e
+        close()
+        keep = keep_dir(data_dir)
+        try:
+            moved = _aside(dest, keep)
+        except BaseException as e:
+            reopen()
+            raise RestoreError(f"지금 DB 를 보관 폴더로 옮기지 못했습니다 (그대로 둠): {e}") from e
+        try:
+            os.replace(tmp, dest)
+            after = check(dest)
+            if not _same(after, info):
+                raise RestoreError("복원한 DB의 건수가 백업과 다릅니다")
+            reopen()
+            out = load()
+        except BaseException as e:
+            try:
+                close()
+                _back(dest, keep, moved)
+                reopen()
+            except BaseException as e2:
+                raise RestoreError(f"복원하지 못했고 되돌리지도 못했습니다: {e2} — 원래 DB 는 {keep} 에 있습니다") from e
+            if isinstance(e, RestoreError):
+                raise
+            raise RestoreError(f"복원하지 못했습니다 (원래 DB 로 되돌림): {e}") from e
+    finally:
+        tmp.unlink(missing_ok=True)
+    filled, failed = 0, []
+    for d in files_from or []:
+        n, f = fill_files(Path(data_dir) / "files", d)
+        filled += n
+        failed += f
+    res = {k: info[k] for k in ("records", "schema", "seq", "users")}
+    return {**res, "kept": str(keep) if moved else "", "moved": moved, "files_filled": filled, "files_failed": failed}, out
+
+
+def find_server_db(folder: Path) -> Path | None:
+    """서버판 data 폴더 (또는 그 위 폴더) 에서 qis.db 찾기 (v6 find_server_db)."""
+    folder = Path(folder)
+    for p in (folder / "qis.db", folder / "data" / "qis.db"):
+        if p.is_file():
+            return p
+    return None
+
+
+def backup_files_dir(src: Path) -> Path:
+    """backup/db/x.sqlite → backup/files (v6 restore 의 첨부 채우기 자리)."""
+    return Path(src).resolve().parent.parent / "files"
