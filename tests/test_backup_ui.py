@@ -66,8 +66,8 @@ def test_groups_and_buttons(env):
     assert heads == ["<b>이 PC (QIS 프로그램)</b>", "<b>백업 · 변경 이력</b>", "<b>공유 · 내보내기</b>"]
     on = {k: b.isEnabled() for k, b in p.btn.items()}
     assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "server": True, "json": True, "audit": False,
-                  "share": False, "sql": False}
-    assert {p.btn[k].toolTip() for k in ("share", "sql")} == {DT.LATER_B} and p.btn["audit"].toolTip() == DT.NO_ADMIN
+                  "share": False, "sql": True}
+    assert p.btn["share"].toolTip() == DT.LATER_B and p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == DT.NO_ADMIN
     assert any("마지막 백업: 없음" in lb.text() for lb in p.findChildren(QLabel))
     p.btn["folder"].click()
     p.btn["bfolder"].click()

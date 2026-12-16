@@ -10,7 +10,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QStandardPaths, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
@@ -48,7 +48,11 @@ def _open(path: Path) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
-PICK_FILE, PICK_DIR, ASK, OPEN = [_pick_file], [_pick_dir], [_ask], [_open]
+def _pick_save(parent, title: str, path: str, filt: str) -> str:
+    return QFileDialog.getSaveFileName(parent, title, path, filt)[0]
+
+
+PICK_FILE, PICK_DIR, PICK_SAVE, ASK, OPEN = [_pick_file], [_pick_dir], [_pick_save], [_ask], [_open]
 
 
 def recs_text(records: dict) -> str:
@@ -91,7 +95,7 @@ class DataPane(QWidget):
         ])
         self._group(v, "공유 · 내보내기", [
             ("읽기 전용 공유", T_SHARE, [("share", "만들기 (사진 포함)", None, False, LATER_B)]),
-            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", None, False, LATER_B)]),
+            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro and self.host is not None, "")]),
         ])
 
     @property
@@ -208,6 +212,25 @@ class DataPane(QWidget):
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(_imported(r) + _pages(r))
+
+    def export_sqlite(self) -> None:
+        """v6 exportSqlite — 지금 데이터 (메모리의 기록) 를 QIS.sqlite 로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
+        if self.ro or self.host is None or getattr(self.host, "db", None) is None:
+            return
+        from ... import __version__
+        from ...domain import sqlite_export as SE
+        from ...domain.defect_form import now_iso
+        d = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home())
+        p = PICK_SAVE[0](self.window(), "SQLite 파일로 저장", str(Path(d) / "QIS.sqlite"), "SQLite DB (*.sqlite);;모든 파일 (*.*)")
+        if not p:
+            return
+        p = Path(p)
+        try:
+            r = SE.export(self.host.db, p, __version__, now_iso())
+        except Exception as e:
+            self._tell(f"SQLite 만들기 실패: {e}", bad=True)
+            return
+        self._tell(SE.done_text(p.name, r))
 
     def import_server(self) -> None:
         if self.ro or self.host is None:
