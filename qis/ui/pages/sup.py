@@ -98,11 +98,23 @@ def fill_contacts(t: QTableWidget, rows: list[dict]) -> None:
     _fit(t)
 
 
-class ContactDialog(QDialog):
-    """연락처 카드 (v6 contactCard) — 모든 연락처 (종료 포함) · 최근 변경 이력 30건. '수정' 은 기준정보 (6단계-마)."""
+def _edit_sup(dlg: QDialog) -> None:
+    """카드의 '수정' · '협력사 정보 수정' (v6 editSup(id)) — 협력사 창을 열고, 저장하면 카드를 닫음 (v6 은 카드 자리에 창을 엶)."""
+    from .master import SupDialog, _show
+    ed = _show(SupDialog(dlg.db, dlg.writer, dlg.sid, parent=dlg, notify=dlg.notify, readonly_reason=dlg.readonly_reason), "sup")
+    if ed.saved:
+        dlg.saved = True
+        dlg.accept()
 
-    def __init__(self, db: Db, sid, parent=None):
+
+class ContactDialog(QDialog):
+    """연락처 카드 (v6 contactCard) — 모든 연락처 (종료 포함) · 최근 변경 이력 30건 · '수정' (협력사 창)."""
+
+    def __init__(self, db: Db, sid, parent=None, writer=None, readonly_reason: str = "", notify=None):
         super().__init__(parent)
+        self.db, self.sid, self.writer, self.readonly_reason = db, sid, writer, readonly_reason
+        self.notify = notify or (lambda m: None)
+        self.saved = False
         o = SU.contact_card(db, sid)
         self.card = o
         self.setWindowTitle(o["title"])
@@ -128,18 +140,26 @@ class ContactDialog(QDialog):
         v.addWidget(sc, 1)
         bar = QHBoxLayout()
         bar.addStretch(1)
+        self.edit_btn = QPushButton("수정")
+        self.edit_btn.clicked.connect(lambda _=False: self.edit_sup())
+        bar.addWidget(self.edit_btn)
         c = QPushButton("닫기", objectName="primary")
         c.clicked.connect(self.accept)
         bar.addWidget(c)
         v.addLayout(bar)
 
+    def edit_sup(self) -> None:
+        _edit_sup(self)
+
 
 class DetailDialog(QDialog):
     """협력사 품질 이력 카드 (v6 supDetail)."""
 
-    def __init__(self, db: Db, sid, frm: str, to: str, parent=None):
+    def __init__(self, db: Db, sid, frm: str, to: str, parent=None, writer=None, readonly_reason: str = "", notify=None):
         super().__init__(parent)
-        self.db, self.sid = db, sid
+        self.db, self.sid, self.writer, self.readonly_reason = db, sid, writer, readonly_reason
+        self.notify = notify or (lambda m: None)
+        self.saved = False
         o = SU.detail(db, sid, frm, to)
         self.card = o
         self.setWindowTitle(o["title"])
@@ -194,15 +214,24 @@ class DetailDialog(QDialog):
         self.contact_btn.clicked.connect(self.open_contacts)
         bar.addWidget(self.contact_btn)
         bar.addStretch(1)
+        self.edit_btn = QPushButton("협력사 정보 수정")
+        self.edit_btn.clicked.connect(lambda _=False: self.edit_sup())
+        bar.addWidget(self.edit_btn)
         c = QPushButton("닫기", objectName="primary")
         c.clicked.connect(self.accept)
         bar.addWidget(c)
         outer.addLayout(bar)
 
     def open_contacts(self) -> ContactDialog:
-        dlg = ContactDialog(self.db, self.sid, parent=self)
+        dlg = ContactDialog(self.db, self.sid, parent=self, writer=self.writer, readonly_reason=self.readonly_reason, notify=self.notify)
         dlg.exec()
+        if dlg.saved:            # 연락처 카드에서 고쳐 저장 → 이 카드도 닫음 (다시 열면 바뀐 내용)
+            self.saved = True
+            self.accept()
         return dlg
+
+    def edit_sup(self) -> None:
+        _edit_sup(self)
 
 
 class SupPage(QWidget):
@@ -231,7 +260,9 @@ class SupPage(QWidget):
         self.btn_rl = QPushButton("입고 내역 가져오기 (MES 거래명세서)", objectName="primary")
         self.btn_ri = QPushButton("월별 입고수량 가져오기")
         self.btn_ed = QPushButton("직접 입력·수정")
-        for b, fn in ((self.btn_rl, self.import_lines), (self.btn_ri, self.import_months), (self.btn_ed, lambda: self.edit_receipts(""))):
+        self.btn_sa = QPushButton("+ 협력사")
+        for b, fn in ((self.btn_rl, self.import_lines), (self.btn_ri, self.import_months), (self.btn_ed, lambda: self.edit_receipts("")),
+                      (self.btn_sa, self.add_sup)):
             b.clicked.connect(lambda _=False, fn=fn: fn())
             b.setEnabled(not ro)
             if ro:
@@ -537,6 +568,15 @@ class SupPage(QWidget):
     def open_detail(self, sid) -> DetailDialog | None:
         if not self.db.by_id("suppliers", sid):
             return None
-        dlg = DetailDialog(self.db, sid, self.f.frm, self.f.to, parent=self)
+        dlg = DetailDialog(self.db, sid, self.f.frm, self.f.to, parent=self, writer=self.writer, readonly_reason=self.readonly_reason,
+                           notify=self.note)
         dlg.exec()
+        self._after(dlg.saved)
+        return dlg
+
+    def add_sup(self):
+        """'+ 협력사' (v6 editSup())."""
+        from .master import SupDialog, _show
+        dlg = _show(SupDialog(self.db, self.writer, None, parent=self, notify=self.note, readonly_reason=self.readonly_reason), "sup")
+        self._after(dlg.saved)
         return dlg

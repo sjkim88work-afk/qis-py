@@ -9,8 +9,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..domain import dash as D
 
-NOT_YET = {"kpi": "KPI", "master": "기준정보",
-           "data": "설정 · 백업"}
+NOT_YET = {"kpi": "KPI", "data": "설정 · 백업"}
 
 
 class ActRunner:

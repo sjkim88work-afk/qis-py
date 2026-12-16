@@ -3,7 +3,7 @@
 core/01-util.js ensureContacts · costRange · recvRange).
 
 모두 읽기만 함 (기록을 바꾸지 않음). 결과가 v6.1 과 같은지는 tests/test_sup_golden.py.
-아직 없는 것 (6단계-다2): 입고 내역 (MES 거래명세서) · 월별 입고수량 가져오기 · 직접 입력, 엑셀 내보내기. '+ 협력사' · '협력사 정보 수정' 은 기준정보 (6단계-마).
+입고 내역 · 월별 입고수량 가져오기 · 직접 입력 · 엑셀 내보내기는 6단계-다2 (qis/domain/rcv.py). '+ 협력사' · '협력사 정보 수정' · 연락처 '수정' 은 기준정보 창 (6단계-마1, qis/domain/master.py).
 """
 from __future__ import annotations
 
