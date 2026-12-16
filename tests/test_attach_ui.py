@@ -185,7 +185,11 @@ def test_box_pick_drop_paste_remove(env):
     b.set_caption(0, "불량부위")
     assert b.items[0]["caption"] == "불량부위" and not b.dirty
     assert b.remove(2) and env["asked"] == [("사진을 삭제할까요?", "image.png")] and not b.removed and len(b.items) == 2
+    assert AB._PASTE.on and AB._PASTE.boxes == [b]
     host.close()
+    assert not AB._PASTE.on and not AB._PASTE.boxes                     # 보이는 상자가 없으면 앱 이벤트 거르개를 뗌
+    AB.AttachBox(db, [], mode="photo", paste="window")
+    assert not AB._PASTE.on                                               # 보이지 않는 상자는 걸지 않음
 
 
 def test_box_existing_remove_asks_and_readonly(env):

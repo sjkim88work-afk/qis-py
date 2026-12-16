@@ -214,13 +214,47 @@ class Lightbox(QDialog):
 
 
 class _Paste(QObject):
-    """붙여넣기 (Ctrl+V) — 클립보드에 그림 · 파일이 있을 때만 가로챔 (글자는 칸에 그대로 붙음)."""
+    """붙여넣기 (Ctrl+V) — 클립보드에 그림 · 파일이 있을 때만 가로챔 (글자는 칸에 그대로 붙음).
+    앱 전체에 하나만 두고, 붙여넣기를 받는 상자가 화면에 보일 때만 앱에 건다 (상자마다 걸면 모든 이벤트가 느려짐)."""
 
-    def __init__(self, box: "AttachBox"):
-        super().__init__(box)
-        self.box = box
-        QApplication.instance().installEventFilter(self)
-        box.destroyed.connect(lambda *_: QApplication.instance() and QApplication.instance().removeEventFilter(self))
+    def __init__(self):
+        super().__init__()
+        self.boxes: list[AttachBox] = []
+        self.on = False
+
+    def add(self, box: "AttachBox") -> None:
+        if box not in self.boxes:
+            self.boxes.append(box)
+        self._sync()
+
+    def discard(self, box) -> None:
+        self.boxes = [b for b in self.boxes if b is not box]
+        self._sync()
+
+    def _sync(self) -> None:
+        app = QApplication.instance()
+        if app is None:
+            return
+        if self.boxes and not self.on:
+            app.installEventFilter(self)
+        elif not self.boxes and self.on:
+            app.removeEventFilter(self)
+        self.on = bool(self.boxes)
+
+    def _box_for(self, obj: QWidget) -> "AttachBox | None":
+        win = obj.window()
+        for b in list(self.boxes):
+            try:
+                if not b.isVisible() or not b.editable or b.window() is not win:
+                    continue
+            except RuntimeError:                 # 지워진 상자
+                self.discard(b)
+                continue
+            scope = b.paste_scope or b
+            if b.paste == "focus" and not (obj is scope or scope.isAncestorOf(obj)):
+                continue
+            return b
+        return None
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         if ev.type() not in (QEvent.ShortcutOverride, QEvent.KeyPress) or not isinstance(obj, QWidget):
@@ -230,14 +264,8 @@ class _Paste(QObject):
                 return False
         except (AttributeError, TypeError):
             return False
-        b = self.box
-        try:
-            if not b.isVisible() or not b.editable or obj.window() is not b.window():
-                return False
-        except RuntimeError:
-            return False
-        scope = b.paste_scope or b
-        if b.paste == "focus" and not (obj is scope or scope.isAncestorOf(obj)):
+        b = self._box_for(obj)
+        if b is None:
             return False
         srcs = sources_from_mime(QGuiApplication.clipboard().mimeData(), images_only=b.mode == "photo")
         if not srcs:
@@ -250,6 +278,16 @@ class _Paste(QObject):
                 b.notify(f"증빙 {n}개 첨부")
         ev.accept()
         return True
+
+
+_PASTE: _Paste | None = None
+
+
+def _paste() -> _Paste:
+    global _PASTE
+    if _PASTE is None:
+        _PASTE = _Paste()
+    return _PASTE
 
 
 class AttachBox(QFrame):
@@ -282,9 +320,18 @@ class AttachBox(QFrame):
         self.extra = QLabel(objectName="attachWarn", wordWrap=True)      # 아래 안내 (특채 문서 경고 등 — v6 docwarn)
         self.extra.hide()
         self.lay.addWidget(self.extra)
-        if paste:
-            self._paste = _Paste(self)
         self.load(ids)
+
+    # ---- 붙여넣기 (보일 때만 받음) ----
+    def showEvent(self, e) -> None:  # noqa: N802
+        super().showEvent(e)
+        if self.paste:
+            _paste().add(self)
+
+    def hideEvent(self, e) -> None:  # noqa: N802
+        super().hideEvent(e)
+        if self.paste:
+            _paste().discard(self)
 
     # ---- 내용 ----
     def load(self, ids) -> None:
