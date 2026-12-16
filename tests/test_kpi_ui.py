@@ -117,7 +117,7 @@ def check_page(p: UK.KpiPage, g: dict) -> None:
         assert [_cell(t, r, c) for c in (18, 19, 20)] == [x[0] for x in tds[-4:-1]]
 
 
-@pytest.mark.parametrize("y,sel", [("2026", None), ("2026", "c_b"), ("2026", "supClaim"), ("2026", "claim"), ("2024", "c_b"), ("2030", "c_a")])
+@pytest.mark.parametrize("y,sel", [("2026", None), ("2026", "ncrDays"), ("2026", "c_b"), ("2026", "supClaim"), ("2026", "claim"), ("2024", "c_b"), ("2030", "c_a")])
 def test_view_matches_golden(env, y, sel):
     p = UK.KpiPage(env["db"], env["writer"], "")
     p.year, p.sel = y, sel

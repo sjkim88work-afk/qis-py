@@ -364,7 +364,15 @@ def kpi_score(rows: list[dict]) -> Score:
 
 # ---- 화면 한 벌 (v6 renderKpi) ----
 def _r1(x) -> str:
+    """Math.round(x * 10) / 10 — NaN 이면 'NaN' (발행일이 날짜가 아닌 NCR 의 평균 종결 일수)."""
+    if _bad(x):
+        return "NaN"
     return js_str(js_round(x * 10) / 10)
+
+
+def _fs(v) -> str:
+    """fmtShort — NaN 이면 'NaN' (v6 은 Math.round(NaN).toLocaleString())."""
+    return "NaN" if _bad(v) else fmt_short(v)
 
 
 def score_tile(S: Score) -> dict | None:
@@ -446,7 +454,7 @@ def kpi_chart_svg(r: dict, W=620) -> str:
     cum = r["cum"] if r["period"] == "mc" else None
     H, pl, pr, pt, pb = 230, 58, 10, 20, 34
     n = len(labels)
-    mx = _jmax([1e-9] + [v or 0 for v in vals] + [v or 0 for v in (cum or [])] + [tg or 0]) * 1.1
+    mx = _jmax([1e-9] + [or_(v, 0) for v in vals] + [or_(v, 0) for v in (cum or [])] + [or_(tg, 0)]) * 1.1     # JS v || 0 (NaN 도 0)
     gw = (W - pl - pr) / n
     bw = min(60 if q else 34, gw - 8)
 
@@ -454,12 +462,12 @@ def kpi_chart_svg(r: dict, W=620) -> str:
         return pt + (H - pt - pb) * (1 - v / mx)
 
     def lab(v):
-        return fmt_short(v) if r["unit"] == "원" else kpi_fmt(r, v)
+        return _fs(v) if r["unit"] == "원" else kpi_fmt(r, v)
     g = []
     for i in range(5):
         v = (mx * i) / 4
         g.append(f'<line x1="{pl}" x2="{J(W - pr)}" y1="{J(Y(v))}" y2="{J(Y(v))}" stroke="#e6ebef"/><text x="{pl - 6}" y="{J(Y(v) + 4)}" '
-                 f'text-anchor="end" font-size="11.5" fill="#5b6875">{fmt_short(v)}</text>')
+                 f'text-anchor="end" font-size="11.5" fill="#5b6875">{_fs(v)}</text>')
     for i, v in enumerate(vals):
         cx = pl + gw * i + gw / 2
         h = kpi_hit_v(r, v, tg)

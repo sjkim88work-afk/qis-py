@@ -105,10 +105,11 @@ CUSTOM = [
     {"id": "c_d", "name": "비율", "unit": "%", "dir": "x", "agg": "zzz"},
     {"id": "c_e", "name": "분기 합", "dir": "down", "agg": "sum"},
     {"id": "c_f", "name": "숨긴 직접 KPI", "unit": "건", "dir": "up", "agg": "sum"},
+    {"id": "c_g", "name": "음수 목표", "unit": "건", "dir": "down", "agg": "sum"},
 ]
 KPI = {
     "targets": {"2026": {"ppm": 500, "supClaim": "12", "recovery": 80, "ncr8d": 90, "claim": "", "defect": "abc", "copq": 1e7, "ncrDays": 20,
-                         "ncrReply": 75.5, "inspPass": 0, "c_a": 30, "c_b": 4, "c_c": 50, "c_d": 100, "c_e": 3},
+                         "ncrReply": 75.5, "inspPass": 0, "c_a": 30, "c_b": 4, "c_c": 50, "c_d": 100, "c_e": 3, "c_g": -1},
                 "2025": {"ppm": 300, "c_a": 10, "c_b": -5}, "20x": {"ppm": 1}, "2023": None},
     "meta": {"ppm": {"group": "고유업무", "weight": 25, "period": "mc"}, "supClaim": {"group": "고유업무", "weight": "20", "period": "q"},
              "recovery": {"group": "고유업무", "weight": 15, "period": "m"}, "ncr8d": {"group": "고유업무", "weight": 20, "period": "x"},
@@ -118,16 +119,20 @@ KPI = {
              "c_e": {"period": "q", "weight": 3}, "c_f": {"hide": 1}},
     "custom": CUSTOM,
     "vals": {"c_a": {"2026-Q1": 2, "2026-Q2": "3", "2026-Q3": "", "2026-Q4": "x", "2026-01": 9, "2024-Q1": 1},
-             "c_b": {"2026-01": 80, "2026-02": "85.5", "2026-04": 90, "2026-12": 70, "2026-13": 5, "2025-06": 60},
+             "c_b": {"2026-01": 80, "2026-02": "85.5", "2026-03": "Infinity", "2026-04": 90, "2026-12": 70, "2026-13": 5, "2025-06": 60},
              "c_c": {"2026-03": 1234567.4, "2026-05": 2500000, "2026-11": "-1000"},
              "c_d": {"2026-01": 99.95, "2026-02": 0.04, "2026-03": 123.45},
-             "c_e": {"2026-Q1": 1, "2026-Q4": 2, "2026-02": 7}, "ghost": {"2019-01": 1}, "c_f": None},
+             "c_e": {"2026-Q1": 1, "2026-Q4": 2, "2026-02": 7}, "ghost": {"2019-01": 1}, "c_f": None, "c_g": {"2026-01": 0}},
 }
 EXTRA = [   # 기한 날 종결 · 발행일보다 앞선 종결일 · 합격 / 불합격이 아닌 결과 · 다른 해 · 글자 날짜의 불량
     {"coll": "ncrs", "id": "nx1", "data": {"id": "nx1", "no": "NCR-X1", "issueDate": "2026-03-10", "reqType": "8D 보고서", "verifyDue": "2026-03-20",
                                           "verifyDate": "2026-03-20", "verifyResult": "유효"}},
     {"coll": "ncrs", "id": "nx2", "data": {"id": "nx2", "no": "NCR-X2", "issueDate": "2026-04-20", "reqType": "8D 보고서", "verifyDue": "2026-04-30",
                                           "verifyDate": "2026-04-10", "verifyResult": "유효"}},
+    {"coll": "ncrs", "id": "nx3", "data": {"id": "nx3", "no": "NCR-X3", "issueDate": "abc", "reqType": "8D 보고서", "verifyDue": "2026-03-25",
+                                          "verifyDate": "2026-03-21", "verifyResult": "유효"}},          # 평균 종결 일수가 NaN (v6 도 NaN)
+    {"coll": "ncrs", "id": "nx4", "data": {"id": "nx4", "no": "NCR-X4", "issueDate": "2026-12-01", "reqType": "8D 보고서",
+                                          "verifyDue": golden_data.TODAY, "verifyDate": golden_data.TODAY, "verifyResult": "유효"}},   # 기한이 오늘
     {"coll": "inspections", "id": "ix1", "data": {"id": "ix1", "partNo": "QP-1", "date": "2026-06-05", "result": "조건부"}},
     {"coll": "inspections", "id": "ix2", "data": {"id": "ix2", "partNo": "QP-1", "date": "2026-06-06", "result": ""}},
     {"coll": "defects", "id": "kx1", "data": {"id": "kx1", "date": "2023-05-01", "resp": "협력사", "source": "고객(클레임)", "qty": 1}},
@@ -154,7 +159,7 @@ VIEWS = {
     "기본": [["2026", None], ["2026", "copq"], ["2026", "ncr8d"], ["2026", "inspPass"], ["2026", "recovery"], ["2026", "ncrReply"], ["2026", "defect"],
             ["2026", "ncrDays"], ["2026", "claim"], ["2025", "ppm"], ["2027", None]],
     "설정": [["2026", None], ["2026", "c_a"], ["2026", "c_b"], ["2026", "c_c"], ["2026", "c_d"], ["2026", "c_e"], ["2026", "supClaim"], ["2026", "claim"],
-            ["2026", "ncrDays"], ["2026", "copq"], ["2026", "c_f"], ["2026", "없는것"], ["2025", None], ["2024", "c_b"], ["2030", "c_a"]],
+            ["2026", "ncrDays"], ["2026", "copq"], ["2026", "c_f"], ["2026", "없는것"], ["2025", None], ["2024", "c_b"], ["2030", "c_a"], ["2026", "c_g"], ["2026", "ncr8d"]],
     "달성": [["2026", None], ["2025", None]],
     "빈": [["2026", None], ["2026", "ppm"]],
 }

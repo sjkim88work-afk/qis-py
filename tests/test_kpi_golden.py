@@ -19,7 +19,9 @@ import pytest
 from qis.domain import Db
 from qis.domain import kpi as K
 
-GOLD = json.loads((Path(__file__).parent / "golden" / "kpi_v61.json").read_text(encoding="utf-8"))
+NAN = "<NaN>"        # 골든의 숫자 NaN (크롬이 넘긴 NaN 을 json 이 NaN 으로 적음) — 글 안의 'NaN' 과 가름
+GOLD = json.loads((Path(__file__).parent / "golden" / "kpi_v61.json").read_text(encoding="utf-8"),
+                  parse_constant=lambda c: NAN if c == "NaN" else float(c.replace("Infinity", "inf")))
 NOW = GOLD["now"]
 SETS = {s["name"]: s for s in GOLD["sets"]}
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -38,8 +40,19 @@ def db_of(name: str) -> Db:
     return Db.from_records(records(name), today=GOLD["today"], now=NOW)
 
 
+def _nan(x):
+    """숫자 NaN 만 골든과 같은 표시로 (글 안의 'NaN' 은 그대로)."""
+    if isinstance(x, float) and x != x:
+        return NAN
+    if isinstance(x, dict):
+        return {k: _nan(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_nan(v) for v in x]
+    return x
+
+
 def jj(x):
-    return json.loads(json.dumps(x, ensure_ascii=False).replace("NaN", "null"))
+    return json.loads(json.dumps(_nan(x), ensure_ascii=False))
 
 
 def _cases(kind):
