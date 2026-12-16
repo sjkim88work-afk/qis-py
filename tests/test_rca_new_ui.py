@@ -225,7 +225,7 @@ def test_delete_case(env):
     files, mem = _snap(env)
     _yes(env, False)
     assert not dlg.delete_case() and _snap(env) == (files, mem) and env["asks"][-1][0] == f"{c['CaseNo']} RCA를 삭제할까요?"
-    assert "되돌릴 수 없습니다" in env["asks"][-1][1] and f"조치 {len(acts)}건 함께 삭제" in env["asks"][-1][1]
+    assert "삭제 후 10초 안에 되돌릴 수 있습니다" in env["asks"][-1][1] and f"조치 {len(acts)}건 함께 삭제" in env["asks"][-1][1]
     _yes(env, True)
     assert dlg.delete_case() and dlg.deleted and dlg.result() == QDialog.Accepted
     assert _rec(data, "cases", cid) is None and db.by_id("cases", cid) is None

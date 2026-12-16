@@ -64,6 +64,40 @@ def is_img_url(u) -> bool:
     return isinstance(u, str) and _IMG_URL.fullmatch(u) is not None
 
 
+_W = "\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"     # JS \s
+_CODE_NAME = re.compile(f"\\[?([A-Za-z0-9-]{{2,}})\\]?[{_W}]*[:：][{_W}]*([^\\n\\r\\u2028\\u2029]+)")
+_SUP_KEYS = ("supplierId", "SupplierId", "causeSupplierId")
+
+
+def merge_code_suppliers(colls: dict) -> list:
+    """v6 migrate: 이름이 '코드: 이름' 으로 잘못 들어간 (코드 없는) 협력사 → 같은 코드의 협력사가 있으면 그쪽으로 합치고
+    (모든 기록의 협력사 칸을 바꾸고 이 협력사는 뺌), 없으면 코드와 이름으로 나눔. 메모리에서만 — 뺀 협력사 id 를 돌려줌."""
+    sups = colls.get("suppliers") or []
+    drop: dict = {}
+    for sp in sups:
+        m = None if truthy(sp.get("code")) else _CODE_NAME.fullmatch(js_trim(js_string(or_(sp.get("name"), ""))))
+        if not m:
+            continue
+        real = next((x for x in sups if x is not sp and truthy(x.get("code")) and js_string(x.get("code")) == m[1]), None)
+        if real is not None:
+            drop[sp.get("id")] = real.get("id")
+        else:
+            sp["code"] = m[1]
+            sp["name"] = js_trim(m[2])
+    if not drop:
+        return []
+    for c in COLLS:
+        for o in colls.get(c) or []:
+            if not isinstance(o, dict):
+                continue
+            for k in _SUP_KEYS:
+                v = o.get(k)
+                if isinstance(v, (str, int, float)) and not isinstance(v, bool) and v in drop:
+                    o[k] = drop[v]
+    colls["suppliers"] = [x for x in sups if x.get("id") not in drop]
+    return list(drop)
+
+
 def type_days(t, S: dict) -> int:
     """대책서 회신 기한 일수 (v6 typeDays)."""
     if t == "간이 대책서":
@@ -224,6 +258,7 @@ class Db:
         # 저장된 내용 (v6 의 srvShadow) — 저장할 때 '바뀐 기록'은 이것과 비교한다.
         # 메모리(self.c)는 읽을 때 정리 · 동기화를 거친 값이라 저장된 내용과 다를 수 있음 (v6 도 같음 — 다음 저장 때 함께 저장)
         self.stored: dict[str, dict] = {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
+        self.read_drops: list[tuple[str, str]] = []
 
     # ---- 만들기 ----
     @classmethod
@@ -247,6 +282,7 @@ class Db:
                 colls.setdefault(coll, []).append(copy.deepcopy(data))
                 raw.setdefault(coll, {}).setdefault(data.get("id"), copy.deepcopy(data))
         S = normalize_settings(settings_raw)
+        dropped = merge_code_suppliers(colls)
         for n in colls["ncrs"]:
             _migrate_ncr(n, S)
         for d in colls["defects"]:
@@ -259,6 +295,7 @@ class Db:
             qq_norm(r)
         db = cls(colls, S, today, bom)
         db.stored = raw
+        db.read_drops = [("suppliers", i) for i in dropped]   # 읽을 때 합쳐서 뺀 협력사 — 다음 저장 때 지움 (v6 d.deleted · srvCollect)
         if sync:
             from .defect_form import _after_save, now_iso   # 순환 import 를 피하려고 여기서
             _after_save(db, db.c, db.today, now or now_iso(), lock=lock)

@@ -473,12 +473,15 @@ class CaseDialog(ActRunner, QDialog):
         if not q or not _confirm(self, q["title"], ask_text(q), "삭제"):
             return False
         d = N.delete_case(self.db, self.cid)
-        ok, err, side = save_changes(self.db, self.writer, d.changes, main=("cases", self.cid))
+        from ..undo import Track
+        t = Track(self.db, self.writer)
+        ok, err, side = t.save(d.changes, main=("cases", self.cid))
         if not ok:
             QMessageBox.warning(self, "삭제하지 못했습니다", err)
             return False
         self.changed = self.deleted = True
         self.notify(" · ".join(x for x in (d.toast, *side) if x))
+        t.offer(d.toast)                         # 10초 안에 되돌리기 (v6 offerUndo)
         self.accept()
         return True
 

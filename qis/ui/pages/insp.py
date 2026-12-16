@@ -4,7 +4,8 @@
 칸의 글 · 순서 · 묶음 · 저장할 묶음 · 안내 글은 qis/domain/insp.py 가 만든다 (v6.1 과 같은 결과 — tests/test_insp_golden.py).
 줄을 두 번 누르거나 '이력' 을 누르면 이력 창. 불합격을 저장하면 v6 처럼 불량으로 등록할지 묻고, 예면 불량 등록 창 (저장하면 검사 기록에 연결).
 재검사 합격이면 그 불합격의 열린 NCR 유효성 검증으로 갈지 묻는다 (v6 은 12초 안내 단추).
-아직 없는 것: 성적서 · 첨부 올리기 · 빼기 · 열기 (있던 첨부는 이름만 보이고 그대로 둠), 삭제 뒤 되돌리기.
+삭제하면 10초 동안 되돌리기 (v6 offerUndo — qis/ui/undo.py).
+아직 없는 것: 성적서 · 첨부 올리기 · 빼기 · 열기 (있던 첨부는 이름만 보이고 그대로 둠).
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO
+from ..undo import Track
 from ..widgets import page, panel, toolbar
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
@@ -460,11 +462,13 @@ class HistoryDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("inspections", rid))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=("inspections", rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        t.offer(b.message)                       # 10초 안에 되돌리기 (v6 offerUndo)
         self._after(True)
         return True
 

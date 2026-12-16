@@ -27,6 +27,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge
 from ..theme import T
+from ..undo import Track
 from ..widgets import page, panel, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
@@ -424,11 +425,13 @@ class KpiEditDialog(QDialog):
         if a is None or not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
             return False
         r = K.kpi_del(self.db, self.key)
-        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(r.changes, main=("doc", "settings"))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved = self.deleted = True
         self.notify(" · ".join([r.message, *warns]))
+        t.offer(r.message)                       # 10초 안에 되돌리기 (v6 offerUndo 'KPI를 삭제했습니다')
         self.accept()
         return True

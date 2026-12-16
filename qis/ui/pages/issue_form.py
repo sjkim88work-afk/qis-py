@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
 from ...domain import Db
 from ...domain import issue_form as IF
 from ..rich import badge
+from ..undo import Track
 from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
@@ -189,7 +190,7 @@ class IssueFormDialog(QDialog):
 
 
 def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
-    """이슈 삭제 (v6 delIssue) — 물음에 함께 지워지는 기록 수 · 끊기는 후속 건. 되돌리기는 아직 없음."""
+    """이슈 삭제 (v6 delIssue) — 물음에 함께 지워지는 기록 수 · 끊기는 후속 건. 지운 뒤 10초 동안 되돌리기 (v6 offerUndo)."""
     q = IF.delete_info(db, iid)
     body = "\n".join(q["items"]) + (f"\n\n{q['note']}" if q["note"] else "") + "\n\n사진 · 첨부 파일은 남겨 둡니다."
     if not _confirm(parent, q["title"], body, ok="삭제"):
@@ -198,12 +199,14 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
     if b.error:
         QMessageBox.warning(parent, "삭제하지 못했습니다", b.error)
         return False
-    ok, err, warns = save_changes(db, writer, b.changes)
+    t = Track(db, writer)
+    ok, err, warns = t.save(b.changes)
     if not ok:                 # 묶음의 앞부분은 저장됐을 수 있음 (저장된 것은 메모리에도 반영됨)
         QMessageBox.critical(parent, "삭제하지 못했습니다", err + "\n\n일부는 이미 저장됐을 수 있습니다 — 예: 불량의 이슈 연결은 끊겼지만 이슈는 남아 있음. "
                              "목록을 확인하고 다시 삭제하세요.")
         return False
     notify(" · ".join(x for x in (b.message, *warns) if x))
+    t.offer(b.message)
     return True
 
 

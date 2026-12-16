@@ -4,7 +4,8 @@ qqToDefect · qqGo).
 저장할 묶음 · 확인 · 안내 글은 qis/domain/qrqc_form.py 가 만든다 (v6.1 과 같은 결과 — tests/test_qrqc_golden.py).
 상세 창: 위에 기본 정보, 가운데 Exit Criteria 9개 항목 (누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸), 아래 조치 · 진행 기록
 (불량 · NCR · 이슈 창과 같은 기록 부품 — 바로 저장). ▲ 이전 · ▼ 다음 은 목록의 순서.
-아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠), 삭제 뒤 되돌리기.
+삭제하면 10초 동안 되돌리기 (v6 offerUndo — qis/ui/undo.py).
+아직 없는 것: 항목 첨부 올리기 · 빼기 (있던 첨부는 개수만 보이고 그대로 둠).
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
 from ..rich import badge
+from ..undo import Track
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .logbook import LogDialog
@@ -483,11 +485,13 @@ class QrqcDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("qrqcs", self.rid))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=("qrqcs", self.rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        t.offer(b.message)                       # 10초 안에 되돌리기 (v6 offerUndo)
         self.changed = self.closed_by_delete = True
         self.accept()
         return True

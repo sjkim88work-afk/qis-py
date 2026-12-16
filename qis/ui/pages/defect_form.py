@@ -102,13 +102,16 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
                  readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None,
-                 insp_id: str | None = None):
+                 insp_id: str | None = None, rcv_id: str | None = None):
         """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결.
         preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결.
-        preset · insp_id: 정기검사 불합격의 '불량 등록' (v6 inspToDefect) — 저장하면 검사 기록에 연결 (v6 inspAfterDefect)."""
+        preset · insp_id: 정기검사 불합격의 '불량 등록' (v6 inspToDefect) — 저장하면 검사 기록에 연결 (v6 inspAfterDefect).
+        rcv_id: 입고 내역 줄의 '불량 등록' (v6 rcvDefect) — 수입검사 · 품번 · 입고 건을 채워 엶."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
+        if rcv_id and not rid:
+            F.from_receipt(db, self.form, rcv_id)
         self.issue_id = issue_id if not rid else None
         self.qrqc_id = qrqc_id if not rid else None
         self.insp_id = insp_id if not rid else None
@@ -542,12 +545,16 @@ class DefectForm(QDialog):
         if dlg.exec() != QDialog.Accepted:
             return False
         ch = F.delete_changes(self.db, rid, del_ncr=dlg.del_ncr(), del_cases=dlg.del_cases())
-        ok, err, warns = save_changes(self.db, self.writer, ch, main=("defects", rid))
+        from ..undo import Track
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(ch, main=("defects", rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         extra = [c[1] for c in ch if c[2] is None and c[0] in ("ncrs", "cases")]
-        self.notify("불량 기록 1건을 삭제했습니다" + (f" (연결 문서 {len(extra)}건 포함)" if extra else ""))
+        msg = "불량 기록 1건을 삭제했습니다" + (f" (연결 문서 {len(extra)}건 포함)" if extra else "")
+        self.notify(msg)
+        t.offer(msg)                             # 10초 안에 되돌리기 (v6 offerUndo)
         self.saved_id = None
         self.accept()
         return True
