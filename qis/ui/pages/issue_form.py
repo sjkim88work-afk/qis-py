@@ -14,7 +14,7 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget)
+                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import issue_form as IF
@@ -65,7 +65,13 @@ class IssueFormDialog(QDialog):
         i = db.by_id("issues", iid) if iid else None
         self.setWindowTitle(f"{(i or {}).get('no') or ''} 수정" if iid else "이슈 등록")
         fit_dialog(self, 760, 620, "issue_new")
-        v = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        sc = QScrollArea(widgetResizable=True)       # 사진 칸이 붙어 길어짐 — 작은 화면에서는 굴려 봄 (저장 단추는 늘 아래에)
+        sc.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        sc.setWidget(body)
+        outer.addWidget(sc, 1)
+        v = QVBoxLayout(body)
         g = QGridLayout()
         v.addLayout(g)
         val = self.f.values
@@ -147,7 +153,7 @@ class IssueFormDialog(QDialog):
             b.clicked.connect(lambda _=False, x=lab: self.reject() if x == "취소" else self.save(open_after=x != "저장 (분류는 나중에)"))
             bar.addWidget(b)
             self.buttons[lab] = b
-        v.addLayout(bar)
+        outer.addLayout(bar)
 
     def _band(self, _=None) -> None:
         self._collect()
