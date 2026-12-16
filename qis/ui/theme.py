@@ -34,6 +34,11 @@ QPushButton#navItem {{ text-align: left; padding: 9px 12px; border: 0; border-ra
   background: transparent; font-size: 13px; }}
 QPushButton#navItem:hover {{ background: rgba(255,255,255,20); color: #fff; }}
 QPushButton#navItem:checked {{ background: rgba(255,255,255,36); color: #fff; font-weight: 600; }}
+QFrame#navTop {{ background: {T['card']}; border-bottom: 1px solid {T['line2']}; }}
+QFrame#navSep {{ background: {T['ctl']}; margin: 0 4px; }}
+QPushButton#navItem[top="true"] {{ text-align: left; padding: 6px 10px; color: {T['ink']}; }}
+QPushButton#navItem[top="true"]:hover {{ background: {T['tool']}; color: {T['ink']}; }}
+QPushButton#navItem[top="true"]:checked {{ background: {T['nav']}; color: #fff; font-weight: 600; }}
 QLabel#navFoot {{ color: {T['nav_gh']}; font-size: 11px; padding: 8px 12px; }}
 
 QFrame#panel {{ background: {T['card']}; border: 1px solid {T['line2']}; }}

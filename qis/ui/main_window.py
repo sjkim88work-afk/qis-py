@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessag
                                QVBoxLayout, QWidget)
 
 from .. import __version__
+from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
@@ -36,6 +37,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
+SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
 def _close_ask(parent) -> bool:
@@ -120,11 +122,69 @@ class MainWindow(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setStyleSheet("QScrollArea{background:#0B4F4D;border:0}")
         h.addWidget(scroll)
-        h.addWidget(self.stack, 1)
+        # 좁은 창의 위쪽 가로 메뉴 (v6.1 1400px 미만). 같은 단추를 옮겨 씀 — 새로 만들지 않음 (누른 상태 · 숫자 그대로)
+        self.side, self.nav_v = scroll, nv
+        self.top_nav = QFrame(objectName="navTop")
+        self.top_nav.setAttribute(Qt.WA_StyledBackground, True)
+        self.top_row = FlowRow(self.top_nav, spacing=2)
+        self.top_row.setContentsMargins(10, 6, 10, 6)
+        self.top_seps: list[QFrame] = []               # 묶음 사이 가는 세로선 (v6.1 nav .gh, 맨 앞은 뺌)
+        for _ in MENU[1:]:
+            f = QFrame(objectName="navSep")
+            f.setFixedSize(1, 18)
+            self.top_seps.append(f)
+        self.top_nav.hide()
+        self.nav_top = False
+        right = QWidget()
+        rv = QVBoxLayout(right)
+        rv.setContentsMargins(0, 0, 0, 0)
+        rv.setSpacing(0)
+        rv.addWidget(self.top_nav)
+        rv.addWidget(self.stack, 1)
+        h.addWidget(right, 1)
         self.setCentralWidget(root)
         prog_nav.PROG_OPEN[:] = [self._prog_open]               # 창의 '전체 이력 · A3 보고서' → 진행 현황 (v6 progOpen)
         self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.go("dash")
+
+    def resizeEvent(self, e) -> None:  # noqa: N802
+        super().resizeEvent(e)
+        self.set_nav_top(self.width() < SIDE_MIN)
+
+    def set_nav_top(self, top: bool) -> None:
+        """메뉴 자리: 왼쪽 (넓은 창) ↔ 위쪽 가로 탭 (1400 미만). 단추를 옮기기만 함 — 화면 · 입력은 그대로."""
+        if top == self.nav_top:
+            return
+        self.nav_top = top
+        order = [k for _, items in MENU for k, _ in items]
+        if top:
+            self._side_at = {k: self.nav_v.indexOf(self.buttons[k]) for k in order}
+            gi = 0
+            for gn, (_, items) in enumerate(MENU):
+                if gn:
+                    self.top_row.addWidget(self.top_seps[gi])
+                    gi += 1
+                for k, _ in items:
+                    self.nav_v.removeWidget(self.buttons[k])
+                    self.top_row.addWidget(self.buttons[k])
+        else:
+            while self.top_row.count():
+                self.top_row.takeAt(0)
+            for k in sorted(order, key=lambda k: self._side_at[k]):     # 원래 자리 (묶음 머리글 사이) 로
+                self.nav_v.insertWidget(self._side_at[k], self.buttons[k])
+        for b in self.buttons.values():
+            b.setProperty("top", top)
+            b.style().unpolish(b)
+            b.style().polish(b)
+        self.side.setVisible(not top)
+        self.top_nav.setVisible(top)
+        self._top_widths()
+
+    def _top_widths(self) -> None:
+        """가로 탭에서는 단추가 글자 너비라 옆 숫자가 글자를 덮음 → 숫자만큼 넓힘. 왼쪽 메뉴에서는 그대로 (단추가 메뉴 너비)."""
+        for k, b in self.buttons.items():
+            n = self.badges[k]
+            b.setMinimumWidth(b.sizeHint().width() + n.sizeHint().width() + 10 if self.nav_top and not n.isHidden() else 0)
 
     def go(self, key: str, filt: dict | None = None) -> None:
         """메뉴 이동 (v6 go). filt: 대시보드에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
@@ -171,6 +231,8 @@ class MainWindow(QMainWindow):
             if lab is not None:
                 lab.setText(str(n))
                 lab.setVisible(bool(n))
+        if self.nav_top:
+            self._top_widths()
 
     @property
     def current(self) -> str:

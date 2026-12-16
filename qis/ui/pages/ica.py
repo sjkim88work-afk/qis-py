@@ -19,6 +19,7 @@ from ...domain.progress import def_label
 from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
+from ..fit import fit_dialog
 
 
 class IcaDialog(QDialog):
@@ -30,7 +31,7 @@ class IcaDialog(QDialog):
         self.ro = writer is None or self.f is None or self.f.case is not None
         self.reopen = False               # 재대책 뒤 창을 다시 열어야 하는지 (v6 은 다시 엶)
         self.setWindowTitle(f"사내 대책 — {def_label(d)}")
-        self.resize(860, 780)
+        fit_dialog(self, 860, 780, "ica")
         outer = QVBoxLayout(self)
         if writer is None:
             outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))

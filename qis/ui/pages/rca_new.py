@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QFormLayout, QHBo
 from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_new as N
+from ..fit import fit_dialog
 from .defect_form import save_changes
 from .issue_form import _confirm
 
@@ -120,7 +121,7 @@ class NewCaseDialog(QDialog):
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.saved_id: str | None = None
         self.setWindowTitle("새 RCA")
-        self.resize(640, 560)
+        fit_dialog(self, 640, 560, "rca_new")
         v = QVBoxLayout(self)
         f = QFormLayout()
         self.w: dict[str, object] = {}

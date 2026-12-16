@@ -21,6 +21,7 @@ from ...domain import prog as PG
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
+from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 
 DONE_COL = {True: T["sub"], False: T["pri"]}
@@ -54,7 +55,7 @@ class ProgPage(ActRunner, QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        top = QHBoxLayout()
+        top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
         top.addWidget(QLabel("<b style='font-size:20px'>진행 현황</b>"))
         top.addWidget(QLabel("끝나지 않은 건 한 줄씩 — 누르면 이슈부터 RCA 까지 전체 이력", objectName="muted"))
         top.addStretch(1)
@@ -81,7 +82,8 @@ class ProgPage(ActRunner, QWidget):
         self.owner.currentIndexChanged.connect(lambda _: self._set(owner=self.owner.currentData()))
         th.addWidget(self.owner)
         self.q = QLineEdit(placeholderText="검색 (부품 · 번호 · 협력사)")
-        self.q.setFixedWidth(220)
+        self.q.setMinimumWidth(220)
+        self.q.setMaximumWidth(420)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(lambda: self._set(q=self.q.text()))
         self.q.textChanged.connect(lambda _: self._deb.start())

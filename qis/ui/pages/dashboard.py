@@ -25,6 +25,7 @@ from ..acts import NOT_YET, ActRunner  # noqa: F401 (NOT_YET: 예전 자리)
 from ..theme import T
 from ..widgets import page, panel
 from .issues import KPI_COL, Kpi
+from ..fit import fit_dialog
 
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
                  "‘자동 요약 초안’을 누르면 데이터 기반 요약이 들어갑니다.")
@@ -61,7 +62,7 @@ class WeekMemo(QDialog):
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
-        self.resize(560, 420)
+        fit_dialog(self, 560, 420, "week_memo")
 
 
 def _week_memo(parent) -> dict | None:

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+
+from .flow import FlowRow
 
 
 def page() -> tuple[QWidget, QVBoxLayout]:
@@ -21,10 +23,11 @@ def panel() -> tuple[QFrame, QVBoxLayout]:
     return f, v
 
 
-def toolbar() -> tuple[QWidget, QHBoxLayout]:
+def toolbar() -> tuple[QWidget, FlowRow]:
+    """거르기 · 도구 줄. 좁으면 다음 줄로 내림 (v6.1 `.row` flex-wrap) — 이 줄 때문에 창이 넓어지지 않게."""
     w = QWidget(objectName="toolbar")
     w.setAttribute(Qt.WA_StyledBackground, True)
-    h = QHBoxLayout(w)
+    h = FlowRow(w)
     h.setContentsMargins(12, 8, 12, 8)
     h.setSpacing(6)
     return w, h

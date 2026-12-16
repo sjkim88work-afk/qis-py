@@ -22,6 +22,7 @@ from ..rich import badge
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .logbook import LogDialog
+from ..fit import fit_dialog
 
 _SBTN = {"R": "#B42318", "Y": "#9A5B00", "G": "#157A4B", "NA": "#5B6577"}
 
@@ -39,7 +40,7 @@ class QrqcFormDialog(QDialog):
         self._pin: dict | None = None     # 새 등록이 일부만 저장된 뒤 다시 저장할 때 같은 id · 번호로
         r = db.by_id("qrqcs", rid) if rid else None
         self.setWindowTitle(f"{(r or {}).get('no') or ''} 기본 정보 수정" if rid else "신속대응 등록")
-        self.resize(780, 640)
+        fit_dialog(self, 780, 640, "qrqc_new")
         v = QVBoxLayout(self)
         g = QGridLayout()
         v.addLayout(g)
@@ -204,7 +205,7 @@ class QrqcDialog(QDialog):
         self.order_fn = order if callable(order) else (lambda: list(order or []))
         self.changed = self.closed_by_delete = False
         self.draft: QF.CritDraft | None = None
-        self.resize(1180, 900)
+        fit_dialog(self, 1180, 900, "qrqc_form")
         v = QVBoxLayout(self)
         if self.ro:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
