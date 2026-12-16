@@ -305,22 +305,60 @@ class Writer:
     def delete(self, coll: str, rid: str) -> dict:
         return self.save(coll, rid, None)
 
-    def sync(self, changes: list) -> dict:
+    def sync(self, changes: list, files=None, owners=None) -> dict:
+        """files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
+        owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부는 저장하지 않음 (파일 · 표 모두 처음 그대로).
+        결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
         self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
-        with self.db.tx() as c:
-            for ch in changes:
-                try:
-                    results.append(self._apply(c, self.user, ch))
-                except ValueError as e:
-                    results.append(self._reject(c, ch, "invalid", str(e)))
+        st = None
+        if files:
+            from .attach import Staged
+            st = Staged(self.files_root, files).write(float(self.cfg.get("max_file_mb", 30.0)))
+        saved = False
+        try:
+            with self.db.tx() as c:
+                if st:
+                    c.execute("SAVEPOINT att")
+                    st.apply_db(c, self.db, self.user, now())
+                results = self._run(c, changes)
+                if st:
+                    own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
+                    if all(r.get("ok") for r in own):
+                        saved = True
+                    else:                                   # 고친 기록이 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
+                        c.execute("ROLLBACK TO att")
+                        results = self._run(c, changes)
+                    c.execute("RELEASE att")
+        finally:
+            if st and not saved:
+                st.undo()
+        if st and saved:
+            st.trash()
         seq = self.db.seq()
         for r in results:
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
         if len(rule_warns) > 3:
             warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
-        return {"seq": seq, "results": results, "warnings": warns}
+        out = {"seq": seq, "results": results, "warnings": warns}
+        if st:
+            out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
+        return out
+
+    @property
+    def files_root(self) -> Path:
+        """첨부 저장소 (v6 cfg.files_dir = 데이터 폴더/files)."""
+        return self.data_dir / "files"
+
+    def _run(self, c, changes: list) -> list:
+        out = []
+        for ch in changes:
+            try:
+                out.append(self._apply(c, self.user, ch))
+            except ValueError as e:
+                out.append(self._reject(c, ch, "invalid", str(e)))
+        return out
 
     def _reject(self, c, ch, code, msg):
         coll, rid = ch.get("coll"), ch.get("id")

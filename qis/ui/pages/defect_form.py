@@ -23,6 +23,8 @@ from ...domain import defect_list as L
 from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
 from ...write.writer import diff
+from ..attach_box import AttachBox, photo_puts
+from ...write.attach import FileOps
 from ..rich import badge
 from ..fit import fit_dialog
 
@@ -58,15 +60,26 @@ COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA �
            "qrqcs": "신속대응", "inspections": "정기검사", "doc": "설정"}
 
 
-def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tuple[bool, str, list[str]]:
+def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files=None) -> tuple[bool, str, list[str]]:
     """묶음을 저장하고 메모리(Db)에 반영. 돌려줌: (성공, 거부 문구, 알림).
 
     main = 사용자가 지금 고친 기록 (coll, id). 묶음에는 읽을 때의 정리 · 동기화로 바뀐 다른 기록도 함께 들어간다 (v6 과 같음).
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
-    main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈)."""
+    main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈).
+    files (qis.write.attach.FileOps): 함께 저장할 첨부 — main 이 거부되면 첨부도 저장하지 않음 (files/ · qis.db 처음 그대로).
+    첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
     payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
-    res = writer.sync(payload)
+    if files:
+        from ...write.attach import AttachRefused
+        try:
+            res = writer.sync(payload, files=files, owners=mains)
+        except AttachRefused as e:
+            return False, str(e), []
+        except OSError as e:
+            return False, f"첨부 파일을 저장하지 못했습니다: {e}", []
+    else:
+        res = writer.sync(payload)
     main_err, side, saved = [], [], set()
     for ch, r in zip(changes, res["results"]):
         coll, rid, data = ch
@@ -94,6 +107,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None) -> tu
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
     notes = list(res.get("warnings") or [])
+    if (res.get("files") or {}).get("trash_failed"):
+        notes.append(f"뺀 첨부 {len(res['files']['trash_failed'])}개는 파일을 휴지통(_trash)으로 옮기지 못해 그대로 둡니다")
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     return not main_err, "\n".join(main_err), notes
@@ -137,6 +152,8 @@ class DefectForm(QDialog):
         outer.addWidget(sc, 1)
         self.w: dict[str, QWidget] = {}
         self._build()
+        if i and i.get("photos") and not self.ro:
+            self.copy_photos(list(i["photos"]))
         bar = QHBoxLayout()
         self.del_btn = QPushButton("삭제")
         self.del_btn.setVisible(bool(rid) and not self.ro)
@@ -372,8 +389,27 @@ class DefectForm(QDialog):
         sg.addWidget(hw, 5, 0, 1, 4)
         self.sev_final = QLabel()
         sg.addWidget(self.sev_final, 6, 0, 1, 4)
+        # 사진 (v6 phWrap · photoBox) — 저장할 때 기록과 함께 저장
+        pg = QGroupBox("사진  —  클릭해서 선택 · 파일을 끌어다 놓기 · 캡처 후 Ctrl+V 붙여넣기 (자동으로 축소 · 압축 저장)")
+        pl = QVBoxLayout(pg)
+        self.photos = AttachBox(db, (db.by_id("defects", f.rid) or {}).get("photos") or [] if f.rid else [], editable=not self.ro,
+                                mode="photo", paste="window", notify=self._toast,
+                                confirm_remove="불량 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
+        pl.addWidget(self.photos)
+        self.v.addWidget(pg)
         self.v.addStretch(1)
         self._receipts()
+
+    def _toast(self, m: str) -> None:
+        QMessageBox.information(self, "사진", m)
+
+    def copy_photos(self, ids: list) -> None:
+        """이슈에서 연 불량 등록 (v6 issRoute 'defect'): 이슈 사진을 새 첨부로 복사해 넣음 (저장하면 이 불량의 사진)."""
+        st = self.photos.store
+        for r in (st.get_many(ids) if st else []):
+            self.photos.items.append({"id": F.uid(), "name": r.get("name"), "caption": r.get("caption") or "", "data": r.get("data"),
+                                      "thumb": r.get("thumb"), "createdAt": F.now_iso(), "isNew": True})
+        self.photos.render()
 
     # ---- 칸을 고칠 때 ----
     def _set(self, key: str, value, quiet: bool = False) -> None:
@@ -492,6 +528,7 @@ class DefectForm(QDialog):
         if self.ro:
             return False
         self._collect_texts()
+        self.form.photos = self.photos.ids()
         b = F.build(self.db, self.form, new_id=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
@@ -511,7 +548,9 @@ class DefectForm(QDialog):
             b = IN.link_defect(self.db, b, self.insp_id)
             if self.db.by_id("inspections", self.insp_id):
                 main.append(("inspections", self.insp_id))  # 검사 기록 연결도 함께 저장돼야 함
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main)
+        ph = self.photos
+        files = FileOps(put=photo_puts(ph, b.record["id"]), drop=list(ph.removed), replace=set(ph.dirty))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main, files=files)
         if not ok:
             if not self.form.rid:
                 self._new_id = b.record["id"]     # 다시 저장하면 같은 기록을 고쳐 쓰고 빠진 연결만 다시 보냄
@@ -522,6 +561,7 @@ class DefectForm(QDialog):
             return False
         self.saved_id = b.record["id"]
         self.saved_any = True
+        ph.committed()
         msg = b.message
         d = self.db.by_id("defects", self.saved_id)
         offer = F.ncr_offer(self.db, d) if d else ""

@@ -102,6 +102,7 @@ class Form:
     lists: dict = field(default_factory=dict)
     contain: list = field(default_factory=list)   # 봉쇄 · 재고 처리 표의 줄 (v6 curContain) — NCR 이 있으면 보기만
     contain_ro: bool = False
+    photos: list | None = None    # 사진 칸의 첨부 id (v6 curPhotos 순서). None 이면 있던 것 그대로 (새 불량은 [])
 
 
 def open_form(db: Db, rid: str | None = None, preset: dict | None = None) -> Form:
@@ -415,7 +416,7 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         d.pop("sevLock", None)
     else:
         d = {"id": new_id or uid(), **o, "ncrId": "", "photos": []}
-    d["photos"] = list(d.get("photos") or []) if rid else []
+    d["photos"] = list(f.photos) if f.photos is not None else list(d.get("photos") or []) if rid else []
     d = _drop_undef(d)
     d["updatedAt"] = now
     if not truthy(d.get("createdAt")):
