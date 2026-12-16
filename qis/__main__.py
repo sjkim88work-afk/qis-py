@@ -27,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtCore import QCoreApplication, Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from .ui.fit import fit_main
     from .ui.main_window import MENU, MainWindow
     from .ui.theme import QSS, app_font
 
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         ro_reason = str(e)
     try:
         win = MainWindow(store, writer, ro_reason, data_dir=data)
-        win.resize(1440, 880)
+        full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
             win.show()
             app.processEvents()
@@ -79,7 +80,10 @@ def main(argv: list[str] | None = None) -> int:
                 result["ok"] = result["pdf"]["ok"]
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 0 if result["ok"] else 1
-        win.show()
+        if full:
+            win.showMaximized()
+        else:
+            win.show()
         return app.exec()
     finally:
         if writer is not None:

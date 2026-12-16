@@ -99,3 +99,43 @@ def test_read_cleanup_lot_and_legacy_costs():
     assert g["claim"] == {"reqDate": "2026-10-01", "reqAmt": 300, "recvDate": "2026-10-01", "recvAmt": 300, "method": "입금", "memo": "이전 입력분"}
     h = by["h"]
     assert h["costs"][0]["basis"] == "1.5h × 인건비" and h["claim"] == {"reqAmt": 9} and "recovered" not in h
+
+
+def test_now_min_follows_pinned_today(monkeypatch):
+    """검토 (PR #29): 새 창 · 기록의 '지금' 은 Db 의 오늘을 따름 — 시험은 오늘 한 곳만 고정하면 됨. 고정하지 않으면 이 PC 의 오늘."""
+    import re
+    from qis.domain import issue_form as IF, logs as LG, model
+    db = Db({"issues": [], "qrqcs": []}, {}, today="2026-12-15")
+    assert re.fullmatch(r"2026-12-15T\d\d:\d\d", db.now_min())
+    assert IF.open_form(db, None).values["date"] == "2026-12-15"
+    assert LG.draft_defaults(db, "issue")["date"] == "2026-12-15"
+    monkeypatch.setattr(model, "_clock", lambda: "2027-01-02")
+    assert Db({}, {}).now_min().startswith("2027-01-02T")
+
+
+def test_saves_use_db_clock(monkeypatch):
+    """검토 (PR #29): 이슈 · 신속대응 저장, 이슈로 RCA 만들기, 기록 칸의 '지금' 이 모두 Db 의 시계 (now_min) 를 씀 — 실제 시계 (now_local_min) 를 따로 부르지 않음."""
+    import json
+    from pathlib import Path
+    from qis.domain import issue_form as IF, logs as LG, qrqc_form as QF, rca_new as N
+    G = json.loads((Path(__file__).parent / "golden" / "issueform_v61.json").read_text(encoding="utf-8"))
+    colls, settings = {}, {}
+    for r in G["base"]:
+        settings.update(r["data"]) if r["coll"] == "settings" else colls.setdefault(r["coll"], []).append(r["data"])
+    for m in (LG, IF):
+        monkeypatch.setattr(m, "now_local_min", lambda: "1999-01-01T10:00", raising=False)   # 실제 시계 쪽을 부르면 1999 가 나옴
+    db = Db(colls, settings, today="2026-12-15")
+    out = []
+    f = IF.open_form(db, None)
+    f.values.update(title="소음", shareTo="생산팀장")
+    f.contain = True                                                   # 격리 · 공유 기록 (기록 시각 = 지금)
+    out.append(IF.save_issue(db, f).changes)
+    q = QF.open_form(db, None)
+    q.values.update(part="품명", issue="현상", line="1라인", date="2026-12-15")
+    b = QF.save_qrqc(db, q)
+    assert not b.error and b.changes
+    out.append(b.changes)
+    out.append(N.from_issue(db, colls["issues"][0]["id"]).changes)
+    out.append(LG.draft_defaults(db, "issue"))
+    text = json.dumps(out, ensure_ascii=False, default=str)
+    assert "2026-12-15T" in text and "1999" not in text

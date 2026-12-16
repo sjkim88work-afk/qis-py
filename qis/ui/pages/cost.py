@@ -19,6 +19,7 @@ from ...domain.progress import def_label, sup_name
 from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
+from ..fit import fit_dialog
 
 
 class CostDialog(QDialog):
@@ -29,7 +30,7 @@ class CostDialog(QDialog):
         self.ro = writer is None or self.f is None
         d = db.by_id("defects", did) or {}
         self.setWindowTitle(f"비용 · 구상 — {def_label(d)} ({sup_name(db, d.get('supplierId')) or '-'})")
-        self.resize(980, 800)
+        fit_dialog(self, 980, 800, "cost")
         outer = QVBoxLayout(self)
         if writer is None:
             outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
