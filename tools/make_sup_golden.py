@@ -152,7 +152,8 @@ def enrich(recs: list[dict], seed: int = 13) -> list[dict]:
         add("defects", d["id"], d)
     add("suppliers", "s13", {"id": "s13", "name": "옛 전화만", "code": "S13", "contact": "  ", "phone": "02-1"})        # 이름 없는 옛 연락처
     # 기호 · 띄어쓰기 · 숫자가 든 이름 (ICU 'ko' 순서: 공백 · 기호 → 숫자 → 한글 → 영문), 입고 · 불량이 같아 이름 순서로만 갈림
-    for sid, name in (("s14", "(주)가람"), ("s15", "가 나 산업"), ("s16", "-가 공업"), ("s17", "가_1 정공"), ("s18", "1가 화학"), ("s19", "가나 산업")):
+    for sid, name in (("s14", "(주)가람"), ("s15", "가 나 산업"), ("s16", "-가 공업"), ("s17", "가_1 정공"), ("s18", "1가 화학"), ("s19", "가나 산업"),
+                      ("s20", "가·나 기공"), ("s21", "가(구형) 산업"), ("s22", "가《나》 상사")):
         add("suppliers", sid, {"id": sid, "name": name, "code": sid.upper()})
         add("receipts", f"rz{sid}", {"id": f"rz{sid}", "supplierId": sid, "month": "2026-11", "qty": 500})
     return recs
