@@ -248,6 +248,20 @@ def _new_extra() -> str:
     """새 스타일에만 더하는 모양 (디자인-2 공용 부품): 알약 단추 · 둥근 입력 칸 · 테두리 없는 카드 · 격자선 없는 표 · 세그먼트 같은 보기 단추.
     v6.1 테마에는 더하지 않는다 (v6.1 모양은 그대로)."""
     return f"""
+/* 메뉴 · 화면 머리 (디자인-3) */
+QFrame#nav {{ border-right: 1px solid {T['line2']}; }}
+QLabel#brand {{ font-size: 17px; padding: 6px 12px 12px; }}
+QLabel#navGroup {{ font-size: 11px; padding: 16px 12px 4px; }}
+QPushButton#navItem {{ padding: 8px 12px; border-radius: 8px; font-size: 14px; }}
+QPushButton#navItem:checked {{ border: 0; padding: 8px 12px; }}
+QPushButton#navItem:focus {{ border: 0; padding: 8px 12px; }}
+QPushButton#navItem[top="true"] {{ padding: 6px 12px; border-radius: 15px; }}
+QPushButton#navItem[top="true"]:checked, QPushButton#navItem[top="true"]:focus {{ padding: 6px 12px; }}
+QFrame#navTop {{ border-bottom: 1px solid {T['line']}; }}
+QWidget#pageHead {{ background: {T['bg']}; }}
+QLabel#headGroup {{ color: {T['sub']}; font-size: 13px; font-weight: 600; }}
+QLabel#headTitle {{ font-size: 30px; font-weight: 700; padding-bottom: 2px; }}
+
 /* 단추: 보조 = 회색 알약, 주 = 강조색 알약 */
 QPushButton {{ background: {T['btn2']}; border: 0; border-radius: 15px; padding: 7px 16px; color: {T['ink']}; }}
 QPushButton:hover {{ background: {T['btn2_h']}; }}

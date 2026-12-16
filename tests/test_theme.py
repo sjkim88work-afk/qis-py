@@ -163,3 +163,26 @@ def test_badge_v61_has_no_background_new_has():
     finally:
         theme.use("v61")
         importlib.reload(rich)
+
+
+def test_page_head_only_in_new_theme(qapp, data_dir):
+    """디자인-3: 화면 머리 (묶음 이름 + 큰 제목) 는 새 스타일에만 — v6.1 주 창에는 없음."""
+    from qis.db import Store
+    from qis.paths import db_path
+    from qis.ui.main_window import MainWindow
+    store = Store(db_path(data_dir))
+    try:
+        theme.use("v61")
+        w = MainWindow(store)
+        assert w.head is None
+        w.close()
+        qapp.setStyleSheet(theme.use("new"))
+        w = MainWindow(store)
+        w.go("defect")
+        assert (w.head_group.text(), w.head_title.text()) == ("부적합 관리", "불량 관리")
+        w.go("home")                                            # 예전 '메인' → 대시보드
+        assert (w.head_group.text(), w.head_title.text()) == ("현황", "대시보드")
+        w.close()
+    finally:
+        qapp.setStyleSheet(theme.use("v61"))
+        store.close()
