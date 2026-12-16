@@ -13,12 +13,13 @@ import math
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Callable
 
 from . import xlsx as X
 from .copq import cost_sum_in, is_ext, recv_of
 from .dash import fmt_short
 from .defect_list import cost_total, won
-from .js import diff_days, js_round, js_str, locale_num, num, number, or_, s, truthy
+from .js import diff_days, js_round, js_str, js_trim, locale_num, num, number, or_, s, truthy
 from .model import Db
 from .ncr_print import esc
 from .ppm import share_of, sup_month_ppm
@@ -522,3 +523,184 @@ def export_kpi(db: Db, y: str | None) -> tuple[str, bytes]:
                     _raw(r["weight"] * rt) if truthy(r["weight"]) and rt is not None else ""])
     return X.download_xlsx(f"KPI_{y}.csv", out)
 
+
+
+# ---- 추가 · 수정 · 삭제 · 예시 (6단계-바2 — v6 kpiEdit · kpiSave · kpiDel · kpiPreset) ----
+NAME_MISSING = "KPI 이름이 없습니다. 이름을 넣으세요."
+ADDED, SAVED, DELETED, PRESET_DONE = "KPI를 추가했습니다", "KPI를 저장했습니다", "KPI를 삭제했습니다", "KPI 설정표 예시를 넣었습니다"
+PRESET_ASK = {"title": "KPI 설정표 예시를 넣을까요?",
+              "msg": "고유업무 4개(입고불량 PPM 25% · 협력사 귀책 고객 클레임 20% · 비용 회수율 15% · 8D 기한 내 종결률 20%)와 전략과제 2개(각 10%)의 "
+                     "구분 · 가중치 · 주기를 넣습니다. 다른 자동 KPI는 숨깁니다. 목표는 직접 넣으세요.", "ok": "넣기"}
+PRESET_CUSTOM = [("협력사 방문 진단 / Level up", "건"), ("유효성 평가 / 유지관리 점검", "건")]
+GRP_OPTS = [("", "(없음)"), ("고유업무", "고유업무"), ("전략과제", "전략과제")]
+MONTH_KEYS = [f"m{i:02d}" for i in range(1, 13)]
+Q_KEYS = [f"q{q}" for q in range(1, 5)]
+
+
+def _auto_of(key):
+    return next((k for k in KPI_AUTO if k["key"] == key), None)
+
+
+def _custom_of(cfg: dict, key):
+    return next((c for c in cfg["custom"] if _obj(c) and c.get("id") == key), None) if key else None
+
+
+def edit_form(db: Db, key, y: str | None) -> dict | None:
+    """v6 kpiEdit — 창 제목 · 칸 값. 자동 KPI 는 구분 · 가중치 · 주기 · 목표 · 숨김, 직접 입력 KPI 는 이름 · 단위 · 방향 · 계산 · 그 해 실적도.
+    key 가 없으면 'KPI 추가'. 없는 KPI 면 None (v6 은 창을 열지 않음)."""
+    from .defect_form import _html_num, _html_text
+    y = y or db.today[:4]
+    cfg = kpi_cfg(db)
+    A = _auto_of(key)
+    C = _custom_of(cfg, key) if not A else None
+    if key and not A and not C:
+        return None
+    is_new = not A and not C
+    c = C or {"name": "", "unit": "", "dir": "down", "agg": "sum"}
+    M = kpi_meta(cfg, key) if key else {"group": "", "weight": 0, "period": "m", "hide": False}
+    t = cfg["targets"].get(y)
+    tg = t.get(key) if _obj(t) and isinstance(key, str) else None
+    v = cfg["vals"].get(C["id"]) if C and isinstance(C.get("id"), str) else None
+    v = v if _obj(v) else {}
+    vals = {"group": M["group"], "weight": _html_num(M["weight"] if truthy(M["weight"]) else ""), "period": M["period"],
+            "target": _html_num("" if tg is None else tg), "hide": M["hide"]}
+    if not A:
+        vals.update({"name": _html_text(c.get("name")), "unit": _html_text(c.get("unit")),      # 목록에 없는 값이면 첫 항목 (브라우저와 같음)
+                     "dir": c.get("dir") if c.get("dir") in KPI_DIR else "down", "agg": c.get("agg") if c.get("agg") in KPI_AGG else "sum"})
+        for i, k in enumerate(MONTH_KEYS):
+            x = v.get(f"{y}-{i + 1:02d}")
+            vals[k] = _html_num("" if x is None else x)
+        for q, k in enumerate(Q_KEYS, 1):
+            x = v.get(f"{y}-Q{q}")
+            vals[k] = _html_num("" if x is None else x)
+    return {"key": key, "y": y, "auto": bool(A), "is_new": is_new, "can_del": bool(C),
+            "title": "KPI 추가" if is_new else f"KPI 수정 — {A['name'] if A else _html_text(c.get('name'))}",
+            "note": f"{A['note']}. QIS 기록으로 계산하므로 실적은 넣지 않습니다." if A else "",
+            "target_label": f"{y}년 목표" + (f" ({A['unit']})" if A else ""),
+            "target_hint": (KPI_DIR[A["dir"]] + " · " if A else "") + "비우면 목표 없음", "h4": f"{y}년 실적", "vals": vals}
+
+
+def _nv(s_):
+    """v6 kpiSave 의 nv — 빈 칸 · 숫자가 아니면 ''. 정수는 int (저장 JSON 이 v6 과 같게)."""
+    t = "" if s_ is None else str(s_)
+    if t.strip() == "":
+        return ""
+    x = number(t)
+    if x is None or not math.isfinite(x):
+        return ""
+    return int(x) if isinstance(x, float) and x.is_integer() and abs(x) < 2 ** 53 else x
+
+
+def _cfg_in(st: dict) -> dict:
+    """저장할 설정 사본의 kpi 를 v6 kpiCfg 처럼 고쳐 둠 (그 사본을 돌려줌)."""
+    k = st.get("kpi")
+    if not _obj(k):
+        k = st["kpi"] = {}
+    for n in ("targets", "meta", "vals"):
+        if not _obj(k.get(n)):
+            k[n] = {}
+    if not isinstance(k.get("custom"), list):
+        k["custom"] = []
+    return k
+
+
+@dataclass
+class KpiSaved:
+    changes: list
+    message: str = ""
+    error: str = ""
+    sel: object = None
+
+
+def kpi_save(db: Db, key, f: dict, y: str | None, ids: Callable[[], str] | None = None) -> KpiSaved:
+    """v6 kpiSave — 창의 값 (f: 칸 이름 → 글) 을 settings.kpi 에 넣은 설정 한 벌. 설정의 다른 칸은 그대로."""
+    import copy
+
+    from .defect_form import uid
+    ids = ids or uid
+    y = y or db.today[:4]
+    st = copy.deepcopy(db.settings)
+    cfg = _cfg_in(st)
+    A = _auto_of(key)
+    is_new = not A and _custom_of(cfg, key) is None
+    period = f.get("period") if f.get("period") in KPI_PER else "m"
+    if not A:
+        name = js_trim(s(f.get("name") or ""))
+        if not name:
+            return KpiSaved([], error=NAME_MISSING)
+        C = _custom_of(cfg, key)
+        if C is None:
+            C = {"id": "c_" + ids()}
+            cfg["custom"].append(C)
+        C.update({"name": name, "unit": js_trim(s(f.get("unit") or "")), "dir": "up" if f.get("dir") == "up" else "down",
+                  "agg": f.get("agg") if f.get("agg") in KPI_AGG else "sum"})
+        key = C["id"]
+        old = cfg["vals"].get(key)
+        v = cfg["vals"][key] = dict(old) if _obj(old) else {}
+        ks = [(f"{y}-Q{q}", f"q{q}") for q in range(1, 5)] if period == "q" else [(f"{y}-{i:02d}", f"m{i:02d}") for i in range(1, 13)]
+        for k, fk in ks:                       # 보이는 칸만 (다른 주기의 값은 남겨 둠)
+            x = _nv(f.get(fk, ""))
+            if x == "":
+                v.pop(k, None)
+            else:
+                v[k] = x
+    w = _nv(f.get("weight", ""))
+    cfg["meta"][key] = {"group": f.get("group") if f.get("group") in KPI_GRP else "", "weight": 0 if w == "" else max(0, min(100, w)),
+                        "period": period, "hide": bool(A and f.get("hide"))}
+    old = cfg["targets"].get(y)
+    t = cfg["targets"][y] = dict(old) if _obj(old) else {}
+    tv = _nv(f.get("target", ""))
+    if tv == "":
+        t.pop(key, None)
+    else:
+        t[key] = tv
+    return KpiSaved([("doc", "settings", st)], ADDED if is_new else SAVED, sel=key)
+
+
+def del_ask(db: Db, cid) -> dict | None:
+    C = _custom_of(kpi_cfg(db), cid)
+    if C is None:
+        return None
+    return {"title": f"‘{js_str(C.get('name'))}’ KPI를 삭제할까요?", "msg": "모든 연도의 목표와 실적도 함께 삭제합니다.", "ok": "삭제"}
+
+
+def kpi_del(db: Db, cid) -> KpiSaved | None:
+    """v6 kpiDel — 직접 입력 KPI 와 그 모든 연도의 목표 · 실적 · 설정을 뺀 설정 한 벌. 없는 KPI 면 None."""
+    import copy
+    if del_ask(db, cid) is None:
+        return None
+    st = copy.deepcopy(db.settings)
+    cfg = _cfg_in(st)
+    cfg["custom"] = [c for c in cfg["custom"] if not (_obj(c) and c.get("id") == cid)]
+    cfg["vals"].pop(cid, None)
+    cfg["meta"].pop(cid, None)
+    for t in cfg["targets"].values():
+        if _obj(t):
+            t.pop(cid, None)
+    return KpiSaved([("doc", "settings", st)], DELETED)
+
+
+def kpi_preset(db: Db, ids: Callable[[], str] | None = None) -> KpiSaved:
+    """v6 kpiPreset — 고유업무 4개 (자동) + 전략과제 2개 (직접 입력 · 분기). 다른 자동 KPI 는 숨김. 목표는 그대로."""
+    import copy
+
+    from .defect_form import uid
+    ids = ids or uid
+    st = copy.deepcopy(db.settings)
+    cfg = _cfg_in(st)
+
+    def put(k, group, weight, period):
+        cfg["meta"][k] = {"group": group, "weight": weight, "period": period, "hide": False}
+    for K_ in KPI_AUTO:
+        cfg["meta"][K_["key"]] = {**kpi_meta(cfg, K_["key"]), "hide": True}
+    put("ppm", "고유업무", 25, "mc")
+    put("supClaim", "고유업무", 20, "q")
+    put("recovery", "고유업무", 15, "m")
+    put("ncr8d", "고유업무", 20, "m")
+    for name, unit in PRESET_CUSTOM:
+        C = next((c for c in cfg["custom"] if _obj(c) and c.get("name") == name), None)
+        if C is None:
+            C = {"id": "c_" + ids(), "name": name, "unit": unit, "dir": "up", "agg": "sum"}
+            cfg["custom"].append(C)
+        put(C.get("id"), "전략과제", 10, "q")
+    return KpiSaved([("doc", "settings", st)], PRESET_DONE)
