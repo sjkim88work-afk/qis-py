@@ -41,17 +41,24 @@ def main(argv: list[str] | None = None) -> int:
     data = Path(a.data).resolve() if a.data else user_data_dir()
     result: dict = {"version": __version__, "data": str(data)}
     lock = InstanceLock(data)
+    note = ""
     try:
         lock.acquire()
-        store = Store(db_path(data))
-    except (AlreadyRunning, DBError, ConfigError) as e:
+        store, note = open_store(data)
+    except (AlreadyRunning, DBError, ConfigError, OSError) as e:
         lock.release()
         result["error"] = str(e)
+        if note:
+            result["recovered"] = note
         if a.selftest:
             Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 1
-        QMessageBox.critical(None, "QIS", str(e))
+        QMessageBox.critical(None, "QIS", (note + "\n\n" if note else "") + str(e))
         return 1
+    if note:
+        result["recovered"] = note
+        if not (a.selftest or a.shot):
+            QMessageBox.information(None, "QIS", note)
 
     # 저장: 잠금을 잡은 뒤에만 만든다 (v6.1 과 동시에 쓰지 않게). 저장할 수 없는 DB 면 보기 전용으로 연다.
     from .write import WriteError, Writer
@@ -90,6 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             writer.close()
         store.close()
         lock.release()
+
+
+def open_store(data: Path) -> tuple[Store, str]:
+    """잠금을 잡은 뒤: 끝나지 못한 복원이 있으면 원래 DB 를 되돌리고 (qis/backup.py recover) DB 를 엶.
+    돌려줌: (Store, 알릴 글). DB 가 없으면 DBError (빈 DB 를 만들지 않음) — 이때 알릴 글은 예외의 note."""
+    from .backup import recover
+    p = db_path(data)
+    note = recover(data, p)
+    try:
+        return Store(p), note
+    except DBError as e:
+        if note:
+            raise DBError(f"{note}\n\n{e}") from e
+        raise
 
 
 def pdf_check(db) -> dict:

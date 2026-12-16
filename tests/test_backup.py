@@ -16,6 +16,8 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import shutil
+
 import pytest
 
 from qis import backup as B
@@ -28,6 +30,7 @@ import sys  # noqa: E402
 sys.path.insert(0, str(sys_path))
 import make_backup_golden as MG  # noqa: E402
 
+shutil_copy2 = shutil.copy2
 GOLD = json.loads((Path(__file__).parent / "golden" / "backup_v61.json").read_text(encoding="utf-8"))
 
 
@@ -143,13 +146,16 @@ def test_never_overwrites(data, w, monkeypatch):
     (root / "json" / "QIS_서버백업_20261216.json").write_bytes(b"old json")
     i1 = B.run(w, "manual")
     i2 = B.run(w, "manual")
-    assert (i1["db"], i2["db"]) == ("qis_20261216_0930_2.sqlite", "qis_20261216_0930_3.sqlite")
+    assert (i1["db"], i2["db"]) == ("qis_20261216_0930_002.sqlite", "qis_20261216_0930_003.sqlite")
     assert (root / "db" / "qis_20261216_0930.sqlite").read_bytes() == b"old db"
     assert (root / "json" / "QIS_서버백업_20261216.json").read_bytes() == b"old json"
-    assert sorted(x.name for x in (root / "json").iterdir()) == ["QIS_서버백업_20261216.json", "QIS_서버백업_20261216_2.json",
-                                                                 "QIS_서버백업_20261216_3.json"]
+    assert sorted(x.name for x in (root / "json").iterdir()) == ["QIS_서버백업_20261216.json", "QIS_서버백업_20261216_002.json",
+                                                                 "QIS_서버백업_20261216_003.json"]
+    made = [i1["db"], i2["db"]]
+    for _ in range(10):                                        # 열 번째 넘어서도 이름순 = 만든 순서 (보관 개수 정리가 오래된 것부터 지움)
+        made.append(B.run(w, "manual")["db"])
     names = sorted(x.name for x in (root / "db").glob("qis_*.sqlite"))
-    assert names == ["qis_20261216_0930.sqlite", "qis_20261216_0930_2.sqlite", "qis_20261216_0930_3.sqlite"]     # 이름순 = 만든 순서
+    assert names == ["qis_20261216_0930.sqlite", *made] and made[-1] == "qis_20261216_0930_013.sqlite"
 
 
 def test_put_new_refuses_existing(tmp_path):
@@ -264,6 +270,12 @@ def _bad(tmp_path, kind) -> Path:
         c.execute("UPDATE meta SET v=? WHERE k='rel'", (str(int(REL_VERSION) + 1),))
     elif kind == "noaudit":
         c.execute("DROP TABLE audit")
+    elif kind == "index":                      # 열리고 읽히지만 색인이 표와 어긋남 (integrity_check 만 잡음)
+        c.execute("PRAGMA writable_schema=ON")
+        c.execute("UPDATE sqlite_master SET sql='CREATE INDEX ix_records_seq ON records(rev)' WHERE name='ix_records_seq'")
+        c.commit()
+        c.close()
+        c = sqlite3.connect(str(p))
     elif kind == "norecords":
         c.execute("DROP TABLE records")
     c.commit()
@@ -280,7 +292,7 @@ def _bad(tmp_path, kind) -> Path:
 
 
 @pytest.mark.parametrize("kind,msg", [("text", "QIS 백업 DB가 아닙니다"), ("schema3", "스키마 3"), ("schema5", "스키마 5"),
-                                      ("rel9", r"관계형 표\(판 9\)"), ("rel_next", "더 새 판"), ("noaudit", "audit"), ("norecords", "QIS 백업 DB가 아닙니다"),
+                                      ("rel9", r"관계형 표\(판 9\)"), ("rel_next", "더 새 판"), ("noaudit", "audit"), ("index", "손상됐습니다"), ("norecords", "QIS 백업 DB가 아닙니다"),
                                       ("corrupt", "손상|아닙니다")])
 def test_check_refuses(tmp_path, kind, msg):
     p = _bad(tmp_path, kind)
@@ -352,7 +364,7 @@ def test_restore_same_file_refused(data):
         h.w.close()
 
 
-CRASH = ["copy", "copy_short", "move_main", "move_wal", "replace", "count", "reopen", "load"]
+CRASH = ["copy", "copy_short", "copy_seq", "copy_users", "move_main", "move_wal", "replace", "count", "reopen", "load"]
 
 
 @pytest.mark.parametrize("where", CRASH)
@@ -382,6 +394,17 @@ def test_restore_crash_rolls_back(data, monkeypatch, where):
             real_copy(s, d)
             c = sqlite3.connect(str(d))
             c.execute("DELETE FROM records WHERE rowid=(SELECT MAX(rowid) FROM records WHERE deleted=0)")
+            c.commit()
+            c.close()
+        monkeypatch.setattr(B, "copy_db", copy)
+    if where in ("copy_seq", "copy_users"):    # 기록 건수는 같지만 순번 · 사용자 수가 다른 사본
+        def copy(s, d):
+            real_copy(s, d)
+            c = sqlite3.connect(str(d))
+            if where == "copy_seq":
+                c.execute("UPDATE meta SET v=CAST(v AS INTEGER)-1 WHERE k='seq'")
+            else:
+                c.execute("INSERT INTO users(username,name,created_at) VALUES('x','x','')")
             c.commit()
             c.close()
         monkeypatch.setattr(B, "copy_db", copy)
@@ -420,7 +443,7 @@ def test_restore_crash_rolls_back(data, monkeypatch, where):
         B.restore(data, data / "qis.db", src, close=h.close, reopen=h.reopen, load=load)
     try:
         assert "되돌리지도 못했습니다" not in str(ei.value)
-        if where in ("copy", "copy_short"):
+        if where.startswith("copy"):
             assert "close" not in h.calls                  # 사본이 틀리면 지금 DB 는 닫지도 않음
         assert B.records_text(data / "qis.db") == before                 # qis.db 는 처음 그대로
         assert B.check(data / "qis.db")["integrity"] == "ok"
@@ -439,7 +462,7 @@ def test_restore_keep_dir_never_reused(data, monkeypatch):
     h, src, _ = _backup_then_change(data)
     try:
         res, _ = B.restore(data, data / "qis.db", src, close=h.close, reopen=h.reopen, load=h.load)
-        assert Path(res["kept"]).name == "restore_before_20261216_093015_2"
+        assert Path(res["kept"]).name == "restore_before_20261216_093015_002"
         assert (data / "restore_before_20261216_093015" / "qis.db").read_bytes() == b"older"
     finally:
         h.w.close()
@@ -479,7 +502,7 @@ def test_server_db_with_wal_is_copied_whole(tmp_path, data):
     try:
         res, loaded = B.restore(data, data / "qis.db", srv / "qis.db", close=h.close, reopen=h.reopen, load=h.load)
         assert "s_wal" in loaded and res["records"]["suppliers"] == 4
-        assert {k: v for k, v in tree(srv).items() if not k.endswith("-shm")} == {k: v for k, v in t0.items() if not k.endswith("-shm")}
+        assert tree(srv) == t0                       # -shm 까지 원본 폴더는 그대로
     finally:
         h.w.close()
         keep_open.close()
@@ -533,3 +556,152 @@ def test_writer_reopen_closes_old_connection(data):
         assert w.db.conn is not old and w.db.q1("SELECT COUNT(*) n FROM records")["n"] > 0
     finally:
         w.close()
+
+
+def test_index_corrupt_is_openable_but_refused(tmp_path):
+    p = _bad(tmp_path, "index")
+    info = B.inspect_file(p)                                    # 열리고 건수도 읽힘
+    assert info["integrity"] != "ok" and info["records"]["defects"] == 5
+
+
+def test_restore_reopen_fails_after_revert(data):
+    """되돌린 뒤 다시 열지 못하면: broken RestoreError, 원래 DB 는 제자리 (그 자리를 알림)."""
+    h, src, _ = _backup_then_change(data)
+    before = B.records_text(h.w.db.conn)
+    h.load = lambda: (_ for _ in ()).throw(ValueError("읽기 실패 (시험)"))
+    n = {"i": 0}
+    reopen0 = h.reopen
+
+    def reopen():
+        n["i"] += 1
+        if n["i"] == 2:                                          # 되돌린 뒤 다시 열기
+            raise RuntimeError("다시 열기 실패 (시험)")
+        reopen0()
+    with pytest.raises(B.RestoreError) as ei:
+        B.restore(data, data / "qis.db", src, close=h.close, reopen=reopen, load=h.load)
+    assert ei.value.broken and f"제자리({data / 'qis.db'})" in str(ei.value) and "다시 켜세요" in str(ei.value)
+    assert B.records_text(data / "qis.db") == before
+    assert not [x for x in data.iterdir() if x.name.startswith("restore_before_")]
+
+
+def test_restore_aside_fails_and_reopen_fails(data, monkeypatch):
+    h, src, _ = _backup_then_change(data)
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("시험")) if Path(b).parent.name.startswith("restore_before_")
+                        else real(a, b))
+    with pytest.raises(B.RestoreError) as ei:
+        B.restore(data, data / "qis.db", src, close=h.close, reopen=lambda: (_ for _ in ()).throw(RuntimeError("열기 실패")), load=h.load)
+    assert ei.value.broken and "그대로 있습니다" in str(ei.value) and (data / "qis.db").exists()
+
+
+def test_aside_rollback_keeps_original_wal(tmp_path, monkeypatch):
+    """-wal 을 옮기다 실패하면 옮긴 qis.db 만 되돌리고, 그 자리의 원래 -wal 은 지우지 않음."""
+    dest = tmp_path / "qis.db"
+    dest.write_bytes(b"main")
+    Path(str(dest) + "-wal").write_bytes(b"original wal")
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("시험")) if str(a).endswith("-wal") else real(a, b))
+    with pytest.raises(OSError):
+        B._aside(dest, tmp_path / "keep")
+    assert dest.read_bytes() == b"main" and Path(str(dest) + "-wal").read_bytes() == b"original wal"
+    assert not (tmp_path / "keep").exists()
+
+
+def test_move_across_disks_cleans_partial(tmp_path, monkeypatch):
+    import errno
+    a, b = tmp_path / "a", tmp_path / "k" / "b"
+    b.parent.mkdir()
+    a.write_bytes(b"x" * 1000)
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda x, y: (_ for _ in ()).throw(OSError(errno.EXDEV, "다른 디스크")) if Path(x) == a else real(x, y))
+
+    def copy(x, y):
+        Path(y).write_bytes(b"x" * 10)
+        raise OSError(errno.ENOSPC, "디스크 꽉 참 (시험)")
+    monkeypatch.setattr(B.shutil, "copy2", copy)
+    with pytest.raises(OSError):
+        B._move(a, b)
+    assert a.read_bytes() == b"x" * 1000 and list(b.parent.iterdir()) == []
+    monkeypatch.setattr(B.shutil, "copy2", shutil_copy2)
+    B._move(a, b)
+    assert b.read_bytes() == b"x" * 1000 and not a.exists()
+
+
+# ---------------------------------------------------------------- 켤 때 되돌리기 (복원이 qis.db 를 옮긴 뒤 · 바꾸기 전에 멈춤)
+CRASH_SCRIPT = r"""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1]); sys.path.insert(0, os.path.join(sys.argv[1], "tools"))
+import make_backup_golden as MG
+from qis import backup as B
+from qis.write import Writer
+data = Path(sys.argv[2])
+MG.make(data, "extra")
+w = Writer(data, backup=False)
+info = B.run(w, "manual")
+src = Path(info["dir"]) / "db" / info["db"]
+assert w.sync([{"coll": "suppliers", "id": "s_after", "data": {"id": "s_after", "name": "백업 뒤"}}])["results"][0]["ok"]
+Path(sys.argv[3]).write_text(B.records_text(w.db.conn), encoding="utf-8")
+real = os.replace
+def replace(a, b):
+    if str(a).endswith(".restoring") and sys.argv[4] == "replace":
+        os._exit(7)                                   # qis.db 를 옮긴 뒤 · 바꾸기 전에 꺼짐
+    if str(a).endswith("-wal") and sys.argv[4] == "wal":
+        os._exit(7)                                   # qis.db 만 옮긴 뒤 꺼짐 (-wal 은 그 자리)
+    return real(a, b)
+os.replace = replace
+def close():
+    w.close()
+    if sys.argv[4] == "wal":
+        Path(str(data / "qis.db") + "-wal").write_bytes(b"")
+B.restore(data, data / "qis.db", src, close=close, reopen=w.reopen, load=lambda: None)
+"""
+
+
+@pytest.mark.parametrize("at", ["replace", "wal"])
+def test_hard_crash_then_start_puts_original_back(tmp_path, at):
+    import subprocess
+    from qis.__main__ import open_store
+    data, before = tmp_path / "data", tmp_path / "before.json"
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run([sys.executable, "-c", CRASH_SCRIPT, str(root), str(data), str(before), at], capture_output=True, text=True)
+    assert r.returncode == 7, r.stderr
+    keep = next(x for x in data.iterdir() if x.name.startswith("restore_before_"))
+    assert not (data / "qis.db").exists() and (keep / "qis.db").exists() and (data / "qis.db.restoring").exists()
+    staged = fhash(data / "qis.db.restoring")
+    older = data / "restore_before_20000101_000000"                 # 예전 복원의 보관 폴더 — 가장 새 것을 써야 함
+    older.mkdir()
+    MG.make(older, "base")
+    store, note = open_store(data)
+    try:
+        assert "원래 DB 를 되돌렸습니다" in note and str(keep) in note
+        assert B.records_text(data / "qis.db") == before.read_text(encoding="utf-8")       # 꺼지기 전 (복원 전) 그대로
+        assert store.counts()["suppliers"] == 5
+        aside = [x for x in data.iterdir() if x.name.startswith("qis.db.restoring.")]
+        assert len(aside) == 1 and fhash(aside[0]) == staged and not (data / "qis.db.restoring").exists()   # 사본은 지우지 않음
+        assert not keep.exists() and (older / "qis.db").exists()
+    finally:
+        store.close()
+    assert B.recover(data, data / "qis.db") == ""                    # 두 번째는 할 일 없음
+
+
+def test_recover_without_original_creates_nothing(tmp_path):
+    from qis.__main__ import open_store
+    from qis.db import DBError
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "qis.db.restoring").write_bytes(b"staged")
+    with pytest.raises(DBError) as ei:
+        open_store(data)
+    assert "원래 DB 를 찾지 못해 그대로 둡니다" in str(ei.value) and "없습니다" in str(ei.value)
+    assert sorted(x.name for x in data.iterdir()) == ["qis.db.restoring"]          # 빈 DB 를 만들지 않음
+    (data / "qis.db").write_bytes(b"x")
+    assert B.recover(data, data / "qis.db") == ""                                   # qis.db 가 있으면 건드리지 않음
+
+
+def test_recover_needs_restoring_marker(tmp_path):
+    """qis.db 가 없어도 .restoring 이 없으면 복원이 멈춘 것이 아님 — 예전 보관 폴더를 마음대로 되돌리지 않음."""
+    data = tmp_path / "data"
+    MG.make(data / "restore_before_20261201_000000", "base")
+    assert B.recover(data, data / "qis.db") == ""
+    assert not (data / "qis.db").exists() and (data / "restore_before_20261201_000000" / "qis.db").exists()
