@@ -43,3 +43,15 @@ def number(n: int, bad: bool = False) -> QLabel:
     """요약 숫자: 0 이면 회색, 지연(bad)이면 빨강, 그 밖은 검정 (v6 의 현장 도구 모양과 같음)."""
     name = "numZero" if not n else ("numBad" if bad else "num")
     return QLabel(f"{n:,}", objectName=name)
+
+
+def grow_text(e, min_h: int, max_h: int = 360):
+    """긴 글 칸 (QPlainTextEdit) 이 글에 맞춰 자람 — min_h 부터 max_h 까지, 넘으면 안에서 스크롤 (v6.1 textarea 의 높이 조절 대신).
+    전에는 높이를 고정해 긴 글이 작은 칸 안에서만 보였음."""
+    def fit(*_a):
+        lines = max(1.0, e.document().documentLayout().documentSize().height())
+        extra = 2 * e.frameWidth() + int(2 * e.document().documentMargin()) + 8
+        e.setFixedHeight(max(min_h, min(max_h, int(lines * e.fontMetrics().lineSpacing()) + extra)))
+    e.document().documentLayout().documentSizeChanged.connect(fit)
+    fit()
+    return e

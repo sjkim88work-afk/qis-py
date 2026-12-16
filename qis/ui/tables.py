@@ -8,9 +8,68 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QRegularExpression
+from PySide6.QtGui import QRegularExpressionValidator
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QStyledItemDelegate,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..write.checks import is_date
+from .dates import DateField
+
+
+class _CellDelegate(QStyledItemDelegate):
+    """칸 종류에 맞는 입력 상자 — 날짜는 달력 날짜 칸, 숫자는 숫자만 받는 칸 (v6 표 칸의 type=date · inputmode=numeric).
+
+    칸에 들어갔다 나오기만 하면 아무것도 쓰지 않음 (v6 처럼 고치지 않은 값은 그대로) — 연 때의 값과 같으면 넣지 않음.
+    저장된 날짜가 달력으로 나타낼 수 없는 값 (YYYY-MM-DD 가 아님 · 2000-01-01 이전 — 달력 칸의 '없음' 자리) 이면
+    그 값을 잃지 않게 글 칸으로 엶 (고쳐 쓰면 다른 날짜 칸처럼 정리)."""
+
+    def __init__(self, table: RowTable):
+        super().__init__(table.table)
+        self.rt = table
+
+    @staticmethod
+    def calendar_ok(v: str) -> bool:
+        return v == "" or (is_date(v) and v > "2000-01-01")
+
+    def createEditor(self, parent, option, index):
+        kind = self.rt.cols[index.column()][2] if index.column() < len(self.rt.cols) else ""
+        if kind == "date" and self.calendar_ok(index.data() or ""):
+            e = DateField("")
+            e.setParent(parent)
+            e.setFrame(False)
+            return e
+        e = QLineEdit(parent)
+        e.setFrame(False)
+        if kind == "num":
+            e.setValidator(QRegularExpressionValidator(QRegularExpression(r"^-?(\d+(\.\d*)?|\.\d+)?$"), e))
+        return e
+
+    def setEditorData(self, editor, index):
+        v = index.data() or ""
+        editor.setProperty("orig", v)                 # 연 때의 값 — 바꾸지 않았으면 나올 때 쓰지 않음
+        if isinstance(editor, DateField):
+            editor.set_iso(v)
+        else:
+            editor.setText(v)
+
+    def setModelData(self, editor, model, index):
+        new = editor.iso() if isinstance(editor, DateField) else editor.text()
+        if new == (editor.property("orig") or ""):
+            return
+        model.setData(index, new)
 
 
 class RowTable(QWidget):
@@ -28,7 +87,9 @@ class RowTable(QWidget):
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(len(cols), QHeaderView.ResizeToContents)
-        self.table.setFixedHeight(height)
+        self.max_h = max(height, 480)          # 줄 수만큼 자람 (안쪽 스크롤 없이) — 아주 많을 때만 이 높이에서 스크롤
+        self.table.setEditTriggers(QAbstractItemView.AllEditTriggers)      # 한 번 누르면 바로 씀 (v6 표 칸은 늘 입력 상자)
+        self.table.setItemDelegate(_CellDelegate(self))
         self.table.itemChanged.connect(self._item_changed)
         v.addWidget(self.table)
         bar = QHBoxLayout()
@@ -75,7 +136,14 @@ class RowTable(QWidget):
             b.clicked.connect(lambda _=False, i=i: self.del_row(i))
             t.setCellWidget(i, len(self.cols), b)
         self._fill = False
+        self._fit_height()
         self._after()
+
+    def _fit_height(self) -> None:
+        t = self.table
+        t.resizeRowsToContents()
+        h = t.horizontalHeader().sizeHint().height() + sum(t.rowHeight(i) for i in range(t.rowCount())) + 2 * t.frameWidth() + 2
+        t.setFixedHeight(max(60, min(self.max_h, h)))
 
     def _after(self) -> None:
         self._fill = True
@@ -136,9 +204,9 @@ class RowTable(QWidget):
         self.render()
 
 
-from PySide6.QtCore import Qt  # noqa: E402
+import re
 
-import re  # noqa: E402
+from PySide6.QtCore import Qt
 
 _EDITABLE = Qt.ItemIsEditable
 _NUM = re.compile(r"^-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$")

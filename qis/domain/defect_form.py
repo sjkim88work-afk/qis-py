@@ -103,6 +103,7 @@ class Form:
     contain: list = field(default_factory=list)   # 봉쇄 · 재고 처리 표의 줄 (v6 curContain) — NCR 이 있으면 보기만
     contain_ro: bool = False
     photos: list | None = None    # 사진 칸의 첨부 id (v6 curPhotos 순서). None 이면 있던 것 그대로 (새 불량은 [])
+    nosel: set = field(default_factory=set)   # 목록에 없는 값을 넣어 아무것도 고르지 않은 선택 상자 — 저장할 때 그 칸은 빠짐 (브라우저 FormData)
 
 
 def open_form(db: Db, rid: str | None = None, preset: dict | None = None) -> Form:
@@ -163,6 +164,7 @@ def _bom_fg_name(db: Db, fg: str) -> str:
 def set_value(db: Db, f: Form, key: str, value: str) -> None:
     """칸 하나를 고침 — v6 의 input · change 처리(자동 채움)까지."""
     f.values[key] = value
+    f.nosel.discard(key)
     if key == "partNo":
         _on_part_no(db, f, value)
     elif key == "fgNo":
@@ -183,8 +185,7 @@ def _on_part_no(db: Db, f: Form, v: str) -> None:
     if truthy(p.get("model")) and not fg_m:
         f.values["model"] = str(p["model"])
     if truthy(p.get("supplierId")):
-        sid = str(p["supplierId"])
-        f.values["supplierId"] = sid if sid in f.lists.get("supplierId", [sid]) else f.values.get("supplierId", "")
+        _set_sel(f, "supplierId", str(p["supplierId"]))
 
 
 def _on_fg_no(db: Db, f: Form, v: str) -> None:
@@ -221,7 +222,43 @@ def pick_receipt(db: Db, f: Form, rid: str) -> None:
     f.values["delivDate"] = _html_date(or_(r.get("date"), ""))
     f.values["inspQty"] = _html_num(or_(r.get("qty"), ""))
     if truthy(r.get("supplierId")) and not f.values.get("supplierId"):
-        f.values["supplierId"] = str(r["supplierId"])
+        _set_sel(f, "supplierId", str(r["supplierId"]))
+
+
+def _set_sel(f: Form, key: str, v: str) -> None:
+    """선택 상자에 값 넣기 (select.value = v) — 목록에 없으면 아무것도 고르지 않은 상태 (값 '', 저장할 때 빠짐)."""
+    if v in f.lists.get(key, []):
+        f.values[key] = v
+        f.nosel.discard(key)
+    else:
+        f.values[key] = ""
+        f.nosel.add(key)
+
+
+def from_receipt(db: Db, f: Form, rid: str) -> bool:
+    """입고 줄의 '불량 등록' (v6 rcvDefect): 수입검사 · 오늘 · 품번 (기준정보로 품명 · 차종 · 협력사) · 입고 건 연결.
+    발생처는 v6 처럼 값만 바꿈 (귀책 자동 바꿈 없음). 없는 입고 건이면 False."""
+    r = next((x for x in db.c["receipts"] if x.get("id") == rid), None)
+    if not r:
+        return False
+    v = f.values
+    if "수입검사" in f.lists.get("source", []):
+        v["source"] = "수입검사"
+    v["date"] = _html_date(db.today)
+    pn = r.get("partNo")
+    if not isinstance(pn, str):         # v6: 품번이 글자가 아니면 onPartNo 의 trim 에서 멈춤 (칸에 'undefined') — 여기서는 비워 두고 멈춤
+        v["partNo"] = "" if pn is None else _html_text(pn)
+        return True
+    v["partNo"] = pn
+    _on_part_no(db, f, pn)
+    if not v.get("partName"):
+        v["partName"] = _html_text(or_(r.get("partName"), ""))
+    if truthy(r.get("supplierId")):
+        _set_sel(f, "supplierId", str(r["supplierId"]))
+    if truthy(r.get("model")) and not v.get("model"):
+        v["model"] = _html_text(r.get("model"))
+    pick_receipt(db, f, rid)
+    return True
 
 
 def set_sev(f: Form, k: str, v) -> None:
@@ -330,7 +367,7 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
     for k in TEXT:
         if k == "lot" and not f.has_lot:
             continue
-        if k == "closedReason":
+        if k == "closedReason" or k in f.nosel:
             continue
         o[k] = js_trim(f.values.get(k, ""))
     # 입고 연결 칸 (v6 rcvHint 의 숨은 칸): rcvId 는 늘 있음, 연결된 입고가 있으면 LOT = 거래명세서 번호
@@ -484,6 +521,9 @@ def _changed(db: Db, colls: dict) -> list:
             o = old.get(x.get("id"))
             if o is None or (x != o and _diff(o, x)):   # 실제로 달라진 것만 (빈 값끼리의 차이는 저장도 하지 않으므로 보내지 않음)
                 out.append((k, x.get("id"), x))
+    for k, i in getattr(db, "read_drops", []):         # 읽을 때 합쳐서 뺀 협력사 (v6 migrate) — 아직 저장돼 있으면 지움
+        if i in db.stored.get(k, {}) and not any(x.get("id") == i for x in colls.get(k, db.c.get(k, []))):
+            out.append((k, i, None))
     return out
 
 

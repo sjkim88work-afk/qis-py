@@ -9,10 +9,9 @@ from __future__ import annotations
 from html import escape
 from typing import Callable
 
-from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtCore import QRegularExpression
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QCompleter, QDateEdit, QDialog, QFormLayout, QGridLayout,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
@@ -22,11 +21,17 @@ from ...domain import defect_form as F
 from ...domain import defect_list as L
 from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
+from ...domain.model import sup_referenced
 from ...write.writer import diff
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
 from ..fit import fit_dialog
+from ..flow import FlowRow
+from ..grid import FULL, AutoGrid
+from ..widgets import grow_text
+from ..dates import DateField
+from ..picker import part_picker
 
 NUM_RX = QRegularExpression(r"^-?(\d+(\.\d*)?|\.\d+)?$")
 SEV_LABELS = {
@@ -34,26 +39,6 @@ SEV_LABELS = {
     "stage": ("유출 단계", ["수입검사", "공정", "출하검사", "고객·필드"]),
     "scope": ("발생 범위", ["단품", "LOT 일부", "LOT 전체", "복수 LOT·타 품목"]),
 }
-
-
-class DateField(QDateEdit):
-    """빈 값을 가질 수 있는 날짜 칸."""
-
-    EMPTY = QDate(2000, 1, 1)
-
-    def __init__(self, iso: str = ""):
-        super().__init__(calendarPopup=True)
-        self.setDisplayFormat("yyyy-MM-dd")
-        self.setMinimumDate(self.EMPTY)
-        self.setSpecialValueText(" ")
-        self.set_iso(iso)
-
-    def set_iso(self, iso: str) -> None:
-        d = QDate.fromString(iso, "yyyy-MM-dd") if iso else QDate()
-        self.setDate(d if d.isValid() else self.EMPTY)
-
-    def iso(self) -> str:
-        return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
 
 
 COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "issues": "이슈",
@@ -69,46 +54,58 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     files (qis.write.attach.FileOps): 함께 저장할 첨부 — main 이 거부되면 첨부도 저장하지 않음 (files/ · qis.db 처음 그대로).
     첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
-    payload = [{"coll": c, "id": i, "data": d} for c, i, d in changes]
-    if files:
+    # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
+    # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
+    drops = set(getattr(db, "read_drops", []))
+    held = [ch for ch in changes if ch[2] is None and (ch[0], ch[1]) in drops]
+    main_err, side, saved, notes = [], [], set(), []
+
+    def send(chs: list, files=None) -> None:
+        payload = [{"coll": c, "id": i, "data": d} for c, i, d in chs]
+        res = writer.sync(payload, files=files, owners=mains) if files else writer.sync(payload)
+        notes.extend(res.get("warnings") or [])
+        if (res.get("files") or {}).get("trash_failed"):
+            notes.append(f"뺀 첨부 {len(res['files']['trash_failed'])}개는 파일을 휴지통(_trash)으로 옮기지 못해 그대로 둡니다")
+        for ch, r in zip(chs, res["results"]):
+            coll, rid, data = ch
+            if not r.get("ok"):
+                m = r.get("message") or "저장하지 못했습니다"
+                if mains is None or (coll, rid) in mains:
+                    main_err.append(m)
+                else:
+                    side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
+                continue
+            saved.add(coll)
+            if data is None:
+                db.remove(coll, rid)
+                continue
+            data = r.get("data") or data          # 규칙이 번호를 다시 매긴 경우 그 내용
+            if coll == "doc":
+                if rid != "settings" or diff(db.settings, data):
+                    db.put(coll, data, rid)
+                continue
+            old = db.stored.get(coll, {}).get(rid)   # DB 에 저장돼 있던 내용 (읽을 때의 정리 · 동기화 전)
+            if old is None or diff(old, data):       # 실제로 저장됨 → seq 가 커지므로 메모리에서도 맨 뒤로 (다시 열 때와 같은 순서)
+                db.put(coll, data, rid)
+            else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
+                db.mark_saved(coll, rid, data)
+
+    first = [ch for ch in changes if ch not in held]
+    if first or files:                           # 첨부는 첫 묶음과 함께 (그 기록이 거부되면 첨부도 저장하지 않음)
         from ...write.attach import AttachRefused
         try:
-            res = writer.sync(payload, files=files, owners=mains)
+            send(first, files or None)
         except AttachRefused as e:
             return False, str(e), []
         except OSError as e:
+            if not files:
+                raise
             return False, f"첨부 파일을 저장하지 못했습니다: {e}", []
-    else:
-        res = writer.sync(payload)
-    main_err, side, saved = [], [], set()
-    for ch, r in zip(changes, res["results"]):
-        coll, rid, data = ch
-        if not r.get("ok"):
-            m = r.get("message") or "저장하지 못했습니다"
-            if mains is None or (coll, rid) in mains:
-                main_err.append(m)
-            else:
-                side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
-            continue
-        saved.add(coll)
-        if data is None:
-            db.remove(coll, rid)
-            continue
-        data = r.get("data") or data          # 규칙이 번호를 다시 매긴 경우 그 내용
-        if coll == "doc":
-            if rid != "settings" or diff(db.settings, data):
-                db.put(coll, data, rid)
-            continue
-        old = db.stored.get(coll, {}).get(rid)   # DB 에 저장돼 있던 내용 (읽을 때의 정리 · 동기화 전)
-        if old is None or diff(old, data):       # 실제로 저장됨 → seq 가 커지므로 메모리에서도 맨 뒤로 (다시 열 때와 같은 순서)
-            db.put(coll, data, rid)
-        else:                                    # 바뀐 것이 없으면 저장도 하지 않음 → 메모리 순서 그대로
-            db.mark_saved(coll, rid, data)
+    later = [ch for ch in held if not sup_referenced(db.stored, ch[1])]   # 저장된 기록 중 아직 가리키는 것이 없을 때만
+    if later:
+        send(later)
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
-    notes = list(res.get("warnings") or [])
-    if (res.get("files") or {}).get("trash_failed"):
-        notes.append(f"뺀 첨부 {len(res['files']['trash_failed'])}개는 파일을 휴지통(_trash)으로 옮기지 못해 그대로 둡니다")
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     return not main_err, "\n".join(main_err), notes
@@ -117,13 +114,16 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
 class DefectForm(QDialog):
     def __init__(self, db: Db, writer=None, rid: str | None = None, parent=None, notify: Callable[[str], None] | None = None,
                  readonly_reason: str = "", preset: dict | None = None, issue_id: str | None = None, qrqc_id: str | None = None,
-                 insp_id: str | None = None):
+                 insp_id: str | None = None, rcv_id: str | None = None):
         """preset · issue_id: 이슈 화면의 '불량 등록' (v6 issRoute 'defect') — 이슈 내용으로 채워 열고, 저장하면 이슈에 연결.
         preset · qrqc_id: 신속대응 상세 창의 '불량 등록' (v6 qqToDefect) — 저장하면 신속대응 (과 그 관련 이슈) 에 연결.
-        preset · insp_id: 정기검사 불합격의 '불량 등록' (v6 inspToDefect) — 저장하면 검사 기록에 연결 (v6 inspAfterDefect)."""
+        preset · insp_id: 정기검사 불합격의 '불량 등록' (v6 inspToDefect) — 저장하면 검사 기록에 연결 (v6 inspAfterDefect).
+        rcv_id: 입고 내역 줄의 '불량 등록' (v6 rcvDefect) — 수입검사 · 품번 · 입고 건을 채워 엶."""
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
+        if rcv_id and not rid:
+            F.from_receipt(db, self.form, rcv_id)
         self.issue_id = issue_id if not rid else None
         self.qrqc_id = qrqc_id if not rid else None
         self.insp_id = insp_id if not rid else None
@@ -133,7 +133,7 @@ class DefectForm(QDialog):
         self._new_id: str | None = None   # 새 불량이 일부만 저장된 뒤 다시 저장할 때 같은 번호(id)로 — 두 건이 생기지 않게
         self.offer: tuple | None = None   # 저장 뒤 안내 단추 (글, 단추 이름) — 이슈에서 등록한 귀책 미정 건의 'FAR 요청'
         self.setWindowTitle("불량 상세" if rid else "불량 등록")
-        fit_dialog(self, 900, 820, "defect_form")
+        fit_dialog(self, 1040, 820, "defect_form")   # v6 창 너비 min(1040, 화면 − 32)
         outer = QVBoxLayout(self)
         if self.ro:
             msg = QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted")
@@ -155,7 +155,7 @@ class DefectForm(QDialog):
         if i and i.get("photos") and not self.ro:
             self.copy_photos(list(i["photos"]))
         bar = QHBoxLayout()
-        self.del_btn = QPushButton("삭제")
+        self.del_btn = QPushButton("삭제", objectName="danger")
         self.del_btn.setVisible(bool(rid) and not self.ro)
         self.del_btn.clicked.connect(self.delete)
         bar.addWidget(self.del_btn)
@@ -163,7 +163,7 @@ class DefectForm(QDialog):
         cancel = QPushButton("닫기" if self.ro else "취소")
         cancel.clicked.connect(self.reject)
         bar.addWidget(cancel)
-        self.save_btn = QPushButton("저장")
+        self.save_btn = QPushButton("저장", objectName="primary")
         self.save_btn.setDefault(True)
         self.save_btn.setVisible(not self.ro)
         self.save_btn.clicked.connect(self.save)
@@ -176,9 +176,10 @@ class DefectForm(QDialog):
                 wdg.setEnabled(False)
 
     # ---- 칸 만들기 ----
-    def _group(self, title: str, note: str = "") -> QGridLayout:
-        g = QGroupBox(title + (f"  —  {note}" if note else ""))
-        lay = QGridLayout(g)
+    def _group(self, title: str, note: str = "", fg4: bool = False, box: QGroupBox | None = None) -> AutoGrid:
+        """칸 묶음. fg4 = v6 `.fg.fg4` (4열, 화면 820 이하 2열), 아니면 `.fg` (칸 190 이상으로 자동 열)."""
+        g = box or QGroupBox(title + (f"  —  {note}" if note else ""))
+        lay = AutoGrid(g, cols=4, narrow=(820, 2)) if fg4 else AutoGrid(g)
         self.v.addWidget(g)
         return lay
 
@@ -193,7 +194,7 @@ class DefectForm(QDialog):
     def _text(self, key: str, h: int = 54, placeholder: str = "") -> QPlainTextEdit:
         e = QPlainTextEdit(self.form.values.get(key, ""))
         e.setPlaceholderText(placeholder)
-        e.setFixedHeight(h)
+        grow_text(e, h)          # 글에 맞춰 자람 (마감 2)
         e.textChanged.connect(lambda k=key, e=e: self._set(k, e.toPlainText(), quiet=True))
         self.w[key] = e
         return e
@@ -225,84 +226,62 @@ class DefectForm(QDialog):
                    for x in db.c["suppliers"]}
         sup_lbl[""] = "-"
         # 발생 정보
-        g = self._group("발생 정보")
-        g.addWidget(QLabel("발생일 *"), 0, 0)
-        g.addWidget(self._date("date"), 1, 0)
-        g.addWidget(QLabel("발생처"), 0, 1)
-        g.addWidget(self._combo("source"), 1, 1)
-        g.addWidget(QLabel("차종"), 0, 2)
-        g.addWidget(self._line("model"), 1, 2)
-        g.addWidget(QLabel("담당자"), 0, 3)
+        g = self._group("발생 정보", fg4=True)
+        g.add(QLabel("발생일 *"), self._date("date"))
+        g.add(QLabel("발생처"), self._combo("source"))
+        g.add(QLabel("차종"), self._line("model"))
         f.lists["owner"] = list(dict.fromkeys([*(S.get("owners") or []), f.values.get("owner", "")]))
-        g.addWidget(self._combo("owner", editable=True), 1, 3)
+        g.add(QLabel("담당자"), self._combo("owner", editable=True))
         # 발견 품목
         self.fg_box = QGroupBox("발견 품목 (완성품 · ASSY)  —  공정 · 출하검사 · 고객에서 완성품으로 발견된 경우")
-        g = QGridLayout(self.fg_box)
-        self.v.addWidget(self.fg_box)
-        g.addWidget(QLabel("완성품 품번"), 0, 0)
-        g.addWidget(self._line("fgNo", placeholder="완성품에서 발견된 경우 (선택)"), 1, 0)
-        g.addWidget(QLabel("완성품 품명"), 0, 1)
-        g.addWidget(self._line("fgName", placeholder="예: FRT DOOR MODULE LH"), 1, 1)
-        g.addWidget(QLabel("영향 완성품 수량"), 0, 2)
-        g.addWidget(self._line("fgQty", num=True, placeholder="영향받은 완성품 수"), 1, 2)
+        g = self._group("", fg4=True, box=self.fg_box)
+        fg = self._line("fgNo", placeholder="완성품에서 발견된 경우 (선택)")
+        self.fg_pick = part_picker(fg, db, "fg")                      # 검색 목록 (v6 data-combo="fg")
+        self.fg_pick.picked.connect(lambda t: self._set("fgNo", t))
+        g.add(QLabel("완성품 품번"), fg)
+        g.add(QLabel("완성품 품명"), self._line("fgName", placeholder="예: FRT DOOR MODULE LH"))
+        g.add(QLabel("영향 완성품 수량"), self._line("fgQty", num=True, placeholder="영향받은 완성품 수"))
         # 원인 · 의심 부품
         self.part_box = QGroupBox("원인 · 의심 부품")
-        g = QGridLayout(self.part_box)
-        self.v.addWidget(self.part_box)
+        g = self._group("", fg4=True, box=self.part_box)
         self.lb_pn, self.lb_pm, self.lb_dv = QLabel(), QLabel(), QLabel()
-        g.addWidget(self.lb_pn, 0, 0)
         pn = self._line("partNo")
-        comp = QCompleter([str(p.get("partNo")) for p in db.c["parts"] if p.get("partNo")], pn)
-        comp.setCaseSensitivity(Qt.CaseInsensitive)
-        comp.setFilterMode(Qt.MatchContains)
-        comp.activated.connect(lambda t: self._set("partNo", t))
-        pn.setCompleter(comp)
-        g.addWidget(pn, 1, 0)
-        g.addWidget(self.lb_pm, 0, 1)
-        g.addWidget(self._line("partName"), 1, 1)
-        g.addWidget(QLabel("협력사"), 0, 2)
-        g.addWidget(self._combo("supplierId", labels=sup_lbl), 1, 2)
-        g.addWidget(self.lb_dv, 0, 3)
-        g.addWidget(self._date("delivDate"), 1, 3)
-        if f.has_lot:
-            g.addWidget(QLabel(f"기존 LOT: {f.values.get('lot', '')}", objectName="muted"), 2, 3)
+        self.pn_pick = part_picker(pn, db, "dparts", fg=lambda: self.form.values.get("fgNo", ""))   # 품번 · 품명 · 차종 · 협력사로 찾음, 완성품 구성품 먼저
+        self.pn_pick.picked.connect(lambda t: self._set("partNo", t))
+        g.add(self.lb_pn, pn)
+        g.add(self.lb_pm, self._line("partName"))
+        g.add(QLabel("협력사"), self._combo("supplierId", labels=sup_lbl))
+        lot = QLabel(f"기존 LOT: {f.values.get('lot', '')}", objectName="muted") if f.has_lot else None
+        g.add(self.lb_dv, self._date("delivDate"), lot)
         self.rcv = QComboBox()
         self.rcv.activated.connect(lambda _: self._pick_receipt())
         self.rcv_lbl = QLabel("이 품번의 최근 입고", objectName="muted")
-        g.addWidget(self.rcv_lbl, 2, 0)
-        g.addWidget(self.rcv, 2, 1, 1, 2)
+        g.add(self.rcv_lbl, self.rcv, span=2)
         # 불량
-        g = self._group("불량")
-        g.addWidget(QLabel("불량유형"), 0, 0)
-        g.addWidget(self._combo("type"), 1, 0)
+        g = self._group("불량", fg4=True)
+        g.add(QLabel("불량유형"), self._combo("type"))
         self.lb_qty, self.lb_insp = QLabel(), QLabel()
-        g.addWidget(self.lb_qty, 0, 1)
-        g.addWidget(self._line("qty", num=True), 1, 1)
-        g.addWidget(self.lb_insp, 0, 2)
-        g.addWidget(self._line("inspQty", num=True), 1, 2)
-        g.addWidget(QLabel("진행 단계 (자동)"), 0, 3)
+        g.add(self.lb_qty, self._line("qty", num=True))
+        g.add(self.lb_insp, self._line("inspQty", num=True))
         if f.rid:
             st, v, _ = L.stage_badges(db, db.by_id("defects", f.rid))
             txt = badge(st["label"], st["cls"]) + (" " + badge(v["label"], v["cls"]) if v else "")
         else:
             txt = badge("처리 대기", "warn")
-        g.addWidget(QLabel(txt), 1, 3)
+        g.add(QLabel("진행 단계 (자동)"), QLabel(txt))
         # 내용
         g = self._group("내용", "규격 · 실측은 NCR 통보서에 그대로 들어갑니다")
-        g.addWidget(QLabel("도면 규격 (Specification)"), 0, 0)
-        g.addWidget(self._text("spec", 44, "예: Ø12.0 ±0.05 / 작동력 3 ~ 5 N / 스크래치 없을 것"), 1, 0)
-        g.addWidget(QLabel("실측 · 실제 (Actual)"), 0, 1)
-        g.addWidget(self._text("actual", 44, "예: Ø12.12 (n=5 중 최대) / 작동력 8.2 N / 길이 3mm 스크래치"), 1, 1)
-        g.addWidget(QLabel("불량 내용 (현상)"), 2, 0, 1, 2)
-        g.addWidget(self._text("desc", 70), 3, 0, 1, 2)
+        g.add(QLabel("도면 규격 (Specification)"), self._text("spec", 44, "예: Ø12.0 ±0.05 / 작동력 3 ~ 5 N / 스크래치 없을 것"), span=2)
+        g.add(QLabel("실측 · 실제 (Actual)"), self._text("actual", 44, "예: Ø12.12 (n=5 중 최대) / 작동력 8.2 N / 길이 3mm 스크래치"), span=2)
+        g.add(QLabel("불량 내용 (현상)"), self._text("desc", 70), span=FULL)
         # 봉쇄 · 재고 처리 표 (v6 ctBoxHTML) — NCR 이 있으면 NCR 의 표를 보기만
         if f.contain_ro:
             ex = db.by_id("defects", f.rid) if f.rid else None
             n = K.def_contain(db, ex)["ncr"] if ex else None
-            g.addWidget(QLabel(f"봉쇄 · 재고 처리 — NCR {escape(str((n or {}).get('no') or ''))} 의 표입니다. 고치는 곳은 NCR 창입니다",
-                               objectName="muted"), 4, 0, 1, 2)
+            ct_lbl = QLabel(f"봉쇄 · 재고 처리 — NCR {escape(str((n or {}).get('no') or ''))} 의 표입니다. 고치는 곳은 NCR 창입니다",
+                            objectName="muted")
         else:
-            g.addWidget(QLabel("봉쇄 · 재고 처리 — 위치별 대상 · 선별 · 불량 수량과 처리"), 4, 0, 1, 2)
+            ct_lbl = QLabel("봉쇄 · 재고 처리 — 위치별 대상 · 선별 · 불량 수량과 처리")
         from ..tables import RowTable
         self.contain = RowTable(f.contain, [("loc", "위치", "text"), ("target", "대상 (EA)", "text"), ("sorted", "선별 (EA)", "text"),
                                             ("ng", "불량 (EA)", "text"), ("act", "처리", "choice", [(a, a or "-") for a in K.CT_ACT]),
@@ -310,26 +289,21 @@ class DefectForm(QDialog):
                                 new_row=lambda: K.ct_row({}), add_label="+ 위치 추가", note=self._contain_note,
                                 readonly=f.contain_ro or self.ro)
         self.w["contain"] = self.contain
-        g.addWidget(self.contain, 5, 0, 1, 2)
-        g.addWidget(QLabel("식별 방법 · 메모 (임시조치)"), 6, 0, 1, 2)
-        g.addWidget(self._text("containment", 44), 7, 0, 1, 2)
+        g.add(ct_lbl, self.contain, span=FULL)
+        g.add(QLabel("식별 방법 · 메모 (임시조치)"), self._text("containment", 44), span=FULL)
         # 처리 · 귀책
         g = self._group("처리 · 귀책")
-        g.addWidget(QLabel("처리"), 0, 0)
-        g.addWidget(self._combo("disposition"), 1, 0)
-        g.addWidget(QLabel("귀책"), 0, 1)
-        g.addWidget(self._combo("resp"), 1, 1)
+        g.add(QLabel("처리"), self._combo("disposition"))
+        g.add(QLabel("귀책"), self._combo("resp"))
         self.esc_lbl = QLabel("수입검사 검출 판정")
-        g.addWidget(self.esc_lbl, 0, 2)
-        g.addWidget(self._combo("escJudge", labels={"": "판정 전", **{x: f"{'①②③'[i]} {x}" for i, x in enumerate(F.ESC_JUDGE)}}), 1, 2)
-        g.addWidget(QLabel("처리 완료일 (NCR 없는 건)"), 0, 3)
-        g.addWidget(self._date("doneDate"), 1, 3)
+        g.add(self.esc_lbl, self._combo("escJudge", labels={"": "판정 전", **{x: f"{'①②③'[i]} {x}" for i, x in enumerate(F.ESC_JUDGE)}}))
+        g.add(QLabel("처리 완료일 (NCR 없는 건)"), self._date("doneDate"))
         self.closed = QCheckBox("수동 종결 (예외)", checked=f.closed)
         self.closed.toggled.connect(self._closed_toggled)
         self.w["closedChk"] = self.closed
-        g.addWidget(self.closed, 2, 0)
+        g.add(self.closed)
         self.close_reason = self._line("closedReason", placeholder="예: 중복 등록, 고객 특채 확정, 오판정 확인 등")
-        g.addWidget(self.close_reason, 2, 1, 1, 3)
+        g.add(self.close_reason, span=FULL)
         self.close_reason.setVisible(f.closed)
         # 심각도
         self.sev_box = QGroupBox("심각도 평가  —  유출 단계 · 반복성은 자동, 영향도 · 범위는 필요할 때 조정")
@@ -342,7 +316,7 @@ class DefectForm(QDialog):
         for r, k in enumerate(rows):
             title = SEV_LABELS[k][0] if k in SEV_LABELS else "반복성"
             sg.addWidget(QLabel(f"<b>{title}</b>"), r, 0)
-            h = QHBoxLayout()
+            h = FlowRow()                                              # 좁은 창에서는 줄바꿈 (마감 2)
             grp = QButtonGroup(self)
             S = db.settings
             win, rep = F.num(S.get("repeatWindow")) or 90, F.num(S.get("ncrRepeat")) or 3
@@ -582,12 +556,16 @@ class DefectForm(QDialog):
         if dlg.exec() != QDialog.Accepted:
             return False
         ch = F.delete_changes(self.db, rid, del_ncr=dlg.del_ncr(), del_cases=dlg.del_cases())
-        ok, err, warns = save_changes(self.db, self.writer, ch, main=("defects", rid))
+        from ..undo import Track
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(ch, main=("defects", rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         extra = [c[1] for c in ch if c[2] is None and c[0] in ("ncrs", "cases")]
-        self.notify("불량 기록 1건을 삭제했습니다" + (f" (연결 문서 {len(extra)}건 포함)" if extra else ""))
+        msg = "불량 기록 1건을 삭제했습니다" + (f" (연결 문서 {len(extra)}건 포함)" if extra else "")
+        self.notify(msg)
+        t.offer(msg)                             # 10초 안에 되돌리기 (v6 offerUndo)
         self.saved_id = None
         self.accept()
         return True

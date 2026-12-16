@@ -20,11 +20,16 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 from test_write_golden import base_db
 
 from qis import backup as B
+from qis.db import Store
+from qis.domain.model import Db
+from qis.paths import db_path
+from qis.ui.main_window import MainWindow
+from qis.ui.pages import data_tab as DT
 from qis.write import Writer
 from qis.write import importer as IM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import make_import_golden as MG  # noqa: E402
+import make_import_golden as MG
 
 GOLD = json.loads((Path(__file__).parent / "golden" / "import_v61.json").read_text(encoding="utf-8"))
 
@@ -132,6 +137,64 @@ def test_refused_changes_nothing(tmp_path, monkeypatch, kind):
         w.close()
 
 
+def _deep(n):
+    v: list = []
+    for _ in range(n):
+        v = [v]
+    return v
+
+
+@pytest.mark.parametrize("depth", [65, 500, 100000])
+@pytest.mark.parametrize("replace", [False, True])
+def test_too_deep_refused(tmp_path, depth, replace):
+    """너무 깊이 겹친 JSON (settings 의 목록 · 기록 안) 은 거부 — qis.db · files/ 그대로, 프로그램은 그대로 켜짐."""
+    data = full(tmp_path) if replace else empty(tmp_path)
+    w = Writer(data, backup=False)
+    try:
+        h0, f0 = dbhash(data / "qis.db"), tree(data / "files")
+        f = tmp_path / "b.json"
+        text = json.dumps(GOLD["backup"], ensure_ascii=False)
+        x = "[" * depth + "]" * depth
+        f.write_text(text[:-1] + ', "settings": {"owners": ' + x + "}}", encoding="utf-8")
+        with pytest.raises(IM.ImportRefused) as ei:
+            IM.import_backup(w, IM.read_json(f), replace=replace)
+        assert str(ei.value).startswith(IM.FORMAT_MSG) and "깊이" in str(ei.value)
+        b = json.loads(json.dumps(GOLD["backup"]))
+        b["defects"][0]["deep"] = _deep(min(depth, 300))          # 기록 안 (read_json 을 거치지 않고 넘겨도)
+        with pytest.raises(IM.ImportRefused, match="깊이"):
+            IM.import_backup(w, b, replace=replace)
+        assert dbhash(data / "qis.db") == h0 and tree(data / "files") == f0
+    finally:
+        w.close()
+    store = Store(db_path(data))
+    try:
+        Db.from_store(store)                                      # 켤 때와 같은 길로 읽힘
+    finally:
+        store.close()
+    assert IM.too_deep(_deep(63)) is False and IM.too_deep(_deep(64)) is True          # _deep(n) = n+1 단계
+
+
+def test_unreadable_import_rolls_back(tmp_path, monkeypatch):
+    """넣은 기록을 프로그램이 읽지 못하면 (Db.from_records 실패) 가져오지 않음 — 묶음 ROLLBACK, 첨부도 쓰지 않음."""
+    data = full(tmp_path)
+    w = Writer(data, backup=False)
+    try:
+        h0, f0 = dbhash(data / "qis.db"), tree(data / "files")
+        import qis.domain.model as M
+        real = M.Db.from_records
+
+        def boom(recs, *a, **k):
+            if any(r["coll"] == "defects" and r["id"] == GOLD["backup"]["defects"][0]["id"] for r in recs):
+                raise RecursionError("시험")
+            return real(recs, *a, **k)
+        monkeypatch.setattr(M.Db, "from_records", staticmethod(boom))
+        with pytest.raises(IM.ImportRefused, match="프로그램이 읽지 못합니다"):
+            IM.import_backup(w, json.loads(json.dumps(GOLD["backup"])), replace=True)
+        assert dbhash(data / "qis.db") == h0 and tree(data / "files") == f0
+    finally:
+        w.close()
+
+
 @pytest.mark.parametrize("where", ["rebuild", "file2", "audit"])
 def test_crash_rolls_back_db_and_files(tmp_path, monkeypatch, where):
     data = full(tmp_path)
@@ -226,10 +289,6 @@ def test_photo_same_and_restored(tmp_path):
 
 
 # ---------------------------------------------------------------- 화면
-from qis.db import Store  # noqa: E402
-from qis.paths import db_path  # noqa: E402
-from qis.ui.main_window import MainWindow  # noqa: E402
-from qis.ui.pages import data_tab as DT  # noqa: E402
 
 
 @pytest.fixture
@@ -303,3 +362,14 @@ def test_ui_readonly(tmp_path, qapp):
         m.close()
     finally:
         store.close()
+
+
+def test_ui_unexpected_error_shows_message(win, tmp_path, monkeypatch):
+    f = tmp_path / "x.json"
+    f.write_text(json.dumps(GOLD["backup"], ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(DT, "PICK_FILE", [lambda *a: str(f)])
+    monkeypatch.setattr(DT, "ASK", [lambda *a: True])
+    monkeypatch.setattr(IM, "has_records", lambda w: (_ for _ in ()).throw(RecursionError("시험")))
+    p = _pane(win)
+    p.btn["json"].click()
+    assert win.boxes[-1][0] == "warning" and win.boxes[-1][2].startswith("하지 못했습니다: RecursionError: 시험")

@@ -279,7 +279,7 @@ def test_delete_supplier_like_v6(env):
     g = next(x for x in SETS["기준"]["out"]["del"] if x["id"] == "s1" and x["ans"])
     assert p.del_sup("s1")
     title, body = env["asks"][-1]
-    assert title == g["asked"][0]["title"] and UM.NO_UNDO in body and "10초" not in body
+    assert title == g["asked"][0]["title"] and g["asked"][0]["note"] in body and "10초 안에 되돌릴 수 있습니다" in body   # v6 과 같은 안내 (되돌리기가 생김)
     assert _rec(env["data"], "suppliers", "s1") is None and db.by_id("suppliers", "s1") is None
     for coll, rid, d in g["changes"]:
         got = _rec(env["data"], coll, rid)
@@ -363,7 +363,7 @@ def test_parts_add_edit_delete(env):
     r = _rec(env["data"], "parts", "p32")
     assert "currency" not in r and r["supplierId"] == "s2" and r["safety"] == "법규-R" and r["price"] == 1234.56789
     assert p.del_part("p32") and _rec(env["data"], "parts", "p32") is None
-    assert env["asks"][-1][0] == "부품을 삭제할까요?" and UM.NO_UNDO in env["asks"][-1][1]
+    assert env["asks"][-1][0] == "부품을 삭제할까요?" and "삭제 후 10초 안에 되돌릴 수 있습니다." in env["asks"][-1][1]
 
 
 def test_part_fx_hint(env):

@@ -660,12 +660,15 @@ class BomCard(QWidget):
             QMessageBox.information(self, "보기 전용", ro)
             return False
         a = B.clear_ask(self.db)
-        if not _confirm(self, a["title"], a["msg"] + "\n" + "삭제하면 되돌릴 수 없습니다.", ok=a["ok"]):
+        if not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
             return False
-        ok, err, warns = save_changes(self.db, self.page.writer, B.bom_clear(self.db))
+        from ..undo import Track
+        t = Track(self.db, self.page.writer)
+        ok, err, warns = t.save(B.bom_clear(self.db))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
+        t.offer("BOM 전체 삭제")                    # 10초 안에 되돌리기 (v6 offerUndo)
         self.page.note(" · ".join(x for x in ("BOM 전체 삭제", *warns) if x))
         self.page.refresh()
         return True

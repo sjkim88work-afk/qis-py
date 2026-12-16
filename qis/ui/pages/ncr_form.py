@@ -14,7 +14,7 @@ from typing import Callable
 
 from PySide6.QtCore import Qt
 from shiboken6 import isValid
-from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
@@ -33,6 +33,9 @@ from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from .ncr_eval import EvalBox
 from ..fit import fit_dialog
+from ..grid import AutoGrid
+from ..widgets import grow_text
+from ..picker import part_picker
 
 TAB_KEYS = [k for k, _ in F.NCR_TABS]
 
@@ -82,7 +85,7 @@ class NcrDialog(QDialog):
         from .ncr_actions import Actions
         self.actions = Actions(self, db, writer, self.notify, lambda: None)
         foot = QHBoxLayout()
-        self.b_del = QPushButton("삭제")
+        self.b_del = QPushButton("삭제", objectName="danger")
         self.b_del.clicked.connect(self.delete)
         foot.addWidget(self.b_del)
         self.b_rca = QPushButton("RCA 요청")
@@ -114,11 +117,12 @@ class NcrDialog(QDialog):
         self._ready = True
 
     # ---- 칸 만들기 ----
-    def _grid(self, k: str) -> QGridLayout:
+    def _grid(self, k: str) -> AutoGrid:
+        """칸 묶음 — v6 `.fg` (칸 190 이상으로 자동 열). 3열을 다 쓰던 칸은 한 줄 전체."""
         lay = self.pages[k].layout()
         if lay is None:
             lay = QVBoxLayout(self.pages[k])
-        g = QGridLayout()
+        g = AutoGrid(full_at=3)
         lay.addLayout(g)
         return g
 
@@ -139,7 +143,7 @@ class NcrDialog(QDialog):
             w.dateChanged.connect(lambda _d, key=key, w=w: self.set(key, w.iso()))
         elif kind == "area":
             w = QPlainTextEdit()
-            w.setFixedHeight(64)
+            grow_text(w, 64)          # 글에 맞춰 자람 (마감 2)
             w.textChanged.connect(lambda key=key, w=w: self.set(key, w.toPlainText(), reload=False))
         else:
             w = QLineEdit()
@@ -147,18 +151,18 @@ class NcrDialog(QDialog):
                 w.editingFinished.connect(lambda key=key, w=w: self.set(key, w.text()))
             else:
                 w.textEdited.connect(lambda t, key=key: self.set(key, t))
+            if key == "partNo":                  # 번호 · 품명 · 협력사로 찾는 목록 (v6 data-combo="parts")
+                w.setPlaceholderText("번호·품명·협력사로 검색")
+                self.pick = part_picker(w, self.db)
+                self.pick.picked.connect(lambda t, key=key: self.set(key, t))
         w.setEnabled(not self.ro)
         self.w[key] = w
         return w
 
-    def _put(self, g: QGridLayout, row: int, col: int, label: str, key: str, span: int = 1) -> None:
-        box = QVBoxLayout()
-        box.setSpacing(2)
+    def _put(self, g: AutoGrid, row: int, col: int, label: str, key: str, span: int = 1) -> None:
         lab = QLabel(label, objectName="muted")
         self.lab[key] = lab
-        box.addWidget(lab)
-        box.addWidget(self._field(key))
-        g.addLayout(box, row, col, 1, span)
+        g.add(lab, self._field(key), span=span, at=(row, col))
 
     def _build_a(self):
         g = self._grid("a")
@@ -176,7 +180,7 @@ class NcrDialog(QDialog):
         self.basis_hint = QLabel("", objectName="muted", wordWrap=True)
         g.addWidget(self.basis_hint, 4, 1, 1, 2)
         self.audit = QWidget()
-        ga = QGridLayout(self.audit)
+        ga = AutoGrid(self.audit, full_at=3)
         ga.setContentsMargins(0, 0, 0, 0)
         self._put(ga, 0, 0, "감사일", "auditDate")
         self._put(ga, 0, 1, "감사 구분", "auditType")
@@ -184,7 +188,7 @@ class NcrDialog(QDialog):
         self._put(ga, 1, 0, "지적 내용", "finding", 3)
         g.addWidget(self.audit, 5, 0, 1, 3)
         self.ppm = QWidget()
-        gp = QGridLayout(self.ppm)
+        gp = AutoGrid(self.ppm, full_at=4)
         gp.setContentsMargins(0, 0, 0, 0)
         for i, (lab, key) in enumerate([("대상 기간 시작 (YYYY-MM)", "ppmFrom"), ("대상 기간 끝 (YYYY-MM)", "ppmTo"), ("기간 PPM 실적", "ppmVal"),
                                         ("목표 PPM", "ppmTarget")]):

@@ -22,9 +22,12 @@ from ...write.attach import FileOps
 from ..attach_box import AttachBox, photo_puts
 from ..attach_box import head as att_head
 from ..rich import badge
+from ..picker import part_picker
+from ..undo import Track
 from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
+from ..widgets import grow_text
 
 UI_ASK: dict[str, Callable] = {}       # 시험에서 물음을 바꿔 끼움: 'confirm'(제목, 글) → bool · 'reason'(제목, 글, 안내) → str | None
 
@@ -100,7 +103,8 @@ class IssueFormDialog(QDialog):
         self.w["source"].setCurrentIndex(max(0, self.w["source"].findData(val["source"])))
         self.w["loc"] = QLineEdit(val["loc"], placeholderText="예: 조립 2라인")
         self.w["owner"] = QLineEdit(val["owner"])
-        self.w["partNo"] = QLineEdit(val["partNo"], placeholderText="품번 (모르면 비워 두기)")
+        self.w["partNo"] = QLineEdit(val["partNo"], placeholderText="품번 · 품명 · 차종 · 협력사로 검색 (모르면 비워 두기)")
+        self.pick = part_picker(self.w["partNo"], db)
         self.w["qty"] = QLineEdit(val["qty"])
         self.w["urg"] = QComboBox()
         for x in self.f.lists["urg"]:
@@ -114,7 +118,7 @@ class IssueFormDialog(QDialog):
             g.addWidget(self.w[kb], r, 3)
         self.w["desc"] = QPlainTextEdit(val["desc"])
         self.w["desc"].setPlaceholderText("확인한 사실 — 무엇이 · 어떻게 · 몇 개")
-        self.w["desc"].setFixedHeight(80)
+        grow_text(self.w["desc"], 80)          # 글에 맞춰 자람 (마감 2)
         g.addWidget(QLabel("현상"), 5, 0)
         g.addWidget(self.w["desc"], 5, 1, 1, 3)
         self.special = QCheckBox("특별특성(CC/SC) 관련", checked=self.f.special)
@@ -207,7 +211,7 @@ class IssueFormDialog(QDialog):
 
 
 def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
-    """이슈 삭제 (v6 delIssue) — 물음에 함께 지워지는 기록 수 · 끊기는 후속 건. 되돌리기는 아직 없음."""
+    """이슈 삭제 (v6 delIssue) — 물음에 함께 지워지는 기록 수 · 끊기는 후속 건. 지운 뒤 10초 동안 되돌리기 (v6 offerUndo)."""
     q = IF.delete_info(db, iid)
     body = "\n".join(q["items"]) + (f"\n\n{q['note']}" if q["note"] else "") + "\n\n사진 · 첨부 파일은 남겨 둡니다."
     if not _confirm(parent, q["title"], body, ok="삭제"):
@@ -216,12 +220,14 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
     if b.error:
         QMessageBox.warning(parent, "삭제하지 못했습니다", b.error)
         return False
-    ok, err, warns = save_changes(db, writer, b.changes)
+    t = Track(db, writer)
+    ok, err, warns = t.save(b.changes)
     if not ok:                 # 묶음의 앞부분은 저장됐을 수 있음 (저장된 것은 메모리에도 반영됨)
         QMessageBox.critical(parent, "삭제하지 못했습니다", err + "\n\n일부는 이미 저장됐을 수 있습니다 — 예: 불량의 이슈 연결은 끊겼지만 이슈는 남아 있음. "
                              "목록을 확인하고 다시 삭제하세요.")
         return False
     notify(" · ".join(x for x in (b.message, *warns) if x))
+    t.offer(b.message)
     return True
 
 
@@ -276,7 +282,7 @@ class IssueDialog(QDialog):
         side.addWidget(self.follow_box)
         side.addStretch(1)
         bar = QHBoxLayout()
-        self.b_del = QPushButton("삭제")
+        self.b_del = QPushButton("삭제", objectName="danger")
         self.b_del.clicked.connect(self.delete)
         self.b_reopen = QPushButton("다시 열기")
         self.b_reopen.clicked.connect(self.reopen)

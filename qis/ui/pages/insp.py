@@ -6,7 +6,7 @@
 재검사 합격이면 그 불합격의 열린 NCR 유효성 검증으로 갈지 묻는다 (v6 은 12초 안내 단추).
 성적서 · 첨부: 등록 · 수정 창의 항목별 상자 (파일 선택 · 끌어다 놓기 · 열기 · 빼기 — 저장할 때 기록과 함께, 뺀 첨부는 휴지통으로),
 이력 표의 이름을 누르면 열기.
-아직 없는 것: 삭제 뒤 되돌리기.
+삭제하면 10초 동안 되돌리기 (v6 offerUndo — qis/ui/undo.py).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Callable
 
 from PySide6.QtCore import QDate, QRegularExpression, Qt, QTimer
 from PySide6.QtGui import QColor, QRegularExpressionValidator
-from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -28,7 +28,9 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO
-from ..widgets import page, panel, toolbar
+from ..picker import part_picker
+from ..undo import Track
+from ..widgets import grow_text, page, panel, toolbar
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -467,11 +469,13 @@ class HistoryDialog(QDialog):
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("inspections", rid))
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=("inspections", rid))
         if not ok:
             QMessageBox.critical(self, "삭제하지 못했습니다", err)
             return False
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        t.offer(b.message)                       # 10초 안에 되돌리기 (v6 offerUndo)
         self._after(True)
         return True
 
@@ -496,9 +500,8 @@ class InspFormDialog(QDialog):
         val = self.f.values
         self.w: dict[str, QWidget] = {}
         pn = self.w["partNo"] = QLineEdit(val["partNo"], placeholderText="품번 · 품명 · 차종으로 검색")
-        comp = QCompleter([str(p.get("partNo")) for p in db.c["parts"] if p.get("partNo")], pn)
-        comp.setCaseSensitivity(Qt.CaseInsensitive)
-        pn.setCompleter(comp)
+        self.pick = part_picker(pn, db)
+        self.pick.picked.connect(lambda _t: self.part_fill())
         pn.editingFinished.connect(self.part_fill)
         self.info = QLabel(self.f.info, objectName="muted", wordWrap=True)
         self.w["date"] = DateField(val["date"])
@@ -525,7 +528,7 @@ class InspFormDialog(QDialog):
             r0 += 1
         note = self.w["note"] = QPlainTextEdit(val["note"])
         note.setPlaceholderText(IN.NOTE_PH)
-        note.setFixedHeight(80)
+        grow_text(note, 80)          # 글에 맞춰 자람 (마감 2)
         g.addWidget(QLabel("비고 (측정 요약 · 불합격 내용)"), r0, 0)
         g.addWidget(note, r0, 1, 1, 3)
         g.addWidget(QLabel("기타 첨부"), r0 + 1, 0)
@@ -658,9 +661,7 @@ class PartCycleDialog(QDialog):
         val = IN.part_cycle_form(db, part_no)
         g = QGridLayout()
         self.pn = QLineEdit(val["partNo"], placeholderText="품번 · 품명 · 차종으로 검색")
-        comp = QCompleter([str(p.get("partNo")) for p in db.c["parts"] if p.get("partNo")], self.pn)
-        comp.setCaseSensitivity(Qt.CaseInsensitive)
-        self.pn.setCompleter(comp)
+        self.pick = part_picker(self.pn, db)
         self.cyc = QLineEdit(val["inspCycle"])
         self.cyc.setValidator(QRegularExpressionValidator(NUM_RE, self.cyc))
         g.addWidget(QLabel("품번 *"), 0, 0)

@@ -16,11 +16,14 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessag
 
 from .. import __version__
 from .. import backup as B
+from .fit import BODY_MAX, cap_width
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
 from . import nav as prog_nav
+from . import undo
+from .undo import UndoBar
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 from .pages.insp import InspPage
@@ -157,10 +160,13 @@ class MainWindow(QMainWindow):
         rv.setSpacing(0)
         rv.addWidget(self.top_nav)
         rv.addWidget(self.stack, 1)
+        self._cap = cap_width(right, BODY_MAX)                # v6 main{max-width:1440px} — 넓은 화면에서 본문은 가운데 1440
         h.addWidget(right, 1)
         self.setCentralWidget(root)
         prog_nav.PROG_OPEN[:] = [self._prog_open]               # 창의 '전체 이력 · A3 보고서' → 진행 현황 (v6 progOpen)
         self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
+        self.undo_bar = UndoBar(self, done=lambda: self.go(self.current))     # 삭제 뒤 10초 '되돌리기' (v6 offerUndo)
+        undo.BARS[:] = [self.undo_bar]
         self.go("dash")
         self.auto_timer = None
         if auto_backup and writer is not None:
@@ -243,6 +249,8 @@ class MainWindow(QMainWindow):
         """새 기록으로 화면을 모두 다시 만듦. 만들지 못한 화면은 오류 안내로 바꿈 — 옛 기록을 쥔 화면은 하나도 남기지 않음
         (옛 설정 화면에서 저장하면 옛 설정이 새 qis.db 에 쓰이므로). 돌려줌: 만들지 못한 화면 이름."""
         cur = self.current
+        self.undo_bar.clear()                              # 옛 DB 의 되돌리기는 새 DB 에 쓰지 않음
+        undo.LAST.clear()
         self.db = db
         if self._saved not in db.listeners:
             db.listeners.append(self._saved)
@@ -268,6 +276,9 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
+        bar = getattr(self, "undo_bar", None)
+        if bar is not None and bar.isVisible():
+            bar.place()
         self.set_nav_top(self.width() < SIDE_MIN)
 
     def set_nav_top(self, top: bool) -> None:
@@ -342,6 +353,9 @@ class MainWindow(QMainWindow):
                 return
         if self._prog_open in prog_nav.PROG_OPEN:         # 닫힌 창으로는 열지 않음
             prog_nav.PROG_OPEN.remove(self._prog_open)
+        if self.undo_bar in undo.BARS:
+            undo.BARS.remove(self.undo_bar)
+        self.undo_bar.clear()
         super().closeEvent(e)
 
     def refresh_badges(self) -> None:

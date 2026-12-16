@@ -300,12 +300,17 @@ class SettingsPage(QWidget):
             if not ASK_DELETE[0](self, title, msg):
                 return False
             r = ST.clear_logo(self.db) if kind == "clear_logo" else ST.clear_sign(self.db, nm)
+            return self._save(r, undo="로고를 삭제했습니다" if kind == "clear_logo" else "")     # v6: 로고만 되돌리기 (서명은 없음)
         return self._save(r)
 
-    def _save(self, r) -> bool:
+    def _save(self, r, undo: str = "") -> bool:
+        from ..undo import Track
         self._busy = True
         try:
-            ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+            t = Track(self.db, self.writer)
+            ok, err, warns = t.save(r.changes, main=("doc", "settings"))
+            if ok and undo:
+                t.offer(undo)
             if not ok:
                 from PySide6.QtWidgets import QMessageBox
                 QMessageBox.critical(self, "저장하지 못했습니다", err)
