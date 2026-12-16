@@ -591,6 +591,26 @@ def _nv(s_):
     return int(x) if isinstance(x, float) and x.is_integer() and abs(x) < 2 ** 53 else x
 
 
+_INDEX = re.compile(r"0|[1-9][0-9]*")
+
+
+def js_keys(x):
+    """JS 객체의 키 순서로 (새 사본): 정수 모양 키 (배열 번호 — 예: 연도 '2026') 는 작은 수부터 앞에, 나머지는 넣은 순서.
+    저장한 settings.kpi 의 JSON 글자가 v6 과 같게 (targets 의 연도 순서)."""
+    if isinstance(x, dict):
+        idx = sorted((k for k in x if isinstance(k, str) and _INDEX.fullmatch(k) and int(k) < 2 ** 32 - 1), key=int)
+        rest = [k for k in x if k not in idx]
+        return {k: js_keys(x[k]) for k in idx + rest}
+    if isinstance(x, list):
+        return [js_keys(v) for v in x]
+    return x
+
+
+def _done(st: dict) -> dict:
+    st["kpi"] = js_keys(st["kpi"])
+    return st
+
+
 def _cfg_in(st: dict) -> dict:
     """저장할 설정 사본의 kpi 를 v6 kpiCfg 처럼 고쳐 둠 (그 사본을 돌려줌)."""
     k = st.get("kpi")
@@ -654,7 +674,7 @@ def kpi_save(db: Db, key, f: dict, y: str | None, ids: Callable[[], str] | None 
         t.pop(key, None)
     else:
         t[key] = tv
-    return KpiSaved([("doc", "settings", st)], ADDED if is_new else SAVED, sel=key)
+    return KpiSaved([("doc", "settings", _done(st))], ADDED if is_new else SAVED, sel=key)
 
 
 def del_ask(db: Db, cid) -> dict | None:
@@ -677,7 +697,7 @@ def kpi_del(db: Db, cid) -> KpiSaved | None:
     for t in cfg["targets"].values():
         if _obj(t):
             t.pop(cid, None)
-    return KpiSaved([("doc", "settings", st)], DELETED)
+    return KpiSaved([("doc", "settings", _done(st))], DELETED)
 
 
 def kpi_preset(db: Db, ids: Callable[[], str] | None = None) -> KpiSaved:
@@ -703,4 +723,4 @@ def kpi_preset(db: Db, ids: Callable[[], str] | None = None) -> KpiSaved:
             C = {"id": "c_" + ids(), "name": name, "unit": unit, "dir": "up", "agg": "sum"}
             cfg["custom"].append(C)
         put(C.get("id"), "전략과제", 10, "q")
-    return KpiSaved([("doc", "settings", st)], PRESET_DONE)
+    return KpiSaved([("doc", "settings", _done(st))], PRESET_DONE)

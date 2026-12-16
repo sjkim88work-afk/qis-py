@@ -50,7 +50,18 @@ def normalize_settings(raw) -> dict:
         elif isinstance(dv, (int, float)) and not isinstance(dv, bool):
             if v == "" or v is None or not is_finite_number(v) or isinstance(v, (dict,)):
                 out[k] = dv
+    if truthy(out.get("logo")) and not is_img_url(out["logo"]):      # v6 migrate: 그림 주소가 아닌 로고 · 서명은 뺌
+        out["logo"] = ""
+    out["signs"] = {k: v for k, v in out["signs"].items() if is_img_url(v)}
     return out
+
+
+_IMG_URL = re.compile(r"data:image/(png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+")
+
+
+def is_img_url(u) -> bool:
+    """v6 isImgURL — 로고 · 서명으로 쓸 수 있는 그림 주소 (SVG 는 아님)."""
+    return isinstance(u, str) and _IMG_URL.fullmatch(u) is not None
 
 
 def type_days(t, S: dict) -> int:

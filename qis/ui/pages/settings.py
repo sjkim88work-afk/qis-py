@@ -1,0 +1,299 @@
+"""설정 (6단계-사1) — v6.1 renderData 의 옵션 탭 여덟: 일반 · 로고 · 서명 · 불량 관리 · 심각도 평가 · NCR · 통보서 · 문서번호 · 대책서 평가 · 협력사 등급.
+
+- 왼쪽 목록 (옵션 · 데이터) 에서 탭을 고르면 오른쪽에 칸 묶음. 글 · 칸 · 값은 qis/domain/settings.py 가 만든 나무 (v6 과 같음 — tests/test_settings_golden.py).
+- 칸을 바꾸면 바로 저장 (v6 과 같음): 글 칸은 다 고친 뒤 (Enter · 다른 칸으로), 여러 줄 칸은 다른 칸으로 옮길 때, 고르는 칸은 고를 때.
+  qis.db 에 쓰는 것은 설정 문서 (와 읽을 때 정리돼 아직 저장하지 않은 기록 — v6 save() 와 같음). 거부되면 qis.db · 메모리 모두 그대로, 칸도 예전 값으로.
+- 안내 (숫자가 아님 · 최소값 / 최대값으로 맞춤 · 확인 필요) 는 v6 toast 와 같은 글로 아래 줄에.
+- 보기 전용이면 모든 칸을 끄고 쓰지 않음.
+아직 없는 것: 로고 · 서명 파일 올리기 · 삭제 (있는 그림은 보임), '데이터 · 백업' 탭 (6단계-사2).
+"""
+from __future__ import annotations
+
+import base64
+import re
+from html import escape
+from typing import Callable
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
+                               QVBoxLayout, QWidget)
+
+from ...domain import Db
+from ...domain import settings as ST
+from ...domain.defect_form import _html_date, _html_num
+from ..flow import FlowRow
+from ..rich import badge
+from ..theme import T
+from .defect_form import save_changes
+
+LATER = "6단계-사2 에서 넣습니다 (지금은 v6.1 에서 하세요)"
+BACKUP_NOTE = "데이터 · 백업 (지금 백업 · 복원 · 가져오기 · 공유 파일 · SQL 내보내기) 은 6단계-사2 에서 넣습니다. 지금은 v6.1 의 메뉴 '파일 › 백업' 에서 하세요."
+_BG = re.compile(r'<span class="bg (\w+)">(.*?)</span>')
+
+
+def rich(html: str | None) -> str:
+    """v6 의 배지 (class="bg …") 를 Qt 글 모양으로."""
+    return _BG.sub(lambda m: badge(_unesc(m.group(2)), m.group(1)), html or "")
+
+
+def _unesc(t: str) -> str:
+    return t.replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", "\xa0").replace("&amp;", "&")
+
+
+class ListEdit(QPlainTextEdit):
+    """여러 줄 칸 — 다른 칸으로 옮길 때 바뀌었으면 알림 (v6 textarea 의 change)."""
+
+    def __init__(self, text: str, done: Callable[[str], None]):
+        super().__init__(text)
+        self._orig, self._done = text, done
+        self.setTabChangesFocus(True)
+        self.setMinimumHeight(90)
+        self.setMaximumHeight(150)
+
+    def commit(self) -> None:
+        t = self.toPlainText()
+        if t != self._orig:
+            self._orig = t
+            self._done(t)
+
+    def focusOutEvent(self, e) -> None:
+        super().focusOutEvent(e)
+        self.commit()
+
+
+class SettingsPage(QWidget):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
+        super().__init__(objectName="page")
+        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.ro = readonly_reason or ("" if writer is not None else "이 DB 에는 저장할 수 없습니다")
+        self.tab = "general"
+        self.case_seq = 0
+        self.ctl: dict[str, QWidget] = {}        # onchange 글 → 칸 (시험 · 다시 그린 뒤 찾기)
+        self._busy = False
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        side = QFrame(objectName="panel")
+        side.setFixedWidth(190)
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(8, 10, 8, 10)
+        self.nav_btns: dict[str, QPushButton] = {}
+        for g, items in ST.NAV:
+            sv.addWidget(QLabel(f"<b style='color:{T['sub']}'>{escape(g)}</b>"))
+            for k, lb in items:
+                b = QPushButton(lb, checkable=True)
+                b.setStyleSheet(f"QPushButton{{text-align:left;padding:6px 10px}} QPushButton:checked{{border-color:{T['pri']};color:{T['pri']};font-weight:600}}")
+                b.clicked.connect(lambda _=False, key=k: self.go_tab(key))
+                sv.addWidget(b)
+                self.nav_btns[k] = b
+        sv.addStretch(1)
+        h.addWidget(side)
+        right = QVBoxLayout()
+        head = QHBoxLayout()
+        head.setContentsMargins(16, 10, 16, 0)
+        self.title = QLabel()
+        head.addWidget(self.title)
+        head.addStretch(1)
+        self.saved_lb = QLabel(objectName="muted")
+        head.addWidget(self.saved_lb)
+        right.addLayout(head)
+        self.banner = QLabel(objectName="muted", wordWrap=True)
+        self.banner.setContentsMargins(16, 4, 16, 0)
+        right.addWidget(self.banner)
+        self.sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        right.addWidget(self.sc, 1)
+        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg.setContentsMargins(16, 4, 16, 8)
+        right.addWidget(self.status_msg)
+        h.addLayout(right, 1)
+        self._flash = QTimer(self, singleShot=True, interval=1600)
+        self._flash.timeout.connect(lambda: self.saved_lb.setText(""))
+        self.refresh()
+
+    # ---- 그리기 ----
+    def note(self, m: str) -> None:
+        self.status_msg.setText(m)
+
+    def go_tab(self, k: str) -> None:
+        self.tab = k
+        self.refresh(keep_scroll=False)
+
+    def refresh(self, keep_scroll: bool = True) -> None:
+        y = self.sc.verticalScrollBar().value() if keep_scroll else 0
+        for k, b in self.nav_btns.items():
+            b.setChecked(k == self.tab)
+        self.banner.setText(escape(self.ro) if self.ro else "")
+        self.banner.setVisible(bool(self.ro))
+        self.ctl = {}
+        body = QWidget()
+        v = QVBoxLayout(body)
+        v.setContentsMargins(16, 6, 16, 16)
+        if self.tab == "backup":
+            self.view = {"title": ST.TITLE["backup"], "groups": [], "help": ""}
+            self.title.setText(f"<h2>{escape(self.view['title'])}</h2>")
+            lb = QLabel(escape(BACKUP_NOTE), wordWrap=True)
+            v.addWidget(lb)
+        else:
+            V = self.view = ST.view(self.db, self.tab, self.case_seq)
+            self.title.setText(f"<h2>{escape(V['title'])}</h2>")
+            for g in V["groups"]:
+                if g["h"]:
+                    v.addWidget(QLabel(f"<b>{g['h']}</b>"))
+                box = QFrame(objectName="panel")
+                bv = QVBoxLayout(box)
+                bv.setContentsMargins(12, 6, 12, 6)
+                for i, r in enumerate(g["rows"]):
+                    if i:
+                        line = QFrame(frameShape=QFrame.HLine)
+                        line.setStyleSheet(f"color:{T['line']}")
+                        bv.addWidget(line)
+                    bv.addWidget(self._row(r))
+                v.addWidget(box)
+            help_ = QLabel(escape(V["help"]), objectName="muted")
+            v.addWidget(help_)
+        v.addStretch(1)
+        old = self.sc.takeWidget()
+        if old is not None:
+            old.deleteLater()
+        self.sc.setWidget(body)
+        QTimer.singleShot(0, lambda: self.sc.verticalScrollBar().setValue(y))
+
+    def _row(self, r: dict) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w) if r["blk"] else QHBoxLayout(w)
+        lay.setContentsMargins(0, 6, 0, 6)
+        info = QVBoxLayout()
+        t = QLabel(rich(r["t"]))
+        t.setTextFormat(Qt.RichText)
+        info.addWidget(t)
+        if r["d"]:
+            d = QLabel(rich(r["d"]), wordWrap=True, objectName="muted")
+            d.setTextFormat(Qt.RichText)
+            info.addWidget(d)
+        holder = QWidget()
+        hv = QVBoxLayout(holder)
+        hv.setContentsMargins(0, 0, 0, 0)
+        hv.addLayout(info)
+        holder.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        lay.addWidget(holder, 1)
+        if r["c"]:
+            c = FlowRow()
+            for n in r["c"]:
+                for x in self._node(n):
+                    c.addWidget(x)
+            cw = QWidget()
+            cw.setLayout(c)
+            if not r["blk"]:
+                cw.setMaximumWidth(520)
+            lay.addWidget(cw, 0 if not r["blk"] else 1)
+        return w
+
+    def _node(self, n) -> list[QWidget]:
+        """나무 요소 하나 → Qt 칸 (들)."""
+        if isinstance(n, str):
+            return [QLabel(escape(n))]
+        tag, a = n["tag"], n["a"]
+        on = a.get("onchange")
+        if tag == "input" and a.get("type") == "file":
+            return []
+        if tag == "input":
+            e = QLineEdit(n["v"])
+            e.setPlaceholderText(a.get("placeholder") or ("YYYY-MM-DD" if a.get("type") == "date" else ""))
+            e.setMaximumWidth(140 if a.get("type") in ("number", "date") else 320)
+            e.setMinimumWidth(90 if a.get("type") in ("number", "date") else 220)
+            orig = n["v"]
+
+            def done(e=e, n=n, orig=orig):
+                if self._busy or e.text() == orig:
+                    return
+                self.commit(n, e.text())
+            e.editingFinished.connect(done)
+            return self._ctl(on, e)
+        if tag == "textarea":
+            e = ListEdit(n["v"], lambda t, n=n: self.commit(n, t))
+            e.setPlaceholderText(a.get("placeholder") or "")
+            return self._ctl(on, e)
+        if tag == "select":
+            c = QComboBox()
+            for val, text, _ in n["o"]:
+                c.addItem(text, val)
+            c.setCurrentIndex(next((i for i, (_, _, s) in enumerate(n["o"]) if s), 0))
+            c.activated.connect(lambda i, c=c, n=n: self.commit(n, c.itemData(i)))
+            if a.get("title"):
+                c.setToolTip(a["title"])
+            return self._ctl(on, c)
+        if tag == "img":
+            lb = QLabel()
+            pm = _pixmap(a.get("src") or "")
+            if pm is not None and not pm.isNull():
+                lb.setPixmap(pm.scaled(180, 60, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            return [lb]
+        if tag in ("label", "button"):
+            text = " ".join(x for x in n.get("k", []) if isinstance(x, str))
+            b = QPushButton(text, objectName="danger" if "d" in (a.get("class") or "").split() else "")
+            b.setEnabled(False)
+            b.setToolTip(LATER)
+            return [b]
+        if tag in ("div", "span") and n.get("k") and any(isinstance(x, dict) for x in n["k"]):
+            out = []
+            for x in n["k"]:
+                out += self._node(x)
+            return out
+        text = "".join(x if isinstance(x, str) else "" for x in n.get("k", []))
+        cls = (a.get("class") or "").split()
+        if tag == "b":
+            return [QLabel(f"<b>{escape(text)}</b>")]
+        if "bg" in cls:
+            return [QLabel(badge(text, cls[-1]))]
+        lb = QLabel(escape(text), objectName="muted" if "muted" in cls else "")
+        return [lb]
+
+    def _ctl(self, on: str | None, w: QWidget) -> list[QWidget]:
+        if on:
+            self.ctl[on] = w
+        w.setEnabled(not self.ro)
+        return [w]
+
+    def find(self, needle: str) -> QWidget | None:
+        """onchange 글에 needle 이 든 칸 (시험)."""
+        return next((w for on, w in self.ctl.items() if needle in on), None)
+
+    # ---- 바꾸기 ----
+    def commit(self, node: dict, text: str) -> bool:
+        """칸 하나를 바꿈 — 바로 저장. 돌려줌: 저장했는지."""
+        if self.ro or self._busy:
+            return False
+        t = node["a"].get("type")
+        value = _html_num(text.strip()) if t == "number" else _html_date(text.strip()) if t == "date" else text
+        r = ST.apply(self.db, node, value)
+        if r is None:
+            return False
+        self._busy = True
+        try:
+            ok, warns = True, []
+            if r.changes:
+                ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+                if not ok:
+                    from PySide6.QtWidgets import QMessageBox
+                    QMessageBox.critical(self, "저장하지 못했습니다", err)
+            self.note(" · ".join([*r.toasts, *warns]))
+            if ok and r.changes:
+                self.saved_lb.setText("✓ 저장됨")
+                self._flash.start()
+            self.refresh()                                # 다시 그림 (거부 · 맞춤이면 예전 · 맞춘 값으로) — 옛 칸은 deleteLater
+            return ok and bool(r.changes)
+        finally:
+            self._busy = False
+
+
+def _pixmap(src: str) -> QPixmap | None:
+    m = re.match(r"data:image/[\w.+-]+;base64,(.*)$", src, re.S)
+    if not m:
+        return None
+    try:
+        data = base64.b64decode(m.group(1), validate=False)
+    except ValueError:
+        return None
+    pm = QPixmap()
+    pm.loadFromData(data)
+    return pm

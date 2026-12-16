@@ -220,7 +220,7 @@ class KpiPage(QWidget):
         if V["chart"] is None:
             return
         self.chart_title.setText(f"<b>{escape(V['chart']['h3'])}</b>")
-        self.chart_edit.setVisible(not self.ro)
+        self.chart_edit.setVisible(not self.ro and isinstance(V["sel"], str) and bool(V["sel"]))
         self.chart_note.setText(escape(V["chart"]["note"]))
         self.chart_note.setVisible(bool(V["chart"]["note"]))
         self.chart = KpiChart(V["row"])
@@ -259,7 +259,7 @@ class KpiPage(QWidget):
             t.setItem(r, 18, _item(f"<b>{escape(x['year'])}</b>", right=True))
             t.setItem(r, 19, _item(badge(x["rate"], "ok" if x["rate_ok"] else "bad") if x["rate"] else "", right=True))
             t.setItem(r, 20, _item(escape(x["pts"]), right=True))
-            if not self.ro:
+            if not self.ro and isinstance(x["key"], str) and x["key"]:       # 번호 없는 (망가진) 직접 입력 KPI 는 고치지 않음
                 b = QPushButton("수정")
                 b.clicked.connect(lambda _=False, k=x["key"]: self.open_edit(k))
                 t.setCellWidget(r, 21, b)

@@ -299,3 +299,17 @@ def test_number_fields_take_only_html_numbers(env):
     k = _settings(env["data"])["kpi"]
     assert "c_b" not in k["targets"]["2026"] and k["meta"]["c_b"]["weight"] == 0
     assert "2026-01" not in k["vals"]["c_b"] and k["vals"]["c_b"]["2026-02"] == 7
+
+
+def test_custom_without_id_has_no_edit_button(qapp):
+    """번호 (id) 없는 직접 입력 KPI (망가진 기록) — 줄의 '수정' 이 없음 (v6 은 'undefined' 로 덮어씀 — 계획 문서의 다른 점)."""
+    recs = records("설정")
+    for r in recs:
+        if r["coll"] == "doc" and r["id"] == "settings":
+            r["data"] = {**r["data"], "kpi": {"custom": [{"name": "번호 없음", "unit": "건"}], "meta": {}, "targets": {}, "vals": {}}}
+    db = Db.from_records(recs, today=TODAY)
+    p = UK.KpiPage(db, object(), "")
+    t = p.table
+    rows = [r for r in range(t.rowCount()) if t.item(r, 1).data(UK.ID_ROLE) is None]
+    assert rows and all(t.cellWidget(r, 21) is None for r in rows)
+    assert all(isinstance(t.cellWidget(r, 21), QPushButton) for r in range(t.rowCount()) if r not in rows)

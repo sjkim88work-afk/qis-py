@@ -1,7 +1,7 @@
 """누르면 하는 일 — v6 onclick (함수 이름, 인자…) 을 이 프로그램의 창 · 화면으로 잇는다 (대시보드 · 진행 현황이 같이 씀).
 
 쓰는 화면이 가진 것: db · writer · readonly_reason · nav(화면, 거르기) · refresh() · note(글). dashGo 는 대시보드의 m() (기준월) 을 씀.
-아직 없는 화면 · 창 (설정 · 백업) 은 안내만 한다.
+아직 없는 화면 · 창 (NOT_YET) 은 안내만 한다.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..domain import dash as D
 
-NOT_YET = {"data": "설정 · 백업"}
+NOT_YET: dict[str, str] = {}          # 아직 없는 화면 (이름 → 안내) — 6단계-사1 에서 설정 화면이 생겨 비었음
 
 
 class ActRunner:
