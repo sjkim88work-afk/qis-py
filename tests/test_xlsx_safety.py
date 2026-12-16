@@ -193,6 +193,12 @@ def _read_bounded(path) -> dict:
     return o
 
 
+def _mem_checked(o: dict) -> None:
+    """최대 메모리는 /proc/self/status 가 있는 리눅스에서만 잼 — 없으면 (윈도우 · 맥) 시간 · 거절만 확인하고 건너뜀을 드러냄."""
+    if o["rss"] is None:
+        pytest.skip("최대 메모리 확인은 리눅스 (/proc) 에서만 — 이 환경에서는 시간 · 거절만 확인함")
+
+
 def _cells_sheet(target: int):
     """검토의 cells.xlsx 와 같은 모양 — 숫자 칸 100개짜리 행을 target 바이트까지 (압축률 약 150)."""
     row = "".join(f"<c><v>{c}</v></c>" for c in range(100))
@@ -214,6 +220,7 @@ def test_hostile_many_cells_190mb(tmp_path):
     _stream_book(p, _cells_sheet(190_000_000))
     o = _read_bounded(p)
     assert o["out"].startswith("XlsxError: 엑셀 파일이 너무 큽니다") and o["sec"] < 10
+    _mem_checked(o)
 
 
 def test_hostile_shared_strings_9m(tmp_path):
@@ -223,6 +230,7 @@ def test_hostile_shared_strings_9m(tmp_path):
     _stream_book(p, [sheet("").encode()], ss)
     o = _read_bounded(p)
     assert o["out"].startswith("XlsxError: 엑셀 파일이 너무 큽니다") and o["sec"] < 10
+    _mem_checked(o)
 
 
 def test_counts_stop_while_reading(tmp_path, monkeypatch):
