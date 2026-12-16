@@ -128,12 +128,34 @@ class DataPane(QWidget):
                 if tip:
                     b.setToolTip(tip)
                 if fn is not None:
-                    b.clicked.connect(fn)
+                    b.clicked.connect(lambda _=False, fn=fn: self._safe(fn))
                 self.btn[key] = b
                 h.addWidget(b)
             bv.addWidget(r)
         v.addWidget(box)
         return box
+
+    def _safe(self, fn) -> None:
+        """단추의 일 — 생각하지 못한 오류도 알림으로 (Qt 슬롯에서 예외가 새지 않게)."""
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알림
+            self._tell(f"하지 못했습니다: {type(e).__name__}: {e}", bad=True)
+
+    def _outside_data(self, p: Path) -> str:
+        """내보낼 자리가 데이터 폴더 (qis.db · 백업 · 첨부) 안이면 거부할 까닭. 밖이면 ''."""
+        q = p.resolve()
+        bad = []
+        if self.data_dir:
+            bad.append(Path(self.data_dir).resolve())
+        st = getattr(self.host, "store", None)
+        if st is not None:
+            dbp = Path(st.path).resolve()
+            bad.append(dbp.parent)
+        for d in bad:
+            if q == d or d in q.parents:
+                return f"데이터 폴더 ({d}) 안에는 만들 수 없습니다 — qis.db · 백업 · 첨부를 덮어쓸 수 있습니다. 다른 폴더를 고르세요"
+        return ""
 
     # ---- 알림 ----
     def _tell(self, text: str, bad: bool = False) -> None:
@@ -197,7 +219,7 @@ class DataPane(QWidget):
         p = Path(p)
         try:
             data = importer.read_json(p)
-        except importer.ImportRefused as e:
+        except Exception as e:  # noqa: BLE001 — 거부 · 생각하지 못한 오류 모두 알림
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         replace = False
@@ -225,6 +247,10 @@ class DataPane(QWidget):
         if not p:
             return
         p = Path(p)
+        why = self._outside_data(p)
+        if why:
+            self._tell(f"SQLite 만들기 실패: {why}", bad=True)
+            return
         try:
             r = SE.export(self.host.db, p, __version__, now_iso())
         except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림

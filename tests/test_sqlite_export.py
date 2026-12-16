@@ -180,3 +180,18 @@ def test_ui_readonly(tmp_path, qapp):
         m.close()
     finally:
         store.close()
+
+
+@pytest.mark.parametrize("name", ["qis.db", "qis.db-wal", "qis.db-shm", "qis.db.restoring", "backup/db/x.sqlite", "files/QIS.sqlite", "QIS.sqlite"])
+def test_ui_refuses_data_folder(win, monkeypatch, name):
+    """데이터 폴더 안 (qis.db · -wal · -shm · .restoring · 백업 · 첨부 · 그 밖) 에는 만들지 않음 — 지금 DB 를 덮어쓰지 않게."""
+    p = _pane(win)
+    t = win.data / name
+    t.parent.mkdir(parents=True, exist_ok=True)
+    before = {x: x.read_bytes() for x in win.data.rglob("*") if x.is_file()}
+    h0 = dbhash(win.data / "qis.db")
+    monkeypatch.setattr(DT, "PICK_SAVE", [lambda *a: str(t)])
+    p.btn["sql"].click()
+    kind, _, msg = win.boxes[-1]
+    assert kind == "warning" and "데이터 폴더" in msg
+    assert dbhash(win.data / "qis.db") == h0 and {x: x.read_bytes() for x in win.data.rglob("*") if x.is_file()} == before

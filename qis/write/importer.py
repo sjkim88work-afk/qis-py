@@ -38,15 +38,35 @@ def read_json(path: Path) -> dict:
     """파일 → 백업 (v6 import_json_backup 의 검사)."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError) as e:
+    except RecursionError as e:                        # 너무 깊이 겹친 JSON
+        raise ImportRefused(f"{FORMAT_MSG} — {DEPTH_MSG}") from e
+    except Exception as e:  # noqa: BLE001 — 읽지 못하면 모두 '형식이 아닙니다'
         raise ImportRefused(f"{FORMAT_MSG} — {e}") from e
     check_shape(data)
     return data
 
 
+MAX_DEPTH = 64
+DEPTH_MSG = f"항목이 너무 깊이 겹쳐 있습니다 (최대 {MAX_DEPTH}단계)"
+
+
+def too_deep(v, limit: int = MAX_DEPTH) -> bool:
+    """목록 · 객체가 limit 단계보다 깊이 겹쳤는지 (되부름 없이 셈 — 아주 깊어도 멈추지 않음)."""
+    stack = [(v, 1)]
+    while stack:
+        x, d = stack.pop()
+        if isinstance(x, (dict, list)):
+            if d > limit:
+                return True
+            stack.extend((y, d + 1) for y in (x.values() if isinstance(x, dict) else x))
+    return False
+
+
 def check_shape(data) -> None:
     if not isinstance(data, dict) or not isinstance(data.get("defects"), list) or not isinstance(data.get("settings"), dict):
         raise ImportRefused(FORMAT_MSG)
+    if too_deep(data):
+        raise ImportRefused(f"{FORMAT_MSG} — {DEPTH_MSG}")
 
 
 def has_records(writer) -> bool:
@@ -146,6 +166,7 @@ def import_backup(writer, data: dict, replace: bool = False) -> dict:
             if isinstance(data.get("bom"), dict):
                 put("doc", "bom", data["bom"])
             writer.rel.rebuild(c)
+            _trial_load(c)                                 # 넣은 기록을 프로그램이 읽을 수 있는지 (못 읽으면 ROLLBACK — 켜지지 않는 DB 를 만들지 않음)
             db.audit(c, user=user, action="import", label="QIS 백업 가져오기", detail=cnt)
             for r, body in bodies:
                 _put_file(c, db, user, files_root, r, body, undo)
@@ -158,6 +179,24 @@ def import_backup(writer, data: dict, replace: bool = False) -> dict:
         if len(ok) != cnt["photos"]:
             cnt["photos_meta_only"] = len(ok) - cnt["photos"]
     return {"imported": cnt, "kept": kept}
+
+
+def _trial_load(c) -> None:
+    """화면이 다시 읽는 길 (Store.records → Db.from_records) 을 묶음 안에서 미리 돌려 봄."""
+    from ..domain.model import Db
+    recs = []
+    for coll in COLLS:
+        for r in c.execute("SELECT id,data FROM records WHERE coll=? AND deleted=0 ORDER BY seq", (coll,)):
+            if r["data"]:
+                recs.append({"coll": coll, "id": r["id"], "data": json.loads(r["data"])})
+    for rid in ("settings", "bom"):
+        r = c.execute("SELECT data FROM records WHERE coll='doc' AND id=? AND deleted=0", (rid,)).fetchone()
+        if r and r["data"]:
+            recs.append({"coll": "doc", "id": rid, "data": json.loads(r["data"])})
+    try:
+        Db.from_records(recs)
+    except Exception as e:  # noqa: BLE001 — 어떤 실패든 가져오지 않음
+        raise ImportRefused(f"가져온 기록을 프로그램이 읽지 못합니다 — 가져오지 않았습니다 ({type(e).__name__}: {e})") from e
 
 
 def _put_file(c, db, user, root: Path, r: dict, body: str, undo: list) -> None:
