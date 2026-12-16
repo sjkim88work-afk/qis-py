@@ -8,7 +8,7 @@ syncLegacy · cLabel · fmtAmt · fmtPrice, 02-server-mode.js COUNTRY · country
 - 부품 창: 품번 · 품명 · 차종 · 협력사 · 단가 (통화) · 안전특성 · 정기검사 주기.
 - 삭제: 협력사 (참조하는 불량 · 부품 · NCR 의 협력사 칸을 비우고 월별 입고수량은 함께 지움) · 부품.
 - 연락망 엑셀.
-엑셀 가져오기 (openMasterImport · mi*) 와 BOM (21-bom.js) 은 6단계-마2.
+엑셀 가져오기 (openMasterImport · mi*) 는 master_imp.py, BOM (21-bom.js) 은 bom.py (6단계-마2).
 """
 from __future__ import annotations
 
@@ -544,6 +544,22 @@ def diff_contacts(today: str, old_l: list, new_l: list, events: list) -> list[di
     return out
 
 
+_CODE_NAME = re.compile(r"^\[?([A-Za-z0-9-]{2,})\]?[" + _JS_WS + r"]*[:：][" + _JS_WS + r"]*(.+)\Z", re.DOTALL)
+
+
+def code_name_warn(db: Db, code: str, name: str, sid=None) -> str:
+    """코드 칸이 비었고 이름이 'ABC-1: 이름' 꼴이면 알림 (v6 은 다음에 열 때 읽기 정리 (migrate) 에서 코드와 이름으로 나누거나,
+    같은 코드의 협력사가 있으면 그 협력사로 합침 — 이 프로그램은 저장 내용은 v6 과 같게 두고 알리기만 함)."""
+    m = _CODE_NAME.match(js_trim(name or "")) if not code else None
+    if not m:
+        return ""
+    real = next((x for x in db.c["suppliers"] if x.get("id") != sid and truthy(x.get("code")) and X.js_s(x["code"]) == m[1]), None)
+    if real:
+        return (f"이름이 '코드: 이름' 꼴입니다 (코드 {m[1]}) — 같은 코드의 협력사 '{_u(real.get('name'))}' 가 있어 v6 은 다음에 열 때 이 협력사를 "
+                "그 협력사로 합칩니다. 다른 협력사라면 이름을 고치세요")
+    return f"이름이 '코드: 이름' 꼴입니다 — v6 은 다음에 열 때 코드 '{m[1]}' 와 이름 '{js_trim(m[2])}' 로 나눕니다. 코드 칸에 코드를 넣고 이름만 남기세요"
+
+
 def save_sup(db: Db, f: SupForm, now: str | None = None, ids: Callable[[], str] | None = None) -> Built:
     """v6 saveSup — 칸 값 (앞뒤 공백 뺌) · 연락처 · 이력. 오류는 Built.error."""
     now, ids = now or now_iso(), _ids(ids)
@@ -580,7 +596,8 @@ def save_sup(db: Db, f: SupForm, now: str | None = None, ids: Callable[[], str] 
     sync_legacy(sp)
     _touch(sp, now)
     _after_save(db, colls, db.today, now)
-    return Built(changes=_changed(db, colls), record=sp, message=f"저장됨 · 연락처 이력 {len(entries)}건 기록" if entries else "")
+    return Built(changes=_changed(db, colls), record=sp, message=f"저장됨 · 연락처 이력 {len(entries)}건 기록" if entries else "",
+                 offer=code_name_warn(db, o["code"], o["name"], f.sid))
 
 
 # ---- 협력사 삭제 (v6 delSup) ----

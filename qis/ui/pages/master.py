@@ -1,4 +1,4 @@
-"""기준정보 (6단계-마1) — v6.1 renderMaster · msSupTable · msPartTable · editSup · editPart · delSup · delPart · exportContactsCSV.
+"""기준정보 (6단계-마1 · 마2) — v6.1 renderMaster · msSupTable · msPartTable · editSup · editPart · delSup · delPart · exportContactsCSV.
 
 - 협력사: 검색 (코드 · 협력사명 · 약어 · 국가 · 품목 · 담당자) · 제목 줄 정렬 (다시 누르면 반대 — v6 msClick) · '부품 수' 를 누르면 그 협력사 부품만 ·
   '외 N명' 을 누르면 연락처 카드 · 수정 · 삭제 · '연락망 엑셀' · '+ 추가'.
@@ -6,7 +6,7 @@
 - 협력사 창: 칸 · 연락처 (★ 주담당 · 해제 · 복귀 · 삭제 · 이전 담당자 보기) · 담당자 교체 · 변경 사유 · 연락처 변경 이력.
 - 부품 창: 품번 · 품명 · 차종 · 협력사 · 단가 · 통화 (원화 환산 안내) · 안전특성 · 정기검사 주기.
 글 · 숫자 · 순서 · 저장 내용은 qis/domain/master.py 가 만든다 (v6.1 과 같음 — tests/test_master_golden.py).
-엑셀 가져오기 · BOM 구성현황은 6단계-마2.
+엑셀 가져오기 (협력사 · 부품) · BOM 구성현황 카드 · BOM 가져오기는 qis/ui/pages/master_imp.py (6단계-마2). 부품 표의 BOM 배지를 누르면 그 품번으로 BOM 을 찾음.
 """
 from __future__ import annotations
 
@@ -30,9 +30,8 @@ from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _arrow, _fit, _item, _table
 
-UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'sup'(창) · 'part'(창)
+UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'sup' · 'part' · 'imp' (가져오기) · 'bom' (BOM 가져오기)
 NO_UNDO = "삭제하면 되돌릴 수 없습니다."
-LATER = "엑셀 가져오기는 6단계-마2 에서 옮깁니다 — 지금은 v6.1 에서 쓰세요"
 _NUM_RX = QRegularExpression(r"^-?([0-9]+\.?[0-9]*|\.[0-9]+)?([eE][+-]?[0-9]*)?$")
 
 
@@ -358,7 +357,9 @@ class SupDialog(QDialog):
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved, self.saved_id = True, rid
-        self.notify(" · ".join(x for x in (b.message or "저장했습니다", *warns) if x))
+        self.notify(" · ".join(x for x in (b.message or "저장했습니다", b.offer, *warns) if x))
+        if b.offer:
+            QMessageBox.information(self, "확인하세요", b.offer)
         self.done(QDialog.Accepted)
         return True
 
@@ -497,7 +498,8 @@ class MasterPage(QWidget):
         bh.addStretch(1)
         self.btn_cx = QPushButton("연락망 엑셀")
         self.btn_cx.clicked.connect(lambda _=False: self.export_contacts())
-        self.btn_si = QPushButton("엑셀 가져오기", enabled=False, toolTip=LATER)
+        self.btn_si = QPushButton("엑셀 가져오기")
+        self.btn_si.clicked.connect(lambda _=False: self.open_import("sup"))
         self.btn_sa = QPushButton("+ 추가", objectName="primary")
         self.btn_sa.clicked.connect(lambda _=False: self.edit_sup())
         for b in (self.btn_cx, self.btn_si, self.btn_sa):
@@ -524,7 +526,8 @@ class MasterPage(QWidget):
         self.part_h = QLabel()
         bh.addWidget(self.part_h)
         bh.addStretch(1)
-        self.btn_pi = QPushButton("엑셀 가져오기", enabled=False, toolTip=LATER)
+        self.btn_pi = QPushButton("엑셀 가져오기")
+        self.btn_pi.clicked.connect(lambda _=False: self.open_import("part"))
         self.btn_pa = QPushButton("+ 추가", objectName="primary")
         self.btn_pa.clicked.connect(lambda _=False: self.edit_part())
         bh.addWidget(self.btn_pi)
@@ -551,14 +554,17 @@ class MasterPage(QWidget):
         bv.addWidget(self.part_n)
         self.parts = _table(len(M.PART_HEAD) + 1)
         self.parts.horizontalHeader().sectionClicked.connect(self.part_sort_by)
+        self.parts.cellClicked.connect(self._part_clicked)
         self.parts.setMinimumHeight(320)
         bv.addWidget(self.parts)
         pv.addWidget(body)
         v.addWidget(box)
-        bom = QLabel("BOM 구성현황 · BOM 가져오기는 6단계-마2 에서 옮깁니다 — 지금은 v6.1 에서 쓰세요.", objectName="muted")
-        v.addWidget(bom)
+        from .master_imp import BomCard
+        self.scroll = sc
+        self.bom_card = BomCard(self)
+        v.addWidget(self.bom_card)
         v.addStretch(1)
-        for b in (self.btn_sa, self.btn_pa):
+        for b in (self.btn_sa, self.btn_pa, self.btn_si, self.btn_pi):
             b.setEnabled(not self.ro)
             if self.ro:
                 b.setToolTip("보기 전용 — " + self.ro)
@@ -579,6 +585,7 @@ class MasterPage(QWidget):
         self._fill_combos()
         self.fill_sup()
         self.fill_part()
+        self.bom_card.refresh()
 
     # ---- 협력사 표 ----
     def _sup_q(self, t: str) -> None:
@@ -752,6 +759,27 @@ class MasterPage(QWidget):
             t.setCellWidget(r, len(vals), self._acts(lambda pid=c["id"]: self.edit_part(pid), lambda pid=c["id"]: self.del_part(pid)))
         _fit(t, 300)
 
+    def _part_clicked(self, r: int, c: int) -> None:
+        """BOM 배지 (v6 bomGo) — 그 품번으로 BOM 구성현황을 찾고 카드로 옮겨 감."""
+        heads = self._part_heads()
+        if c >= len(heads) or heads[c][0] != "bom" or not getattr(self, "part_list", None) or r >= len(self.part_list):
+            return
+        p = self.part_list[r]
+        if M.bom_use_n(self.db, p) > 0:
+            self.bom_go(p.get("partNo"))
+
+    def bom_go(self, pn) -> None:
+        self.bom_card.go(pn)
+        self.scroll.ensureWidgetVisible(self.bom_card, 0, 0)
+
+    # ---- 가져오기 ----
+    def open_import(self, kind: str):
+        from .master_imp import MasterImportDialog
+        dlg = _show(MasterImportDialog(self.db, kind, self.writer, parent=self, notify=self.note, readonly_reason=self.readonly_reason), "imp")
+        if dlg.saved:
+            self.refresh()
+        return dlg
+
     # ---- 고치기 · 지우기 ----
     def edit_sup(self, sid=None, ids=None) -> SupDialog:
         dlg = _show(SupDialog(self.db, self.writer, sid, parent=self, notify=self.note, readonly_reason=self.readonly_reason, ids=ids), "sup")
@@ -774,6 +802,7 @@ class MasterPage(QWidget):
         if not a or not _confirm(self, a["title"], _ask_body(a)):
             return False
         first, mains, rcv, sup, msg = M.del_sup(self.db, sid)
+        warns: list[str] = []
         if first:
             ok, err, warns = save_changes(self.db, self.writer, first, main=mains)
             if not ok:
@@ -781,7 +810,8 @@ class MasterPage(QWidget):
                 self.refresh()
                 return False
         if rcv:
-            ok, err, _w = save_changes(self.db, self.writer, rcv)
+            ok, err, w_rcv = save_changes(self.db, self.writer, rcv)
+            warns = [*warns, *w_rcv]
             if not ok:
                 QMessageBox.critical(self, "저장하지 못했습니다", err + "\n\n월별 입고수량을 다 지우지 못해 협력사는 지우지 않았습니다.")
                 self.refresh()
@@ -791,7 +821,7 @@ class MasterPage(QWidget):
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             self.refresh()
             return False
-        self.note(msg)
+        self.note(" · ".join(x for x in (msg, *warns, *warns2) if x))      # 함께 맞추려던 다른 기록이 거부된 것 · 규칙 알림도 보임
         self.refresh()
         return True
 
@@ -806,6 +836,7 @@ class MasterPage(QWidget):
         ok, err, warns = save_changes(self.db, self.writer, ch, main=("parts", pid))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
+            self.refresh()                       # 함께 보낸 다른 기록은 저장됐을 수 있음
             return False
         self.note(" · ".join(x for x in (msg, *warns) if x))
         self.refresh()
