@@ -611,3 +611,84 @@ def test_far_photo_picker(env):
     assert _rec(data, "defects", "d5")["inv"]["photoExcl"] == [phs[0]]
     ro = UV.InvDialog(db, None, "d5", readonly_reason="시험")
     assert all(not c.isEnabled() for c in ro.picker.boxes.values()) and ro.picker.excl == [phs[0]]
+
+
+# ---------------------------------------------------------------- 저장 묶음의 경계 (검토 의견)
+class _FailCommit:
+    """COMMIT 만 실패하는 연결 (디스크 가득 등) — 나머지는 진짜 연결로."""
+
+    def __init__(self, real):
+        self.real = real
+
+    def execute(self, sql, *a):
+        if sql.strip().upper() == "COMMIT":
+            raise sqlite3.OperationalError("database or disk is full")
+        return self.real.execute(sql, *a)
+
+    def __getattr__(self, k):
+        return getattr(self.real, k)
+
+
+def test_commit_failure_undoes_files(env, monkeypatch):
+    db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
+    rid = _defect(db)["id"]
+    f = UF.DefectForm(db, w, rid)
+    env["ans"]["pick"] = [str(png(tmp))]
+    f.photos.pick()
+    assert f.save()                                                   # 사진 하나 저장해 둠 (설명 고침 → 바뀐 내용 되돌림도 봄)
+    keep = _rec(data, "defects", rid)["photos"][0]
+    f = UF.DefectForm(db, w, rid)
+    f.photos.set_caption(0, "고침")
+    f.photos.pick()                                                   # 새 사진
+    h0, t0 = dbhash(data / "qis.db"), tree(data / "files")
+    monkeypatch.setattr(w.db, "conn", _FailCommit(w.db.conn))
+    with pytest.raises(sqlite3.OperationalError):
+        f.save()
+    monkeypatch.undo()
+    assert not w.db.conn.in_transaction
+    assert dbhash(data / "qis.db") == h0 and tree(data / "files") == t0   # 새 파일 지움 · 고친 사진은 예전 내용 · 보관본 없음
+    assert _file(data, keep).get("caption") == ""
+
+
+def _doc(fid: str, body: bytes = b"ABC") -> dict:
+    import base64
+    return {"id": fid, "kind": "doc", "name": f"{fid}.pdf", "mime": "application/pdf", "size": len(body),
+            "data": "data:application/pdf;base64," + base64.b64encode(body).decode(), "thumb": "", "createdAt": "2026-12-15T00:00:00.000Z"}
+
+
+def test_staged_write_failure_undoes_earlier_files(tmp_path, monkeypatch):
+    from qis.write import attach as WA
+    root = tmp_path / "files"
+    WA.Staged(root, WA.FileOps(put=[_doc("old1")])).write(30)
+    t0 = tree(root)
+    calls = []
+    real = WA._write_atomic
+
+    def flaky(p, body, suffix=".tmp"):
+        calls.append(p.name)
+        if len(calls) == 3:                                           # 셋째 파일에서 디스크 오류
+            raise OSError("디스크 가득")
+        return real(p, body, suffix)
+    monkeypatch.setattr(WA, "_write_atomic", flaky)
+    ops = WA.FileOps(put=[_doc("new1"), _doc("old1", b"XYZ"), _doc("new2")], replace={"old1"})
+    with pytest.raises(OSError):
+        WA.Staged(root, ops).write(30)
+    monkeypatch.setattr(WA, "_write_atomic", real)
+    assert tree(root) == t0                                           # 첫 새 파일은 지움 · 바꾼 파일은 예전 내용 · 보관본도 지움
+    assert calls[:3] == ["new1.json", "old1.json", "new2.json"]
+
+
+def test_staged_trash_checks_ids_and_skips_puts(tmp_path):
+    from qis.write import attach as WA
+    root = tmp_path / "files"
+    WA.Staged(root, WA.FileOps(put=[_doc("keep1"), _doc("gone1")])).write(30)
+    bad = ["../x", "a/b", "_x", "점1"]                                # 모양이 틀린 id — 그 자리에 파일이 있어도 건드리지 않음
+    for fid in bad:
+        q = WA.path_of(root, fid)
+        q.parent.mkdir(parents=True, exist_ok=True)
+        q.write_text("{}", encoding="utf-8")
+    st = WA.Staged(root, WA.FileOps(put=[_doc("keep1")], drop=["keep1", "gone1", *bad, "", 7, "없는것1"])).write(30)
+    st.trash()
+    assert WA.path_of(root, "keep1").exists()                         # 다시 넣는 첨부는 휴지통으로 옮기지 않음
+    assert not WA.path_of(root, "gone1").exists() and [p.name.split("_")[0] for p in (root / "_trash").iterdir()] == ["gone1"]
+    assert all(WA.path_of(root, fid).exists() for fid in bad) and st.trash_failed == []

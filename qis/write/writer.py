@@ -125,7 +125,18 @@ class _Conn:
                 return conn
 
             def __exit__(self_, et, e, tb):
-                conn.execute("ROLLBACK" if et else "COMMIT")
+                if et:
+                    conn.execute("ROLLBACK")
+                    return False
+                try:
+                    conn.execute("COMMIT")
+                except BaseException:                   # COMMIT 자체가 실패 (디스크 가득 등) — 묶음을 확실히 거두고 알림
+                    if conn.in_transaction:
+                        try:
+                            conn.execute("ROLLBACK")
+                        except Exception:
+                            pass
+                    raise
                 return False
         return _Tx()
 
@@ -315,7 +326,7 @@ class Writer:
         if files:
             from .attach import Staged
             st = Staged(self.files_root, files).write(float(self.cfg.get("max_file_mb", 30.0)))
-        saved = False
+        saved = keep = False
         try:
             with self.db.tx() as c:
                 if st:
@@ -325,11 +336,12 @@ class Writer:
                 if st:
                     own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
                     if all(r.get("ok") for r in own):
-                        saved = True
+                        keep = True
                     else:                                   # 고친 기록이 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
                         c.execute("ROLLBACK TO att")
                         results = self._run(c, changes)
                     c.execute("RELEASE att")
+            saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
         finally:
             if st and not saved:
                 st.undo()

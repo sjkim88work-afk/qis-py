@@ -7,7 +7,7 @@
    EXIF 방향 6 JPEG · 깨진 그림 · HEIC · PDF · 종류 모르는 파일 · 빈 파일 · 한도 경계 (0.01MB = 10485.76 바이트 — 10485 · 10486).
 2. 저장소 (v6.1 의 파이썬 files.py Files.put_many · delete_many 를 빈 DB 에 차례로): 새 사진 · 문서 → 같은 내용 다시 → 바뀐 내용 (_versions) →
    지우기 (_trash · 틀린 id · 없는 id) → 지운 것 다시 넣기 → 틀린 id → 너무 큼. 단계마다 files 표 · 새 변경 이력 · files/ (시각 붙은 이름은 * 로).
-결과: tests/golden/attach_v61.json
+결과: tests/golden/attach_v61.json — 크롬의 시각 · Math.random 을 고정해 다시 만들어도 같은 파일 (uid · createdAt 까지).
 """
 from __future__ import annotations
 
@@ -28,6 +28,12 @@ import golden_data  # noqa: E402
 from make_image_golden import _bytes, _gif  # noqa: E402
 
 PORT = 8814
+NOW = "2026-12-15T01:02:03.004Z"           # 크롬의 Date (createdAt · uid 앞부분)
+SEED = """(() => {                          // Math.random 을 정해진 수열로 (mulberry32) — uid 뒷부분이 늘 같게
+  let a = 0x51C0FFEE;
+  Math.random = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+})();"""
 
 
 def _pic(w, h, alpha=False):
@@ -193,6 +199,8 @@ def recs(desk: Path) -> list[dict]:
             with sync_playwright() as pw:
                 b = pw.chromium.launch(executable_path=os.environ.get("QIS_CHROME") or None)
                 pg = b.new_page(timezone_id="UTC", bypass_csp=True)
+                pg.clock.set_fixed_time(NOW)            # 같은 결과 (다시 만들어도 차이 없게) — 시각 · 번호 (uid) 를 고정
+                pg.add_init_script(SEED)
                 pg.goto(f"http://127.0.0.1:{PORT}/")
                 pg.wait_for_function("typeof dataReady!=='undefined'&&dataReady")
                 pg.wait_for_load_state("networkidle")
