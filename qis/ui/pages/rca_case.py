@@ -37,6 +37,7 @@ from ..grid import FULL, AutoGrid
 from ..widgets import grow_text
 from ..picker import part_picker
 from .rca_new import ask_text
+from ..gone import gone
 
 RED = T["red"]
 CHIP = {"bad": f"color:{RED};font-weight:600", "warn": f"color:{T['warn']};font-weight:600", "mut": f"color:{T['sub']}", "inf": f"color:{T['ink']}",
@@ -644,7 +645,7 @@ class CaseDialog(ActRunner, QDialog):
                 focus_restore([self.headbox, self.tabbox, self.body_box], st)
             for o in self._old:                # 새 칸에 포커스를 준 뒤에 옛 칸을 숨기고 나중에 지움
                 o.hide()
-                o.deleteLater()
+                gone(o)
             self._old.clear()
         finally:
             self._drawing = False

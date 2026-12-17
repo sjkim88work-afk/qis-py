@@ -46,6 +46,7 @@ from ..domain.defect_form import now_iso
 from ..files import Files
 from .fit import fit_dialog
 from .flow import FlowRow
+from .gone import gone
 
 # 시험에서 바꿔 끼우는 자리 (창을 띄우지 않게)
 UI = {
@@ -492,7 +493,7 @@ class AttachBox(QFrame):
                     b.clicked.connect(self.pick)
                     f.addWidget(b)
         self.lay.replaceWidget(old, self.body)
-        old.deleteLater()
+        gone(old)
 
     def _thumb(self, i: int, r: dict, w: int, h: int) -> QToolButton:
         b = QToolButton(objectName="attachThumb")

@@ -33,6 +33,7 @@ from ..flow import FlowRow
 from ..grid import AutoGrid
 from ..widgets import grow_text
 from ..theme import T
+from ..gone import gone
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -260,7 +261,7 @@ class LogDialog(QDialog):
         if self._sel_box is None or self._sel_box.ids() != ids:
             if self._sel_box is not None:
                 self._sel_box.setParent(None)
-                self._sel_box.deleteLater()
+                gone(self._sel_box)
             self._sel_box = AttachBox(self.db, ids, editable=False, mode="chip")
             for j, x in enumerate(self._sel_box.items):
                 if x.get("_missing") and x["id"] in self.pending:
@@ -333,7 +334,7 @@ class LogDialog(QDialog):
     def _ev_box(self, ids: list, kind: str) -> None:
         if self.ev is not None:
             self.ev.setParent(None)
-            self.ev.deleteLater()
+            gone(self.ev)
             self.ev = None
         if kind == "void" or self.ro:
             return

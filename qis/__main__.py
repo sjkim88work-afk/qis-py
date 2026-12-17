@@ -36,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
         QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # PDF 출력(QtWebEngine)이 쓰려면 앱을 만들기 전에
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("QIS")
+    if sys.platform == "win32" and app.style().name().lower() != "fusion":
+        # Windows 11 기본 모양은 표에서 고른 칸마다 파란 막대를 그림 (2026-12-17 사용자) — 시험 (Linux) 과 같은 Fusion 으로
+        app.setStyle("Fusion")
     fonts = theme.load_fonts()
     qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
     if app.font() != theme.app_font():                  # 같으면 다시 입히지 않음 — 이미 떠 있는 창이 많을 때 (시험) 모든 칸을 다시 그려 오래 걸림

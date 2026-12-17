@@ -31,6 +31,7 @@ from ..theme import MONO, T
 from ..flow import FlowRow
 from ..widgets import page, panel, toolbar
 from .defect_form import save_changes
+from ..gone import gone
 
 RED = T["red"]
 LATE_BG = QColor(T["red_bg2"])
@@ -346,7 +347,7 @@ class RcaPage(ActRunner, QWidget):
             if st:
                 focus_restore([t], st)           # 다시 그린 뒤 같은 칸에 포커스 · 쓰던 글 (v6 czSoft)
             old.hide()
-            old.deleteLater()
+            gone(old)
         finally:
             self._drawing = False
 

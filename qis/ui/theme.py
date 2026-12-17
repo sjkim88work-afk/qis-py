@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import sys
+
 from pathlib import Path
 
 from PySide6.QtGui import QFont, QFontDatabase
@@ -64,6 +66,9 @@ _FONTS = {
     "v61": ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"],
     "new": ["Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"],
 }
+if sys.platform == "win32":
+    # Windows: Pretendard 는 Qt 가 흐리고 가늘게 그려 읽기 힘듦 (2026-12-17 사용자) — 화면 글꼴 맑은 고딕을 먼저 씀
+    _FONTS["new"] = ["Malgun Gothic", "Pretendard", "Noto Sans CJK KR", "Noto Sans KR"]
 def _font_dir() -> Path:
     """실은 글꼴의 자리 — 묶은 프로그램 (PyInstaller) 이면 sys._MEIPASS/qis/resources/fonts."""
     import sys

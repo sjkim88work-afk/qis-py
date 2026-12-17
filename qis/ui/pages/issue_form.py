@@ -29,6 +29,7 @@ from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
 from ..widgets import grow_text
 from ..theme import T
+from ..gone import gone
 
 UI_ASK: dict[str, Callable] = {}       # 시험에서 물음을 바꿔 끼움: 'confirm'(제목, 글) → bool · 'reason'(제목, 글, 안내) → str | None
 
@@ -334,7 +335,7 @@ class IssueDialog(QDialog):
         if self.ph_box is None or self.ph_box.ids() != ids:
             if self.ph_box is not None:
                 self.ph_box.setParent(None)
-                self.ph_box.deleteLater()
+                gone(self.ph_box)
             self.ph_box = AttachBox(self.db, ids, editable=False, mode="chip")
             self.ph_box.setVisible(bool(ids))
             self.ph_host.addWidget(self.ph_box)
@@ -342,7 +343,7 @@ class IssueDialog(QDialog):
         if self.logw is None or self.logw.ro != ro:
             if self.logw is not None:
                 self.logw.setParent(None)
-                self.logw.deleteLater()
+                gone(self.logw)
             self.logw = LogDialog(self.db, self.writer, self.iid, parent=self, notify=self._log_saved, kind="issue", ro=ro)
             self.logw.setWindowFlags(Qt.Widget)
             self.logw.b_close.hide()
@@ -365,7 +366,7 @@ class IssueDialog(QDialog):
         while self.fv.count():
             it = self.fv.takeAt(0)
             if it.widget():
-                it.widget().deleteLater()
+                gone(it.widget())
         self.fv.addWidget(QLabel(f"<b>후속 건</b> <span style='color:{T['sub']};font-size:12px'>이 이슈에서 만든 기록</span>"))
         self.follow_btns: list[QPushButton] = []
         for x in d["follow"]:
