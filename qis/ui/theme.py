@@ -33,6 +33,8 @@ _V61 = {
     "r_btn": 3, "r_in": 3, "r_panel": 0, "r_group": 4, "r_card": 8,
     # 배지 바탕 — v6.1 은 바탕 없이 글자색 + ■ (27-plain.css). 새 스타일만 옅은 바탕
     "b_bad": "", "b_warn": "", "b_ok": "", "b_mut": "", "btn2": "", "btn2_h": "",
+    # 대시보드 (디자인-4): 윗줄 숫자 크기 · 영역 제목 글 모양
+    "kpi_num": 20, "area_h": "",
 }
 
 _NEW = {
@@ -51,11 +53,12 @@ _NEW = {
     "box": "#D2D2D7", "box2": "#E8E8ED", "grp_bg": "#F5F5F7", "info_bg": "#EEF5FE",
     "r_btn": 8, "r_in": 8, "r_panel": 12, "r_group": 10, "r_card": 12,
     "b_bad": "#FDECEE", "b_warn": "#FDF1E4", "b_ok": "#E7F4EA", "b_mut": "#F2F2F5", "btn2": "#E8E8ED", "btn2_h": "#DCDCE1",
+    "kpi_num": 28, "area_h": "font-size:17px",
 }
 
 THEMES = {"v61": _V61, "new": _NEW}
 NAMES = {"new": "새 스타일", "v61": "기존 (v6.1)"}
-DEFAULT = "v61"          # 디자인-2 ~ 4 (공용 부품 · 메뉴 · 대시보드) 가 끝나면 "new" 로 바꾼다 (docs/디자인_개편_계획.md)
+DEFAULT = "new"          # 디자인-4 에서 새 스타일을 기본으로 (docs/디자인_개편_계획.md). 고른 적 없는 PC 는 새 스타일로 켜짐
 
 _FONTS = {
     "v61": ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"],
@@ -262,6 +265,10 @@ QWidget#pageHead {{ background: {T['bg']}; }}
 QLabel#headGroup {{ color: {T['sub']}; font-size: 13px; font-weight: 600; }}
 QLabel#headTitle {{ font-size: 30px; font-weight: 700; padding-bottom: 2px; }}
 
+/* 대시보드 (디자인-4): 영역 카드 안 숫자 칸은 옅은 회색 바탕, 테두리 없음 */
+QFrame#kpi {{ background: {T['bg']}; border: 0; border-radius: 10px; }}
+QPushButton[small="true"], QTableView QPushButton {{ padding: 4px 10px; border-radius: 10px; }}
+
 /* 단추: 보조 = 회색 알약, 주 = 강조색 알약 */
 QPushButton {{ background: {T['btn2']}; border: 0; border-radius: 15px; padding: 7px 16px; color: {T['ink']}; }}
 QPushButton:hover {{ background: {T['btn2_h']}; }}
@@ -293,7 +300,7 @@ QTabWidget::pane {{ border-top: 1px solid {T['line']}; }}
 
 /* 표: 세로 격자선 없이 가로 줄만, 머리글은 작은 회색 */
 QTableView {{ gridline-color: {T['card']}; }}
-QTableView::item {{ border-bottom: 1px solid {T['line']}; padding: 0 4px; }}
+QTableView::item {{ border-bottom: 1px solid {T['line']}; }}       /* 옆 여백은 두지 않음 — 칸 안 단추 (setCellWidget) 가 그만큼 좁아져 글자가 잘림 */
 QHeaderView::section {{ font-weight: 500; border-bottom: 1px solid {T['line2']}; padding: 8px 6px; }}
 QLabel#sumbar {{ border-top: 1px solid {T['line']}; }}
 """

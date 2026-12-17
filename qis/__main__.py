@@ -38,8 +38,10 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("QIS")
     fonts = theme.load_fonts()
     qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
-    app.setFont(theme.app_font())
-    app.setStyleSheet(qss)
+    if app.font() != theme.app_font():                  # 같으면 다시 입히지 않음 — 이미 떠 있는 창이 많을 때 (시험) 모든 칸을 다시 그려 오래 걸림
+        app.setFont(theme.app_font())
+    if app.styleSheet() != qss:
+        app.setStyleSheet(qss)
     from .ui.main_window import MENU, MainWindow
 
     data = Path(a.data).resolve() if a.data else user_data_dir()

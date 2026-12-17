@@ -48,9 +48,9 @@ def test_use_changes_shared_dict_and_falls_back():
     assert theme.CURRENT[0] == theme.DEFAULT and t["pri"] == theme.THEMES[theme.DEFAULT]["pri"]
 
 
-def test_v61_is_default_look():
-    """기본 테마는 아직 v6.1 (디자인-4 뒤에 바꿈) — 예전 이름 QSS 도 v6.1."""
-    assert theme.DEFAULT == "v61"
+def test_new_is_default_and_qss_name_is_v61():
+    """디자인-4: 고른 적 없는 PC 는 새 스타일. 예전 이름 QSS 는 v6.1 스타일시트 그대로."""
+    assert theme.DEFAULT == "new"
     assert theme.QSS == theme.use("v61")
 
 
@@ -98,7 +98,8 @@ def test_pretendard_registered(qapp):
 
 
 def test_saved_roundtrip(ui_ini):
-    assert theme.saved() == theme.DEFAULT
+    ui_ini.unlink()                                          # 고른 적 없는 PC
+    assert theme.saved() == theme.DEFAULT == "new"
     theme.save("new")
     assert theme.saved() == "new"
     assert "theme=new" in ui_ini.read_text(encoding="utf-8")
@@ -124,7 +125,7 @@ def test_settings_pick_saves_only_on_this_pc(tmp_path, qapp, ui_ini):
             page = US.SettingsPage(Db.from_store(store, today=TODAY, lock=True), None if ro else w, "보기 전용 (시험)" if ro else "")
             page.go_tab("general")
             cb = page.findChild(QComboBox, "themePick")
-            assert cb is not None and cb.isEnabled()
+            assert cb is not None and cb.isEnabled() and cb.currentData() == ("v61" if not ro else "new")
             assert [cb.itemText(i) for i in range(cb.count())] == ["새 스타일", "기존 (v6.1)"]
             want = "v61" if ro else "new"
             cb.activated.emit(cb.findData(want))
@@ -185,4 +186,29 @@ def test_page_head_only_in_new_theme(qapp, data_dir):
         w.close()
     finally:
         qapp.setStyleSheet(theme.use("v61"))
+        store.close()
+
+
+def test_dashboard_new_theme(qapp, data_dir):
+    """디자인-4: 새 스타일 대시보드는 '대시보드' 제목을 두 번 그리지 않고 (화면 머리가 그림), 숫자가 큼. v6.1 은 그대로."""
+    import importlib
+
+    from qis.db import Store
+    from qis.domain import Db
+    from qis.paths import db_path
+    from qis.ui.pages import dashboard
+    store = Store(db_path(data_dir))
+    try:
+        theme.use("v61")
+        p = dashboard.DashboardPage(Db.from_store(store))
+        assert p.title is not None and p.title.text() == "대시보드"
+        assert "font-size:20px" in p.tiles[0].v.text()
+        qapp.setStyleSheet(theme.use("new"))
+        importlib.reload(dashboard)
+        p = dashboard.DashboardPage(Db.from_store(store))
+        assert p.title is None
+        assert f"font-size:{theme._NEW['kpi_num']}px" in p.tiles[0].v.text()
+    finally:
+        qapp.setStyleSheet(theme.use("v61"))
+        importlib.reload(dashboard)
         store.close()
