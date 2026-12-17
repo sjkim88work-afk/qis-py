@@ -300,7 +300,7 @@ def test_main_window_menu_opens_rca(env):
         pg = w.stack.currentWidget()
         assert pg.db is w.db and pg.writer is env["writer"]
         w.go("dash")
-        w.stack.widget(w.index["dash"]).run(("go", "case"))        # 대시보드 'RCA' · '진행 중 RCA' → RCA 목록
+        w.page("dash").run(("go", "case"))        # 대시보드 'RCA' · '진행 중 RCA' → RCA 목록
         assert w.current == "case"
     finally:
         w.close()

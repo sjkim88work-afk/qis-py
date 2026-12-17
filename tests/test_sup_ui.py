@@ -203,7 +203,7 @@ def test_detail_and_contact_cards(env):
 def test_main_window_go_sup_and_nothing_written(env):
     h0 = _hash(env["data"])
     win = MainWindow(env["store"], env["writer"])
-    dash = win.stack.widget(win.index["dash"])
+    dash = win.page("dash")
     dash.run(("go", "sup", {"from": "2026-12-01", "to": "2026-12-31"}))
     sp = win.stack.currentWidget()
     assert win.current == "sup" and isinstance(sp, US.SupPage) and (sp.d_from.iso(), sp.d_to.iso()) == ("2026-12-01", "2026-12-31")

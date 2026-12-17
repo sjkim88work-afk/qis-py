@@ -144,7 +144,7 @@ def test_dash_year_and_menu(env, monkeypatch):
     """대시보드 'COPQ' 숫자 → COPQ 화면 (기준월의 연도), 메뉴 → 그 연도 그대로 · 다시 셈. 보기만 하면 qis.db 그대로."""
     h0 = _hash(env["data"])
     win = MainWindow(env["store"], env["writer"])
-    dash = win.stack.widget(win.index["dash"])
+    dash = win.page("dash")
     monkeypatch.setattr(dash, "m", lambda: "2025-07")
     dash.run(("dashGo", "copq"))
     cp = win.stack.currentWidget()

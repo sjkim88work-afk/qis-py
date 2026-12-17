@@ -130,7 +130,7 @@ def test_restore(env, monkeypatch):
     assert win.db.settings["company"] == old.get("company", "") != "백업 뒤 회사"
     page = win.stack.currentWidget()
     assert isinstance(page, US.SettingsPage) and page.tab == "backup" and page.db is win.db     # 화면도 새로 (새 기록)
-    assert all(getattr(win.stack.widget(i), "db", win.db) is win.db for i in win.index.values())
+    assert all(getattr(win.page(k), "db", win.db) is win.db for k in win.index)
     page.go_tab("general")
     put(page, "setS('company'", "복원 뒤 회사")                               # 같은 Writer 로 새 qis.db 에 저장됨
     assert _settings(env["data"])["company"] == "복원 뒤 회사"
@@ -141,7 +141,7 @@ def test_restore_failure_keeps_everything(env, monkeypatch, where):
     win = env["win"]
     src, _ = _backup_then_change(env)
     db0, mem0, h0 = win.db, json.dumps(win.db.settings, sort_keys=True), _hash(env["data"])
-    pages0 = {k: win.stack.widget(i) for k, i in win.index.items()}
+    pages0 = {k: win.page(k) for k in win.index}
     if where == "stage":
         monkeypatch.setattr(B, "copy_db", lambda s, d: Path(d).write_bytes(b"half"))
     if where == "replace":
@@ -287,7 +287,7 @@ def test_restore_broken_goes_readonly(env, monkeypatch):
     assert kind == "warning" and "다시 켜세요" in msg
     assert win.writer is None and "보기 전용" in win.readonly_reason and win.db is db0
     assert json.dumps(win.db.settings, sort_keys=True) == mem0
-    page = win.stack.widget(win.index["data"])
+    page = win.page("data")
     assert page.writer is None and page.ro
     assert _settings(env["data"])["company"] == "백업 뒤 회사"                 # qis.db 는 원래 것
 
@@ -304,5 +304,5 @@ def test_restore_back_fails_goes_readonly(env, monkeypatch):
     kind, _, msg = env["boxes"][-1]
     assert kind == "warning" and "되돌리지도 못했습니다" in msg and "restore_before_" in msg
     assert win.writer is None and "보기 전용" in win.readonly_reason and win.db is db0
-    page = win.stack.widget(win.index["data"])
+    page = win.page("data")
     assert page.writer is None and page.ro and not pane(env).btn["restore"].isEnabled()

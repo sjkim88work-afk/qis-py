@@ -63,6 +63,27 @@ def _in_m(v, m: str) -> bool:
     return s(or_(v, "")).startswith(m)
 
 
+def _defs_m(db: Db, m: str) -> list:
+    """불량 발생일이 그 달인 불량 (기록 순서 그대로) — 달마다 불량 전체를 훑지 않게 한 번 나눠 둠. _in_m(d.date, m) 과 같은 판정."""
+    g = db.memo("kpi_defs_m")
+    if not g:
+        g["__"] = True
+        for d in db.defects:
+            g.setdefault(s(or_(d.get("date"), ""))[:7], []).append(d)
+    return g.get(m, []) if len(m) == 7 else [d for d in db.defects if _in_m(d.get("date"), m)]
+
+
+def _cost_defs_m(db: Db, m: str) -> list:
+    """비용 줄 (비용 발생일, 없으면 불량 발생일) 이 그 달에 있는 불량 (기록 순서). 나머지 불량의 그 달 비용은 0."""
+    g = db.memo("kpi_cost_m")
+    if not g:
+        g["__"] = True
+        for d in db.defects:
+            for k in {s(or_(or_(c.get("date"), d.get("date")), ""))[:7] for c in (d.get("costs") or [])}:
+                g.setdefault(k, []).append(d)
+    return g.get(m, []) if len(m) == 7 else db.defects
+
+
 def _sup_resp(d: dict) -> bool:
     return d.get("resp") in ("협력사", "공동")
 
@@ -85,12 +106,12 @@ def _ppm(db: Db, m: str) -> tuple:
 
 
 def _sup_claim(db: Db, m: str) -> tuple:
-    return sum(1 for d in db.defects if is_ext(d) and _sup_resp(d) and _in_m(d.get("date"), m)), 1
+    return sum(1 for d in _defs_m(db, m) if is_ext(d) and _sup_resp(d) and _in_m(d.get("date"), m)), 1
 
 
 def _recovery(db: Db, m: str) -> tuple:
     a = b = 0
-    for d in db.defects:
+    for d in _defs_m(db, m):
         if not _sup_resp(d) or not _in_m(d.get("date"), m):
             continue
         a = a + recv_of(d)
@@ -109,16 +130,16 @@ def _ncr8d(db: Db, m: str) -> tuple:
 
 
 def _claim(db: Db, m: str) -> tuple:
-    return sum(1 for d in db.defects if is_ext(d) and _in_m(d.get("date"), m)), 1
+    return sum(1 for d in _defs_m(db, m) if is_ext(d) and _in_m(d.get("date"), m)), 1
 
 
 def _defect(db: Db, m: str) -> tuple:
-    return sum(1 for d in db.defects if _in_m(d.get("date"), m)), 1
+    return sum(1 for d in _defs_m(db, m) if _in_m(d.get("date"), m)), 1
 
 
 def _copq(db: Db, m: str) -> tuple:
     a = 0
-    for d in db.defects:
+    for d in _cost_defs_m(db, m):
         a = a + cost_sum_in(d, m)
     return a, 1
 

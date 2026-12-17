@@ -198,7 +198,7 @@ def test_main_window_prog_open(env):
     mw = MainWindow(env["store"], env["writer"])
     nid = mw.db.ncrs[0]["id"]
     assert nav.prog_open("ncr", nid)
-    prog = mw.stack.widget(mw.index["prog"])
+    prog = mw.page("prog")
     assert mw.stack.currentWidget() is prog and prog.f.sel == ("ncr", nid) and prog.hbody.isVisibleTo(prog)
     mw.close()
     assert not nav.available()                          # 닫은 뒤에는 창에 단추가 나오지 않음
