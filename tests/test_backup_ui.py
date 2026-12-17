@@ -3,14 +3,13 @@
 - 묶음 셋 (v6 srvPanel) · 단추 (지금 백업 · 백업 폴더 열기 · 복원 · 서버판 가져오기 — 나머지는 사2b 안내로 꺼 둠).
 - 지금 백업: 파일이 생기고 기록은 그대로. 복원: 확인한 뒤 qis.db · 메모리 · 화면이 백업 내용으로, 지금 DB 는 restore_before_… 에.
 - 복원 중 어디서 실패하든 qis.db · 메모리 (같은 Db) · 화면 모두 그대로이고 저장도 계속 됨.
-- 거부 (DB 아님) · 취소 · 서버판 폴더 (원본 폴더는 바꾸지 않음 · 첨부 채움) · 보기 전용 · 매일 자동 백업.
+- 거부 (DB 아님) · 취소 · 보기 전용 · 매일 자동 백업.
 """
 from __future__ import annotations
 
 import json
 import os
 import shutil
-import sqlite3
 from pathlib import Path
 
 import pytest
@@ -23,7 +22,6 @@ from qis.ui.main_window import AUTO_EVERY_MS, MainWindow
 from qis.ui.pages import data_tab as DT
 from qis.ui.pages import settings as US
 from qis.write import Writer
-from test_backup import MG, tree
 from test_settings_ui import _hash, _load, _settings, put
 
 TODAY = "2026-12-15"
@@ -65,7 +63,7 @@ def test_groups_and_buttons(env):
     heads = [lb.text() for lb in p.findChildren(QLabel) if lb.text().startswith("<b>")]
     assert heads == ["<b>이 PC (QIS 프로그램)</b>", "<b>백업 · 변경 이력</b>", "<b>내보내기</b>"]
     on = {k: b.isEnabled() for k, b in p.btn.items()}
-    assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "server": True, "json": True, "audit": True,
+    assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "audit": True,
                   "sql": True}
     assert p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == ""
     assert any("마지막 백업: 없음" in lb.text() for lb in p.findChildren(QLabel))
@@ -200,46 +198,6 @@ def test_restore_refused_or_cancelled(env, monkeypatch):
     assert not [x for x in env["data"].iterdir() if x.name.startswith("restore_before_")]
 
 
-def test_import_server_folder(env, monkeypatch):
-    win = env["win"]
-    srv = env["tmp"] / "server"
-    MG.make(srv / "data", "extra")
-    (srv / "data" / "files" / "zz").mkdir(parents=True)
-    (srv / "data" / "files" / "zz" / "zz1.json").write_text('{"id":"zz1"}', encoding="utf-8")
-    t0 = tree(srv)
-    h0 = _hash(env["data"])
-    pick = [str(env["tmp"] / "empty")]
-    (env["tmp"] / "empty").mkdir()
-    monkeypatch.setattr(DT, "PICK_DIR", [lambda *a: pick[0]])
-    p = pane(env)
-    p.btn["server"].click()
-    assert env["boxes"][-1][2].startswith("이 폴더에서 qis.db 를 찾지 못했습니다")
-    pick[0] = str(env["data"])
-    p.btn["server"].click()
-    assert env["boxes"][-1][2] == "지금 쓰고 있는 데이터 폴더입니다" and _hash(env["data"]) == h0
-    pick[0] = str(srv)
-    p.btn["server"].click()
-    title, text = env["asks"][-1]
-    assert title == "QIS — 서버판 데이터 가져오기" and text.startswith(f"{srv / 'data' / 'qis.db'}\n기록: defects 6, doc 2")
-    kind, _, msg = env["boxes"][-1]
-    assert kind == "information" and msg.startswith("가져왔습니다: defects 6, doc 2, foo 1, issues 1") and "· 첨부 1개" in msg
-    assert win.db.by_id("suppliers", "sx_new")["name"] == "새 협력사 <&>"
-    assert (env["data"] / "files" / "zz" / "zz1.json").read_text(encoding="utf-8") == '{"id":"zz1"}'
-    assert tree(srv) == t0                                                  # 원본 폴더는 그대로
-
-
-def test_server_folder_refused(env, monkeypatch):
-    srv = env["tmp"] / "old"
-    MG.make(srv, "base")
-    c = sqlite3.connect(str(srv / "qis.db"))
-    c.execute("UPDATE meta SET v='3' WHERE k='schema'")
-    c.commit()
-    c.close()
-    h0 = _hash(env["data"])
-    monkeypatch.setattr(DT, "PICK_DIR", [lambda *a: str(srv)])
-    pane(env).btn["server"].click()
-    assert env["boxes"][-1][2].startswith("가져올 수 없습니다: 이 백업은 스키마 3") and _hash(env["data"]) == h0 and not env["asks"]
-
 
 def test_readonly(env, qapp):
     data = env["data"]
@@ -255,7 +213,6 @@ def test_readonly(env, qapp):
         assert p.btn["audit"].isEnabled()
         p.backup_now()
         p.restore()
-        p.import_server()
         p.open_backup()
         assert not (data / "backup").exists() and not env["boxes"]
         with pytest.raises(B.RestoreError):

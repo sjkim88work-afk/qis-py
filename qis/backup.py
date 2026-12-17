@@ -575,15 +575,6 @@ def unfinished_notice(data_dir: Path, now_ts: float | None = None) -> str:
     return ""
 
 
-def find_server_db(folder: Path) -> Path | None:
-    """서버판 data 폴더 (또는 그 위 폴더) 에서 qis.db 찾기 (v6 find_server_db)."""
-    folder = Path(folder)
-    for p in (folder / "qis.db", folder / "data" / "qis.db"):
-        if p.is_file():
-            return p
-    return None
-
-
 def backup_files_dir(src: Path) -> Path:
     """backup/db/x.sqlite → backup/files (v6 restore 의 첨부 채우기 자리)."""
     return Path(src).resolve().parent.parent / "files"

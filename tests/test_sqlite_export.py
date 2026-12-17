@@ -130,8 +130,56 @@ def test_replaces_existing(tmp_path):
 
 
 # ---------------------------------------------------------------- 화면
-from test_import import _pane, dbhash, full  # noqa: E402
-from test_import import win as win  # noqa: E402,F811
+import hashlib  # noqa: E402
+
+from PySide6.QtWidgets import QDialog, QMessageBox  # noqa: E402
+from test_write_golden import base_db  # noqa: E402
+
+from qis.write import Writer  # noqa: E402
+
+
+def dbhash(p: Path) -> str:
+    """모든 표의 모든 줄 (WAL 포함)."""
+    c = sqlite3.connect(str(p))
+    tabs = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+    rows = [(t, sorted(map(repr, c.execute(f'SELECT * FROM "{t}"').fetchall()))) for t in tabs]
+    c.close()
+    return hashlib.sha1(repr(rows).encode()).hexdigest()
+
+
+def full(tmp_path) -> Path:
+    """기록이 있는 데이터 폴더 (첨부 하나 포함)."""
+    data = tmp_path / "data"
+    base_db(data)
+    f = data / "files" / "ph" / "ph_old.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"id": "ph_old", "name": "예전.png", "data": "data:image/png;base64,QUJD"}, ensure_ascii=False,
+                            separators=(",", ":")), encoding="utf-8")
+    return data
+
+
+@pytest.fixture
+def win(tmp_path, qapp, monkeypatch):
+    boxes = []
+    for k in ("warning", "critical", "information"):
+        monkeypatch.setattr(QMessageBox, k, staticmethod(lambda parent, title, text, *a, k=k: boxes.append((k, title, text))))
+    monkeypatch.setattr(QDialog, "exec", lambda self: self.result())
+    data = full(tmp_path)
+    w = Writer(data, backup=False)
+    store = Store(db_path(data))
+    m = MainWindow(store, w, data_dir=data)
+    m.boxes, m.data = boxes, data
+    yield m
+    m.close()
+    w.close()
+    store.close()
+
+
+def _pane(m):
+    m.go("data")
+    page = m.stack.currentWidget()
+    page.go_tab("backup")
+    return page.pane
 
 from qis.db import Store  # noqa: E402
 from qis.paths import db_path  # noqa: E402
