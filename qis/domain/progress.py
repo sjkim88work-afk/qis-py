@@ -101,10 +101,38 @@ def _bom_part_use(db: Db) -> dict[str, set]:
     return m
 
 
+def _bom_fg_rows(db: Db, fg) -> list:
+    """그 완제품의 BOM 줄 (원래 순서). 완제품별로 한 번 나눠 둠 — 부품마다 BOM 전체를 훑지 않게 (기준정보가 많으면 메뉴마다 몇 초 걸렸음)."""
+    m = db.memo("bom_fg_rows")
+    if "__" not in m:
+        m["__"] = True
+        try:
+            for r in db.bom["rows"]:
+                m.setdefault(("k", r.get("fgNo")), []).append(r)
+        except TypeError:                     # 글이 아닌 완제품 번호 — 나누지 않고 하나씩
+            m.clear()
+            m["__"] = m["__odd"] = True
+    if m.get("__odd"):
+        return [r for r in db.bom["rows"] if r.get("fgNo") == fg]
+    try:
+        return m.get(("k", fg), [])
+    except TypeError:
+        return [r for r in db.bom["rows"] if r.get("fgNo") == fg]
+
+
 def bom_fg_model(db: Db, fg) -> str:
+    memo = db.memo("bom_fg_model")
+    try:
+        if fg in memo:
+            return memo[fg]
+    except TypeError:
+        memo = None
     meta = db.bom["fg"].get(fg) if isinstance(db.bom["fg"].get(fg), dict) else {}
-    rs = sorted((r for r in db.bom["rows"] if r.get("fgNo") == fg), key=lambda r: num(r.get("seq")))
-    return or_(meta.get("model"), next((r["model"] for r in rs if truthy(r.get("model"))), ""))
+    rs = sorted(_bom_fg_rows(db, fg), key=lambda r: num(r.get("seq")))
+    v = or_(meta.get("model"), next((r["model"] for r in rs if truthy(r.get("model"))), ""))
+    if memo is not None:
+        memo[fg] = v
+    return v
 
 
 def _natkey(v):
@@ -113,6 +141,16 @@ def _natkey(v):
 
 
 def insp_models_of(db: Db, p: dict) -> list[str]:
+    memo = db.memo("insp_models")             # 부품마다 한 번 (기록을 바꾸면 changed() 가 비움)
+    hit = memo.get(id(p))
+    if hit is not None and hit[0] is p:
+        return list(hit[1])
+    out = _insp_models_of(db, p)
+    memo[id(p)] = (p, out)
+    return list(out)
+
+
+def _insp_models_of(db: Db, p: dict) -> list[str]:
     ms = set()
     if truthy(p.get("model")) and p["model"] != INSP_CO:
         ms.add(p["model"])
@@ -139,7 +177,21 @@ def insp_model_label(db: Db, p: dict) -> str:
 
 
 def insp_of(db: Db, part_no) -> list[dict]:
-    rs = [r for r in db.c["inspections"] if r.get("partNo") == part_no]
+    m = db.memo("insp_of")                    # 품번별로 한 번 나눠 둠 (부품마다 정기검사 기록 전체를 훑지 않게)
+    if "__" not in m:
+        m["__"] = True
+        try:
+            for r in db.c["inspections"]:
+                m.setdefault(("k", r.get("partNo")), []).append(r)
+        except TypeError:
+            m.clear()
+            m["__"] = m["__odd"] = True
+    try:
+        rs = list(m.get(("k", part_no), [])) if not m.get("__odd") else None
+    except TypeError:
+        rs = None
+    if rs is None:
+        rs = [r for r in db.c["inspections"] if r.get("partNo") == part_no]
     rs.sort(key=lambda r: s(r.get("createdAt")), reverse=True)
     rs.sort(key=lambda r: s(or_(r.get("date"), "")), reverse=True)
     return rs

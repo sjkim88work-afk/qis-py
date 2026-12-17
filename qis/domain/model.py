@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import pickle
 import re
+import time
 from datetime import date
 
 from .js import add_days, is_finite_number, js_str, js_string, js_trim, number, num, or_, truthy
@@ -214,9 +215,15 @@ def normalize_bom(b) -> dict:
     return b
 
 
+_CLK = [-10.0, ""]
+
+
 def _clock() -> str:
-    """이 PC 의 오늘 (시험에서 바꿔 끼움)."""
-    return date.today().isoformat()
+    """이 PC 의 오늘 (시험에서 바꿔 끼움). 1초 동안은 앞서 읽은 값 — 계산 한 번에 수십만 번 불려 시계를 읽는 데만 1초 가까이 걸렸음."""
+    t = time.monotonic()
+    if t - _CLK[0] > 1.0:
+        _CLK[:] = [t, date.today().isoformat()]
+    return _CLK[1]
 
 
 TBANDS = ["오전", "오후", "야간"]
