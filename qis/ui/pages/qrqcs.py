@@ -17,7 +17,7 @@ from ...domain import qrqc as Q
 from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..widgets import page, panel, toolbar
+from ..widgets import add_title, list_panel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 from .issues import Kpi
@@ -123,7 +123,7 @@ class QrqcPage(QWidget):
         w, v = page()
         outer.addWidget(w)
         top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
-        top.addWidget(QLabel("<b style='font-size:20px'>신속대응</b>"))
+        add_title(top, "신속대응")
         top.addWidget(QLabel("공정품질 신속대응회의(QRQC) 추적표 — Exit Criteria 9개 항목을 24시간부터 14일까지 추적", objectName="muted"))
         top.addStretch(1)
         self.count = QLabel(objectName="muted")
@@ -144,7 +144,7 @@ class QrqcPage(QWidget):
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.status = QComboBox()
         for val, lab in Q.STATUS_OPTS:

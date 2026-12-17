@@ -30,7 +30,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..picker import part_picker
 from ..undo import Track
-from ..widgets import grow_text, page, panel, toolbar
+from ..widgets import add_title, grow_text, list_panel, page, toolbar
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -145,7 +145,7 @@ class InspPage(QWidget):
         w, v = page()
         outer.addWidget(w)
         top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
-        top.addWidget(QLabel("<b style='font-size:20px'>정기검사</b>"))
+        add_title(top, "정기검사")
         intro = QLabel(IN.INTRO, objectName="muted", wordWrap=True)
         top.addWidget(intro, 1)
         self.b_cycles = QPushButton("차종 주기 설정")
@@ -163,7 +163,7 @@ class InspPage(QWidget):
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.model = QComboBox()
         self.model.currentIndexChanged.connect(lambda _: self._pick("model", self.model.currentData()))

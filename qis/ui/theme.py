@@ -266,7 +266,8 @@ QLabel#headGroup {{ color: {T['sub']}; font-size: 13px; font-weight: 600; }}
 QLabel#headTitle {{ font-size: 30px; font-weight: 700; padding-bottom: 2px; }}
 
 /* 대시보드 (디자인-4): 영역 카드 안 숫자 칸은 옅은 회색 바탕, 테두리 없음 */
-QFrame#kpi {{ background: {T['bg']}; border: 0; border-radius: 10px; }}
+QFrame#kpi {{ background: {T['card']}; border: 0; border-radius: 12px; }}          /* 회색 화면 위: 흰 카드 */
+QFrame#panel QFrame#kpi {{ background: {T['bg']}; border-radius: 10px; }}           /* 흰 카드 안 (대시보드 영역): 옅은 회색 */
 QPushButton[small="true"], QTableView QPushButton {{ padding: 4px 10px; border-radius: 10px; }}
 
 /* 단추: 보조 = 회색 알약, 주 = 강조색 알약 */
@@ -303,6 +304,17 @@ QTableView {{ gridline-color: {T['card']}; }}
 QTableView::item {{ border-bottom: 1px solid {T['line']}; }}       /* 옆 여백은 두지 않음 — 칸 안 단추 (setCellWidget) 가 그만큼 좁아져 글자가 잘림 */
 QHeaderView::section {{ font-weight: 500; border-bottom: 1px solid {T['line2']}; padding: 8px 6px; }}
 QLabel#sumbar {{ border-top: 1px solid {T['line']}; }}
+
+/* 목록 화면 (디자인-5): 거르기 줄 카드와 표 카드를 나눔 (list_panel) · 보기 단추는 세그먼트 (segment) */
+QFrame#listBox {{ background: transparent; border: 0; }}
+QFrame#listBox > QWidget#toolbar {{ border: 0; border-radius: {T['r_panel']}px; }}
+QFrame#listBox > QLabel#sumbar {{ border: 0; background: transparent; padding: 0 4px; }}
+QFrame#listBox > QTableView {{ background: {T['card']}; border: 0; border-radius: {T['r_panel']}px; padding: 4px 10px; }}
+QWidget#seg {{ background: {T['btn2']}; border-radius: 10px; }}
+QWidget#seg QPushButton {{ background: transparent; border: 0; border-radius: 8px; padding: 5px 14px; }}
+QWidget#seg QPushButton:hover {{ background: {T['btn2_h']}; }}
+QWidget#seg QPushButton:checked {{ background: {T['card']}; border: 0; padding: 5px 14px; font-weight: 600; }}
+QWidget#seg QPushButton:focus {{ border: 0; padding: 5px 14px; }}
 """
 
 

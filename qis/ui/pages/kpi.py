@@ -28,7 +28,7 @@ from ..flow import FlowRow
 from ..rich import badge
 from ..theme import T
 from ..undo import Track
-from ..widgets import page, panel, toolbar
+from ..widgets import list_panel, page, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -47,7 +47,7 @@ class KpiTile(Kpi):
         else:                                                   # 종합 점수 '57.1 / 108.5'
             num, _, rest = k["v"].partition(" / ")
             unit = "/ " + rest
-        self.v.setText(f"<b style='font-size:20px;color:{HIT.get(k['cls'], T['ink'])}'>{escape(num)}</b>"
+        self.v.setText(f"<b style='font-size:{T['kpi_num']}px;color:{HIT.get(k['cls'], T['ink'])}'>{escape(num)}</b>"
                        f"<span style='font-size:12px'> {escape(unit)}</span>")
         sub = escape(k["s"])
         if k.get("red"):
@@ -111,7 +111,7 @@ class KpiPage(QWidget):
         sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
         sc.setWidget(w)
         outer.addWidget(sc)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("<b>연도</b>"))
         self.year_box = QComboBox()

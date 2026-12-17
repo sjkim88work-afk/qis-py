@@ -2,16 +2,25 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from . import theme
 from .flow import FlowRow
+
+
+def _new() -> bool:
+    return theme.CURRENT[0] == "new"
 
 
 def page() -> tuple[QWidget, QVBoxLayout]:
     w = QWidget(objectName="page")
     v = QVBoxLayout(w)
-    v.setContentsMargins(20, 20, 20, 20)
-    v.setSpacing(10)
+    if _new():                       # 새 스타일 (디자인-5): 넓은 여백 · 카드 사이 간격 (위는 주 창 화면 머리가 띄움)
+        v.setContentsMargins(28, 10, 28, 24)
+        v.setSpacing(14)
+    else:
+        v.setContentsMargins(20, 20, 20, 20)
+        v.setSpacing(10)
     return w, v
 
 
@@ -21,6 +30,42 @@ def panel() -> tuple[QFrame, QVBoxLayout]:
     v.setContentsMargins(0, 0, 0, 0)
     v.setSpacing(0)
     return f, v
+
+
+def list_panel() -> tuple[QFrame, QVBoxLayout]:
+    """목록 화면의 거르기 줄 + 표 상자. v6.1: 흰 패널 하나 (panel 과 같음).
+    새 스타일 (디자인-5): 상자는 투명, 거르기 줄과 표가 따로 둥근 카드 (사이 12px)."""
+    f, v = panel()
+    if _new():
+        f.setObjectName("listBox")
+        v.setSpacing(12)
+    return f, v
+
+
+def add_title(row, text: str) -> QLabel | None:
+    """화면 안 큰 제목 (v6.1 20px). 새 스타일은 주 창 화면 머리가 같은 이름을 크게 그리므로 넣지 않음 (두 번 나오지 않게)."""
+    if _new():
+        return None
+    lab = QLabel(f"<b style='font-size:20px'>{text}</b>")
+    row.addWidget(lab)
+    return lab
+
+
+def segment(row, buttons: list[QPushButton]) -> None:
+    """보기 단추 (checkable · autoExclusive) 를 줄에 넣음. 새 스타일: 회색 틀 안 붙은 단추 (세그먼트), 고른 것은 흰 칸.
+    v6.1: 단추를 그대로 줄에 (전과 같음)."""
+    if not _new():
+        for b in buttons:
+            row.addWidget(b)
+        return
+    box = QWidget(objectName="seg")
+    box.setAttribute(Qt.WA_StyledBackground, True)
+    h = QHBoxLayout(box)
+    h.setContentsMargins(3, 3, 3, 3)
+    h.setSpacing(2)
+    for b in buttons:
+        h.addWidget(b)
+    row.addWidget(box)
 
 
 def toolbar() -> tuple[QWidget, FlowRow]:

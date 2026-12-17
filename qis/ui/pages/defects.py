@@ -20,7 +20,7 @@ from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..dates import ko_dates
-from ..widgets import page, panel, toolbar
+from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -245,14 +245,14 @@ class DefectsPage(QWidget):
         self.v_all.setChecked(True)
         for b in (self.v_all, self.v_inv):
             b.clicked.connect(self._view_changed)
-            views.addWidget(b)
+        segment(views, [self.v_all, self.v_inv])
         views.addStretch(1)
         self.status_msg = QLabel(objectName="muted")
         self.status_msg.setWordWrap(True)
         views.addWidget(self.status_msg, 2)
         v.addLayout(views)
 
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("기간", objectName="muted"))
         self.d_from, self.d_to = DateBox(), DateBox()
