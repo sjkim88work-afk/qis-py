@@ -16,8 +16,8 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
-                               QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QStackedWidget, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import rcv as RC
@@ -26,7 +26,7 @@ from ...domain.js import js_str, locale_num
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import list_panel, page, toolbar
+from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
 from .dashboard import Chart
 from .defects import DateBox
@@ -70,14 +70,14 @@ def _fit(t: QTableWidget, wmax: int = 260) -> None:
     t.resizeRowsToContents()
 
 
-def _fold(text: str, on: bool) -> QToolButton:
-    b = QToolButton(checkable=True, autoRaise=True)
-    b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-    b.setStyleSheet("QToolButton{font-weight:600;font-size:13px;border:0}")
-    b.setText(text)
-    b.setChecked(on)
-    b.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
-    return b
+def _head(text: str) -> QLabel:
+    """세부 화면의 제목 줄 (예전 접는 묶음의 제목 — 요약 숫자를 담음)."""
+    lab = QLabel(text, wordWrap=True)
+    lab.setTextFormat(Qt.PlainText)
+    f = lab.font()
+    f.setBold(True)
+    lab.setFont(f)
+    return lab
 
 
 def cell_html(c: dict) -> str:
@@ -276,26 +276,38 @@ class SupPage(QWidget):
         bh.addWidget(self.btn_x)
         pv.addWidget(bar)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg.setVisible(False)              # 알림이 없을 때 빈 자리를 남기지 않음
         pv.addWidget(self.status_msg)
-        self.help = QLabel(wordWrap=True, objectName="muted")
-        self.help.setContentsMargins(12, 6, 12, 8)
-        pv.addWidget(self.help)
         v.addWidget(box)
+        # 세부 메뉴 — 하나를 골라 화면 전체 높이로 봄 (v6.1 은 접는 묶음 셋을 위아래로 — 표가 낮아져 줄이 잘림, 사용자 요청 2026-12-17)
+        sub = FlowRow()
+        self.sq_tog = QPushButton("협력사별 품질 현황", checkable=True, autoExclusive=True)
+        self.rcv_tog = QPushButton("월별 입고수량 현황", checkable=True, autoExclusive=True)
+        self.rl_tog = QPushButton("입고 내역", checkable=True, autoExclusive=True)
+        self.tabs = {"sq": self.sq_tog, "rcv": self.rcv_tog, "rl": self.rl_tog}
+        segment(sub, list(self.tabs.values()))
+        sub.addStretch(1)
+        v.addLayout(sub)
+        self.views = QStackedWidget()
+        v.addWidget(self.views, 1)
         # 협력사별 품질 현황
-        self.sq_tog = _fold("", True)
-        self.sq_tog.toggled.connect(self._sq_toggled)
-        v.addWidget(self.sq_tog)
+        self.sq_body = QWidget()
+        sv = QVBoxLayout(self.sq_body)
+        sv.setContentsMargins(0, 0, 0, 0)
+        self.sq_head = _head("")
+        sv.addWidget(self.sq_head)
+        self.help = QLabel(wordWrap=True, objectName="muted")
+        sv.addWidget(self.help)
         self.table = _table(len(SU.HEAD))
         self.table.horizontalHeader().sectionClicked.connect(self.sort_by)
         self.table.cellClicked.connect(self._clicked)
-        v.addWidget(self.table, 3)
+        sv.addWidget(self.table, 1)
+        self.views.addWidget(self.sq_body)
         # 월별 입고수량 현황
-        self.rcv_tog = _fold("월별 입고수량 현황 — 가져오기 결과 확인용", False)
-        self.rcv_tog.toggled.connect(self._rcv_toggled)
-        v.addWidget(self.rcv_tog)
         self.rcv_body = QWidget()
         rv = QVBoxLayout(self.rcv_body)
         rv.setContentsMargins(0, 0, 0, 0)
+        rv.addWidget(_head("월별 입고수량 현황 — 가져오기 결과 확인용"))
         yr = FlowRow()
         yr.addWidget(QLabel("<b>연도</b>"))
         self.year_box = QComboBox()
@@ -308,15 +320,13 @@ class SupPage(QWidget):
         self.rcv.horizontalHeader().sectionClicked.connect(self.rcv_sort_by)
         self.rcv.cellClicked.connect(self._rcv_clicked)
         rv.addWidget(self.rcv, 1)
-        self.rcv_body.setVisible(False)
-        v.addWidget(self.rcv_body, 2)
+        self.views.addWidget(self.rcv_body)
         # 입고 내역
-        self.rl_tog = _fold("입고 내역 (거래명세서 · 수입검사)", True)
-        self.rl_tog.toggled.connect(self._rl_toggled)
-        v.addWidget(self.rl_tog)
         self.rl_body = QWidget()
         lv = QVBoxLayout(self.rl_body)
         lv.setContentsMargins(0, 0, 0, 0)
+        self.rl_head = _head("")
+        lv.addWidget(self.rl_head)
         self.rl_empty = QLabel(wordWrap=True, objectName="muted")
         lv.addWidget(self.rl_empty)
         fr = FlowRow()
@@ -341,8 +351,10 @@ class SupPage(QWidget):
         lv.addWidget(self.lines, 1)
         self.rl_more = QLabel(objectName="muted")
         lv.addWidget(self.rl_more)
-        v.addWidget(self.rl_body, 3)
-        v.addStretch(0)
+        self.views.addWidget(self.rl_body)
+        for k, b in self.tabs.items():
+            b.clicked.connect(lambda _=False, k=k: self.show_view(k))
+        self.sq_tog.setChecked(True)
         self.refresh()
 
     # ---- 거르기 ----
@@ -382,21 +394,21 @@ class SupPage(QWidget):
             self.year = y
             self.fill_rcv()
 
-    def _sq_toggled(self, on: bool) -> None:
-        self.sq_tog.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
-        self.table.setVisible(on)
+    def view(self) -> str:
+        """지금 보는 세부 메뉴: sq (협력사별 품질 현황) · rcv (월별 입고수량 현황) · rl (입고 내역)."""
+        return ("sq", "rcv", "rl")[self.views.currentIndex()]
 
-    def _rcv_toggled(self, on: bool) -> None:
-        self.rcv_tog.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
-        self.rcv_body.setVisible(on)
-        if on:
+    def show_view(self, k: str) -> None:
+        self.tabs[k].setChecked(True)
+        self.views.setCurrentIndex(("sq", "rcv", "rl").index(k))
+        if k == "rcv":
             self.fill_rcv()
 
     # ---- 그리기 ----
     def refresh(self) -> None:
         self.help.setText(SU.help_text(self.db))
         self.fill_list()
-        if self.rcv_body.isVisibleTo(self):
+        if self.view() == "rcv":
             self.fill_rcv()
         self.fill_lines()
 
@@ -407,7 +419,7 @@ class SupPage(QWidget):
         t.setHorizontalHeaderLabels([f"{lab} {_arrow(f.k == k, f.d)}" for k, lab, _, _ in SU.HEAD])
         for c, (k, _lab, _n, tip) in enumerate(SU.HEAD):
             t.horizontalHeaderItem(c).setToolTip((f"{tip} · " if tip else "") + "클릭해서 정렬")
-        self.sq_tog.setText(SU.summary(len(self.xs)))
+        self.sq_head.setText(SU.summary(len(self.xs)))
         if not self.xs:
             t.setRowCount(1)
             t.setSpan(0, 0, 1, len(SU.HEAD))
@@ -456,10 +468,6 @@ class SupPage(QWidget):
         t.setItem(last, 13, _item(f"<b>{locale_num(o['total'])}</b>", right=True))
         _fit(t)
 
-    def _rl_toggled(self, on: bool) -> None:
-        self.rl_tog.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
-        self.rl_body.setVisible(on)
-
     def _rl_filter(self) -> None:
         if getattr(self, "_rl_filling", False):
             return
@@ -477,10 +485,10 @@ class SupPage(QWidget):
         self.lines.setVisible(o is not None)
         self.rl_more.setVisible(o is not None)
         if o is None:
-            self.rl_tog.setText("입고 내역 (거래명세서 · 수입검사)")
+            self.rl_head.setText("입고 내역 (거래명세서 · 수입검사)")
             self.rl_empty.setText(RC.RL_CARD_EMPTY)
             return
-        self.rl_tog.setText("입고 내역 (거래명세서 · 수입검사) " + o["summary"])
+        self.rl_head.setText("입고 내역 (거래명세서 · 수입검사) " + o["summary"])
         self._rl_filling = True
         self.rl_m.clear()
         self.rl_m.addItem("전체 기간", "all")
@@ -549,6 +557,7 @@ class SupPage(QWidget):
     # ---- 가져오기 · 입력 · 내보내기 (6단계-다2) ----
     def note(self, m: str) -> None:
         self.status_msg.setText(m)
+        self.status_msg.setVisible(bool(m))
 
     def _after(self, saved: bool) -> None:
         if saved:
@@ -558,7 +567,7 @@ class SupPage(QWidget):
         from .rcv import RlImportDialog, run
         dlg = RlImportDialog(self.db, self.writer, parent=self, notify=self.note, readonly_reason=self.readonly_reason)
         if run(dlg):
-            self.rl_tog.setChecked(True)
+            self.show_view("rl")
             self._after(True)
         return dlg
 
@@ -566,7 +575,7 @@ class SupPage(QWidget):
         from .rcv import RiImportDialog, run
         dlg = RiImportDialog(self.db, self.writer, parent=self, notify=self.note, readonly_reason=self.readonly_reason)
         if run(dlg):
-            self.rcv_tog.setChecked(True)
+            self.show_view("rcv")
             self._after(True)
         return dlg
 
