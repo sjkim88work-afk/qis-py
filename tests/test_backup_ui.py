@@ -65,9 +65,9 @@ def test_groups_and_buttons(env):
     heads = [lb.text() for lb in p.findChildren(QLabel) if lb.text().startswith("<b>")]
     assert heads == ["<b>이 PC (QIS 프로그램)</b>", "<b>백업 · 변경 이력</b>", "<b>내보내기</b>"]
     on = {k: b.isEnabled() for k, b in p.btn.items()}
-    assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "server": True, "json": True, "audit": False,
+    assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "server": True, "json": True, "audit": True,
                   "sql": True}
-    assert p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == DT.NO_ADMIN
+    assert p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == ""
     assert any("마지막 백업: 없음" in lb.text() for lb in p.findChildren(QLabel))
     p.btn["folder"].click()
     p.btn["bfolder"].click()
@@ -250,7 +250,9 @@ def test_readonly(env, qapp):
         page = win.stack.currentWidget()
         page.go_tab("backup")
         p = page.pane
-        assert {k: b.isEnabled() for k, b in p.btn.items() if k != "folder"} == {k: False for k in p.btn if k != "folder"}
+        keep = ("folder", "audit")                    # 데이터 폴더 열기 · 변경 이력 보기는 보기 전용에서도 됨 (읽기만)
+        assert {k: b.isEnabled() for k, b in p.btn.items() if k not in keep} == {k: False for k in p.btn if k not in keep}
+        assert p.btn["audit"].isEnabled()
         p.backup_now()
         p.restore()
         p.import_server()
