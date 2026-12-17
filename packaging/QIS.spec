@@ -13,7 +13,6 @@ a = Analysis(
     [str(ROOT / "packaging" / "qis_app.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "LICENSE"), "."), (str(ROOT / "NOTICE"), "."),
-           (str(ROOT / "qis" / "resources" / "v61_app.html"), "qis/resources"),     # 읽기 전용 공유본의 v6.1 앱 HTML (qis/share.py)
            (str(ROOT / "qis" / "resources" / "fonts"), "qis/resources/fonts")],    # 새 스타일 글꼴 Pretendard (OFL) — qis/ui/theme.py
     hiddenimports=["qis.ui.pages.dashboard", "qis.ui.pages.defects", "PySide6.QtWebEngineCore", "PySide6.QtPdf"],
     # QtWebEngineCore 는 넣음 — 통보서 · 8D 보고서를 PDF 로 그림 (qis/ui/report_pdf.py). 화면용 QtWebEngineWidgets 는 쓰지 않음
