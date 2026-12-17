@@ -147,6 +147,7 @@ class DefectForm(QDialog):
             self.banner.setWordWrap(True)
             outer.addWidget(self.banner)
         sc = QScrollArea(widgetResizable=True)
+        sc.setObjectName("cardScroll")          # 새 스타일: 회색 바탕 위 칸 묶음 흰 카드 (v6.1 은 이 이름을 안 씀)
         body = QWidget()
         self.v = QVBoxLayout(body)
         sc.setWidget(body)
