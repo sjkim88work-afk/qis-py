@@ -296,10 +296,10 @@ def test_lines_card_filters_and_defect_link(env):
     navs = []
     p = US.SupPage(env["db"], env["writer"], "", nav=lambda k, f: navs.append((k, f)))
     w = SETS["입고"]["out"]["card"][1]
-    assert _ws(p.rl_tog.text()) == w["sum"] and p.rl_m.currentData() == w["st"]["m"]
+    assert _ws(p.rl_head.text()) == w["sum"] and p.rl_m.currentData() == w["st"]["m"]
     p.rl_m.setCurrentIndex(0)                                        # 전체 기간
     w = SETS["입고"]["out"]["card"][2]
-    assert p.lf.m == "all" and _ws(p.rl_tog.text()) == w["sum"] and p.lines.rowCount() == len(w["rows"])
+    assert p.lf.m == "all" and _ws(p.rl_head.text()) == w["sum"] and p.lines.rowCount() == len(w["rows"])
     r = next(i for i, x in enumerate(w["rows"]) if x["link"])
     p.lines.cellClicked.emit(r, 10)
     assert navs == [("defect", {"q": p.line_rows[r]["partNo"], "from": "", "to": "", "keep": True})]
@@ -322,6 +322,7 @@ def test_exports_same_bytes(env):
 @pytest.mark.parametrize("env", ["빈"], indirect=True)
 def test_empty_card(env):
     p = US.SupPage(env["db"], env["writer"], "")
+    p.show_view("rl")
     assert p.rl_empty.isVisibleTo(p) and p.rl_empty.text() == R.RL_CARD_EMPTY and not p.lines.isVisibleTo(p)
     d = UR.ReceiptsDialog(env["db"], env["writer"], "")
     assert d.table.rowCount() == 1 and "협력사가 없습니다." in d.table.item(0, 0).data(US.HTML_ROLE)

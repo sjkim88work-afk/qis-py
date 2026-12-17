@@ -89,7 +89,7 @@ def test_list_default_period_and_sort(env):
     p = _page(env)
     assert (p.d_from.iso(), p.d_to.iso()) == (TODAY[:4] + "-01-01", TODAY)       # 올해 1월 1일 ~ 오늘 (v6 state.supFrom · supTo)
     g = _gold("lists", **{"from": TODAY[:4] + "-01-01", "to": TODAY, "k": ""})
-    assert p.help.text() == g["help"] and p.sq_tog.text() == g["sum"]
+    assert p.help.text() == g["help"] and p.sq_head.text() == g["sum"]
     assert _table(p.table) == [r["cells"] for r in _rows(g["rows"])]
     assert [p.table.item(r, 0).data(US.ID_ROLE) for r in range(p.table.rowCount())] == g["ids"]
     assert p.table.horizontalHeaderItem(12).toolTip() == "기간 내 NCR의 최종 대책서 평가 평균 · 클릭해서 정렬"
@@ -108,10 +108,10 @@ def test_list_default_period_and_sort(env):
     p.table.horizontalHeader().sectionClicked.emit(7)          # 등급: 처음은 A 부터
     g = _gold("lists", **{"from": TODAY[:4] + "-01-01", "to": TODAY, "k": "grade", "d": 1})
     assert p.f.d == 1 and [p.table.item(r, 0).data(US.ID_ROLE) for r in range(p.table.rowCount())] == g["ids"]
-    p.sq_tog.click()                                             # 접기
-    assert not p.table.isVisibleTo(p)
+    p.rl_tog.click()                                             # 세부 메뉴: 하나만 보임
+    assert p.view() == "rl" and not p.table.isVisibleTo(p) and p.rl_body.isVisibleTo(p)
     p.sq_tog.click()
-    assert p.table.isVisibleTo(p)
+    assert p.view() == "sq" and p.table.isVisibleTo(p) and not p.rl_body.isVisibleTo(p)
 
 
 def test_period_change_and_dashboard_filter(env):
@@ -141,7 +141,7 @@ def test_empty(env):
 
 def test_receipts_overview(env):
     p = _page(env)
-    assert not p.rcv_body.isVisibleTo(p)                          # 처음은 접힘 (v6 state.rcvOpen)
+    assert not p.rcv_body.isVisibleTo(p) and p.view() == "sq"     # 처음은 협력사별 품질 현황
     p.rcv_tog.click()
     assert p.rcv_body.isVisibleTo(p)
     g = _gold("rcv", y=TODAY[:4], k="")
