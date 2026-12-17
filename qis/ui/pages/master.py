@@ -26,7 +26,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..undo import Track
-from ..widgets import grow_text, page, panel, toolbar
+from ..widgets import grow_text, list_panel, page, toolbar
 from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
@@ -487,7 +487,7 @@ class MasterPage(QWidget):
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
         v.addWidget(self.status_msg)
         # 협력사
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.sup_h = QLabel()
         bh.addWidget(self.sup_h)
@@ -517,7 +517,7 @@ class MasterPage(QWidget):
         pv.addWidget(body)
         v.addWidget(box)
         # 부품
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.part_h = QLabel()
         bh.addWidget(self.part_h)

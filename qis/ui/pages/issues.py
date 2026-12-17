@@ -19,7 +19,7 @@ from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
-from ..widgets import page, panel, toolbar
+from ..widgets import add_title, list_panel, page, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
 C_NO, C_TITLE, C_AT, C_URG, C_ST, C_LOGS, C_FOL, C_OWNER, C_AGE = range(len(I.HEAD))
@@ -104,7 +104,7 @@ class Kpi(QFrame):
 
     def set(self, k: dict) -> None:
         self.l.setText(k["l"])
-        self.v.setText(f"<b style='font-size:20px;color:{KPI_COL.get(k['cls'], T['ink'])}'>{k['v']}</b>")
+        self.v.setText(f"<b style='font-size:{T['kpi_num']}px;color:{KPI_COL.get(k['cls'], T['ink'])}'>{k['v']}</b>")
         self.s.setText(k["s"])
 
     def mousePressEvent(self, e):
@@ -121,7 +121,7 @@ class IssuePage(QWidget):
         w, v = page()
         outer.addWidget(w)
         top = FlowRow()                 # 좁으면 줄바꿈 (v6 .row flex-wrap)
-        top.addWidget(QLabel("<b style='font-size:20px'>이슈</b>"))
+        add_title(top, "이슈")
         top.addWidget(QLabel("원인 · 처리 방향이 아직 정해지지 않은 이상 건. 일상 불량은 불량 관리에서 바로 등록합니다.", objectName="muted"))
         top.addStretch(1)
         self.count = QLabel(objectName="muted")
@@ -139,7 +139,7 @@ class IssuePage(QWidget):
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.status = QComboBox()
         for val, lab in I.STATUS_OPTS:

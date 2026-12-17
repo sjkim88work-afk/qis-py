@@ -22,7 +22,7 @@ from ...domain.js import or_
 from ..colfit import fit_columns
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..widgets import page, panel, toolbar
+from ..widgets import list_panel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, DateBox, SortProxy
 
@@ -122,7 +122,7 @@ class NcrPage(QWidget):
         self._offer_timer.timeout.connect(self.offer_btn.hide)
         top.addWidget(self.offer_btn)
         v.addLayout(top)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.status = QComboBox()
         for val, lab in N.STATUS_OPTS:

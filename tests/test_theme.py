@@ -214,3 +214,29 @@ def test_dashboard_new_theme(qapp, data_dir):
         theme.use("v61")
         importlib.reload(dashboard)
         store.close()
+
+
+def test_list_widgets_by_theme(qapp):
+    """디자인-5: 목록 화면 공용 부품 — 새 스타일만 카드 나눔 · 세그먼트 · 제목 뺌. v6.1 은 전과 같은 위젯."""
+    from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+
+    from qis.ui import widgets
+    try:
+        for name in ("v61", "new"):
+            theme.use(name)
+            box, v = widgets.list_panel()
+            row_w = QWidget()
+            row = QHBoxLayout(row_w)
+            bs = [QPushButton("가"), QPushButton("나")]
+            widgets.segment(row, bs)
+            t = widgets.add_title(row, "이슈")
+            if name == "v61":
+                assert box.objectName() == "panel" and v.spacing() == 0
+                assert row.count() == 3 and bs[0].parentWidget() is row_w and t.text().startswith("<b style='font-size:20px'>")
+            else:
+                assert box.objectName() == "listBox" and v.spacing() == 12
+                assert row.count() == 1 and bs[0].parentWidget().objectName() == "seg" and t is None
+            pw, pv = widgets.page()
+            assert pv.contentsMargins().left() == (20 if name == "v61" else 28)
+    finally:
+        theme.use("v61")

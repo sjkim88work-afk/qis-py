@@ -22,7 +22,7 @@ from ...domain import copq as CQ
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..theme import T
-from ..widgets import page, panel, toolbar
+from ..widgets import list_panel, page, toolbar
 from .dashboard import Chart
 from .defect_form import save_changes
 from .issues import Kpi
@@ -34,7 +34,7 @@ KPI_COLS = {"bad": T["red"], "warn": T["warn"], "ok": T["ok2"]}
 class CopqKpi(Kpi):
     def set(self, k: dict) -> None:
         self.l.setText(escape(k["l"]))
-        self.v.setText(f"<b style='font-size:20px;color:{KPI_COLS.get(k['cls'], T['ink'])}'>{escape(k['v'])}</b>")
+        self.v.setText(f"<b style='font-size:{T['kpi_num']}px;color:{KPI_COLS.get(k['cls'], T['ink'])}'>{escape(k['v'])}</b>")
         self.s.setText(escape(k["s"]) + (f"<a href='#'>{escape(k['link'])}</a>" if k.get("link") else ""))
         self.setToolTip(k.get("tip", ""))
         self.setCursor(Qt.PointingHandCursor if k.get("link") else Qt.ArrowCursor)
@@ -68,7 +68,7 @@ class CopqPage(QWidget):
         sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)     # v6 처럼 화면 전체가 내려감
         sc.setWidget(w)
         outer.addWidget(sc)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("<b>연도</b>"))
         self.year_box = QComboBox()

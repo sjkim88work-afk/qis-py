@@ -163,7 +163,7 @@ class MainWindow(QMainWindow):
             self.head = QWidget(objectName="pageHead")
             self.head.setAttribute(Qt.WA_StyledBackground, True)
             hv = QVBoxLayout(self.head)
-            hv.setContentsMargins(22, 18, 20, 0)
+            hv.setContentsMargins(28, 18, 28, 0)            # 화면 여백 (widgets.page 새 스타일 28) 과 줄을 맞춤
             hv.setSpacing(0)
             self.head_group = QLabel(objectName="headGroup")
             self.head_title = QLabel(objectName="headTitle")

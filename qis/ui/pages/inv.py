@@ -19,7 +19,7 @@ from ...domain import inv as V
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import grow_text, panel, toolbar
+from ..widgets import grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..theme import T
@@ -87,14 +87,14 @@ class InvView(QWidget):
         self.kpi = QLabel()
         self.kpi.setTextFormat(Qt.RichText)
         v.addWidget(self.kpi)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         self.chips: dict[str, QPushButton] = {}
         for k, lab, _ in STATUS:
             b = QPushButton(lab, checkable=True, autoExclusive=True)
             b.clicked.connect(lambda _=False, k=k: self.set_status(k))
             self.chips[k] = b
-            bh.addWidget(b)
+        segment(bh, list(self.chips.values()))
         self.q = QLineEdit(placeholderText="검색 (부품·품명·유형·협력사·판정)")
         self.q.setMinimumWidth(240)
         self.q.setMaximumWidth(420)

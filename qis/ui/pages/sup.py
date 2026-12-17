@@ -26,7 +26,7 @@ from ...domain.js import js_str, locale_num
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import page, panel, toolbar
+from ..widgets import list_panel, page, toolbar
 from ..theme import T
 from .dashboard import Chart
 from .defects import DateBox
@@ -247,7 +247,7 @@ class SupPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
         outer.addWidget(w)
-        box, pv = panel()
+        box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("기간", objectName="muted"))
         self.d_from, self.d_to = DateBox(), DateBox()
