@@ -63,11 +63,11 @@ def test_groups_and_buttons(env):
     assert page.title.text() == "<h2>데이터 · 백업</h2>" and not page.ctl
     from PySide6.QtWidgets import QLabel
     heads = [lb.text() for lb in p.findChildren(QLabel) if lb.text().startswith("<b>")]
-    assert heads == ["<b>이 PC (QIS 프로그램)</b>", "<b>백업 · 변경 이력</b>", "<b>공유 · 내보내기</b>"]
+    assert heads == ["<b>이 PC (QIS 프로그램)</b>", "<b>백업 · 변경 이력</b>", "<b>내보내기</b>"]
     on = {k: b.isEnabled() for k, b in p.btn.items()}
     assert on == {"folder": True, "backup": True, "bfolder": True, "restore": True, "server": True, "json": True, "audit": False,
-                  "share": True, "sql": True}
-    assert p.btn["share"].toolTip() == "" and p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == DT.NO_ADMIN
+                  "sql": True}
+    assert p.btn["sql"].toolTip() == "" and p.btn["audit"].toolTip() == DT.NO_ADMIN
     assert any("마지막 백업: 없음" in lb.text() for lb in p.findChildren(QLabel))
     p.btn["folder"].click()
     p.btn["bfolder"].click()
