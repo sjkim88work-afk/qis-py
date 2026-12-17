@@ -81,6 +81,19 @@ class HtmlDelegate(QStyledItemDelegate):
         html = index.data(HTML_ROLE)
         if html is None:
             return super().sizeHint(option, index)
+        # 같은 글 · 같은 글꼴이면 크기도 같음 — 재 둔 값을 씀 (열 너비 · 줄 높이를 맞출 때 칸마다 HTML 을 다시 짜지 않게)
+        key = (html, option.font.key())
+        hit = _SIZES.get(key)
+        if hit is not None:
+            return QSize(hit)
         doc = self._doc(option, html)
         doc.setTextWidth(min(doc.idealWidth(), 420))
-        return QSize(math.ceil(doc.idealWidth()) + 1 + 2 * self.PAD, math.ceil(doc.size().height()) + 8)     # 올림 — 잘린 폭이면 마지막 글자가 다음 줄로 감
+        sz = QSize(math.ceil(doc.idealWidth()) + 1 + 2 * self.PAD, math.ceil(doc.size().height()) + 8)     # 올림 — 잘린 폭이면 마지막 글자가 다음 줄로 감
+        if len(_SIZES) >= _SIZES_MAX:
+            _SIZES.clear()
+        _SIZES[key] = QSize(sz)
+        return sz
+
+
+_SIZES: dict = {}                # (HTML, 글꼴) → 칸 크기. 테마 (색 · 글꼴) 는 켤 때 정해지고 바뀌면 다시 켬
+_SIZES_MAX = 20000

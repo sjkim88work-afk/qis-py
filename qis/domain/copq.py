@@ -162,20 +162,33 @@ def compute(db: Db, y: str, basis: str = "cost") -> Copq:
     def lines_in(d, m):
         return costs_in(d, m) if cost else (_costs(d) if d_in(d, m) else [])
 
+    # 달마다 그 달에 닿는 불량만 (기록 순서 그대로). 닿지 않는 불량은 그 달 합에 0 만 더하므로 결과는 모든 불량을 도는 것과 같음
+    # — 불량 × 12달 × 항목을 모두 돌면 큰 DB 에서 몇 초 걸림
+    month_of = {m: [] for m in ms}
+    for d in db.defects:
+        hit = {_st(d.get("date"))[:7]}
+        if cost:
+            hit.update(_st(or_(c.get("date"), d.get("date")))[:7] for c in _costs(d))
+            hit.update(_st(x.get("date"))[:7] for x in recv_rows(d))
+            hit.add(recv_date_of(d)[:7])
+        for m in hit:
+            if m in month_of:
+                month_of[m].append(d)
     rows = []
     for m in ms:
+        ds = month_of[m]
         r = {"m": m}
         for c in COST_CATS:
-            r[c] = _sum(cat_in(d, m, c) for d in db.defects)
+            r[c] = _sum(cat_in(d, m, c) for d in ds)
         r["int"] = r["ext"] = 0
-        for d in db.defects:
+        for d in ds:
             for c in lines_in(d, m):
                 if is_ext(d) or c.get("cat") == "고객클레임":
                     r["ext"] = r["ext"] + num(c.get("amt"))
                 else:
                     r["int"] = r["int"] + num(c.get("amt"))
         r["tot"] = r["int"] + r["ext"]
-        r["rec"] = _sum(rec_in(d, m) for d in db.defects)
+        r["rec"] = _sum(rec_in(d, m) for d in ds)
         r["net"] = r["tot"] - r["rec"]
         rows.append(r)
     T = {k: _sum(r[k] for r in rows) for k in ["int", "ext", "tot", "rec", "net", *COST_CATS]}

@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from typing import Callable
@@ -14,7 +15,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
-from .. import __version__
+from .. import __version__, timing
 from .. import backup as B
 from .fit import BODY_MAX, cap_width
 from . import colwidth, theme
@@ -98,6 +99,7 @@ class MainWindow(QMainWindow):
         self.readonly_reason = readonly_reason
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
         self.db = Db.from_store(store, lock=writer is not None)
+        timing.mark("기록 읽기 (qis.db)")
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
@@ -113,6 +115,7 @@ class MainWindow(QMainWindow):
         nv.addWidget(QLabel("QIS 품질정보시스템", objectName="brand"))
         self.stack = QStackedWidget()
         self.index: dict[str, int] = {}
+        self.made: set[str] = set()                      # 이미 만든 화면 (나머지는 빈 자리 — 처음 열 때 만듦)
         self.buttons: dict[str, QPushButton] = {}
         self.badges: dict[str, QLabel] = {}
         for group, items in MENU:
@@ -130,7 +133,8 @@ class MainWindow(QMainWindow):
                 self.badges[key] = n
                 nv.addWidget(b)
                 self.buttons[key] = b
-                page = PAGES[key](store, self) if key in PAGES else Placeholder(label)
+                # 화면은 처음 열 때 만듦 (page) — 켤 때 13개 화면을 모두 만들고 계산하지 않게 (큰 DB 에서 켜기가 느렸음)
+                page = QWidget() if key in PAGES else Placeholder(label)
                 self.index[key] = self.stack.addWidget(page)
         nv.addStretch(1)
         nv.addWidget(QLabel(f"© 2026 kimseonjung\nver {__version__}", objectName="navFoot"))
@@ -196,12 +200,14 @@ class MainWindow(QMainWindow):
         try:
             if not B.due(w):
                 return None
+            t0 = time.perf_counter()
             info = B.run(w, "auto")
+            timing.menu("자동백업", {"백업": time.perf_counter() - t0})
         except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             B.note_error(w, e)
             return None
-        page = self.stack.widget(self.index["data"])
-        if page is self.stack.currentWidget() and getattr(page, "tab", "") == "backup":
+        page = self.built("data")
+        if page is not None and page is self.stack.currentWidget() and getattr(page, "tab", "") == "backup":
             page.refresh()
         return info
 
@@ -223,7 +229,7 @@ class MainWindow(QMainWindow):
         실패하면 RestoreError — qis.db · 메모리의 기록 (self.db) · 화면 모두 그대로."""
         if self.writer is None:
             raise B.RestoreError("보기 전용입니다")
-        dash = self.stack.widget(self.index["dash"])
+        dash = self.built("dash")
         if hasattr(dash, "rev_flush"):
             dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
         try:
@@ -261,8 +267,9 @@ class MainWindow(QMainWindow):
             self.stack.insertWidget(i, new)
             self.stack.removeWidget(old)
             gone(old)
+            self.made.add(key)
         self.go(cur)
-        page = self.stack.widget(self.index["data"])
+        page = self.page("data")
         if cur == "data" and hasattr(page, "go_tab"):
             page.go_tab("backup")
         return failed
@@ -309,36 +316,81 @@ class MainWindow(QMainWindow):
             n = self.badges[k]
             b.setMinimumWidth(b.sizeHint().width() + n.sizeHint().width() + 10 if self.nav_top and not n.isHidden() else 0)
 
+    def built(self, key: str):
+        """이미 만든 화면 — 아직 열지 않은 화면이면 None (만들지 않음)."""
+        if key in PAGES and key not in self.made:
+            return None
+        return self.stack.widget(self.index[key])
+
+    def page(self, key: str) -> QWidget:
+        """그 메뉴의 화면. 아직 만들지 않았으면 지금 만듦 (만들 때 화면이 스스로 한 번 계산함).
+        만들지 못하면 오류 안내로 — 다른 화면은 그대로 씀."""
+        i = self.index[key]
+        if key in PAGES and key not in self.made:
+            self.made.add(key)
+            label = next(lb for _, items in MENU for k, lb in items if k == key)
+            try:
+                new = PAGES[key](self.store, self)
+            except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리고 나머지 화면은 씀
+                new = Placeholder(label, f"이 화면을 그리지 못했습니다: {e} — 프로그램을 다시 켜세요.")
+            old = self.stack.widget(i)
+            cur = self.stack.currentIndex() == i
+            self.stack.insertWidget(i, new)
+            self.stack.removeWidget(old)
+            gone(old)
+            if cur:
+                self.stack.setCurrentIndex(i)
+        return self.stack.widget(i)
+
     def go(self, key: str, filt: dict | None = None) -> None:
         """메뉴 이동 (v6 go). filt: 대시보드에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
         if key == "home":                   # 예전 '메인' 은 대시보드에 합쳐짐 (v6.1)
             key = "dash"
         if key not in self.index:
             key = "dash"
-        self.buttons[key].setChecked(True)
-        self.stack.setCurrentIndex(self.index[key])
-        if self.head is not None:
-            group, label = next((g, lb) for g, items in MENU for k, lb in items if k == key)
-            self.head_group.setText(group)
-            self.head_title.setText(label)
-        page = self.stack.currentWidget()
         # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
         QApplication.setOverrideCursor(Qt.WaitCursor)
-        page.setUpdatesEnabled(False)
+        t0 = time.perf_counter()
+        parts: dict[str, float] = {}
         try:
-            if filt and hasattr(page, "apply_filter"):
-                page.apply_filter(filt)
-            elif hasattr(page, "refresh"):
-                page.refresh()
-            self.refresh_badges()
+            fresh = self.built(key) is None
+            page = self.page(key)               # 처음 여는 화면은 여기서 만듦 (만들 때 계산까지 함 — 아래에서 다시 계산하지 않음)
+            if fresh:
+                parts["만들기"] = time.perf_counter() - t0
+            self.buttons[key].setChecked(True)
+            self.stack.setCurrentIndex(self.index[key])
+            if self.head is not None:
+                group, label = next((g, lb) for g, items in MENU for k, lb in items if k == key)
+                self.head_group.setText(group)
+                self.head_title.setText(label)
+            page.setUpdatesEnabled(False)
+            try:
+                t1 = time.perf_counter()
+                if filt and hasattr(page, "apply_filter"):
+                    page.apply_filter(filt)
+                elif hasattr(page, "refresh") and not fresh:
+                    page.refresh()
+                if not fresh:
+                    parts["계산"] = time.perf_counter() - t1
+                t1 = time.perf_counter()
+                self.refresh_badges()
+                parts["메뉴 숫자"] = time.perf_counter() - t1
+            finally:
+                page.setUpdatesEnabled(True)
         finally:
-            page.setUpdatesEnabled(True)
             QApplication.restoreOverrideCursor()
         colwidth.attach_all(page)            # 표 열 너비: 끌어서 바꾸고 기억 (새로 생긴 표에도)
+        if self.isVisible():                 # 속도 기록 (qis/timing.py) — 그리기는 다음 차례에 끝나므로 그때 적음
+            t1 = time.perf_counter()
+
+            def _painted(k=key, p=parts, t=t1):
+                p["그리기"] = time.perf_counter() - t
+                timing.menu(k, p)
+            QTimer.singleShot(0, _painted)
 
     def _prog_open(self, kind: str, rid) -> None:
         """다른 창에서 진행 현황의 그 건 전체 이력 열기 (v6 progOpen — 거르기를 풀고 고름, 끝난 건이면 '끝난 건' 보기)."""
-        page = self.stack.widget(self.index["prog"])
+        page = self.page("prog")
         page.open_case(kind, rid)
         self.go("prog")
 
@@ -350,7 +402,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e) -> None:
         """닫기 전에 대시보드에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""
-        dash = self.stack.widget(self.index["dash"]) if "dash" in self.index else None
+        dash = self.built("dash") if "dash" in self.index else None
         if dash is not None and hasattr(dash, "rev_flush"):
             ok = dash.rev_flush()
             if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):

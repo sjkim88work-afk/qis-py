@@ -58,7 +58,22 @@ def cz_owns(db: Db, o: dict, kind: str) -> bool:
 
 
 def cz_acts(db: Db, c: dict) -> list[dict]:
-    return [a for a in db.c["actions"] if a.get("CaseId") == c.get("id")]
+    """그 RCA 의 조치 (기록 순서). 조치를 RCA 별로 한 번 나눠 둠 — RCA 마다 조치 전체를 훑지 않게."""
+    g = db.memo("cz_acts")
+    if "__" not in g:
+        g["__"] = True
+        try:
+            for a in db.c["actions"]:
+                g.setdefault(("k", a.get("CaseId")), []).append(a)
+        except TypeError:                     # 글이 아닌 CaseId — 나눠 두지 않고 하나씩 봄
+            g.clear()
+            g["__"] = g["__odd"] = True
+    if g.get("__odd"):
+        return [a for a in db.c["actions"] if a.get("CaseId") == c.get("id")]
+    try:
+        return list(g.get(("k", c.get("id")), ()))
+    except TypeError:
+        return [a for a in db.c["actions"] if a.get("CaseId") == c.get("id")]
 
 
 def cz_target(db: Db, c) -> str:

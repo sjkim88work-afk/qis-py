@@ -190,8 +190,8 @@ def test_sources_open_windows(env, monkeypatch):
 
 def test_menu_and_dashboard_go_here(env):
     w = MainWindow(env["store"], env["writer"])
-    dash = w.stack.widget(w.index["dash"])
-    prog = w.stack.widget(w.index["prog"])
+    dash = w.page("dash")
+    prog = w.page("prog")
     assert isinstance(prog, UP.ProgPage)
     prog.f = PG.ProgFilter(kind="ncr", q="zz")
     dash.run(("dashGo", "late"))

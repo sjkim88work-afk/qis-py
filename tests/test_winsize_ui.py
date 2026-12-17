@@ -138,7 +138,7 @@ def test_pages_fit_1024(env):
     w.resize(1024, 700)
     w.show()
     QApplication.processEvents()
-    wide = {k: w.stack.widget(i).minimumSizeHint().width() for k, i in w.index.items()}
+    wide = {k: w.page(k).minimumSizeHint().width() for k in w.index}
     assert max(wide.values()) <= 1024 - 200, wide                     # 메뉴가 왼쪽에 있어도 1024 에 들어감
     assert w.minimumSizeHint().width() <= 1024
     assert w.width() == 1024                                          # 1600 으로 늘어나지 않음
@@ -213,7 +213,7 @@ def test_menu_moves_to_top_under_1400(env):
     QApplication.processEvents()
     keys = [k for _, items in MENU for k, _ in items]
     side_at = {k: w.nav_v.indexOf(w.buttons[k]) for k in keys}
-    btns, pages = dict(w.buttons), [w.stack.widget(i) for i in range(w.stack.count())]
+    btns, pages = dict(w.buttons), [w.page(k) for k in keys]
     assert not w.nav_top and w.side.isVisible() and not w.top_nav.isVisible() and all(v >= 0 for v in side_at.values())
     w.go("ncr")
     w.stack.currentWidget().q.setText("쓰던 검색")
@@ -241,8 +241,8 @@ def test_menu_moves_to_top_under_1400(env):
     QApplication.processEvents()
     assert not w.nav_top and w.side.isVisible() and w.top_row.count() == 0
     assert {k: w.nav_v.indexOf(w.buttons[k]) for k in keys} == side_at                              # 원래 자리 (묶음 머리글 사이)
-    assert w.buttons == btns and [w.stack.widget(i) for i in range(w.stack.count())] == pages
-    assert w.stack.widget(w.index["ncr"]).q.text() == "쓰던 검색" and w.buttons["defect"].isChecked()
+    assert w.buttons == btns and [w.page(k) for k in keys] == pages
+    assert w.page("ncr").q.text() == "쓰던 검색" and w.buttons["defect"].isChecked()
     assert all(b.minimumWidth() == 0 for b in w.buttons.values())    # 왼쪽 메뉴에서는 메뉴 너비 그대로
     w.resize(1000, 700)                                               # 아주 좁으면 가로 탭도 줄바꿈 (넘치지 않음)
     QApplication.processEvents()                                      # 메뉴를 옮긴 뒤 줄 높이는 다음 배치에서 (Qt heightForWidth)

@@ -283,8 +283,8 @@ def test_main_window_badges_and_filters(env):
     assert any(want.values())
     for k, n in want.items():
         assert win.badges[k].isVisibleTo(win) == bool(n) and (not n or win.badges[k].text() == str(n))
-    dash = win.stack.widget(win.index["dash"])
-    dp = win.stack.widget(win.index["defect"])
+    dash = win.page("dash")
+    dp = win.page("defect")
     dp.v_inv.click()
     assert dp.v_inv.isChecked() and dp.stack.currentIndex() == 1    # 다른 보기였어도 거르기를 걸면 '전체' 보기로
     dash.run(("dashGo", "defM"))
@@ -336,7 +336,7 @@ def test_badges_refresh_after_any_save(env, monkeypatch):
     for lab in win.badges.values():
         lab.setText("999")
         lab.show()
-    dash = win.stack.widget(win.index["dash"])
+    dash = win.page("dash")
     monkeypatch.setattr(UNA, "ask_box", lambda parent, title, body, ok, alt="": True)
     assert dash.run(("ncrQuickNotify", "n1"))
     assert win.current == "dash"                              # 옮기지 않았는데도
