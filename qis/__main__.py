@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("QIS")
     fonts = theme.load_fonts()
+    from .ui import colwidth
+    colwidth.install(app)                              # 모든 표: 열 경계를 끌어 너비를 바꾸고 표마다 기억
     qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
     if app.font() != theme.app_font():                  # 같으면 다시 입히지 않음 — 이미 떠 있는 창이 많을 때 (시험) 모든 칸을 다시 그려 오래 걸림
         app.setFont(theme.app_font())
