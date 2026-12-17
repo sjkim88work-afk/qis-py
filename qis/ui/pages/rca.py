@@ -25,6 +25,7 @@ from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_list as RL
 from ..acts import ActRunner
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..flow import FlowRow
@@ -287,7 +288,7 @@ class RcaPage(ActRunner, QWidget):
                     t.item(i, c).setBackground(LATE_BG)
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        t.resizeRowsToContents()
+        fit_rows(t)
 
     # ---- 조치 ----
     def _build_acts(self) -> QWidget:

@@ -24,6 +24,8 @@ class _Fit(QObject):
     def fit(self, caps: tuple[tuple[int, int], ...], mins: tuple[tuple[int, int], ...]) -> None:
         t = self.t
         self.last = (caps, mins)
+        from .rowfit import precision
+        precision(t)                              # 큰 표: 앞 몇백 줄만 보고 내용 너비를 잼
         t.resizeColumnsToContents()
         for c, wmax in caps:
             t.setColumnWidth(c, min(t.columnWidth(c), wmax))

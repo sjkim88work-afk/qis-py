@@ -18,6 +18,7 @@ from ..attach_box import head as att_head
 from ...domain import inv as V
 from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
@@ -151,7 +152,7 @@ class InvView(QWidget):
         rows = V.inv_rows(db, self.status, self.q.text())
         self.model.set_rows(rows)
         self.table.resizeColumnsToContents()
-        self.table.resizeRowsToContents()
+        fit_rows(self.table)
         self.empty.setText("" if rows else ("진행 중인 귀책 조사가 없습니다. 불량 등록에서 귀책을 ‘미정’으로 두면 여기에 나타납니다."
                                             if self.status == "open" else "조건에 맞는 건이 없습니다."))
 

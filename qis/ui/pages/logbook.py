@@ -25,6 +25,7 @@ from ...domain.progress import def_label, sup_name
 from ... import attach as A
 from ...write.attach import FileOps
 from ..attach_box import AttachBox
+from ..rowfit import fit_rows
 from ..rich import badge
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
@@ -231,7 +232,7 @@ class LogDialog(QDialog):
                 if x.get("auto") or x.get("void"):
                     it.setForeground(Qt.gray)
                 t.setItem(r, c, it)
-        t.resizeRowsToContents()
+        fit_rows(t)
         n_auto = sum(1 for x in self.rows if x.get("auto"))
         self.count.setText(G.cfg(self.kind)["count"] + f" — 직접 기록 {len(self.rows) - n_auto}"
                            + (f" · 자동 {n_auto}" if n_auto else ""))

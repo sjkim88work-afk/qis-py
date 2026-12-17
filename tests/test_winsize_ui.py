@@ -370,3 +370,26 @@ def test_avail_uses_real_screen_without_switch(qapp, monkeypatch):
     p = QDialog()
     c = QDialog(p)
     assert fit.avail(c) == p.screen().availableGeometry()
+
+
+def test_dialog_never_reopens_tiny_and_comes_to_front(env, monkeypatch, ui_ini):
+    """2026-12-17 사용자 (Windows): 새 창이 아주 작게 · 주 창 뒤에 열림. 작은 크기는 기억하지 않고 (최소화 · 최대화로만 쓴 창 포함),
+    창은 처음 보일 때 최소화를 풀고 앞으로 옴."""
+    from qis.ui.pages import cost
+    did = env["db"].c["defects"][0]["id"]
+    monkeypatch.setenv("QIS_SCREEN", "1920x1040")
+    fit._settings().setValue("size/cost", "200,150,0")                # 예전 판이 기억한 아주 작은 크기
+    assert fit.remembered("cost") is None
+    d = cost.CostDialog(env["db"], env["writer"], did)
+    assert d.size().toTuple() == (980, 800)
+    d.show()
+    d.resize(300, 200)
+    QApplication.processEvents()
+    d.reject()
+    assert fit.remembered("cost") is None                             # 작게 줄인 채 닫아도 기억하지 않음
+    d2 = cost.CostDialog(env["db"], env["writer"], did)
+    d2.setWindowState(Qt.WindowMinimized)
+    d2.show()
+    QApplication.processEvents()
+    assert not d2.windowState() & Qt.WindowMinimized                 # 최소화로 열리지 않음
+    d2.reject()

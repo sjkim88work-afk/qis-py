@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeade
 from ...domain import Db
 from ...domain import issue as I
 from ..colfit import fit_columns
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
@@ -213,7 +214,7 @@ class IssuePage(QWidget):
         self.proxy.sort(-1)
         self.model.set_rows(rows)
         fit_columns(self.table, C_TITLE, ((C_TITLE, 360),), ((C_TITLE, 220),))   # 제목 220 ~ 360, 남는 너비도 제목 (마감 2)
-        self.table.resizeRowsToContents()
+        fit_rows(self.table)
         self.empty.setVisible(not rows)
         self.count.setText(f"{len(rows)}/{len(self.db.c['issues'])}건")
 

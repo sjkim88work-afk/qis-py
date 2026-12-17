@@ -6,6 +6,7 @@ v6 은 데이터를 읽을 때마다 migrate 로 설정 기본값을 채우고 �
 from __future__ import annotations
 
 import copy
+import pickle
 import re
 from datetime import date
 
@@ -250,6 +251,14 @@ def log_norm(l):
 
 
 
+def _jcopy(x):
+    """JSON 기록의 깊은 복사 — copy.deepcopy 보다 몇 배 빠름 (큰 DB 를 여는 시간). 안 되는 값이면 deepcopy."""
+    try:
+        return pickle.loads(pickle.dumps(x, pickle.HIGHEST_PROTOCOL))
+    except Exception:  # noqa: BLE001
+        return copy.deepcopy(x)
+
+
 class Db:
     """한 번 읽은 기록 묶음. 규칙 함수는 이 객체와 기록(dict)을 받는다.
 
@@ -258,7 +267,8 @@ class Db:
 
     data_dir = None                   # 데이터 폴더 (첨부 저장소 files/ — 출력의 사진 · 첨부 파일 이름). 화면(MainWindow)이 넣음
 
-    def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None):
+    def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None,
+                 stored: dict[str, dict] | None = None):
         self.c = colls
         self.settings = settings
         self.bom = normalize_bom(bom)
@@ -268,7 +278,7 @@ class Db:
         self.listeners: list = []     # 저장이 된 뒤 부를 함수 (화면: 메뉴 옆 숫자 다시 세기) — save_changes 가 saved() 로 부름
         # 저장된 내용 (v6 의 srvShadow) — 저장할 때 '바뀐 기록'은 이것과 비교한다.
         # 메모리(self.c)는 읽을 때 정리 · 동기화를 거친 값이라 저장된 내용과 다를 수 있음 (v6 도 같음 — 다음 저장 때 함께 저장)
-        self.stored: dict[str, dict] = {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
+        self.stored: dict[str, dict] = stored if stored is not None else {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
         self.read_drops: list[tuple[str, str]] = []
 
     # ---- 만들기 ----
@@ -290,8 +300,8 @@ class Db:
                     bom = copy.deepcopy(data)
                 continue
             if isinstance(data, dict):
-                colls.setdefault(coll, []).append(copy.deepcopy(data))
-                raw.setdefault(coll, {}).setdefault(data.get("id"), copy.deepcopy(data))
+                colls.setdefault(coll, []).append(_jcopy(data))
+                raw.setdefault(coll, {}).setdefault(data.get("id"), _jcopy(data))
         S = normalize_settings(settings_raw)
         dropped = merge_code_suppliers(colls)
         for n in colls["ncrs"]:
@@ -304,8 +314,7 @@ class Db:
         from .qrqc import qq_norm                 # 신속대응: Exit Criteria 9개 항목 · 기록을 공통 구조로 (v6 qqNorm)
         for r in colls["qrqcs"]:
             qq_norm(r)
-        db = cls(colls, S, today, bom)
-        db.stored = raw
+        db = cls(colls, S, today, bom, stored=raw)
         db.read_drops = [("suppliers", i) for i in dropped]   # 읽을 때 합쳐서 뺀 협력사 — 다음 저장 때 지움 (v6 d.deleted · srvCollect)
         if sync:
             from .defect_form import _after_save, now_iso   # 순환 import 를 피하려고 여기서

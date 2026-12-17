@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
+from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from .. import __version__
 from .. import backup as B
 from .fit import BODY_MAX, cap_width
-from . import theme
+from . import colwidth, theme
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
@@ -340,11 +340,19 @@ class MainWindow(QMainWindow):
             self.head_group.setText(group)
             self.head_title.setText(label)
         page = self.stack.currentWidget()
-        if filt and hasattr(page, "apply_filter"):
-            page.apply_filter(filt)
-        elif hasattr(page, "refresh"):
-            page.refresh()
-        self.refresh_badges()
+        # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        page.setUpdatesEnabled(False)
+        try:
+            if filt and hasattr(page, "apply_filter"):
+                page.apply_filter(filt)
+            elif hasattr(page, "refresh"):
+                page.refresh()
+            self.refresh_badges()
+        finally:
+            page.setUpdatesEnabled(True)
+            QApplication.restoreOverrideCursor()
+        colwidth.attach_all(page)            # 표 열 너비: 끌어서 바꾸고 기억 (새로 생긴 표에도)
 
     def _prog_open(self, kind: str, rid) -> None:
         """다른 창에서 진행 현황의 그 건 전체 이력 열기 (v6 progOpen — 거르기를 풀고 고름, 끝난 건이면 '끝난 건' 보기)."""
