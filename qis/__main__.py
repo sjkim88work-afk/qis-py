@@ -90,10 +90,8 @@ def main(argv: list[str] | None = None) -> int:
                           readonly_reason=ro_reason)
             if a.selftest:
                 result["pdf"] = pdf_check(win.db)               # 출력(QtWebEngine → PDF)이 묶음 안에서 도는지
-                from .share import check_app
-                result["share"] = check_app()                   # 공유본 원본 (v6.1 앱 HTML) 이 묶음 안에 있고 v6.1 과 같은지
                 result["fonts"] = fonts                          # 새 스타일 글꼴 (Pretendard) 이 묶음 안에 있는지
-                result["ok"] = result["pdf"]["ok"] and result["share"]["ok"] and "Pretendard" in fonts
+                result["ok"] = result["pdf"]["ok"] and "Pretendard" in fonts
                 Path(a.selftest).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
             return 0 if result["ok"] else 1
         if full:

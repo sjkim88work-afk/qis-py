@@ -65,7 +65,7 @@ _FONTS = {
     "new": ["Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"],
 }
 def _font_dir() -> Path:
-    """실은 글꼴의 자리 — 묶은 프로그램 (PyInstaller) 이면 sys._MEIPASS/qis/resources/fonts (qis/share.py resource_path 와 같은 규칙)."""
+    """실은 글꼴의 자리 — 묶은 프로그램 (PyInstaller) 이면 sys._MEIPASS/qis/resources/fonts."""
     import sys
     base = getattr(sys, "_MEIPASS", None)
     return (Path(base) / "qis" if base else Path(__file__).resolve().parent.parent) / "resources" / "fonts"
