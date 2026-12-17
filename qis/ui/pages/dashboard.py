@@ -84,7 +84,7 @@ class Tile(Kpi):
     def set(self, k: dict) -> None:
         self.l.setText(k["l"])
         col = T["sub"] if k["cls"] == "z" else KPI_COL.get(k["cls"], T["ink"])
-        self.v.setText(f"<b style='font-size:20px;color:{col}'>{escape(k['v'])}</b>")
+        self.v.setText(f"<b style='font-size:{T['kpi_num']}px;color:{col}'>{escape(k['v'])}</b>")
         self.s.setText(k["s"])
         self.setToolTip("누르면 해당 목록으로")
 
@@ -145,8 +145,12 @@ class DashboardPage(ActRunner, QWidget):
         self._rev_timer = QTimer(self, singleShot=True, interval=REV_SAVE_MS)
         self._rev_timer.timeout.connect(self.rev_flush)
         top = QHBoxLayout()
-        top.addWidget(QLabel("대시보드", objectName="title"))
-        top.addSpacing(8)
+        if T["area_h"]:                 # 새 스타일: 주 창 화면 머리가 '대시보드' 를 그림 (디자인-3) — 여기서는 빼서 두 번 나오지 않게
+            self.title = None
+        else:
+            self.title = QLabel("대시보드", objectName="title")
+            top.addWidget(self.title)
+            top.addSpacing(8)
         self.sub = QLabel(objectName="muted")
         top.addWidget(self.sub)
         top.addStretch(1)
@@ -374,6 +378,7 @@ class DashboardPage(ActRunner, QWidget):
         while self.charts.count():
             it = self.charts.takeAt(0)
             if it.widget():
+                it.widget().hide()               # 지우기 전 한 순간 (0,0) 에 남아 그려지지 않게
                 it.widget().deleteLater()
         self.chart_cards = DR.chart_cards(self.db, self.m())
         self.chart_views = []
@@ -422,6 +427,7 @@ class DashboardPage(ActRunner, QWidget):
         while self.grid.count():
             it = self.grid.takeAt(0)
             if it.widget():
+                it.widget().hide()               # 지우기 전 한 순간 (0,0) 에 남아 그려지지 않게
                 it.widget().deleteLater()
         self.groups = D.top(db, self.m(), self.ro)
         self.tiles: list[Tile] = []
@@ -430,7 +436,8 @@ class DashboardPage(ActRunner, QWidget):
             fv = QVBoxLayout(fr)
             fv.setContentsMargins(10, 8, 10, 8)
             title, note = self._split(g["h"])
-            fv.addWidget(QLabel(f"<b>{escape(title)}</b> <span style='color:{T['sub']};font-size:12px'>{escape(note)}</span>"))
+            hs = f" style='{T['area_h']}'" if T["area_h"] else ""      # v6.1: 그대로 <b>
+            fv.addWidget(QLabel(f"<b{hs}>{escape(title)}</b> <span style='color:{T['sub']};font-size:12px'>{escape(note)}</span>"))
             tg = QGridLayout()
             tg.setSpacing(6)
             for n, k in enumerate(g["kpis"]):
@@ -443,6 +450,7 @@ class DashboardPage(ActRunner, QWidget):
                 bl = QHBoxLayout()
                 for b in g["btns"]:
                     pb = QPushButton(b["t"])
+                    pb.setProperty("small", True)      # 새 스타일: 좁은 카드에 네 개가 들어가게 작은 알약 (v6.1 은 이 이름을 안 씀)
                     pb.clicked.connect(lambda _=False, a=b["go"]: self.run(a))
                     bl.addWidget(pb)
                 bl.addStretch(1)
@@ -519,6 +527,7 @@ class DashboardPage(ActRunner, QWidget):
                     pb.setEnabled(not self.ro)
                     bl.addWidget(pb)
                 self.table.setCellWidget(i, 3, bw)
+                bw.ensurePolished()             # 스타일을 먼저 입혀야 아래 열 너비가 단추 글자를 다 담음
         self.table.resizeColumnsToContents()
         self.table.setColumnWidth(1, min(max(self.table.columnWidth(1), 160), 320))
         self.table.resizeRowsToContents()

@@ -72,7 +72,7 @@ def test_shot_with_new_theme_does_not_remember(qapp, data_dir, tmp_path):
     try:
         assert main(["--data", str(data_dir), "--shot", str(tmp_path / "shot"), "--theme", "new"]) == 0
         assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "dash.png").exists()
-        assert theme.saved() == theme.DEFAULT
+        assert theme.saved() == "v61"                          # 시험의 이 PC 설정 (conftest) 그대로
     finally:
         qapp.setStyleSheet(theme.use("v61"))
         qapp.setFont(theme.app_font())
