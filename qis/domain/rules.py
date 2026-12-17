@@ -90,9 +90,56 @@ def repeat_info(db: Db, d: dict) -> dict:
         pool_n = db.ncrs if by_sup.get("__odd") else by_sup.get(("s", d.get("supplierId")), [])
     except TypeError:
         pool_n = db.ncrs
-    re_ = any(_hit(c) for c in pool_n)
+    re_ = _redo(db, d, dd, pool_n, _hit)
     v = 4 if re_ else 3 if n >= num(S.get("ncrRepeat")) else 2 if n == 2 else 1
     return {"v": v, "n": n, "re": re_}
+
+
+def _redo(db: Db, d: dict, dd: str, pool_n: list, hit) -> bool:
+    """대책 후 재발 = any(hit(c) for c in pool_n) 와 같은 답 — 협력사 NCR 마다 연결 불량의 유형으로 찾아 둔 표로 봄.
+    (불량마다 협력사 NCR 을 모두 훑으면 데이터가 늘수록 제곱으로 느려짐.) 모양이 이상한 NCR 은 hit 으로 하나씩."""
+    if not pool_n:
+        return False
+    if pool_n is db.ncrs:                        # 협력사로 나누지 못한 경우 (모든 NCR) — 원래대로
+        return any(hit(c) for c in pool_n)
+    idx = db.memo("rep_redo")
+    key = id(pool_n)
+    t = idx.get(key)
+    if t is None:
+        by_type, odd = {}, []
+        for c in pool_n:
+            ids = c.get("defectIds") or []
+            if not isinstance(ids, list):
+                odd.append(c)
+                continue
+            ds = []
+            if c.get("verifyResult") == "유효" and truthy(c.get("verifyDate")):
+                ds.append(s(c["verifyDate"]))
+            if c.get("validity") == "적정" and truthy(c.get("approvedDate")):
+                ds.append(s(c["approvedDate"]))
+            if not ds:
+                continue                         # 효과 확인이 없는 NCR — 어느 불량에도 재발이 아님
+            thr = min(ds)
+            for i in ids:
+                x = db.by_id("defects", i)
+                if not x:
+                    continue
+                try:
+                    by_type.setdefault(x.get("type"), []).append((thr, x.get("id"), x.get("partNo"), ids))
+                except TypeError:                # 유형이 글이 아님 — 하나씩
+                    odd.append(c)
+                    break
+        t = idx[key] = (pool_n, by_type, odd)    # pool_n 을 쥐어 둠 — id 가 다른 목록에 다시 쓰이지 않게
+    _, by_type, odd = t
+    did, pn = d.get("id"), d.get("partNo")
+    try:
+        cand = by_type.get(d.get("type"), ())
+    except TypeError:
+        return any(hit(c) for c in pool_n)
+    for thr, xid, xpn, ids in cand:
+        if thr < dd and xid != did and (not truthy(pn) or xpn == pn) and did not in ids:
+            return True
+    return any(hit(c) for c in odd)
 
 
 def sev_calc(db: Db, d: dict) -> dict:

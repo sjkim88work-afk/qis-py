@@ -208,7 +208,7 @@ def test_close_window_flushes_or_asks(env, monkeypatch):
     from PySide6.QtGui import QCloseEvent
     from qis.ui import main_window as MW
     win = MW.MainWindow(env["store"], env["writer"])
-    dash = win.stack.widget(win.index["dash"])
+    dash = win.page("dash")
     dash.rev_issues.setPlainText("닫기 전에 쓴 글")       # 0.5초가 지나기 전에 닫음 → 저장하고 닫힘
     asked = []
     monkeypatch.setattr(MW, "CLOSE_ASK", lambda parent: asked.append(1) or False)
@@ -234,7 +234,7 @@ def test_review_save_skips_menu_counts(env, monkeypatch):
     """검토 의견만 저장하면 메뉴 숫자를 다시 세지 않음 (입력 중 멈칫하지 않게). 다른 저장은 다시 셈."""
     from qis.ui import main_window as MW
     win = MW.MainWindow(env["store"], env["writer"])
-    dash = win.stack.widget(win.index["dash"])
+    dash = win.page("dash")
     n = []
     monkeypatch.setattr(win, "refresh_badges", lambda: n.append(1))
     dash.rev_issues.setPlainText("글")

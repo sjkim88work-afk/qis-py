@@ -10,9 +10,9 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QTableView
 
-LAZY_MIN = 300               # 이 줄 수까지는 모든 줄을 맞춤 (전과 같음)
+LAZY_MIN = 100               # 이 줄 수까지는 모든 줄을 맞춤 (2026-12-17: 300 → 100, 불량 수백 건 목록도 빨리 열리게)
 MORE = 20                    # 보이는 곳 아래로 미리 맞춰 둘 줄 수
-PRECISION = 300              # 큰 표: 열 너비를 잴 때 보는 줄 수 (Qt 기본 1000)
+PRECISION = 100              # 큰 표: 열 너비를 잴 때 보는 줄 수 (+ 보이는 줄. Qt 기본 1000)
 
 
 class _Lazy(QObject):
