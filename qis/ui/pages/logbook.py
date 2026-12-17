@@ -33,6 +33,7 @@ from ..flow import FlowRow
 from ..grid import AutoGrid
 from ..widgets import grow_text
 from ..theme import T
+from ..gone import gone
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -149,6 +150,9 @@ class LogDialog(QDialog):
         self.b_cancel.clicked.connect(lambda: self._mode(None))
         self.b_save = QPushButton("저장")
         self.b_save.clicked.connect(self.commit)
+        self.to_ncr = QCheckBox()               # 연결된 NCR 에 남기기 (불량 창 · 새 기록) — 두 창에 모두 보임
+        self.to_ncr.setVisible(False)
+        g.addWidget(self.to_ncr, 4, 0, 1, 2)
         g.addWidget(self.b_cancel, 4, 2)
         g.addWidget(self.b_save, 4, 3)
         v.addWidget(self.form)
@@ -260,7 +264,7 @@ class LogDialog(QDialog):
         if self._sel_box is None or self._sel_box.ids() != ids:
             if self._sel_box is not None:
                 self._sel_box.setParent(None)
-                self._sel_box.deleteLater()
+                gone(self._sel_box)
             self._sel_box = AttachBox(self.db, ids, editable=False, mode="chip")
             for j, x in enumerate(self._sel_box.items):
                 if x.get("_missing") and x["id"] in self.pending:
@@ -311,6 +315,11 @@ class LogDialog(QDialog):
         self.fields.setVisible(kind != "void")
         self.l_reason.setVisible(kind != "add")
         self.e_reason.setVisible(kind != "add")
+        n = G.ncr_target(self.db, self.book) if (kind == "add" and self.book is not None and not self.deferred) else None
+        self.to_ncr.setVisible(n is not None)
+        if n is not None:
+            self.to_ncr.setText(f"NCR {n.get('no') or ''} 에 남기기")
+            self.to_ncr.setToolTip("체크하면 이 기록을 연결된 NCR 의 진행 기록으로 저장합니다. 불량 창과 NCR 창에 모두 보입니다 (고치기는 NCR 창에서).")
         if kind == "add":
             C = G.cfg(self.kind)
             self._form_head(C["ch"], f"{C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
@@ -333,7 +342,7 @@ class LogDialog(QDialog):
     def _ev_box(self, ids: list, kind: str) -> None:
         if self.ev is not None:
             self.ev.setParent(None)
-            self.ev.deleteLater()
+            gone(self.ev)
             self.ev = None
         if kind == "void" or self.ro:
             return
@@ -411,8 +420,12 @@ class LogDialog(QDialog):
             return False
         kind = self.mode[0]
         files = FileOps(put=[A.strip_new(r) for r in self._ev_recs().values()]) if kind in ("add", "edit") else None
+        coll, oid = self.coll, self.did
         if kind == "add":
-            b = G.add_log(self.db, self.book, **self._values())
+            n = G.ncr_target(self.db, self.book) if (not self.to_ncr.isHidden() and self.to_ncr.isChecked()) else None
+            b = G.add_log(self.db, self.book, **self._values(), to_ncr=n is not None)
+            if n is not None:
+                coll, oid = "ncrs", n["id"]
         elif kind == "edit":
             b = G.edit_log(self.db, self.book, self.mode[1], **self._values(), reason=self.e_reason.text())
             if not b.error and not b.changes and not b.message:      # 바뀐 것 없음 — 그냥 닫음
@@ -422,12 +435,12 @@ class LogDialog(QDialog):
             b = G.void_log(self.db, self.book, self.mode[1], self.e_reason.text())
         if self.deferred and self.ev is not None and not b.error:
             self.pending.update({r["id"]: r for r in self.ev.new_recs()})
-        if not self._persist(b, files):
+        if not self._persist(b, files, coll, oid):
             return False
         self._mode(None)
         return True
 
-    def _persist(self, b, files: FileOps | None = None) -> bool:
+    def _persist(self, b, files: FileOps | None = None, coll: str | None = None, oid: str | None = None) -> bool:
         """바로 저장 (v6 tlPersist). files: 기록이 쓰는 새 증빙 — 기록과 함께 저장 (기록이 거부되면 증빙도 저장하지 않음).
         확인에 걸리거나 저장하지 못하면 화면의 기록을 저장된 상태로 되돌림."""
         if b.error:
@@ -441,9 +454,9 @@ class LogDialog(QDialog):
         if not b.changes and not b.message:
             return False
         if files is not None:                    # 저장할 기록이 쓰는 새 증빙만 (v6 tlCommit — 기록에서 뺀 새 증빙은 저장하지 않음)
-            used = set().union(*[self._used(d.get("logs")) for c, _, d in b.changes if c == self.coll and d] or [set()])
+            used = set().union(*[self._used(d.get("logs")) for c, _, d in b.changes if c == (coll or self.coll) and d] or [set()])
             files.put = [r for r in files.put if r["id"] in used]
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(self.coll, self.did), files=files or None)
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(coll or self.coll, oid or self.did), files=files or None)
         self._reload()
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)

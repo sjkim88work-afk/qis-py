@@ -27,6 +27,7 @@ from ..widgets import page, panel
 from .issues import KPI_COL, Kpi
 from ..fit import fit_dialog
 from ..grid import AutoGrid
+from ..gone import gone
 
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
                  "‘자동 요약 초안’을 누르면 데이터 기반 요약이 들어갑니다.")
@@ -379,7 +380,7 @@ class DashboardPage(ActRunner, QWidget):
             it = self.charts.takeAt(0)
             if it.widget():
                 it.widget().hide()               # 지우기 전 한 순간 (0,0) 에 남아 그려지지 않게
-                it.widget().deleteLater()
+                gone(it.widget())
         self.chart_cards = DR.chart_cards(self.db, self.m())
         self.chart_views = []
         for n, c in enumerate(self.chart_cards):
@@ -428,7 +429,7 @@ class DashboardPage(ActRunner, QWidget):
             it = self.grid.takeAt(0)
             if it.widget():
                 it.widget().hide()               # 지우기 전 한 순간 (0,0) 에 남아 그려지지 않게
-                it.widget().deleteLater()
+                gone(it.widget())
         self.groups = D.top(db, self.m(), self.ro)
         self.tiles: list[Tile] = []
         for col, g in enumerate(self.groups):

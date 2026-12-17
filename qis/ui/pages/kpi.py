@@ -33,6 +33,7 @@ from .defect_form import save_changes
 from .issue_form import _confirm
 from .issues import Kpi
 from .sup import ID_ROLE, _fit, _item, _table
+from ..gone import gone
 
 HIT = {"ok": T["ok"], "bad": T["bad"], "warn": T["warn"]}
 UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'edit'
@@ -202,7 +203,7 @@ class KpiPage(QWidget):
         self.tiles_title.setText(f"<b>{escape(V['h3'])}</b>")
         for t in self.tiles:
             t.setParent(None)
-            t.deleteLater()
+            gone(t)
         self.tiles = []
         items = ([V["score"]] if V["score"] else []) + V["tiles"]
         for k in items:
@@ -215,7 +216,7 @@ class KpiPage(QWidget):
     def _fill_chart(self, V: dict) -> None:
         if self.chart is not None:
             self.chart.setParent(None)
-            self.chart.deleteLater()
+            gone(self.chart)
             self.chart = None
         self.chart_box.setVisible(V["chart"] is not None)
         if V["chart"] is None:

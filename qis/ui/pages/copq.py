@@ -27,6 +27,7 @@ from .dashboard import Chart
 from .defect_form import save_changes
 from .issues import Kpi
 from .sup import ID_ROLE, _fit, _item, _table
+from ..gone import gone
 
 KPI_COLS = {"bad": T["red"], "warn": T["warn"], "ok": T["ok2"]}
 
@@ -254,7 +255,7 @@ class CopqPage(QWidget):
     def _fill_charts(self, o) -> None:
         for c in self.charts:
             c.setParent(None)
-            c.deleteLater()
+            gone(c)
         self.charts = [Chart(CQ.bar_card(o)), Chart({"kind": "pareto", "map": o.by_sup, "unit": "원"}),
                        Chart({"kind": "pareto", "map": o.by_type, "unit": "원"})]
         for c, lay in zip(self.charts, (self.bar_holder, self.par_sup, self.par_type)):

@@ -33,6 +33,7 @@ from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
 from ..widgets import grow_text
 from ..theme import T
+from ..gone import gone
 
 _SBTN = {"R": T["red"], "Y": T["warn"], "G": T["ok"], "NA": T["sub"]}
 
@@ -352,7 +353,7 @@ class QrqcDialog(QDialog):
         if self._files_of is not d:            # 항목을 새로 열 때만 다시 만듦 (붙인 새 파일은 항목 저장까지 상자에)
             if self.ed_files is not None:
                 self.ed_files.setParent(None)
-                self.ed_files.deleteLater()
+                gone(self.ed_files)
             self.ed_files = AttachBox(self.db, d.photos, editable=not self.ro, mode="chip", accept=A.QQ_ACCEPT, empty="첨부 없음",
                                       notify=lambda m: QMessageBox.information(self, "첨부", m))
             self.ed_files.changed.connect(self._files_changed)
@@ -442,7 +443,7 @@ class QrqcDialog(QDialog):
         while self.def_box.count():
             it = self.def_box.takeAt(0)
             if it.widget():
-                it.widget().deleteLater()
+                gone(it.widget())
         self.def_btns = []
         for did, lab in d["defects"]:
             b = QPushButton(f"불량 {lab}")
@@ -455,7 +456,7 @@ class QrqcDialog(QDialog):
         if self.logw is None or self.logw.did != self.rid:
             if self.logw is not None:
                 self.logw.setParent(None)
-                self.logw.deleteLater()
+                gone(self.logw)
             self.logw = LogDialog(self.db, self.writer, self.rid, parent=self, notify=self._log_saved, kind="qrqc",
                                   readonly_reason=self.readonly_reason)
             self.logw.setWindowFlags(Qt.Widget)

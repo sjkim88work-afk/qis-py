@@ -27,6 +27,7 @@ from ..flow import FlowRow
 from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
+from ..gone import gone
 
 LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
 
@@ -171,7 +172,7 @@ class SettingsPage(QWidget):
         v.addStretch(1)
         old = self.sc.takeWidget()
         if old is not None:
-            old.deleteLater()
+            gone(old)
         self.sc.setWidget(body)
         QTimer.singleShot(0, lambda: self.sc.verticalScrollBar().setValue(y))
 

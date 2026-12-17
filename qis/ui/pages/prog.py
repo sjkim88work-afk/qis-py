@@ -23,6 +23,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
 from ..widgets import add_title, page, panel, toolbar
+from ..gone import gone
 
 DONE_COL = {True: T["sub"], False: T["pri"]}
 
@@ -290,7 +291,7 @@ class ProgPage(ActRunner, QWidget):
                 wd = it.widget()
                 if wd:
                     wd.setParent(None)         # 바로 떼어 냄 (다시 그릴 때 옛 단추가 남지 않게)
-                    wd.deleteLater()
+                    gone(wd)
         for k, done, t in h.flow:
             lab = QLabel(f"<b>{escape(k)}</b> <span style='color:{DONE_COL[done]}'>{'끝남' if done else '진행 중'}</span><br>"
                          f"<small>{escape(t)}</small>", textFormat=Qt.RichText)

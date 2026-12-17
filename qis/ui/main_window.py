@@ -38,6 +38,7 @@ from .pages.copq import CopqPage
 from .pages.kpi import KpiPage
 from .pages.settings import SettingsPage
 from .pages.master import MasterPage
+from .gone import gone
 
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("dash", "대시보드")]),
@@ -259,7 +260,7 @@ class MainWindow(QMainWindow):
                 new = Placeholder(labels.get(key, key), f"이 화면을 그리지 못했습니다: {e} — 프로그램을 다시 켜세요.")
             self.stack.insertWidget(i, new)
             self.stack.removeWidget(old)
-            old.deleteLater()
+            gone(old)
         self.go(cur)
         page = self.stack.widget(self.index["data"])
         if cur == "data" and hasattr(page, "go_tab"):

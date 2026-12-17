@@ -29,6 +29,7 @@ from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _fit, _item, _table
+from ..gone import gone
 
 UI_FILE: dict[str, Callable] = {}     # 시험에서 파일 고르기를 바꿔 끼움: 'open'() → 경로 | None · 'save'(이름) → 경로 | None
 _MONTH = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
@@ -431,7 +432,7 @@ class RiImportDialog(_Base):
             if w is not None:
                 w.hide()
                 w.setParent(None)
-                w.deleteLater()
+                gone(w)
         self.map_boxes = []
         if not self.st.rows:
             self.sec.setText("")

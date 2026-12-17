@@ -196,3 +196,45 @@ def test_list_cells_open_windows(env):
         a = QAction("x", page)
         page._bind(a, (kind, "y2"))
         assert a.isEnabled() and "준비 중" not in a.text()
+
+
+def test_defect_log_to_linked_ncr(env):
+    """연결된 NCR 이 있는 불량: 새 기록을 'NCR 에 남기기' 로 저장하면 NCR 의 기록이 되고 두 창에 모두 보인다 (사용자 요청 2026-12-17)."""
+    db, w = env["db"], env["writer"]
+    d = {"id": "y3", "date": "2026-12-03", "source": "공정", "partNo": "QP-10299", "type": "치수", "qty": 5, "resp": "협력사",
+         "supplierId": "s3", "disposition": "선별", "photos": [], "ncrId": "n9"}
+    n = {"id": "n9", "no": "NCR-2612-009", "supplierId": "s3", "issueDate": "2026-12-04", "defectIds": ["y3"], "photos": []}
+    r = w.sync([{"coll": "defects", "id": "y3", "data": d}, {"coll": "ncrs", "id": "n9", "data": n}])
+    assert all(x["ok"] for x in r["results"]), r
+    store = Store(db_path(env["data"]))
+    db = Db.from_store(store, today=TODAY)
+    store.close()
+    dlg = UL.LogDialog(db, w, "y3")
+    assert dlg.mode == ("add",) and dlg.to_ncr.isVisibleTo(dlg) and "NCR-2612-009" in dlg.to_ncr.text()
+    assert not dlg.to_ncr.isChecked()                                  # 기본은 이 불량에 남김 (v6.1 과 같음)
+    dlg.e_text.setPlainText("협력사 회신 확인")
+    dlg.to_ncr.setChecked(True)
+    assert dlg.commit()
+    ncr = json.loads(sqlite3.connect(str(env["data"] / "qis.db")).execute("SELECT data FROM records WHERE coll='ncrs' AND id='n9'").fetchone()[0])
+    assert [l["text"] for l in ncr["logs"]] == ["협력사 회신 확인"] and ncr["logs"][0]["by"] == "홍길동"
+    assert not _rec(env["data"], "y3").get("logs")                      # 불량에는 따로 넣지 않음 (NCR 창에 두 번 보이지 않게)
+    assert any(x.get("text") == "협력사 회신 확인" and x.get("src") == "NCR" for x in dlg.rows)   # 불량 창에도 보임
+    nd = UL.LogDialog(db, w, "n9", kind="ncr")
+    assert [x["text"] for x in nd.rows if not x.get("auto")] == ["협력사 회신 확인"] and nd.book.own
+    assert not nd.to_ncr.isVisibleTo(nd)                                # NCR 창에는 이 칸이 없음
+    # 체크하지 않으면 예전처럼 불량에 남김
+    dlg._act("add")
+    dlg.to_ncr.setChecked(False)
+    dlg.e_text.setPlainText("현장 확인")
+    assert dlg.commit() and [l["text"] for l in _rec(env["data"], "y3")["logs"]] == ["현장 확인"]
+    # 연결 NCR 이 없는 불량에는 칸이 없음
+    other = UL.LogDialog(db, w, "y1")
+    assert other.mode == ("add",) and not other.to_ncr.isVisibleTo(other)
+
+
+def test_add_log_to_ncr_domain(env):
+    from qis.domain import logs as G
+    db = env["db"]
+    b = G.open_book(db, "defect", "y1")
+    assert G.ncr_target(db, b) is None
+    assert G.add_log(db, b, "", "", "", "조사", "", "", "x", "", to_ncr=True).error == "연결된 NCR 이 없습니다"

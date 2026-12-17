@@ -37,6 +37,7 @@ from ..grid import AutoGrid
 from ..widgets import grow_text
 from ..picker import part_picker
 from ..theme import T
+from ..gone import gone
 
 TAB_KEYS = [k for k, _ in F.NCR_TABS]
 
@@ -489,7 +490,7 @@ class NcrDialog(QDialog):
             if w:                          # 숨기고 떼어 낸 뒤 지움 (지워지기 전까지 (0,0) 에 잠깐 보이지 않게)
                 w.hide()
                 w.setParent(None)
-                w.deleteLater()
+                gone(w)
         if not self.f.nid:
             return
         n = {**(self.db.by_id("ncrs", self.f.nid) or {}), "reqType": self.f.values["reqType"]}
@@ -538,7 +539,7 @@ class NcrDialog(QDialog):
         self._pick_ids = ids
         if self.picker is not None:
             self.picker.setParent(None)
-            self.picker.deleteLater()
+            gone(self.picker)
         self.picker = PhotoPicker(self.db, ids, f.excl, editable=not self.ro,
                                   empty="연결된 불량에 사진이 없습니다. 불량 기록에 사진을 첨부하면 여기에 나타납니다.")
         self.picker.excl = f.excl                     # 같은 목록 (고르면 바로 f.excl)

@@ -17,6 +17,7 @@ from ...domain import rules as R
 from ..rich import badge
 from ..theme import T
 from .defect_form import DateField
+from ..gone import gone
 
 LV_COLOR = {0: T["red2"], 1: T["amb2"], 2: T["ok3"]}      # 미흡 · 부분 · 충족 (v6 .evb.on0 · on05 · on1)
 
@@ -41,7 +42,7 @@ class EvalBox(QWidget):
         self._key = key
         if getattr(self, "body", None) is not None:
             self.lay.removeWidget(self.body)
-            self.body.deleteLater()
+            gone(self.body)
         self.body = QWidget()
         lay = QVBoxLayout(self.body)
         lay.setContentsMargins(0, 0, 0, 0)

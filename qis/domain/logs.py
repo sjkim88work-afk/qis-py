@@ -316,9 +316,30 @@ def _persist(db: Db, b: LogBook, now: str, msg: str) -> Built:
     return Built(changes=_changed(db, colls), record=o, message=msg)
 
 
+def ncr_target(db: Db, b: LogBook) -> dict | None:
+    """불량 기록 창에서 새 기록을 대신 남길 수 있는 NCR = 그 불량에 연결된 NCR (v6.1 에 없음 — 사용자 요청 2026-12-17).
+    그 NCR 의 기록은 불량 창에도 읽기 전용으로 보이므로 (case_readonly), NCR 에 남기면 두 창에 모두 보인다."""
+    if b.kind != "defect" or b.obj is not None:
+        return None
+    d = _obj(db, b)
+    return R._ncr_of(db, d) if d else None
+
+
 def add_log(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
-            now: str | None = None, new_id: str | None = None, photos: list | None = None) -> Built:
+            now: str | None = None, new_id: str | None = None, photos: list | None = None, to_ncr: bool = False) -> Built:
+    """to_ncr: 불량 창에서 쓴 기록을 연결된 NCR 의 기록으로 저장 (ncr_target). 이때 b 는 바뀌지 않고, 저장할 묶음의 대상은 NCR 이다."""
     now = now or now_iso()
+    if to_ncr:
+        n = ncr_target(db, b)
+        if not n:
+            return Built(error="연결된 NCR 이 없습니다")
+        nb = open_book(db, "ncr", n["id"])
+        nb.me = b.me or nb.me
+        x, err = draft_entry(db, nb, date, band, time, kind, party, method, text, result, now, new_id, photos)
+        if err:
+            return Built(error=err)
+        nb.own.append(x)
+        return _persist(db, nb, now, f"기록을 NCR {js_str(n.get('no'))} 에 저장했습니다")
     x, err = draft_entry(db, b, date, band, time, kind, party, method, text, result, now, new_id, photos)
     if err:
         return Built(error=err)
