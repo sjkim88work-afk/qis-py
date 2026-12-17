@@ -177,7 +177,7 @@ def test_page_head_only_in_new_theme(qapp, data_dir):
         w = MainWindow(store)
         assert w.head is None
         w.close()
-        qapp.setStyleSheet(theme.use("new"))
+        theme.use("new")          # 앱 스타일은 그대로 — 앞 시험이 남긴 창이 많으면 다시 입히는 데 몇 분 걸림 (머리 유무만 봄)
         w = MainWindow(store)
         w.go("defect")
         assert (w.head_group.text(), w.head_title.text()) == ("부적합 관리", "불량 관리")
@@ -185,7 +185,7 @@ def test_page_head_only_in_new_theme(qapp, data_dir):
         assert (w.head_group.text(), w.head_title.text()) == ("현황", "대시보드")
         w.close()
     finally:
-        qapp.setStyleSheet(theme.use("v61"))
+        theme.use("v61")
         store.close()
 
 
@@ -203,12 +203,14 @@ def test_dashboard_new_theme(qapp, data_dir):
         p = dashboard.DashboardPage(Db.from_store(store))
         assert p.title is not None and p.title.text() == "대시보드"
         assert "font-size:20px" in p.tiles[0].v.text()
-        qapp.setStyleSheet(theme.use("new"))
+        p.deleteLater()
+        theme.use("new")          # 앱 스타일은 그대로 (위와 같은 까닭)
         importlib.reload(dashboard)
         p = dashboard.DashboardPage(Db.from_store(store))
         assert p.title is None
         assert f"font-size:{theme._NEW['kpi_num']}px" in p.tiles[0].v.text()
+        p.deleteLater()
     finally:
-        qapp.setStyleSheet(theme.use("v61"))
+        theme.use("v61")
         importlib.reload(dashboard)
         store.close()
