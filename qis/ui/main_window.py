@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QMessag
 from .. import __version__
 from .. import backup as B
 from .fit import BODY_MAX, cap_width
+from . import theme
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
@@ -157,6 +158,18 @@ class MainWindow(QMainWindow):
         rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(0)
         rv.addWidget(self.top_nav)
+        self.head = None                                       # 화면 머리 (묶음 이름 + 큰 제목) — 새 스타일에만 (v6.1 에는 없음)
+        if theme.CURRENT[0] == "new":
+            self.head = QWidget(objectName="pageHead")
+            self.head.setAttribute(Qt.WA_StyledBackground, True)
+            hv = QVBoxLayout(self.head)
+            hv.setContentsMargins(22, 18, 20, 0)
+            hv.setSpacing(0)
+            self.head_group = QLabel(objectName="headGroup")
+            self.head_title = QLabel(objectName="headTitle")
+            hv.addWidget(self.head_group)
+            hv.addWidget(self.head_title)
+            rv.addWidget(self.head)
         rv.addWidget(self.stack, 1)
         self._cap = cap_width(right, BODY_MAX)                # v6 main{max-width:1440px} — 넓은 화면에서 본문은 가운데 1440
         h.addWidget(right, 1)
@@ -322,6 +335,10 @@ class MainWindow(QMainWindow):
             key = "dash"
         self.buttons[key].setChecked(True)
         self.stack.setCurrentIndex(self.index[key])
+        if self.head is not None:
+            group, label = next((g, lb) for g, items in MENU for k, lb in items if k == key)
+            self.head_group.setText(group)
+            self.head_title.setText(label)
         page = self.stack.currentWidget()
         if filt and hasattr(page, "apply_filter"):
             page.apply_filter(filt)
