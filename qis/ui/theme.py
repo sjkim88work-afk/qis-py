@@ -315,6 +315,12 @@ QWidget#seg QPushButton {{ background: transparent; border: 0; border-radius: 8p
 QWidget#seg QPushButton:hover {{ background: {T['btn2_h']}; }}
 QWidget#seg QPushButton:checked {{ background: {T['card']}; border: 0; padding: 5px 14px; font-weight: 600; }}
 QWidget#seg QPushButton:focus {{ border: 0; padding: 5px 14px; }}
+
+/* 입력 창 (디자인-6): 스크롤 상자는 테두리 없이 흰 바탕. 칸 묶음 카드가 있는 창 (불량) 은 둥근 회색 바탕 위에 흰 카드 */
+QDialog QScrollArea {{ background: {T['card']}; border: 0; }}
+QDialog QScrollArea > QWidget#qt_scrollarea_viewport, QDialog QScrollArea > QWidget#qt_scrollarea_viewport > QWidget {{ background: {T['card']}; }}
+QScrollArea#cardScroll, QScrollArea#cardScroll > QWidget#qt_scrollarea_viewport,
+QScrollArea#cardScroll > QWidget#qt_scrollarea_viewport > QWidget {{ background: {T['bg']}; border-radius: {T['r_panel']}px; }}
 """
 
 
