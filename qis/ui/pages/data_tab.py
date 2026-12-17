@@ -18,7 +18,6 @@ from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessage
 from ... import backup as B
 from ..theme import T
 
-NO_ADMIN = "파이썬판에는 아직 없습니다 (v6.1 의 관리 화면에서 보세요)"
 
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
 T_AUTO = "하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다."
@@ -90,7 +89,7 @@ class DataPane(QWidget):
             ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
             ("가져오기: 서버판 data 폴더", T_SERVER, [("server", "폴더 고르기…", self.import_server, not self.ro and self.host is not None, "")]),
             ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", self.import_json, not self.ro and self.host is not None, "")]),
-            ("변경 이력", T_AUDIT, [("audit", "관리 화면 열기", None, False, NO_ADMIN)]),
+            ("변경 이력", T_AUDIT, [("audit", "변경 이력 보기", self.open_audit, self.db_file is not None, "")]),
         ])
         self._group(v, "내보내기", [
             ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro and self.host is not None, "")]),
@@ -232,6 +231,21 @@ class DataPane(QWidget):
             self._tell(f"하지 못했습니다: {e}", bad=True)
             return
         self._tell(_imported(r) + _pages(r))
+
+    @property
+    def db_file(self) -> Path | None:
+        """지금 DB 파일 (변경 이력을 읽는 곳). 보기 전용이어도 읽을 수 있음."""
+        st = getattr(self.host, "store", None)
+        p = getattr(st, "path", None)
+        return Path(p) if p else None
+
+    def open_audit(self) -> None:
+        """v6.1 관리 화면의 '변경 이력' 탭 (qis/web/admin.html) — 창으로."""
+        from .audit_dlg import AuditDialog
+        p = self.db_file
+        if p is None:
+            return
+        AuditDialog(p, self.window()).exec()
 
     def export_sqlite(self) -> None:
         """v6 exportSqlite — 지금 데이터 (메모리의 기록) 를 QIS.sqlite 로 (읽기 전용이면 하지 않음 — v6 과 같음)."""
