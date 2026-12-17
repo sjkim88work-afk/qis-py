@@ -1,7 +1,8 @@
 """진행 현황 — v6.1 renderProg · progHistHTML (qis-desktop 6fe15b7 13-progress.js).
 
-왼쪽: 끝나지 않은 건 (RCA · NCR · 불량 · 정기검사) 한 줄씩 — 진행 중 · 지연 · 정체 · 끝난 건, 종류 · 협력사 · 담당 · 검색으로 거름 (300건까지).
-오른쪽: 고른 건의 전체 이력 — 이슈 · 불량 · FAR · NCR · RCA 단계와 기록을 날짜 순으로. 출처를 누르면 그 창이 열림 (기록은 거기서 씀).
+목록: 끝나지 않은 건 (RCA · NCR · 불량 · 정기검사) 한 줄씩 — 진행 중 · 지연 · 정체 · 끝난 건, 종류 · 협력사 · 담당 · 검색으로 거름 (300건까지).
+이력 창: 줄을 누르면 (또는 두 번 누름 · Enter) 고른 건의 전체 이력이 새 창으로 — 이슈 · 불량 · FAR · NCR · RCA 단계와 기록을 날짜 순으로.
+출처를 누르면 그 창이 열림 (기록은 거기서 씀). v6.1 은 목록 오른쪽 칸 — 목록이 좁아져서 새 창으로 바꿈 (사용자 요청 2026-12-17).
 목록 · 이력의 글은 qis/domain/prog.py 가 만든다 (v6.1 과 같은 결과 — tests/test_prog_golden.py). 누르면 하는 일은 qis/ui/acts.py.
 'A3 보고서' (건이 종결된 뒤) · '이력 출력' 은 v6 과 같은 HTML 을 PDF 로 저장 (qis/domain/a3.py).
 """
@@ -12,7 +13,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSplitter,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -22,6 +23,7 @@ from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
+from ..fit import fit_dialog
 from ..widgets import add_title, page, panel, toolbar
 from ..gone import gone
 
@@ -32,6 +34,16 @@ def _due_html(due: dict) -> str:
     if due.get("cls"):
         return badge(due["t"], due["cls"])
     return muted(due["t"]) if due["t"] == "-" else f"<span style='font-family:monospace'>{escape(due['t'])}</span>"
+
+
+class HistWindow(QDialog):
+    """고른 건의 전체 이력 창 (모달 아님 — 목록을 누르면 이 창의 내용이 바뀜). 닫으면 고른 건을 풂."""
+    def __init__(self, page: "ProgPage"):
+        super().__init__(page)
+        self.page = page
+        self.setWindowTitle("진행 이력")
+        fit_dialog(self, 1000, 760, "prog_hist")
+        self.finished.connect(lambda _r: page._hist_closed())
 
 
 def _table(cols: list[str]) -> QTableWidget:
@@ -92,34 +104,31 @@ class ProgPage(ActRunner, QWidget):
         th.addStretch(1)
         v.addWidget(tb)
 
-        sp = QSplitter(Qt.Horizontal)
         lbox, lv = panel()
         self.table = _table(["건", "협력사", "지금 단계", "기한"])
         self.table.setItemDelegateForColumn(3, HtmlDelegate(self.table))
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setSelectionMode(QTableWidget.SingleSelection)
         self.table.cellClicked.connect(self._row_clicked)
+        self.table.cellDoubleClicked.connect(lambda r, _c: self._row_open(r))
+        self.table.activated.connect(lambda ix: self._row_open(ix.row()))          # Enter
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         lv.addWidget(self.table, 1)
         self.help = QLabel(objectName="muted", wordWrap=True)
         self.help.setContentsMargins(12, 8, 12, 8)
         lv.addWidget(self.help)
-        sp.addWidget(lbox)
+        v.addWidget(lbox, 1)
+        self.win = HistWindow(self)                 # 이력 창 (한 번 만들고 글만 바꿈)
+        wv = QVBoxLayout(self.win)
+        wv.setContentsMargins(0, 0, 0, 0)
         rbox, self.rv = panel()
         self.rbox = rbox
-        sp.addWidget(rbox)
-        sp.setStretchFactor(0, 5)
-        sp.setStretchFactor(1, 6)
-        v.addWidget(sp, 1)
+        wv.addWidget(rbox)
         self._build_hist()
         self.refresh()
 
-    # ---- 오른쪽 칸 (한 번 만들고 글만 바꿈) ----
+    # ---- 이력 창 (한 번 만들고 글만 바꿈) ----
     def _build_hist(self) -> None:
-        rv = self.rv
-        self.no_sel = QLabel(PG.NO_SEL, objectName="muted", alignment=Qt.AlignCenter)
-        self.no_sel.setContentsMargins(16, 40, 16, 40)
-        rv.addWidget(self.no_sel)
         self.hbody = QWidget()
         hv = QVBoxLayout(self.hbody)
         hv.setContentsMargins(12, 10, 12, 8)
@@ -143,7 +152,7 @@ class ProgPage(ActRunner, QWidget):
         self.h_open.clicked.connect(lambda: self.run(self.hs.open_) if self.hs else None)
         hd.addWidget(self.h_open)
         self.h_close = QPushButton("닫기")
-        self.h_close.clicked.connect(self.close_hist)
+        self.h_close.clicked.connect(self.win.close)
         hd.addWidget(self.h_close)
         hv.addLayout(hd)
         self.flow = QHBoxLayout()
@@ -201,12 +210,28 @@ class ProgPage(ActRunner, QWidget):
         self._set(sel=None if same else (kind, rid), hk="")
 
     def close_hist(self) -> None:
-        self._set(sel=None, hk="")
+        self.win.close()
+
+    def _hist_closed(self) -> None:
+        """이력 창을 닫음 (닫기 · ✕ · Esc) — 고른 건을 풂."""
+        if self.f.sel is not None:
+            self._set(sel=None, hk="")
 
     def _row_clicked(self, r: int, _c: int) -> None:
         if self.lst and r < len(self.lst.rows):
             c = self.lst.rows[r]
             self.select(c["kind"], c["id"])
+            if self.f.sel is not None:
+                self._show_win()
+
+    def _row_open(self, r: int) -> None:
+        """두 번 누름 · Enter — 이력 창을 엶 (이미 그 건이면 앞으로)."""
+        if self.lst and r < len(self.lst.rows):
+            c = self.lst.rows[r]
+            if self.f.sel is not None and self.f.sel[1] == c["id"]:
+                self._show_win()
+            else:
+                self._set(sel=(c["kind"], c["id"]), hk="")
 
     @staticmethod
     def _fill_combo(cb: QComboBox, items: list[tuple[str, str]], cur: str) -> None:
@@ -270,13 +295,22 @@ class ProgPage(ActRunner, QWidget):
         self.help.setText(L.help)
         self._hist(selc)
 
+    def _show_win(self) -> None:
+        if not self.win.isVisible():
+            self.win.show()
+        self.win.raise_()
+        self.win.activateWindow()
+
     def _hist(self, c: dict | None) -> None:
-        self.no_sel.setVisible(c is None)
-        self.hbody.setVisible(c is not None)
         self.hs = None
         if c is None:
+            if self.win.isVisible():
+                self.win.hide()
             return
         h = self.hs = PG.hist(self.db, c, self.f)
+        self.win.setWindowTitle(f"진행 이력 — {h.h}")
+        if not self.win.isVisible():               # 처음 열 때만 앞으로 (거르기 · 검색 중에 창이 입력을 빼앗지 않게)
+            self._show_win()
         self.h_title.setText(h.h)
         self.h_sub.setText(h.sub)
         self.h_open.setText(h.open_t)
