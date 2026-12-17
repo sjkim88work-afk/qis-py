@@ -62,9 +62,9 @@ def test_list_and_hist_draw_golden(qapp, name):
         p.f = filt(g["f"])
         p.refresh()
         if "none" in g:
-            assert not p.hbody.isVisibleTo(p) and p.no_sel.isVisibleTo(p)
+            assert not p.hbody.isVisibleTo(p) and not p.win.isVisible()
             continue
-        assert p.hbody.isVisibleTo(p) and not p.no_sel.isVisibleTo(p)
+        assert p.hbody.isVisibleTo(p) and p.win.isVisible()
         assert W(p.h_title.text()) == g["h"] and W(p.h_sub.text()) == g["sub"]
         assert p.h_open.text() == g["btns"][1]["t"]
         assert [b.text() for b in p.hbody.findChildren(QPushButton) if b.isCheckable()] == [k["t"] for k in g["kinds"]]
@@ -124,9 +124,13 @@ def test_clicks_change_filter_like_v6(qapp):
     p._row_clicked(0, 0)
     assert p.f.sel is None and p.f.hk == "" and not p.hbody.isVisibleTo(p)
     p._row_clicked(0, 0)
-    p.h_close.click()
-    assert p.f.sel is None and p.no_sel.isVisibleTo(p)
-    p._row_clicked(0, 0)
+    assert p.win.isVisible() and p.h_title.text() in p.win.windowTitle()
+    p.h_close.click()                           # 이력 창 닫기 → 고른 건을 풂
+    assert p.f.sel is None and not p.win.isVisible()
+    p._row_open(0)                              # 두 번 누름 · Enter 로도 엶
+    assert p.f.sel == (c["kind"], c["id"]) and p.win.isVisible()
+    p._row_open(0)                              # 같은 건이면 닫지 않음
+    assert p.f.sel == (c["kind"], c["id"])
     p.chips[3].click()                          # 끝난 건으로 바꾸면 고른 건을 풂 (v6)
     assert p.f.done and p.f.sel is None
     p.chips[3].click()
