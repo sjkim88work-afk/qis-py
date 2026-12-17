@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from typing import Callable
@@ -14,7 +15,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
-from .. import __version__
+from .. import __version__, timing
 from .. import backup as B
 from .fit import BODY_MAX, cap_width
 from . import colwidth, theme
@@ -98,6 +99,7 @@ class MainWindow(QMainWindow):
         self.readonly_reason = readonly_reason
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
         self.db = Db.from_store(store, lock=writer is not None)
+        timing.mark("기록 읽기 (qis.db)")
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
         root = QWidget()
@@ -198,7 +200,9 @@ class MainWindow(QMainWindow):
         try:
             if not B.due(w):
                 return None
+            t0 = time.perf_counter()
             info = B.run(w, "auto")
+            timing.menu("자동백업", {"백업": time.perf_counter() - t0})
         except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
             B.note_error(w, e)
             return None
@@ -346,9 +350,13 @@ class MainWindow(QMainWindow):
             key = "dash"
         # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
         QApplication.setOverrideCursor(Qt.WaitCursor)
+        t0 = time.perf_counter()
+        parts: dict[str, float] = {}
         try:
             fresh = self.built(key) is None
             page = self.page(key)               # 처음 여는 화면은 여기서 만듦 (만들 때 계산까지 함 — 아래에서 다시 계산하지 않음)
+            if fresh:
+                parts["만들기"] = time.perf_counter() - t0
             self.buttons[key].setChecked(True)
             self.stack.setCurrentIndex(self.index[key])
             if self.head is not None:
@@ -357,16 +365,28 @@ class MainWindow(QMainWindow):
                 self.head_title.setText(label)
             page.setUpdatesEnabled(False)
             try:
+                t1 = time.perf_counter()
                 if filt and hasattr(page, "apply_filter"):
                     page.apply_filter(filt)
                 elif hasattr(page, "refresh") and not fresh:
                     page.refresh()
+                if not fresh:
+                    parts["계산"] = time.perf_counter() - t1
+                t1 = time.perf_counter()
                 self.refresh_badges()
+                parts["메뉴 숫자"] = time.perf_counter() - t1
             finally:
                 page.setUpdatesEnabled(True)
         finally:
             QApplication.restoreOverrideCursor()
         colwidth.attach_all(page)            # 표 열 너비: 끌어서 바꾸고 기억 (새로 생긴 표에도)
+        if self.isVisible():                 # 속도 기록 (qis/timing.py) — 그리기는 다음 차례에 끝나므로 그때 적음
+            t1 = time.perf_counter()
+
+            def _painted(k=key, p=parts, t=t1):
+                p["그리기"] = time.perf_counter() - t
+                timing.menu(k, p)
+            QTimer.singleShot(0, _painted)
 
     def _prog_open(self, kind: str, rid) -> None:
         """다른 창에서 진행 현황의 그 건 전체 이력 열기 (v6 progOpen — 거르기를 풀고 고름, 끝난 건이면 '끝난 건' 보기)."""
