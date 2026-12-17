@@ -20,7 +20,7 @@ jobs:
       - name: Qt 실행에 필요한 시스템 라이브러리
         run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 fonts-noto-cjk
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q -n auto          # 러너 CPU 수만큼 나눠 돌림 (한 줄로 돌리면 약 1시간)
   build:
     strategy:
       fail-fast: false
