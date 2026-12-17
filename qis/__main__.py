@@ -73,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
         writer = Writer(data)
     except WriteError as e:
         ro_reason = str(e)
+    api = None
+    if not (a.selftest or a.shot):
+        api = start_api(data)
     splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
     try:
         win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
@@ -103,10 +106,23 @@ def main(argv: list[str] | None = None) -> int:
             win.show()
         return app.exec()
     finally:
+        if api is not None:
+            api.stop()
         if writer is not None:
             writer.close()
         store.close()
         lock.release()
+
+
+def start_api(data: Path):
+    """조회 API /api/v1 (qis/api_v1.py) — 같은 PC 의 엑셀 · Power BI · Claude 의 QIS 확장이 읽음.
+    포트를 열 수 없어도 (다른 프로그램이 씀) 프로그램은 그대로 연다. 돌려줌: 서버 또는 None."""
+    from .api_v1 import ApiServer, port_of
+    try:
+        srv = ApiServer(db_path(data), port_of(data))
+    except Exception:
+        return None
+    return srv if srv.start() else None
 
 
 def loading_splash(app):

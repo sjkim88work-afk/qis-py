@@ -1,0 +1,1145 @@
+{
+ "defect_d3": {
+  "arg": "d3",
+  "meth": "defect",
+  "ok": {
+   "date": "2026-10-15",
+   "disposition": "선별",
+   "fg_qty": null,
+   "id": "d3",
+   "insp_qty": 100.0,
+   "lot": null,
+   "model": "MX1",
+   "ncr_id": "n1",
+   "ncr_no": "QNCN-2026-002",
+   "ncr_ref": "n1",
+   "owner": "홍길동",
+   "part_id": null,
+   "part_name": "HINGE ASSY-RR DR LWR RH",
+   "part_no": "QP-20410",
+   "qty": 0.0,
+   "record": {
+    "date": "2026-10-15",
+    "disposition": "선별",
+    "fgNo": "QF-55017",
+    "id": "d3",
+    "inspQty": 100,
+    "model": "MX1",
+    "ncrId": "n1",
+    "owner": "홍길동",
+    "partName": "HINGE ASSY-RR DR LWR RH",
+    "partNo": "QP-20410",
+    "photos": [],
+    "qty": 0,
+    "resp": "협력사",
+    "source": "출하검사",
+    "supplierId": "s2",
+    "type": "외관(스크래치)"
+   },
+   "resp": "협력사",
+   "rev": 1,
+   "share": null,
+   "source": "출하검사",
+   "supplier_code": "AH",
+   "supplier_id": "s2",
+   "supplier_name": "Nordwind Automotive GmbH",
+   "supplier_ref": "s2",
+   "type": "외관(스크래치)",
+   "updated_at": "2026-12-15T11:10:57.479Z"
+  }
+ },
+ "defect_none": {
+  "arg": "zz",
+  "meth": "defect",
+  "not_found": "없는 불량 기록입니다"
+ },
+ "defects": {
+  "arg": {},
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-21",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d1",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "RX",
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR LH",
+     "part_no": "QP-20305",
+     "qty": 10.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "수입검사",
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀",
+     "supplier_ref": "s1",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-20",
+     "disposition": null,
+     "fg_qty": null,
+     "id": "d2",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": null,
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": null,
+     "part_no": null,
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "수입검사",
+     "supplier_code": null,
+     "supplier_id": null,
+     "supplier_name": null,
+     "supplier_ref": null,
+     "type": "치수",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-15",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d3",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "MX1",
+     "ncr_id": "n1",
+     "ncr_no": "QNCN-2026-002",
+     "ncr_ref": "n1",
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "출하검사",
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-12",
+     "disposition": null,
+     "fg_qty": null,
+     "id": "d5",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": null,
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "도어 체커",
+     "part_no": "P-77",
+     "qty": 3.0,
+     "resp": "미정",
+     "rev": 1,
+     "share": null,
+     "source": "고객(클레임)",
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "type": "소음/NVH",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    },
+    {
+     "date": "2026-10-02",
+     "disposition": "반품",
+     "fg_qty": null,
+     "id": "d4",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "C/O",
+     "ncr_id": "n2",
+     "ncr_no": "QNCN-2026-001",
+     "ncr_ref": "n2",
+     "owner": "홍길동",
+     "part_id": "p1",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "qty": 12.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "공정",
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "type": "치수",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 5
+  }
+ },
+ "defects_bad_date": {
+  "arg": {
+   "from": "2026-13-01"
+  },
+  "invalid": "from 는 YYYY-MM-DD 형식이어야 합니다",
+  "meth": "defects"
+ },
+ "defects_bad_limit": {
+  "arg": {
+   "limit": "1001"
+  },
+  "invalid": "limit 은 1~1000, offset 은 0 이상이어야 합니다",
+  "meth": "defects"
+ },
+ "defects_bad_num": {
+  "arg": {
+   "offset": "x"
+  },
+  "invalid": "limit · offset 은 숫자여야 합니다",
+  "meth": "defects"
+ },
+ "defects_ncr": {
+  "arg": {
+   "ncr_id": "n1"
+  },
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-15",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d3",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "MX1",
+     "ncr_id": "n1",
+     "ncr_no": "QNCN-2026-002",
+     "ncr_ref": "n1",
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "출하검사",
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "defects_page": {
+  "arg": {
+   "limit": "2",
+   "offset": "1"
+  },
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-20",
+     "disposition": null,
+     "fg_qty": null,
+     "id": "d2",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": null,
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": null,
+     "part_no": null,
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "수입검사",
+     "supplier_code": null,
+     "supplier_id": null,
+     "supplier_name": null,
+     "supplier_ref": null,
+     "type": "치수",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-15",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d3",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "MX1",
+     "ncr_id": "n1",
+     "ncr_no": "QNCN-2026-002",
+     "ncr_ref": "n1",
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "출하검사",
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    }
+   ],
+   "limit": 2,
+   "offset": 1,
+   "total": 5
+  }
+ },
+ "defects_q": {
+  "arg": {
+   "q": "hinge"
+  },
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-21",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d1",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "RX",
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR LH",
+     "part_no": "QP-20305",
+     "qty": 10.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "수입검사",
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀",
+     "supplier_ref": "s1",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-15",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d3",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "MX1",
+     "ncr_id": "n1",
+     "ncr_no": "QNCN-2026-002",
+     "ncr_ref": "n1",
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "출하검사",
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 2
+  }
+ },
+ "defects_range": {
+  "arg": {
+   "from": "2026-10-10",
+   "to": "2026-10-20"
+  },
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-20",
+     "disposition": null,
+     "fg_qty": null,
+     "id": "d2",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": null,
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": null,
+     "part_no": null,
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "수입검사",
+     "supplier_code": null,
+     "supplier_id": null,
+     "supplier_name": null,
+     "supplier_ref": null,
+     "type": "치수",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-15",
+     "disposition": "선별",
+     "fg_qty": null,
+     "id": "d3",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "MX1",
+     "ncr_id": "n1",
+     "ncr_no": "QNCN-2026-002",
+     "ncr_ref": "n1",
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "qty": 0.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "출하검사",
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "type": "외관(스크래치)",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    },
+    {
+     "date": "2026-10-12",
+     "disposition": null,
+     "fg_qty": null,
+     "id": "d5",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": null,
+     "ncr_id": null,
+     "ncr_no": null,
+     "ncr_ref": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "도어 체커",
+     "part_no": "P-77",
+     "qty": 3.0,
+     "resp": "미정",
+     "rev": 1,
+     "share": null,
+     "source": "고객(클레임)",
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "type": "소음/NVH",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 3
+  }
+ },
+ "defects_sup": {
+  "arg": {
+   "resp": "협력사",
+   "supplier_id": "s3"
+  },
+  "meth": "defects",
+  "ok": {
+   "items": [
+    {
+     "date": "2026-10-02",
+     "disposition": "반품",
+     "fg_qty": null,
+     "id": "d4",
+     "insp_qty": 100.0,
+     "lot": null,
+     "model": "C/O",
+     "ncr_id": "n2",
+     "ncr_no": "QNCN-2026-001",
+     "ncr_ref": "n2",
+     "owner": "홍길동",
+     "part_id": "p1",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "qty": 12.0,
+     "resp": "협력사",
+     "rev": 1,
+     "share": null,
+     "source": "공정",
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "type": "치수",
+     "updated_at": "2026-12-15T11:10:57.479Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "ncr_n2": {
+  "arg": "n2",
+  "meth": "ncr",
+  "ok": {
+   "basis": "불량",
+   "concession": null,
+   "d3_date": null,
+   "d3_due": "2026-10-03",
+   "defect_links": 1,
+   "defects": [
+    {
+     "date": "2026-10-02",
+     "id": "d4",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "qty": 12.0,
+     "resp": "협력사",
+     "type": "치수"
+    }
+   ],
+   "due_date": "2026-10-09",
+   "id": "n2",
+   "issue_date": "2026-10-02",
+   "no": "QNCN-2026-001",
+   "notify_date": null,
+   "owner": "홍길동",
+   "part_id": "p1",
+   "part_name": "SPRING CLIP",
+   "part_no": "QP-10299",
+   "record": {
+    "d3Due": "2026-10-03",
+    "defectIds": [
+     "d4"
+    ],
+    "dueDate": "2026-10-09",
+    "id": "n2",
+    "issueDate": "2026-10-02",
+    "no": "QNCN-2026-001",
+    "owner": "홍길동",
+    "partName": "SPRING CLIP",
+    "partNo": "QP-10299",
+    "reqType": "8D 보고서",
+    "requestDate": "2026-10-02",
+    "supplierId": "s3",
+    "title": "치수 불량",
+    "verifyDue": "2026-10-23"
+   },
+   "repeat_of": null,
+   "reply_date": null,
+   "req_type": "8D 보고서",
+   "request_date": "2026-10-02",
+   "rev": 1,
+   "supplier_code": "SG",
+   "supplier_id": "s3",
+   "supplier_name": "대성스프링",
+   "supplier_ref": "s3",
+   "title": "치수 불량",
+   "updated_at": "2026-12-15T11:10:57.480Z",
+   "validity": null,
+   "verify_date": null,
+   "verify_due": "2026-10-23",
+   "verify_result": null
+  }
+ },
+ "ncr_none": {
+  "arg": "zz",
+  "meth": "ncr",
+  "not_found": "없는 NCR입니다"
+ },
+ "ncrs": {
+  "arg": {},
+  "meth": "ncrs",
+  "ok": {
+   "items": [
+    {
+     "basis": "불량",
+     "concession": null,
+     "d3_date": null,
+     "d3_due": null,
+     "defect_links": 1,
+     "due_date": null,
+     "id": "n1",
+     "issue_date": "2026-10-15",
+     "no": "QNCN-2026-002",
+     "notify_date": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "repeat_of": null,
+     "reply_date": null,
+     "req_type": "단순 통보",
+     "request_date": null,
+     "rev": 1,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "title": "외관 스크래치",
+     "updated_at": "2026-12-15T11:10:57.480Z",
+     "validity": null,
+     "verify_date": null,
+     "verify_due": "2026-11-15",
+     "verify_result": null
+    },
+    {
+     "basis": "불량",
+     "concession": null,
+     "d3_date": null,
+     "d3_due": "2026-10-03",
+     "defect_links": 1,
+     "due_date": "2026-10-09",
+     "id": "n2",
+     "issue_date": "2026-10-02",
+     "no": "QNCN-2026-001",
+     "notify_date": null,
+     "owner": "홍길동",
+     "part_id": "p1",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "repeat_of": null,
+     "reply_date": null,
+     "req_type": "8D 보고서",
+     "request_date": "2026-10-02",
+     "rev": 1,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "title": "치수 불량",
+     "updated_at": "2026-12-15T11:10:57.480Z",
+     "validity": null,
+     "verify_date": null,
+     "verify_due": "2026-10-23",
+     "verify_result": null
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 2
+  }
+ },
+ "ncrs_q": {
+  "arg": {
+   "q": "치수"
+  },
+  "meth": "ncrs",
+  "ok": {
+   "items": [
+    {
+     "basis": "불량",
+     "concession": null,
+     "d3_date": null,
+     "d3_due": "2026-10-03",
+     "defect_links": 1,
+     "due_date": "2026-10-09",
+     "id": "n2",
+     "issue_date": "2026-10-02",
+     "no": "QNCN-2026-001",
+     "notify_date": null,
+     "owner": "홍길동",
+     "part_id": "p1",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "repeat_of": null,
+     "reply_date": null,
+     "req_type": "8D 보고서",
+     "request_date": "2026-10-02",
+     "rev": 1,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "title": "치수 불량",
+     "updated_at": "2026-12-15T11:10:57.480Z",
+     "validity": null,
+     "verify_date": null,
+     "verify_due": "2026-10-23",
+     "verify_result": null
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "ncrs_range": {
+  "arg": {
+   "from": "2026-10-10"
+  },
+  "meth": "ncrs",
+  "ok": {
+   "items": [
+    {
+     "basis": "불량",
+     "concession": null,
+     "d3_date": null,
+     "d3_due": null,
+     "defect_links": 1,
+     "due_date": null,
+     "id": "n1",
+     "issue_date": "2026-10-15",
+     "no": "QNCN-2026-002",
+     "notify_date": null,
+     "owner": "홍길동",
+     "part_id": null,
+     "part_name": "HINGE ASSY-RR DR LWR RH",
+     "part_no": "QP-20410",
+     "repeat_of": null,
+     "reply_date": null,
+     "req_type": "단순 통보",
+     "request_date": null,
+     "rev": 1,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "title": "외관 스크래치",
+     "updated_at": "2026-12-15T11:10:57.480Z",
+     "validity": null,
+     "verify_date": null,
+     "verify_due": "2026-11-15",
+     "verify_result": null
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "ncrs_req": {
+  "arg": {
+   "req_type": "8D 보고서"
+  },
+  "meth": "ncrs",
+  "ok": {
+   "items": [
+    {
+     "basis": "불량",
+     "concession": null,
+     "d3_date": null,
+     "d3_due": "2026-10-03",
+     "defect_links": 1,
+     "due_date": "2026-10-09",
+     "id": "n2",
+     "issue_date": "2026-10-02",
+     "no": "QNCN-2026-001",
+     "notify_date": null,
+     "owner": "홍길동",
+     "part_id": "p1",
+     "part_name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "repeat_of": null,
+     "reply_date": null,
+     "req_type": "8D 보고서",
+     "request_date": "2026-10-02",
+     "rev": 1,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "title": "치수 불량",
+     "updated_at": "2026-12-15T11:10:57.480Z",
+     "validity": null,
+     "verify_date": null,
+     "verify_due": "2026-10-23",
+     "verify_result": null
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "parts": {
+  "arg": {},
+  "meth": "parts",
+  "ok": {
+   "items": [
+    {
+     "id": "p1",
+     "model": "C/O",
+     "name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "rev": 1,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "parts_sup": {
+  "arg": {
+   "supplier_id": "s3"
+  },
+  "meth": "parts",
+  "ok": {
+   "items": [
+    {
+     "id": "p1",
+     "model": "C/O",
+     "name": "SPRING CLIP",
+     "part_no": "QP-10299",
+     "rev": 1,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "ppm": {
+  "arg": {},
+  "meth": "supplier_ppm",
+  "ok": {
+   "items": [
+    {
+     "defect_count": 1,
+     "defect_qty": 0.0,
+     "month": "2026-10",
+     "ppm": 0.0,
+     "ppm_defect_qty": 0.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH"
+    },
+    {
+     "defect_count": 2,
+     "defect_qty": 15.0,
+     "month": "2026-10",
+     "ppm": 2400.0,
+     "ppm_defect_qty": 12.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링"
+    },
+    {
+     "defect_count": 1,
+     "defect_qty": 10.0,
+     "month": "2026-10",
+     "ppm": 2000.0,
+     "ppm_defect_qty": 10.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 3
+  }
+ },
+ "ppm_bad": {
+  "arg": {
+   "from": "2026-1"
+  },
+  "invalid": "from 는 YYYY-MM 형식이어야 합니다",
+  "meth": "supplier_ppm"
+ },
+ "ppm_range": {
+  "arg": {
+   "from": "2026-10",
+   "to": "2026-10"
+  },
+  "meth": "supplier_ppm",
+  "ok": {
+   "items": [
+    {
+     "defect_count": 1,
+     "defect_qty": 0.0,
+     "month": "2026-10",
+     "ppm": 0.0,
+     "ppm_defect_qty": 0.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH"
+    },
+    {
+     "defect_count": 2,
+     "defect_qty": 15.0,
+     "month": "2026-10",
+     "ppm": 2400.0,
+     "ppm_defect_qty": 12.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링"
+    },
+    {
+     "defect_count": 1,
+     "defect_qty": 10.0,
+     "month": "2026-10",
+     "ppm": 2000.0,
+     "ppm_defect_qty": 10.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 3
+  }
+ },
+ "ppm_sup": {
+  "arg": {
+   "supplier_id": "s1"
+  },
+  "meth": "supplier_ppm",
+  "ok": {
+   "items": [
+    {
+     "defect_count": 1,
+     "defect_qty": 10.0,
+     "month": "2026-10",
+     "ppm": 2000.0,
+     "ppm_defect_qty": 10.0,
+     "receipt_qty": 5000.0,
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "receipts": {
+  "arg": {},
+  "meth": "receipts",
+  "ok": {
+   "items": [
+    {
+     "date": null,
+     "id": "rs1",
+     "kind": null,
+     "month": "2026-10",
+     "part_id": null,
+     "part_no": null,
+     "qty": 5000.0,
+     "rev": 1,
+     "src": null,
+     "supplier_code": "E1",
+     "supplier_id": "s1",
+     "supplier_name": "한빛정밀",
+     "supplier_ref": "s1",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    },
+    {
+     "date": null,
+     "id": "rs2",
+     "kind": null,
+     "month": "2026-10",
+     "part_id": null,
+     "part_no": null,
+     "qty": 5000.0,
+     "rev": 1,
+     "src": null,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    },
+    {
+     "date": null,
+     "id": "rs3",
+     "kind": null,
+     "month": "2026-10",
+     "part_id": null,
+     "part_no": null,
+     "qty": 5000.0,
+     "rev": 1,
+     "src": null,
+     "supplier_code": "SG",
+     "supplier_id": "s3",
+     "supplier_name": "대성스프링",
+     "supplier_ref": "s3",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 3
+  }
+ },
+ "receipts_sup": {
+  "arg": {
+   "from": "2026-10",
+   "supplier_id": "s2"
+  },
+  "meth": "receipts",
+  "ok": {
+   "items": [
+    {
+     "date": null,
+     "id": "rs2",
+     "kind": null,
+     "month": "2026-10",
+     "part_id": null,
+     "part_no": null,
+     "qty": 5000.0,
+     "rev": 1,
+     "src": null,
+     "supplier_code": "AH",
+     "supplier_id": "s2",
+     "supplier_name": "Nordwind Automotive GmbH",
+     "supplier_ref": "s2",
+     "updated_at": "2026-12-15T11:10:57.480Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ },
+ "supplier_none": {
+  "arg": "zz",
+  "meth": "supplier",
+  "not_found": "없는 협력사입니다"
+ },
+ "supplier_s3": {
+  "arg": "s3",
+  "meth": "supplier",
+  "ok": {
+   "code": "SG",
+   "counts": {
+    "defects": 2,
+    "ncrs": 1,
+    "parts": 1
+   },
+   "id": "s3",
+   "items": "스프링",
+   "name": "대성스프링",
+   "rev": 1,
+   "updated_at": "2026-12-15T11:10:57.478Z"
+  }
+ },
+ "suppliers": {
+  "arg": {},
+  "meth": "suppliers",
+  "ok": {
+   "items": [
+    {
+     "code": "AH",
+     "id": "s2",
+     "items": "힌지 어셈블리",
+     "name": "Nordwind Automotive GmbH",
+     "rev": 1,
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    },
+    {
+     "code": "SG",
+     "id": "s3",
+     "items": "스프링",
+     "name": "대성스프링",
+     "rev": 1,
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    },
+    {
+     "code": "E1",
+     "id": "s1",
+     "items": "힌지",
+     "name": "한빛정밀",
+     "rev": 1,
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 3
+  }
+ },
+ "suppliers_q": {
+  "arg": {
+   "q": "nord"
+  },
+  "meth": "suppliers",
+  "ok": {
+   "items": [
+    {
+     "code": "AH",
+     "id": "s2",
+     "items": "힌지 어셈블리",
+     "name": "Nordwind Automotive GmbH",
+     "rev": 1,
+     "updated_at": "2026-12-15T11:10:57.478Z"
+    }
+   ],
+   "limit": 100,
+   "offset": 0,
+   "total": 1
+  }
+ }
+}
