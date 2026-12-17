@@ -1,9 +1,10 @@
-"""설정 › 데이터 · 백업 탭 (6단계-사2a) — v6.1 srvPanel 의 묶음 셋 + v6 메뉴 '파일 › 백업' 의 일 (지금 백업 · 백업 폴더 열기 · 복원 · 서버판 가져오기).
+"""설정 › 데이터 · 백업 탭 (6단계-사2a) — v6.1 srvPanel 의 묶음 셋 + v6 메뉴 '파일 › 백업' 의 일 (지금 백업 · 백업 폴더 열기 · 복원).
 
-파이썬판에는 메뉴 막대가 없어 v6 메뉴의 일을 이 탭의 단추로 둔다. 데이터를 바꾸는 일 (복원 · 가져오기) 은 v6 과 같은 확인을 거친 뒤
+파이썬판에는 메뉴 막대가 없어 v6 메뉴의 일을 이 탭의 단추로 둔다. 데이터를 바꾸는 일 (복원) 은 v6 과 같은 확인을 거친 뒤
 주 창(host)의 swap_db 로 한다 — 실패하면 qis.db · 메모리 모두 그대로 (qis/backup.py).
-보기 전용이면 쓰는 단추를 모두 끔. SQL 내보내기 · JSON 가져오기는 6단계-사2b.
+보기 전용이면 쓰는 단추를 모두 끔 (변경 이력 보기는 읽기만 해서 켬).
 v6.1 의 '읽기 전용 공유' (공유본) 는 파이썬판에서 뺐음 (2026-12-17 — docs/재작성_계획.md 6단계-아).
+가져오기 (서버판 data 폴더 · 개인판 HTML 백업 JSON) 도 뺐음 (2026-12-17 사용자 — 혼자 쓰고 v6.1 의 qis.db 를 그대로 읽으므로 필요 없음).
 """
 from __future__ import annotations
 
@@ -22,9 +23,6 @@ from ..theme import T
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
 T_AUTO = "하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다."
 T_RESTORE = "백업 DB 파일(backup/db/qis_*.sqlite)로 지금 데이터를 바꿉니다. 지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다."
-T_SERVER = ("기존 서버판의 data 폴더(qis.db · 첨부)를 가져옵니다 (사용자 · 이력 포함). 지금 DB는 restore_before_날짜 폴더에 보관하고, "
-            "원본 폴더는 바꾸지 않습니다.")
-T_JSON = "개인판 HTML 의 백업 파일(QIS_최신백업.json · QIS_data.json)을 가져옵니다."
 T_AUDIT = "언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다."
 T_SQL = "SQLite DB 파일로 내려받습니다 — DB Browser · Excel · Power BI(ODBC)에서 조회"
 
@@ -32,10 +30,6 @@ T_SQL = "SQLite DB 파일로 내려받습니다 — DB Browser · Excel · Power
 # 시험에서 바꿔 끼움
 def _pick_file(parent, title: str, folder: str, filt: str) -> str:
     return QFileDialog.getOpenFileName(parent, title, folder, filt)[0]
-
-
-def _pick_dir(parent, title: str, folder: str) -> str:
-    return QFileDialog.getExistingDirectory(parent, title, folder)
 
 
 def _ask(parent, title: str, text: str) -> bool:
@@ -50,7 +44,7 @@ def _pick_save(parent, title: str, path: str, filt: str) -> str:
     return QFileDialog.getSaveFileName(parent, title, path, filt)[0]
 
 
-PICK_FILE, PICK_DIR, PICK_SAVE, ASK, OPEN = [_pick_file], [_pick_dir], [_pick_save], [_ask], [_open]
+PICK_FILE, PICK_SAVE, ASK, OPEN = [_pick_file], [_pick_save], [_ask], [_open]
 
 
 def recs_text(records: dict) -> str:
@@ -87,8 +81,6 @@ class DataPane(QWidget):
             ("자동 백업", f"{T_AUTO}<br><span style='color:{T['sub']}'>{lb}<br>백업 폴더: {escape(str(root) if root else '')}</span>",
              [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
             ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
-            ("가져오기: 서버판 data 폴더", T_SERVER, [("server", "폴더 고르기…", self.import_server, not self.ro and self.host is not None, "")]),
-            ("가져오기: 개인판 HTML 백업 (JSON)", T_JSON, [("json", "파일 고르기…", self.import_json, not self.ro and self.host is not None, "")]),
             ("변경 이력", T_AUDIT, [("audit", "변경 이력 보기", self.open_audit, self.db_file is not None, "")]),
         ])
         self._group(v, "내보내기", [
@@ -205,33 +197,6 @@ class DataPane(QWidget):
             return
         self._tell("복원했습니다." + _pages(r) + (f"\n\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
 
-    def import_json(self) -> None:
-        """v6 메뉴 '가져오기: 개인판 HTML 백업 (JSON)' — 기록이 있으면 바꿀지 물음."""
-        if self.ro or self.host is None:
-            return
-        from ...write import importer
-        p = PICK_FILE[0](self.window(), "QIS 백업 가져오기", str(Path.home()), "QIS 백업 (*.json);;모든 파일 (*.*)")
-        if not p:
-            return
-        p = Path(p)
-        try:
-            data = importer.read_json(p)
-        except Exception as e:  # noqa: BLE001 — 거부 · 생각하지 못한 오류 모두 알림
-            self._tell(f"하지 못했습니다: {e}", bad=True)
-            return
-        replace = False
-        if importer.has_records(self.writer):
-            if not ASK[0](self.window(), "QIS — 가져오기", f"{p.name}\n\n이미 기록이 있습니다. 지금 데이터를 이 백업으로 바꿀까요?\n"
-                          "지금 DB는 지우지 않고 백업 폴더에 사본을 만든 뒤 바꿉니다 (이전 판도 DB 에 남음)."):
-                return
-            replace = True
-        try:
-            r = self.host.import_json(data, replace)
-        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
-            self._tell(f"하지 못했습니다: {e}", bad=True)
-            return
-        self._tell(_imported(r) + _pages(r))
-
     @property
     def db_file(self) -> Path | None:
         """지금 DB 파일 (변경 이력을 읽는 곳). 보기 전용이어도 읽을 수 있음."""
@@ -270,41 +235,6 @@ class DataPane(QWidget):
             return
         self._tell(SE.done_text(p.name, r))
 
-    def import_server(self) -> None:
-        if self.ro or self.host is None:
-            return
-        folder = PICK_DIR[0](self.window(), "서버판 data 폴더 고르기", str(Path.home()))
-        if not folder:
-            return
-        src = B.find_server_db(Path(folder))
-        if not src:
-            self._tell("이 폴더에서 qis.db 를 찾지 못했습니다.\n서버판의 data 폴더(qis.db 가 있는 폴더)를 고르세요.", bad=True)
-            return
-        if src.resolve() == Path(self.host.store.path).resolve():
-            self._tell("지금 쓰고 있는 데이터 폴더입니다", bad=True)
-            return
-        try:
-            info = B.check(src)
-        except B.RestoreError as e:
-            self._tell(f"가져올 수 없습니다: {e}", bad=True)
-            return
-        if not ASK[0](self.window(), "QIS — 서버판 데이터 가져오기",
-                      f"{src}\n기록: {recs_text(info['records']) or '없음'}\n\n지금 데이터를 이것으로 바꿀까요? "
-                      "(지금 DB는 restore_before_날짜 폴더에 보관 · 원본 폴더는 바꾸지 않음)\n먼저 기존 서버판을 끈 뒤 하세요."):
-            return
-        try:
-            r = self.host.swap_db(src, [src.parent / "files"])
-        except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리거나 되돌림
-            self._tell(f"하지 못했습니다: {e}", bad=True)
-            return
-        self._tell(f"가져왔습니다: {recs_text(r['records']) or '기록 없음'} · 첨부 {r.get('files_filled', 0)}개" + _pages(r)
-                   + (f"\n이전 DB 보관: {r['kept']}" if r.get("kept") else "") + _failed(r))
-
-
-def _imported(r: dict) -> str:
-    """v6 메뉴 import_json 의 결과 글."""
-    cnt = ", ".join(f"{k} {v}" for k, v in r["imported"].items() if v)
-    return f"가져왔습니다: {cnt or '기록 없음'}" + (f"\n\n이전 DB 보관: {r['kept']}" if r["kept"] else "")
 
 
 def _pages(r: dict) -> str:

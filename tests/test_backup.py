@@ -480,11 +480,7 @@ def test_fill_files_missing_only(tmp_path):
     assert B.fill_files(dst, tmp_path / "none") == (0, [])
 
 
-def test_find_server_db(tmp_path):
-    assert B.find_server_db(tmp_path) is None
-    MG.make(tmp_path / "srv" / "data", "base")
-    assert B.find_server_db(tmp_path / "srv") == tmp_path / "srv" / "data" / "qis.db"
-    assert B.find_server_db(tmp_path / "srv" / "data") == tmp_path / "srv" / "data" / "qis.db"
+
 
 
 def test_server_db_with_wal_is_copied_whole(tmp_path, data, monkeypatch):
