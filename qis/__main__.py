@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import timing
 from . import __version__
 from .db import DBError, Store
 from .lock import AlreadyRunning, InstanceLock
@@ -26,11 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--theme", choices=["v61", "new"], help="이번 실행만 이 화면 스타일로 (기억하지 않음)")
     a = ap.parse_args(argv)
 
+    timing.mark("시작 준비")
     from PySide6.QtCore import QCoreApplication, Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from .ui import theme
     from .ui.fit import fit_main
+    timing.mark("Qt 읽기")
 
     if QApplication.instance() is None:
         QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)      # PDF 출력(QtWebEngine)이 쓰려면 앱을 만들기 전에
@@ -39,15 +42,21 @@ def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32" and app.style().name().lower() != "fusion":
         # Windows 11 기본 모양은 표에서 고른 칸마다 파란 막대를 그림 (2026-12-17 사용자) — 시험 (Linux) 과 같은 Fusion 으로
         app.setStyle("Fusion")
+    timing.mark("Qt 시작")
     fonts = theme.load_fonts()
+    timing.mark("글꼴 읽기")
     qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
     if app.font() != theme.app_font():                  # 같으면 다시 입히지 않음 — 이미 떠 있는 창이 많을 때 (시험) 모든 칸을 다시 그려 오래 걸림
         app.setFont(theme.app_font())
     if app.styleSheet() != qss:
         app.setStyleSheet(qss)
+    timing.mark("화면 스타일")
     from .ui.main_window import MENU, MainWindow
+    timing.mark("화면 코드 읽기")
 
     data = Path(a.data).resolve() if a.data else user_data_dir()
+    if not (a.selftest or a.shot):
+        timing.set_dir(data)
     result: dict = {"version": __version__, "data": str(data)}
     lock = InstanceLock(data)
     note = ""
@@ -64,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         QMessageBox.critical(None, "QIS", (note + "\n\n" if note else "") + str(e))
         return 1
+    timing.mark("DB 열기")
     if note:
         result["recovered"] = note
         if not (a.selftest or a.shot):
@@ -76,12 +86,16 @@ def main(argv: list[str] | None = None) -> int:
         writer = Writer(data)
     except WriteError as e:
         ro_reason = str(e)
+    timing.mark("저장 준비")
     api = None
     if not (a.selftest or a.shot):
         api = start_api(data)
+    timing.mark("조회 API 시작")
     splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
+    timing.mark("불러오는 중 창")
     try:
         win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
+        timing.mark("첫 화면 (대시보드) 만들기")
         if splash is not None:
             splash.finish(win)
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
@@ -107,6 +121,13 @@ def main(argv: list[str] | None = None) -> int:
             win.showMaximized()
         else:
             win.show()
+        timing.mark("창 띄우기")
+        from PySide6.QtCore import QTimer
+
+        def _shown():
+            timing.mark("첫 화면 그리기")
+            timing.startup_done(f"v{__version__} · 불량 {len(win.db.defects)} · NCR {len(win.db.ncrs)} · 테마 {theme.CURRENT[0]}")
+        QTimer.singleShot(0, _shown)
         return app.exec()
     finally:
         if api is not None:
