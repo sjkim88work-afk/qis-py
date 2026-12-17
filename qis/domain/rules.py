@@ -78,7 +78,19 @@ def repeat_info(db: Db, d: dict) -> dict:
                 return True
         return False
 
-    re_ = any(_hit(c) for c in db.ncrs)
+    by_sup = db.memo("rep_ncrs")              # 같은 협력사 NCR 만 봄 (_hit 은 다른 협력사면 늘 False) — 큰 DB 에서 빠르게
+    if not by_sup:
+        by_sup["__all"] = True
+        for c in db.ncrs:
+            try:
+                by_sup.setdefault(("s", c.get("supplierId")), []).append(c)
+            except TypeError:                  # 글이 아닌 값 (목록 등) — 이때는 모두 봄
+                by_sup["__odd"] = True
+    try:
+        pool_n = db.ncrs if by_sup.get("__odd") else by_sup.get(("s", d.get("supplierId")), [])
+    except TypeError:
+        pool_n = db.ncrs
+    re_ = any(_hit(c) for c in pool_n)
     v = 4 if re_ else 3 if n >= num(S.get("ncrRepeat")) else 2 if n == 2 else 1
     return {"v": v, "n": n, "re": re_}
 
@@ -361,7 +373,10 @@ def ica_need(db: Db, d: dict) -> bool:
 def _ncr_of(db: Db, d: dict) -> dict | None:
     if not truthy(d.get("ncrId")):
         return None
-    return next((x for x in db.ncrs if x.get("id") == d["ncrId"]), None)
+    try:
+        return db.by_id("ncrs", d["ncrId"])   # 같은 id 가 둘이면 앞의 것 (next 와 같음)
+    except TypeError:
+        return next((x for x in db.ncrs if x.get("id") == d["ncrId"]), None)
 
 
 def def_stage0(db: Db, d: dict) -> dict:

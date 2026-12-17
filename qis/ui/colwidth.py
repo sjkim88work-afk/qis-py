@@ -4,14 +4,14 @@
 - 늘어나는 열 (Stretch) · 내용에 맞추는 열 (ResizeToContents) 도 경계를 누르면 끌 수 있게 바꿈.
 - 머리글 우클릭 → '기본 너비로 되돌리기': 기억을 지우고 화면이 처음 정한 너비로.
 - 끌지 않은 열은 지금 규칙 그대로 (colfit · 각 화면의 너비 맞춤). 기억이 없으면 화면은 전과 같음.
-- 주 프로그램이 install(app) 로 모든 표에 붙임 (화면 코드는 고치지 않음).
+- 화면을 옮길 때 · 창을 연 뒤 attach_all 로 그 안의 표에 붙임 (화면 코드는 고치지 않음).
 """
 from __future__ import annotations
 
 import json
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtWidgets import QApplication, QHeaderView, QMenu, QTableView, QWidget
+from PySide6.QtWidgets import QHeaderView, QMenu, QTableView, QWidget
 
 from .fit import _settings
 
@@ -194,15 +194,9 @@ def saved_cols(t: QTableView) -> dict[int, int]:
     return m.saved if m is not None else {}
 
 
-class _Watch(QObject):
-    """표가 처음 보일 때 붙임 — 그때는 부모 화면이 정해져 있어 표 이름이 정확함."""
-    def eventFilter(self, obj, e) -> bool:
-        if e.type() == QEvent.Show and isinstance(obj, QTableView) and getattr(obj, "_qis_cols", None) is None:
-            attach(obj)
-        return False
-
-
-def install(app: QApplication) -> None:
-    if getattr(app, "_qis_colwatch", None) is None:
-        app._qis_colwatch = _Watch(app)
-        app.installEventFilter(app._qis_colwatch)
+def attach_all(w: QWidget) -> None:
+    """w 안의 모든 표에 붙임 — 화면을 옮길 때 (MainWindow.go) · 창을 연 뒤 (fit_dialog).
+    예전에는 앱 전체의 모든 사건을 보는 거르개로 붙였으나, 마우스 · 그리기마다 파이썬을 거쳐 화면이 무거워져 바꿈 (2026-12-17)."""
+    for t in w.findChildren(QTableView):
+        if getattr(t, "_qis_cols", None) is None:
+            attach(t)

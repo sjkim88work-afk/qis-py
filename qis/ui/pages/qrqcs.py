@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLine
 from ...domain import Db
 from ...domain import qrqc as Q
 from ..colfit import fit_columns
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..widgets import add_title, list_panel, page, toolbar
@@ -217,7 +218,7 @@ class QrqcPage(QWidget):
         self.proxy.sort(-1)
         self.model.set_rows(rows)
         fit_columns(self.table, C_ISSUE, ((C_ISSUE, 260), (C_ACTION, 220)), ((C_ISSUE, 160), (C_ACTION, 160)))   # 남는 너비는 문제내용 (마감 2)
-        self.table.resizeRowsToContents()
+        fit_rows(self.table)
         self.empty.setText(Q.empty_text(self.db, self.writer is None))
         self.empty.setVisible(not rows)
         self.count.setText(f"{len(rows)}/{len(self.db.c['qrqcs'])}건")

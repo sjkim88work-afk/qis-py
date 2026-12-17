@@ -20,6 +20,7 @@ from ...domain import ncr_actions as A
 from ...domain import ncr_list as N
 from ...domain.js import or_
 from ..colfit import fit_columns
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..widgets import list_panel, page, toolbar
@@ -205,7 +206,7 @@ class NcrPage(QWidget):
         self.proxy.sort(-1)      # 규칙의 순서(발행일 최근 순)로 되돌림
         self.model.set_rows(rows)
         fit_columns(self.table, C_TITLE, ((C_TITLE, 260), (C_SUP, 160), (C_PART, 200)))   # 남는 너비는 제목 (마감 2)
-        self.table.resizeRowsToContents()
+        fit_rows(self.table)
         self.count.setText(f"{len(rows)}/{len(self.db.ncrs)}건")
 
     def _clicked(self, index: QModelIndex):

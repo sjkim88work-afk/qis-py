@@ -26,6 +26,7 @@ from ...write.attach import FileOps
 from ..attach_box import AttachBox, open_rec, store_of
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..picker import part_picker
@@ -256,7 +257,7 @@ class InspPage(QWidget):
                 i += 1
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        t.resizeRowsToContents()
+        fit_rows(t)
         self.empty.setText(IN.empty_text(db))
         self.empty.setVisible(not G)
         t.setVisible(bool(G))

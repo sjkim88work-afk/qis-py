@@ -37,8 +37,6 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("QIS")
     fonts = theme.load_fonts()
-    from .ui import colwidth
-    colwidth.install(app)                              # 모든 표: 열 경계를 끌어 너비를 바꾸고 표마다 기억
     qss = theme.use(a.theme or theme.saved())          # 화면 모듈을 읽기 전에 — 모듈이 읽을 때 T 로 만드는 값이 있음
     if app.font() != theme.app_font():                  # 같으면 다시 입히지 않음 — 이미 떠 있는 창이 많을 때 (시험) 모든 칸을 다시 그려 오래 걸림
         app.setFont(theme.app_font())
@@ -75,8 +73,11 @@ def main(argv: list[str] | None = None) -> int:
         writer = Writer(data)
     except WriteError as e:
         ro_reason = str(e)
+    splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
     try:
         win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
+        if splash is not None:
+            splash.finish(win)
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
             win.show()
@@ -106,6 +107,22 @@ def main(argv: list[str] | None = None) -> int:
             writer.close()
         store.close()
         lock.release()
+
+
+def loading_splash(app):
+    """프로그램을 켤 때 데이터를 읽는 동안 보이는 작은 창 (2026-12-17 사용자: 로딩을 기다릴 때 표시)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QPixmap
+    from PySide6.QtWidgets import QSplashScreen
+    from .ui.theme import T
+    pm = QPixmap(380, 120)
+    pm.fill(QColor(T["card"]))
+    sp = QSplashScreen(pm)
+    sp.setFont(app.font())
+    sp.showMessage("QIS 품질정보시스템\n\n데이터를 불러오는 중…", Qt.AlignCenter, QColor(T["ink"]))
+    sp.show()
+    app.processEvents()
+    return sp
 
 
 def open_store(data: Path) -> tuple[Store, str]:

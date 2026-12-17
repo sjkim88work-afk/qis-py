@@ -48,9 +48,9 @@ def test_key_uses_qis_parents_and_columns(qapp, ui_ini):
 
 
 def test_drag_stretch_column_saves_and_restores(qapp, ui_ini):
-    colwidth.install(qapp)
     w, t = _table()
-    m = getattr(t, "_qis_cols", None) or colwidth.attach(t)
+    colwidth.attach_all(w)
+    m = t._qis_cols
     hh = t.horizontalHeader()
     before = hh.sectionSize(1)
     _drag(t, 1, -60)                         # 늘어나는 열도 끌 수 있음

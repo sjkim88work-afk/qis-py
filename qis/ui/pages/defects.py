@@ -17,6 +17,7 @@ from ...domain import defect_list as L
 from ...domain.js import locale_num, num, or_, truthy
 from ...domain.progress import sup_name
 from ..colfit import fit_columns
+from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..dates import ko_dates
@@ -370,7 +371,7 @@ class DefectsPage(QWidget):
         self.proxy.sort(-1)  # 규칙의 순서(발생일 최근 순)로 되돌림
         self.model.set_rows(rows)
         fit_columns(self.table, C_ACT, ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)))   # 남는 너비는 '진행 · 다음 할 일' (마감 2)
-        self.table.resizeRowsToContents()
+        fit_rows(self.table)
         gc = {"A": 0, "B": 0, "C": 0}
         for d in rows:
             gc[R.sev_of(db, d)["grade"]] += 1

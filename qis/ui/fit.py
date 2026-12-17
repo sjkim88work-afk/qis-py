@@ -30,7 +30,18 @@ class _Cap(QObject):
     def __init__(self, dlg: QWidget, cap: int):
         super().__init__(dlg)
         self.cap, self.base = cap, None
+        self.shown = False
         dlg.installEventFilter(self)
+
+    def first_show(self, dlg: QWidget) -> None:
+        """처음 보일 때: 최소화 상태로 열리지 않게 · 주 창 앞에 · 창 안 표에 열 너비 기억 (2026-12-17 사용자 — Windows 에서 창이 작게 · 주 창 뒤에 열림)."""
+        self.shown = True
+        if dlg.windowState() & Qt.WindowMinimized:
+            dlg.setWindowState(dlg.windowState() & ~Qt.WindowMinimized)
+        dlg.raise_()
+        dlg.activateWindow()
+        from . import colwidth
+        colwidth.attach_all(dlg)
 
     def apply(self, dlg: QWidget) -> None:
         lay = dlg.layout()
@@ -54,6 +65,8 @@ class _Cap(QObject):
     def eventFilter(self, obj, e) -> bool:
         if e.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
             self.apply(obj)
+        if e.type() == QEvent.Show and not self.shown:
+            self.first_show(obj)
         return False
 
 
@@ -85,15 +98,25 @@ def remembered(key: str) -> tuple[int, int, bool] | None:
     v = _settings().value(f"size/{key}")
     try:
         w, h, m = (int(x) for x in str(v).split(","))
-        return (w, h, bool(m)) if w > 0 and h > 0 else None
+        return (w, h, bool(m)) if w >= MIN_W and h >= MIN_H else None
     except (TypeError, ValueError):
         return None
 
 
+MIN_W, MIN_H = 480, 320               # 이보다 작은 크기는 기억하지 않음 · 기억한 값이 이보다 작으면 쓰지 않음
+
+
 def remember(key: str, dlg: QWidget) -> None:
-    g = dlg.normalGeometry() if dlg.isMaximized() else dlg.geometry()
-    if g.width() > 0 and g.height() > 0:
-        _settings().setValue(f"size/{key}", f"{g.width()},{g.height()},{int(dlg.isMaximized())}")
+    """닫을 때 크기를 기억. 최소화된 채 닫았거나, 최대화로만 써서 보통 크기를 모르면 (Windows 는 아주 작은 값을 줌)
+    그 크기는 기억하지 않음 — 다음에 창이 아주 작게 열리던 문제 (2026-12-17 사용자)."""
+    if dlg.isMinimized():
+        return
+    full = dlg.isMaximized()
+    g = dlg.normalGeometry() if full else dlg.geometry()
+    if g.width() >= MIN_W and g.height() >= MIN_H:
+        _settings().setValue(f"size/{key}", f"{g.width()},{g.height()},{int(full)}")
+    elif full and (r := remembered(key)):
+        _settings().setValue(f"size/{key}", f"{r[0]},{r[1]},1")
 
 
 def first_size(dlg: QWidget, w: int, h: int | None) -> tuple[int, int, bool]:
