@@ -379,3 +379,34 @@ def test_issue_delete_partial_failure_notice(env):
     k, title, text = env["boxes"][-1]
     assert k == "critical" and "이슈 규칙에 맞지 않습니다" in text and "일부는 이미 저장됐을 수 있습니다" in text
     assert _rec(data, "issues", "u4") and not _rec(data, "defects", "ue4").get("issueId")      # 실제로 불량 연결만 끊김
+
+
+def test_issue_log_long_text_not_clipped(env, qapp):
+    """이슈 창 안의 기록 칸에 긴 글 — 칸이 창 높이에 막혀 아래가 잘리지 않음 (굴림 영역 안에서 다 보임 · 결과 칸은 위로 맞춤)."""
+    from PySide6.QtWidgets import QScrollArea
+    dlg = UI.IssueDialog(env["db"], env["writer"], "u1")
+    dlg.resize(1180, 760)
+    dlg.show()
+    lw = dlg.logw
+    if lw.mode is None:
+        lw._act("add")
+    lw.e_text.setPlainText("\n".join(f"{i}번째 줄 — 확인 내용" for i in range(30)))
+    for _ in range(8):
+        qapp.processEvents()
+    e = lw.e_text
+    sc = next(x for x in lw.findChildren(QScrollArea) if x.widget() is not None and x.widget().isAncestorOf(e))
+    body = sc.widget()
+    bottom = e.mapTo(body, e.rect().bottomLeft()).y()
+    assert e.height() > 360 and bottom <= body.height()                 # 칸 전체가 굴림 내용 안에 있음 (잘리지 않음)
+    assert body.height() > sc.viewport().height()                       # 창보다 길면 굴려 봄
+    assert lw.e_result.y() == e.y()                                     # 결과 칸은 내용 칸과 같은 높이에서 시작
+    dlg.activateWindow()                                                # 끝 줄에서 쓰면 굴림이 따라 내려감
+    e.setFocus()
+    c = e.textCursor()
+    c.movePosition(c.MoveOperation.End)
+    e.setTextCursor(c)
+    for _ in range(8):
+        qapp.processEvents()
+    if e.hasFocus():
+        assert sc.verticalScrollBar().value() > 0
+    dlg.close()

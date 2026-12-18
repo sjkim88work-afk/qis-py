@@ -367,10 +367,10 @@ class NcrDialog(QDialog):
         lay = self._page("d")
         from .logbook import LogDialog
         if self.nid:
-            self.logw = LogDialog(self.db, self.writer, self.nid, parent=self, notify=self._log_saved, kind="ncr")
+            self.logw = LogDialog(self.db, self.writer, self.nid, parent=self, notify=self._log_saved, kind="ncr", scroll=False)
         else:                               # 새 NCR — 기록은 창을 저장(발행)할 때 함께 저장 (v6 과 같음)
             self.logw = LogDialog(self.db, None if self.ro else self.writer, None, parent=self, kind="ncr", book=self.f.book,
-                                  on_deferred=self._other)
+                                  on_deferred=self._other, scroll=False)
             self.logw.ro = self.ro
         self.logw.setWindowFlags(Qt.Widget)
         self.logw.b_close.hide()             # 창 안에 넣은 것 — 닫기는 NCR 창이 함

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QLineEdit, QPushButton, QAbstractScrollArea, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QLineEdit, QPushButton, QAbstractScrollArea, QScrollArea, QWidget
 
 from qis.db import Store
 from qis.domain import Db
@@ -278,6 +278,16 @@ def _dialogs(env):
     }
 
 
+def _scroll_of(wd: QWidget, top: QWidget):
+    """wd 를 품은 가장 가까운 QScrollArea (top 안) — 없으면 None."""
+    p = wd.parentWidget()
+    while p is not None and p is not top:
+        if isinstance(p, QScrollArea) and p.widget() is not None and p.widget().isAncestorOf(wd):
+            return p
+        p = p.parentWidget()
+    return None
+
+
 def _in_scroll(wd: QWidget, top: QWidget) -> bool:
     p = wd.parentWidget()
     while p is not None and p is not top:
@@ -304,6 +314,12 @@ def test_dialogs_fit_screen(env, monkeypatch, sw, sh):
         saves = [b for b in d.findChildren(QPushButton) if b.text() in SAVE and b.isVisible()]
         assert saves, name
         for b in saves:
+            sc = _scroll_of(b, d)
+            if sc is not None:                  # 굴림 영역 안의 단추 (이슈 창의 진행 기록 쓰는 칸 등) — 굴려서 닿으면 됨
+                inner = sc.widget()
+                assert QRect(b.mapTo(inner, QPoint(0, 0)), b.size()).bottom() <= inner.height(), (name, b.text())
+                assert d.rect().contains(QRect(sc.mapTo(d, QPoint(0, 0)), sc.size())), (name, "굴림 영역이 창 밖")
+                continue
             r = QRect(b.mapTo(d, QPoint(0, 0)), b.size())
             assert d.rect().contains(r), (name, b.text(), r, d.size())
         # 창 아래 단추 줄: 스크롤 상자 밖의 단추는 모두 창 안
