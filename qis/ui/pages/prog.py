@@ -60,6 +60,7 @@ class ProgPage(ActRunner, QWidget):
         super().__init__(objectName="page")
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.ro = writer is None
+        self._a3 = None                  # 열린 A3 미리보기 창
         self.nav = nav or (lambda key, filt=None: None)
         self.f = PG.ProgFilter()
         self.lst: PG.ProgList | None = None
@@ -373,18 +374,32 @@ class ProgPage(ActRunner, QWidget):
         ev.resizeRowsToContents()
 
     # ---- 출력 (PDF) ----
-    def a3_report(self) -> str:
-        """A3 보고서 (v6 a3Report) — v6 과 같은 HTML 을 A3 가로 PDF 로. 돌려줌: 저장한 경로 ('' = 없음 · 취소)."""
+    def a3_report(self):
+        """A3 보고서 (v6 a3Report) — 미리보기 창을 엶: 글을 고치고 넣을 사진을 고른 뒤 A3 가로 PDF 로 저장 (qis/ui/pages/a3_prev.py).
+        돌려줌: 연 창 (None = 종결 전 · 만들 것 없음)."""
         c = self.lst.sel if self.lst else None
         if not c or A.a3_ready(self.db, PG.prog_bundle(self.db, c["kind"], c["id"])):
-            return ""
+            return None
         from ...files import reader
-        from .ncr_print import save_report
-        r = A.a3_html(self.db, A.a3_kind(c["kind"]), c["id"], reader(self.db.data_dir))
+        from .a3_prev import A3Preview
+        from .ncr_print import _write
+        rd = reader(self.db.data_dir)
+        k = A.a3_kind(c["kind"])
+        r = A.a3_html(self.db, k, c["id"], rd)
         if not r["html"]:
             self.note(r["toast"])
-            return ""
-        return save_report(self, lambda: r, self.note)
+            return None
+        if self._a3 is not None:
+            self._a3.close()
+        self._a3 = A3Preview(self, r, A.a3_photos(self.db, k, c["id"], rd), lambda parent, rr: _write(parent, rr, self.note))
+        self._a3.finished.connect(lambda _r, d=self._a3: self._a3_closed(d))
+        self._a3.show()
+        self._a3.raise_()
+        return self._a3
+
+    def _a3_closed(self, d) -> None:
+        if self._a3 is d:
+            self._a3 = None
 
     def print_hist(self) -> str:
         """이력 출력 (v6 progPrint) — 오른쪽 전체 이력만 (지금 보기 · 자동 기록 설정 그대로) PDF 로."""

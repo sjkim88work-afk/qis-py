@@ -78,7 +78,7 @@ def test_a3_button_and_pdf(qapp, tmp_path, monkeypatch):
     p.open_case(c["kind"], c["id"])
     why = A.a3_ready(db, PG.prog_bundle(db, c["kind"], c["id"]))
     assert not p.h_a3.isEnabled() and p.h_a3.toolTip() == why and p.h_a3_why.text() == why and p.h_a3_why.isVisibleTo(p)
-    assert p.a3_report() == ""                 # 종결 전에는 만들지 않음
+    assert p.a3_report() is None               # 종결 전에는 만들지 않음
     c = _pick(db, True, photos=True)
     p.open_case(c["kind"], c["id"])
     assert p.h_a3.isEnabled() and p.h_a3.toolTip() == "경영진 보고용 한 장 (A3 가로)" and not p.h_a3_why.isVisibleTo(p)
@@ -86,13 +86,63 @@ def test_a3_button_and_pdf(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(UP, "ask_path", lambda parent, default: asked.append(default.name) or str(tmp_path / default.name))
     monkeypatch.setattr(UP, "ask_open", lambda parent, path: False)
     want = A.a3_html(db, A.a3_kind(c["kind"]), c["id"], lambda ids: [])
-    p.h_a3.click()
+    p.h_a3.click()                             # 미리보기 창이 열림 (저장할 곳은 아직 묻지 않음)
+    pv = p._a3
+    assert pv is not None and pv.isVisible() and asked == []
+    assert pv.wait_ready()
+    assert pv.save()
+    pv.close()
     assert asked == [want["fname"][:-5] + ".pdf"]
     out = tmp_path / asked[0]
     assert _size(out) == (1191, 842)           # A3 가로 (v6 @page{size:A3 landscape})
     i = pdf_info(out)
     assert "배경 · 문제" in i["text"] and "대책 (Countermeasures)" in i["text"] and "인쇄 / PDF 저장" not in i["text"]
     assert p.status_msg.text().startswith("PDF 로 저장했습니다")
+
+
+def test_a3_preview_edit_and_photos(qapp, tmp_path, monkeypatch):
+    """미리보기: 사진을 고르고 (사진 자료 칸) 글을 고친 뒤 저장하면 PDF 에 고친 글이 들어감. 고친 내용은 기록에 저장되지 않음."""
+    from qis.ui.pages import a3_prev as AP
+    db = _db(tmp_path)
+    p = UPG.ProgPage(db)
+    c = _pick(db, True, photos=True)
+    p.open_case(c["kind"], c["id"])
+    before = json.dumps(db.defects, ensure_ascii=False, sort_keys=True)
+    pv = p.a3_report()
+    assert pv.wait_ready()
+    items = pv.items
+    assert items and all(x["src"].startswith("data:image/") for x in items)
+    assert pv.pick == A.a3_default_pick(items) and pv.ph.count() == len(items)
+    shown = json.loads(pv.js("JSON.stringify([...document.querySelectorAll('#a3ph figure:not(.off)')].map(f=>f.dataset.pid))"))
+    assert shown == pv.pick and pv.js("document.querySelectorAll('.ph').length") == 0      # 2 현상 칸의 작은 사진 줄은 빠짐
+    assert pv.js("document.querySelectorAll('.bar').length") == 0                       # v6 인쇄 막대는 이 창의 단추가 대신함
+    pv.set_picked([])                                    # 사진을 모두 빼면 칸도 숨김
+    qapp.processEvents()
+    assert pv.js("document.getElementById('a3ph').classList.contains('off')") is True
+    pv.set_picked([items[-1]["id"]])
+    assert pv.pick == [items[-1]["id"]]
+    assert pv.js("document.getElementById('a3ph').classList.contains('off')") is False
+    pv.js("document.querySelector('h1').textContent='고친 제목 ABC'; 1")
+    monkeypatch.setattr(UP, "ask_path", lambda parent, default: str(tmp_path / "a3.pdf"))
+    monkeypatch.setattr(UP, "ask_open", lambda parent, path: False)
+    out = pv.save()
+    assert out and "고친 제목 ABC" in pdf_info(out)["text"] and _size(out) == (1191, 842)
+    assert json.dumps(db.defects, ensure_ascii=False, sort_keys=True) == before
+    pv.close()
+    assert p._a3 is None
+    assert AP.SIZES
+
+
+def test_a3_with_photos_html():
+    items = [{"id": "x1", "src": "data:image/png;base64,AA", "caption": "구멍 <위치>", "where": "불량 사진"},
+             {"id": "x2", "src": "data:image/png;base64,BB", "caption": "", "where": "NCR 기록 11-02"}]
+    base = '<html><style>a{}</style><div class="sx"><div class="sb"><div class="ph"><img src="q"></div></div></div>\n  </div><div class="col">\n</html>'
+    h = A.a3_with_photos(base, items, ["x2"], "large")
+    assert '<div class="ph">' not in h and 'id="a3ph"' in h and "--ph:80mm" in h
+    assert h.index('id="a3ph"') < h.index('<div class="col">')
+    assert 'data-pid="x1" class="off"' in h and 'data-pid="x2" class=""' in h and "구멍 &lt;위치&gt;" in h
+    assert 'class="sx off" id="a3ph"' in A.a3_with_photos(base, items, [])
+    assert A.a3_default_pick(items) == ["x1"] and A.a3_default_pick(items[1:]) == ["x2"]
 
 
 def test_a3_no_defect_toast(qapp, tmp_path, monkeypatch):
@@ -104,7 +154,7 @@ def test_a3_no_defect_toast(qapp, tmp_path, monkeypatch):
         pytest.skip("준비된 정기검사 건 없음")
     p.open_case("insp", insp["id"])
     monkeypatch.setattr(UP, "ask_path", lambda parent, default: pytest.fail("묻지 않아야 함"))
-    assert p.a3_report() == "" and p.status_msg.text() == A.NO_DEF
+    assert p.a3_report() is None and p.status_msg.text() == A.NO_DEF
 
 
 def test_hist_print_pdf(qapp, tmp_path, monkeypatch):
