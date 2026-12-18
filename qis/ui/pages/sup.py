@@ -23,6 +23,7 @@ from ...domain import Db
 from ...domain import rcv as RC
 from ...domain import sup as SU
 from ...domain.js import js_str, locale_num
+from .. import lazycells
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
@@ -506,6 +507,7 @@ class SupPage(QWidget):
         t.clearSpans()
         self.line_rows = o["rows"]
         t.setRowCount(max(1, len(o["rows"])))
+        lazycells.start(t, len(o["rows"]))       # 줄 단추 (불량 등록) 는 보이는 줄만 만듦 — 최대 500줄
         if not o["rows"]:
             t.setSpan(0, 0, 1, len(RC.RL_HEAD) + 1)
             t.setItem(0, 0, _item(muted(RC.RL_NONE)))
@@ -517,7 +519,8 @@ class SupPage(QWidget):
                 if x["ng"]:
                     h = f"<span style='background:{T['hot_bg']}'>{h}</span>" if h else h
                 t.setItem(r, k, _item(h if k < len(RC.RL_HEAD) else "", right=k == 7))
-            t.setCellWidget(r, len(RC.RL_HEAD), self._line_acts(r, vals[-1], x))
+            lazycells.put(t, r, len(RC.RL_HEAD), lambda r=r, dbadge=vals[-1], x=x: self._line_acts(r, dbadge, x))
+        lazycells.done(t)
         _fit(t)
         self.rl_more.setText(o["more"])
 
