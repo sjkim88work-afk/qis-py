@@ -23,7 +23,7 @@ from ...domain import dash_report as DR
 from ..rich import HTML_ROLE, HtmlDelegate, badge
 from ..acts import NOT_YET, ActRunner  # noqa: F401 (NOT_YET: 예전 자리)
 from ..theme import T
-from ..widgets import page, panel
+from ..widgets import grow_text, page, panel
 from .issues import KPI_COL, Kpi
 from ..fit import fit_dialog
 from ..grid import AutoGrid
@@ -53,10 +53,10 @@ class WeekMemo(QDialog):
         v = QVBoxLayout(self)
         v.addWidget(QLabel("보고서에만 들어가고 저장되지 않습니다 (v6 의 점선 칸). 비우면 빈 칸으로 나옵니다.", objectName="muted", wordWrap=True))
         v.addWidget(QLabel("이번 주 특이사항"))
-        self.memo = QPlainTextEdit()
+        self.memo = grow_text(QPlainTextEdit(), 90)          # 글에 맞춰 자람
         v.addWidget(self.memo)
         v.addWidget(QLabel("다음 주 계획"))
-        self.plan = QPlainTextEdit()
+        self.plan = grow_text(QPlainTextEdit(), 90)
         v.addWidget(self.plan)
         bb = QDialogButtonBox()
         bb.addButton("PDF 로 저장", QDialogButtonBox.AcceptRole)
@@ -265,7 +265,7 @@ class DashboardPage(ActRunner, QWidget):
         self.rev_issues = QPlainTextEdit(placeholderText=REV_PH_ISSUES)
         self.rev_opinion = QPlainTextEdit(placeholderText=REV_PH_OPINION)
         for col, (e, k) in enumerate(((self.rev_issues, "issues"), (self.rev_opinion, "opinion"))):
-            e.setMinimumHeight(170)
+            grow_text(e, 170, 480)          # 글에 맞춰 자람 (전에는 170 고정 — 긴 의견은 칸 안에서만 보였음)
             e.textChanged.connect(lambda e=e, k=k: self._rev_input(k, e.toPlainText()))
             g.addWidget(e, 1, col)
         bv.addLayout(g)

@@ -1,7 +1,7 @@
 """공통 화면 부품 — 패널(흰 칸) · 도구 줄 · 세로선. 여러 화면이 같이 쓴다."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from . import theme
@@ -90,13 +90,47 @@ def number(n: int, bad: bool = False) -> QLabel:
     return QLabel(f"{n:,}", objectName=name)
 
 
+class _Refit(QObject):
+    """grow_text 칸의 크기 · 글꼴 · 스타일이 바뀌면 높이를 다시 잼 (줄바꿈 위치와 줄 높이가 달라지므로)."""
+    _EV = (QEvent.Resize, QEvent.Show, QEvent.FontChange, QEvent.StyleChange, QEvent.PolishRequest)
+
+    def __init__(self, e, fit):
+        super().__init__(e)
+        self._fit = fit
+
+    def eventFilter(self, obj, ev):
+        if ev.type() in self._EV:
+            self._fit()
+        return False
+
+
 def grow_text(e, min_h: int, max_h: int = 360):
     """긴 글 칸 (QPlainTextEdit) 이 글에 맞춰 자람 — min_h 부터 max_h 까지, 넘으면 안에서 스크롤 (v6.1 textarea 의 높이 조절 대신).
-    전에는 높이를 고정해 긴 글이 작은 칸 안에서만 보였음."""
+    높이는 실제로 그린 줄 높이 (blockBoundingRect) 의 합 + 칸 테두리 · 안쪽 여백 (스타일시트 padding 포함 — 칸 높이 - 보이는 글 영역 높이).
+    전에는 '줄 수 x 글꼴 줄 간격 + 고정 여백' 으로 재서, 스타일시트 여백 · 실제 한글 줄 높이 · 창 크기를 바꾼 뒤 줄바꿈이 빠져
+    칸이 글보다 작았음 (긴 진행 기록이 작은 칸 안에서 스크롤로만 보임)."""
     def fit(*_a):
-        lines = max(1.0, e.document().documentLayout().documentSize().height())
-        extra = 2 * e.frameWidth() + int(2 * e.document().documentMargin()) + 8
-        e.setFixedHeight(max(min_h, min(max_h, int(lines * e.fontMetrics().lineSpacing()) + extra)))
-    e.document().documentLayout().documentSizeChanged.connect(fit)
+        doc = e.document()
+        lay = doc.documentLayout()
+        h, b = 0.0, doc.begin()
+        while b.isValid():
+            h += lay.blockBoundingRect(b).height()
+            b = b.next()
+        chrome = max(0, e.height() - e.viewport().height())      # 테두리 + padding + 여백
+        want = int(h + 2 * doc.documentMargin() + chrome + 2.999)
+        want = max(min_h, min(max_h, want))
+        if e.height() != want or e.minimumHeight() != want:
+            e.setFixedHeight(want)
+    tm = QTimer(e)             # 글을 붙여 넣는 중에는 줄 높이가 덜 잡혀 있음 — 한 번에 모아 다음 차례에 잼 (칸과 함께 지워짐)
+    tm.setSingleShot(True)
+    tm.setInterval(0)
+    tm.timeout.connect(fit)
+
+    def later(*_a):
+        if not tm.isActive():
+            tm.start()
+    e.document().documentLayout().documentSizeChanged.connect(later)
+    e.document().contentsChanged.connect(later)
+    e.installEventFilter(_Refit(e, later))
     fit()
     return e
