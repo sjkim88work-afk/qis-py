@@ -14,8 +14,40 @@ def is_line(r) -> bool:
     return bool(r) and r.get("kind") == "line"
 
 
+def _rcv_index(db: Db):
+    """(협력사, 달) → 입고 기록 (원래 순서), 협력사 → 문자열 달 (처음 나온 순서). 기록을 바꾸면 db.changed() 로 비워짐.
+    협력사 · 달 값이 해시가 안 되는 기록이 있으면 None (그때는 예전처럼 전체를 훑음)."""
+    mm = db.memo("rcv_idx")
+    if "idx" in mm:
+        return mm["idx"]
+    by: dict = {}
+    months: dict = {}
+    idx = (by, months)
+    try:
+        for r in db.c["receipts"]:
+            sid, m = r.get("supplierId"), r.get("month")
+            by.setdefault((sid, m), []).append(r)
+            if isinstance(m, str):
+                ms = months.setdefault(sid, {})
+                ms.setdefault(m, None)
+    except TypeError:
+        idx = None
+    mm["idx"] = idx
+    return idx
+
+
+def _rcv_of(db: Db, sid, m) -> list:
+    idx = _rcv_index(db)
+    if idx is not None:
+        try:
+            return idx[0].get((sid, m), [])
+        except TypeError:
+            pass
+    return [r for r in db.c["receipts"] if r.get("supplierId") == sid and r.get("month") == m]
+
+
 def rcv_sum(db: Db, sid, m) -> float:
-    L = [r for r in db.c["receipts"] if r.get("supplierId") == sid and r.get("month") == m]
+    L = _rcv_of(db, sid, m)
     lines = any(is_line(r) for r in L)
     a = 0
     for r in L:
@@ -24,12 +56,24 @@ def rcv_sum(db: Db, sid, m) -> float:
     return a
 
 
-def rcv_sum_range(db: Db, sid, mf, mt) -> float:
+def _rcv_months(db: Db, sid) -> list:
+    """sid 의 문자열 달 (입고 기록에 처음 나온 순서)."""
+    idx = _rcv_index(db)
+    if idx is not None:
+        try:
+            return list(idx[1].get(sid, {}))
+        except TypeError:
+            pass
     ms = []
     for r in db.c["receipts"]:
         m = r.get("month")
-        if r.get("supplierId") == sid and isinstance(m, str) and mf <= m <= mt and m not in ms:
+        if r.get("supplierId") == sid and isinstance(m, str) and m not in ms:
             ms.append(m)
+    return ms
+
+
+def rcv_sum_range(db: Db, sid, mf, mt) -> float:
+    ms = [m for m in _rcv_months(db, sid) if mf <= m <= mt]
     t = 0
     for m in ms:
         t += rcv_sum(db, sid, m)

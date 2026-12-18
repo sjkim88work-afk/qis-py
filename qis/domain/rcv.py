@@ -884,14 +884,17 @@ def lines_card(db: Db, f: RlFilter) -> dict | None:
                 continue
         L.append(r)
 
+    K = {id(r): (root_key(or_(r.get("date"), "")), root_key(js_s(r.get("docNo"))), _seq_n(r.get("seq"))) for r in L}   # 줄마다 한 번만 계산
+
     def cmp(a, b):
-        da, dbb = root_key(or_(b.get("date"), "")), root_key(or_(a.get("date"), ""))
+        ka_, kb_ = K[id(a)], K[id(b)]
+        da, dbb = kb_[0], ka_[0]
         if da != dbb:
             return -1 if da < dbb else 1
-        ka, kb = root_key(js_s(a.get("docNo"))), root_key(js_s(b.get("docNo")))
+        ka, kb = ka_[1], kb_[1]
         if ka != kb:
             return -1 if ka < kb else 1
-        x = _seq_n(a.get("seq")) - _seq_n(b.get("seq"))
+        x = ka_[2] - kb_[2]
         return -1 if x < 0 else 1 if x > 0 else 0
 
     L.sort(key=cmp_to_key(cmp))
