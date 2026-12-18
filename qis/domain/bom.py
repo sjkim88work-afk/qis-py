@@ -167,6 +167,21 @@ def bom_q(v) -> str:
 
 
 def _part_by_no(db: Db, no):
+    """품번이 같은 첫 부품. 품번별로 한 번 찾아 둠 (BOM 줄마다 부품 전체를 훑지 않게)."""
+    m = db.memo("bom_part_by_no")
+    if "__" not in m:
+        m["__"] = True
+        try:
+            for p in db.c["parts"]:
+                m.setdefault(("k", p.get("partNo")), p)
+        except TypeError:
+            m.clear()
+            m["__"] = m["__odd"] = True
+    if not m.get("__odd"):
+        try:
+            return m.get(("k", no))
+        except TypeError:
+            pass
     return next((p for p in db.c["parts"] if p.get("partNo") == no), None)
 
 

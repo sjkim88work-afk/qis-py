@@ -24,6 +24,7 @@ from ...domain import Db
 from ...domain import master as M
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from .. import lazycells
 from ..rich import badge, muted
 from ..undo import Track
 from ..widgets import grow_text, list_panel, page, toolbar
@@ -726,6 +727,7 @@ class MasterPage(QWidget):
         for c, h in enumerate(heads):
             t.horizontalHeaderItem(c).setToolTip((h[3] + " · " if h[3] else "") + "클릭해서 정렬")
         t.clearSpans()
+        lazycells.start(t, len(L))
         t.setRowCount(len(L) or 1)
         if not L:
             for c in range(t.columnCount()):
@@ -752,8 +754,9 @@ class MasterPage(QWidget):
                 if hb and k == 6:
                     it.setToolTip(" / ".join(x[2] for x in c["bom"]))
                 t.setItem(r, k, it)
-            t.setCellWidget(r, len(vals), self._acts(lambda pid=c["id"]: self.edit_part(pid), lambda pid=c["id"]: self.del_part(pid)))
+            lazycells.put(t, r, len(vals), lambda pid=c["id"]: self._acts(lambda: self.edit_part(pid), lambda: self.del_part(pid)))
         _fit(t, 300)
+        lazycells.done(t)
 
     def _part_clicked(self, r: int, c: int) -> None:
         """BOM 배지 (v6 bomGo) — 그 품번으로 BOM 구성현황을 찾고 카드로 옮겨 감."""

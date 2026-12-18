@@ -24,6 +24,7 @@ from ... import attach as A
 from ...files import reader
 from ...write.attach import FileOps
 from ..attach_box import AttachBox, open_rec, store_of
+from .. import lazycells
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rowfit import fit_rows
@@ -238,6 +239,7 @@ class InspPage(QWidget):
         t.setRowCount(0)
         self.parts = []
         n = sum(1 + len(rs) for _, rs in G)
+        lazycells.start(t, n)
         t.setRowCount(n)
         i = 0
         for mdl, rs in G:
@@ -258,6 +260,7 @@ class InspPage(QWidget):
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         fit_rows(t)
+        lazycells.done(t)
         self.empty.setText(IN.empty_text(db))
         self.empty.setVisible(not G)
         t.setVisible(bool(G))
@@ -281,20 +284,23 @@ class InspPage(QWidget):
             _cell(t, i, 5, "검사 기록 없음", muted("검사 기록 없음"))
         _cell(t, i, 6, w["next_pre"] + w["next"]["t"], _nx(w["next"], w["next_pre"]))
         _cell(t, i, 7)
-        pn = w["part"]
-        bs = []
-        if not self.ro:
-            b = QPushButton("검사 등록", objectName="primary")
-            b.clicked.connect(lambda _=False, pn=pn: self.new_insp({"partNo": pn}))
+        pn, hn = w["part"], w["hist_n"]
+
+        def make(pn=pn, hn=hn):
+            bs = []
+            if not self.ro:
+                b = QPushButton("검사 등록", objectName="primary")
+                b.clicked.connect(lambda _=False, pn=pn: self.new_insp({"partNo": pn}))
+                bs.append(b)
+            b = QPushButton(f"이력 {hn}" if hn else "이력")
+            b.clicked.connect(lambda _=False, pn=pn: self.history(pn))
             bs.append(b)
-        b = QPushButton(f"이력 {w['hist_n']}" if w["hist_n"] else "이력")
-        b.clicked.connect(lambda _=False, pn=pn: self.history(pn))
-        bs.append(b)
-        if not self.ro:
-            b = QPushButton("예외 주기", toolTip="이 부품에만 다른 주기를 정함")
-            b.clicked.connect(lambda _=False, pn=pn: self.part_cycle(pn))
-            bs.append(b)
-        t.setCellWidget(i, 7, _btns(*bs))
+            if not self.ro:
+                b = QPushButton("예외 주기", toolTip="이 부품에만 다른 주기를 정함")
+                b.clicked.connect(lambda _=False, pn=pn: self.part_cycle(pn))
+                bs.append(b)
+            return _btns(*bs)
+        lazycells.put(t, i, 7, make)
         if w["late"]:
             for c in range(len(HEAD)):
                 t.item(i, c).setBackground(LATE_BG)

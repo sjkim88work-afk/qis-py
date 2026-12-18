@@ -209,6 +209,7 @@ QTabBar::tab {{ background: transparent; border: 0; border-bottom: 2px solid tra
 QTabBar::tab:selected {{ color: {T['pri']}; border-bottom-color: {T['pri']}; font-weight: 600; }}
 QTabBar::tab:hover {{ color: {T['ink']}; }}
 QCalendarWidget QAbstractItemView {{ selection-background-color: {T['pri']}; selection-color: {T['on_pri']}; }}
+QLabel#splash {{ background: {T['card']}; color: {T['ink']}; border: 1px solid {T['line']}; }}
 QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: {T['card']}; border-bottom: 1px solid {T['line']}; }}
 QCalendarWidget QToolButton {{ color: {T['ink']}; background: transparent; border: 0; font-weight: 600; padding: 4px 6px; }}
 QCalendarWidget QToolButton:hover {{ background: {T['tool']}; }}

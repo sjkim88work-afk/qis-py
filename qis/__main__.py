@@ -96,8 +96,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
         timing.mark("첫 화면 (대시보드) 만들기")
-        if splash is not None:
-            splash.finish(win)
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
             win.show()
@@ -121,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
             win.showMaximized()
         else:
             win.show()
+        if splash is not None:
+            splash.close()
+            splash.deleteLater()
         timing.mark("창 띄우기")
         from PySide6.QtCore import QTimer
 
@@ -150,16 +151,16 @@ def start_api(data: Path):
 
 
 def loading_splash(app):
-    """프로그램을 켤 때 데이터를 읽는 동안 보이는 작은 창 (2026-12-17 사용자: 로딩을 기다릴 때 표시)."""
+    """프로그램을 켤 때 데이터를 읽는 동안 보이는 작은 창 (2026-12-17 사용자: 로딩을 기다릴 때 표시).
+    QSplashScreen 은 쓰지 않음 — 띄울 때 창이 화면에 나올 때까지, finish 때 주 창이 나올 때까지 최대 1초씩 기다림
+    (사용자 PC 속도 기록: '불러오는 중 창' 1.5~1.8초 · '창 띄우기' 1.1초). 보통 창을 띄우고, 주 창을 띄운 뒤 닫음."""
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QColor, QPixmap
-    from PySide6.QtWidgets import QSplashScreen
-    from .ui.theme import T
-    pm = QPixmap(380, 120)
-    pm.fill(QColor(T["card"]))
-    sp = QSplashScreen(pm)
+    from PySide6.QtWidgets import QLabel
+    sp = QLabel("QIS 품질정보시스템\n\n데이터를 불러오는 중…", objectName="splash")      # 모양은 theme.qss 의 #splash
+    sp.setWindowFlags(Qt.SplashScreen | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+    sp.setAlignment(Qt.AlignCenter)
+    sp.setFixedSize(380, 120)
     sp.setFont(app.font())
-    sp.showMessage("QIS 품질정보시스템\n\n데이터를 불러오는 중…", Qt.AlignCenter, QColor(T["ink"]))
     sp.show()
     app.processEvents()
     return sp
