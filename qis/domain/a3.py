@@ -9,6 +9,7 @@ v6 화면 CSS 와 함께 한 문서로 만든다.
 from __future__ import annotations
 
 import json
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import contain as K
@@ -459,4 +460,73 @@ def hist_print_html(db: Db, c: dict, f) -> dict:
     return {"html": html, "fname": f"전체이력_{nm or js_str(c['id'])}_{db.today}.html", "margin_mm": HIST_MARGIN_MM}
 
 
-__all__ = ["a3_ready", "a3_ctx", "a3_html", "prog_hist_html", "hist_print_html", "open_js", "prog_events"]
+# ---- 미리보기 · 사진 자료 (v7 에서 더함 — v6.1 에는 없음. 위 a3_html 은 v6.1 과 글자 그대로 두고, 그 결과에 덧붙임) ----
+PH_DEFAULT = 3              # 처음에 고른 사진 수 (v6 처럼 불량 사진 앞 3장)
+PH_SIZES = {"small": 38, "mid": 55, "large": 80}     # 사진 높이 (mm)
+A3_PH_CSS = (
+    "#a3ph.off{display:none}#a3ph .pgrid{display:flex;flex-wrap:wrap;gap:6px}"
+    "#a3ph figure{margin:0;display:flex;flex-direction:column;align-items:center;max-width:100%}#a3ph figure.off{display:none}"
+    "#a3ph img{height:var(--ph,55mm);max-width:100%;object-fit:contain;border:1px solid #ccc;background:#fafafa}"
+    "#a3ph figcaption{font-size:10px;color:#444;margin-top:2px;min-height:12px;outline:none;text-align:center}"
+    "#a3ph figcaption:focus{background:#fffbe6}"
+)
+_PH_RE = re.compile(r'<div class="ph">.*?</div>', re.S)
+_LEFT_END = '  </div><div class="col">\n'
+
+
+def a3_photos(db: Db, kind: str, rid, photos) -> list[dict]:
+    """A3 에 넣을 수 있는 사진 (그림 파일만, 같은 것은 한 번): 불량 사진 → 불량 진행 기록 → NCR 진행 기록 → RCA 기록 순.
+    돌려줌: [{id, src(data URL), caption, where}] — where = '불량 사진' · '불량 기록 10-29' 처럼 어디서 왔는지."""
+    X = a3_ctx(db, kind, rid)
+    want: list[tuple[str, str]] = []
+    for d in X["ds"]:
+        want += [(i, "불량 사진") for i in d.get("photos") or []]
+    for d in X["ds"]:
+        for e in d.get("logs") or []:
+            if isinstance(e, dict) and not truthy(e.get("void")):
+                want += [(i, f"불량 기록 {js_str(e.get('date') or '')[5:]}") for i in e.get("photos") or []]
+    if X["n"]:
+        for e in X["n"].get("logs") or []:
+            if isinstance(e, dict) and not truthy(e.get("void")):
+                want += [(i, f"NCR 기록 {js_str(e.get('date') or '')[5:]}") for i in e.get("photos") or []]
+    if X["c"]:
+        for e in X["c"].get("logs") or []:
+            if isinstance(e, dict) and not truthy(e.get("void")):
+                want += [(i, f"RCA 기록 {js_str(e.get('date') or '')[5:]}") for i in e.get("photos") or []]
+    seen: set = set()
+    ids, where = [], {}
+    for i, w in want:
+        if isinstance(i, str) and i not in seen:
+            seen.add(i)
+            ids.append(i)
+            where[i] = w
+    out = []
+    for p in photos(ids):
+        src = js_str(or_(p.get("data"), p.get("thumb"), ""))
+        if not src.startswith("data:image/"):
+            continue
+        out.append({"id": js_str(p.get("id")), "src": src, "caption": js_str(or_(p.get("caption"), "")), "where": where.get(p.get("id"), "")})
+    return out
+
+
+def a3_default_pick(items: list[dict]) -> list[str]:
+    """처음 고른 사진: 불량 사진 앞 3장 (v6 A3 와 같은 사진). 불량 사진이 없으면 기록 사진 앞 3장."""
+    first = [p["id"] for p in items if p["where"] == "불량 사진"][:PH_DEFAULT]
+    return first or [p["id"] for p in items][:PH_DEFAULT]
+
+
+def a3_with_photos(html: str, items: list[dict], pick: list[str], size: str = "mid") -> str:
+    """a3_html 의 HTML 에 '사진 자료' 칸을 더함 (왼쪽 칸 맨 아래). 2 현상 칸의 작은 사진 줄은 뺌 (같은 사진이 두 번 나오지 않게).
+    모든 사진을 넣어 두고 고르지 않은 것은 숨김 — 미리보기에서 다시 그리지 않고 켜고 끌 수 있게 (고친 글이 사라지지 않음)."""
+    on = set(pick)
+    figs = "".join(
+        f'<figure data-pid="{esc(p["id"])}" class="{"" if p["id"] in on else "off"}"><img src="{esc(p["src"])}">'
+        f'<figcaption contenteditable="true">{esc(p["caption"])}</figcaption></figure>' for p in items)
+    sec = (f'    <div class="sx{"" if on & {p["id"] for p in items} else " off"}" id="a3ph" style="--ph:{PH_SIZES.get(size, 55)}mm">'
+           f'<div class="sh"><span>8</span>사진 자료</div><div class="sb"><div class="pgrid">{figs}</div></div></div>\n')
+    html = _PH_RE.sub("", html, count=1)
+    html = html.replace("</style>", A3_PH_CSS + "</style>", 1)
+    return html.replace(_LEFT_END, sec + _LEFT_END, 1) if _LEFT_END in html else html
+
+
+__all__ = ["a3_photos", "a3_default_pick", "a3_with_photos", "a3_ready", "a3_ctx", "a3_html", "prog_hist_html", "hist_print_html", "open_js", "prog_events"]
