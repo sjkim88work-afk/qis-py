@@ -28,6 +28,7 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
 from ..gone import gone
+from ..widgets import grow_text
 
 LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
 
@@ -62,8 +63,7 @@ class ListEdit(QPlainTextEdit):
         super().__init__(text)
         self._orig, self._done = text, done
         self.setTabChangesFocus(True)
-        self.setMinimumHeight(90)
-        self.setMaximumHeight(150)
+        grow_text(self, 90)          # 글에 맞춰 자람 (전에는 150 까지만)
 
     def commit(self) -> None:
         t = self.toPlainText()
