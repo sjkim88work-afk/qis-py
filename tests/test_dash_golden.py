@@ -15,6 +15,8 @@ import pytest
 from qis.domain import Db
 from qis.domain import dash as D
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
 GOLD = json.loads((Path(__file__).parent / "golden" / "dash_v61.json").read_text(encoding="utf-8"))
 SETS = {s["name"]: s for s in GOLD["sets"]}
 

@@ -20,6 +20,8 @@ from qis.ui.pages.logbook import LogDialog
 from test_dash_ui import boxes, env  # noqa: F401  (시험 준비를 같이 씀)
 from test_prog_golden import GOLD, SETS, W, filt
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
 
 @pytest.fixture(autouse=True)
 def utc(monkeypatch):
