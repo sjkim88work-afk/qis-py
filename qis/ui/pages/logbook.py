@@ -12,9 +12,10 @@ import re
 from html import escape
 from typing import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from ...domain import Db, rules as R
 from ...domain import contain as K
@@ -41,11 +42,14 @@ _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 class LogDialog(QDialog):
     def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
-                 kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None, ro: bool = False):
+                 kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None, ro: bool = False,
+                 scroll: bool = True):
         """kind: 'defect'(불량) · 'ncr'(NCR) · 'issue'(이슈) · 'qrqc'(신속대응) — 둘은 상세 창 안에 넣어 씀. did = 그 기록의 번호(id).
         ro: 보기만 (종결한 이슈 — v6 tlInit opt.ro: 쓰는 칸 · 수정 단추를 내지 않음).
         book: 아직 저장하지 않은 새 건의 기록 (G.new_book) — 이때는 바로 저장하지 않고 창(새 NCR)을 저장할 때 함께 저장한다.
-        on_deferred: 그런 기록을 바꿨을 때 부를 함수 (창에 '저장하지 않은 값' 표시)."""
+        on_deferred: 그런 기록을 바꿨을 때 부를 함수 (창에 '저장하지 않은 값' 표시).
+        scroll: 내용을 굴림 영역에 넣음 — 긴 글로 쓰는 칸이 커져서 창보다 길어지면 칸이 잘리지 않고 굴려 봄.
+          이미 굴림 영역 안에 넣는 곳 (NCR 창 · 신속대응 창) 은 False."""
         super().__init__(parent)
         self.db, self.writer, self.notify, self.did, self.kind = db, writer, notify or (lambda m: None), did, kind
         self.coll = G.COLL[kind]
@@ -60,7 +64,17 @@ class LogDialog(QDialog):
         self.setWindowTitle(f"불량 진행 — {def_label(d)} ({who})" if kind == "defect" else f"이슈 기록 — {d.get('no') or ''}" if kind == "issue"
                             else f"신속대응 기록 — {d.get('no') or ''}" if kind == "qrqc" else f"NCR 진행 기록 — {d.get('no') or ''} ({who})")
         fit_dialog(self, 980, 800, "logbook")
-        v = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        if scroll:
+            sc = self._sc = QScrollArea(widgetResizable=True)
+            sc.setFrameShape(QFrame.NoFrame)
+            body = QWidget()
+            sc.setWidget(body)
+            outer.addWidget(sc)
+            outer.setContentsMargins(0, 0, 0, 0)
+            v = QVBoxLayout(body)
+        else:
+            v, self._sc = outer, None
         if writer is None:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
         self.head = QLabel()
@@ -118,7 +132,9 @@ class LogDialog(QDialog):
         self.e_result = QPlainTextEdit()
         self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
         for e in (self.e_text, self.e_result):
-            grow_text(e, 70)          # 글에 맞춰 자람 (마감 2)
+            grow_text(e, 70, 600)          # 글에 맞춰 자람 (마감 2) — 창보다 길면 창 안 굴림으로 봄
+            if scroll:                     # 쓰는 줄이 창 밖으로 나가면 굴림을 따라 내림
+                e.cursorPositionChanged.connect(lambda e=e: self._follow_later(e))
         self.e_reason = QLineEdit()
         self.l_reason = QLabel()
         self.fields = QWidget()
@@ -135,8 +151,8 @@ class LogDialog(QDialog):
         fg.addWidget(self.e_party, 0, 1, 1, 4)
         fg.addWidget(QLabel(G.text_label(kind) + " *"), 1, 0, 1, 3)
         fg.addWidget(QLabel("결과 · 합의 사항"), 1, 3, 1, 2)
-        fg.addWidget(self.e_text, 2, 0, 1, 3)
-        fg.addWidget(self.e_result, 2, 3, 1, 2)
+        fg.addWidget(self.e_text, 2, 0, 1, 3, Qt.AlignTop)      # 높이가 다른 두 칸 — 위로 맞춤 (가운데 뜨지 않게)
+        fg.addWidget(self.e_result, 2, 3, 1, 2, Qt.AlignTop)
         self.form_note = QLabel(objectName="muted", wordWrap=True)   # 묶음 제목 옆 설명 — 줄바꿈되게 제목과 따로 (마감 2)
         g.addWidget(self.form_note, 0, 0, 1, 4)
         g.addWidget(self.fields, 1, 0, 1, 4)
@@ -170,6 +186,27 @@ class LogDialog(QDialog):
         self.rows: list[dict] = []
         self.refresh()
         self._mode(("add",) if (not self.ro and self.book is not None and not self.book.own) else None)
+
+    def _follow_later(self, e) -> None:
+        """칸 높이를 다시 잰 다음 차례에 따라감 (grow_text 도 다음 차례에 잼)."""
+        if self._sc is None:
+            return
+        t = getattr(self, "_follow_t", None)
+        if t is None:
+            t = self._follow_t = QTimer(self)
+            t.setSingleShot(True)
+            t.setInterval(0)
+            t.timeout.connect(lambda: self._follow(self._follow_e))
+        self._follow_e = e
+        t.start()
+
+    def _follow(self, e) -> None:
+        """글 칸의 커서가 보이게 굴림 영역을 옮김 (칸이 자라서 창보다 길어졌을 때)."""
+        if self._sc is None or not e.hasFocus():
+            return
+        r = e.cursorRect()
+        p = e.viewport().mapTo(self._sc.widget(), r.center())
+        self._sc.ensureVisible(p.x(), p.y(), 20, r.height() + 12)
 
     def open_hist(self) -> bool:
         """'전체 이력 · A3 보고서' (v6 progOpen('defect', id)) — 창을 닫고 진행 현황에서 이 불량을 엶. 쓰던 기록이 있으면 먼저 물음."""

@@ -458,7 +458,7 @@ class QrqcDialog(QDialog):
                 self.logw.setParent(None)
                 gone(self.logw)
             self.logw = LogDialog(self.db, self.writer, self.rid, parent=self, notify=self._log_saved, kind="qrqc",
-                                  readonly_reason=self.readonly_reason)
+                                  readonly_reason=self.readonly_reason, scroll=False)
             self.logw.setWindowFlags(Qt.Widget)
             self.logw.b_close.hide()
             self.logw.setMinimumHeight(420)
