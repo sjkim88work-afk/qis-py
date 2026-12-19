@@ -29,6 +29,18 @@ def _defs(db: Db, ids) -> list[dict]:
     return [d for d in (db.by_id("defects", i) for i in (ids or [])) if d]
 
 
+HAND_CLOSE = True     # 시험: v6.1 골든과 비교할 때는 False (tests/conftest.py 의 v61_rules)
+
+
+def ncr_hand_closed(db: Db, n: dict) -> bool:
+    """NCR 은 끝나지 않았지만 묶인 불량을 모두 '수동 종결 (예외)' 로 닫은 건 (v6.1 에 없는 규칙, 2026-12-19).
+    이런 NCR 은 진행 현황 · 대시보드의 끝나지 않은 건에서 빼고 끝난 건에 넣는다. 묶인 불량이 없으면 해당 없음."""
+    if not HAND_CLOSE:
+        return False
+    ds = _defs(db, n.get("defectIds"))
+    return bool(ds) and all(truthy(d.get("closed")) for d in ds)
+
+
 def top_grade(db: Db, ds: list[dict]) -> str:
     gs = sorted((R.sev_of(db, d)["grade"] for d in ds), key=lambda g: SEV_ORD.get(g, 9))
     return gs[0] if gs else ""
@@ -384,7 +396,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
         return memo[key]
     C: list[dict] = []
     for n in db.ncrs:
-        if R.ncr_status(n) == "종결" or not (truthy(all_) or not cz_owns(db, n, "ncr")):
+        if R.ncr_status(n) == "종결" or not (truthy(all_) or not cz_owns(db, n, "ncr")) or ncr_hand_closed(db, n):
             continue
         C.append({"kind": "ncr", "obj": n, "id": n.get("id"), "title": n.get("no"),
                   "sub": js_trim(f"{or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}"),
