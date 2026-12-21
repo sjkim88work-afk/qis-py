@@ -518,13 +518,18 @@ class NcrDialog(QDialog):
             b.setEnabled(not self.ro)
             b.clicked.connect(lambda _=False, did=d.get("id"): self.unlink(did))
             t.setCellWidget(i, 5, b)
+        cands = F.link_candidates(db, f)
         self.cand.clear()
-        self.cand.addItem("— 불량 추가 연결 (같은 협력사, NCR 미연결) —", "")
-        for d in F.link_candidates(db, f):
+        if cands:
+            self.cand.addItem(f"— 불량 추가 연결 (같은 협력사, NCR 미연결 {len(cands)}건) — 눌러서 고르세요", "")
+        else:                                         # 고를 것이 없으면 그렇다고 알림 (빈 목록이 고장처럼 보이지 않게)
+            self.cand.addItem("— 연결할 불량 없음 (같은 협력사이면서 다른 NCR 에 묶이지 않은 불량이 없습니다) —"
+                              if f.values["supplierId"] else "— 연결할 불량 없음 (NCR 에 묶이지 않은 불량이 없습니다) —", "")
+        for d in cands:
             self.cand.addItem(f"{d.get('date') or ''} · {or_(d.get('partNo'), '')} {or_(d.get('partName'), '')} · {or_(d.get('type'), '')} · "
                               f"{locale_num(num(d.get('qty')))}개", d.get("id"))
-        self.cand.setEnabled(not self.ro)
-        self.add_btn.setEnabled(not self.ro)
+        self.cand.setEnabled(not self.ro and bool(cands))
+        self.add_btn.setEnabled(not self.ro and bool(cands))
 
     def _attach_refresh(self) -> None:
         """특채 문서 칸 (v6 concShow · renderConc) · 통보서 사진 고르기 (v6 renderNcrPhotos — 연결 불량이 바뀌면 다시)."""
@@ -597,9 +602,13 @@ class NcrDialog(QDialog):
 
     def _add_link(self) -> None:
         did = self.cand.currentData()
-        if did:
-            F.add_link(self.f, did)
-            self._refresh(reload_fields=False)
+        if not did:
+            self.notify("목록을 눌러 연결할 불량을 먼저 고른 뒤 '추가'를 누르세요")
+            self.cand.showPopup()
+            return
+        F.add_link(self.f, did)
+        self._refresh(reload_fields=False)
+        self.notify("불량을 연결했습니다 — 창에서 '저장'을 눌러야 반영됩니다")
 
     def unlink(self, did: str) -> None:
         d = self.db.by_id("defects", did) or {}
