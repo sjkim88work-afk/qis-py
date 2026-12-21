@@ -399,3 +399,23 @@ def test_rca_button_opens_linked_case(env, monkeypatch):
     monkeypatch.setattr(URC.CaseDialog, "exec", lambda self: seen.append(self.cid) or self.result())
     dlg = UF.NcrDialog(db, w, "z1")
     assert dlg.rca() == "open" and seen == ["zc1"]
+
+
+def test_link_picker_says_count_or_none(env):
+    """고를 불량이 없으면 목록이 '없음' 이라고 알리고 잠김, 고르지 않고 '추가' 를 누르면 안내 (고장처럼 보이지 않게)."""
+    db, w = env["db"], env["writer"]
+    said = []
+    dlg = UF.NcrDialog(db, w, "z2", notify=said.append)
+    dlg.set_mode("issue", "a")
+    n = dlg.cand.count() - 1
+    assert n >= 1 and f"{n}건" in dlg.cand.itemText(0) and dlg.add_btn.isEnabled()
+    dlg.cand.setCurrentIndex(0)
+    dlg.add_btn.click()
+    assert dlg.f.links == [] and "먼저 고른" in said[-1]
+    dlg.cand.hidePopup()
+    for _ in range(n):
+        dlg.cand.setCurrentIndex(1)
+        dlg.add_btn.click()
+    assert len(dlg.f.links) == n and "저장" in said[-1]
+    assert dlg.cand.count() == 1 and "연결할 불량 없음" in dlg.cand.itemText(0)
+    assert not dlg.cand.isEnabled() and not dlg.add_btn.isEnabled()
