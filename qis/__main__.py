@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     note = ""
     try:
         lock.acquire()
+        if not (a.selftest or a.shot) and not first_run(data):
+            lock.release()
+            return 0
         store, note = open_store(data)
     except (AlreadyRunning, DBError, ConfigError, OSError) as e:
         lock.release()
@@ -137,6 +140,17 @@ def main(argv: list[str] | None = None) -> int:
             writer.close()
         store.close()
         lock.release()
+
+
+def first_run(data: Path) -> bool:
+    """데이터가 없으면 (새 컴퓨터) 가져오기 · 새로 시작을 고르게 함. 돌려줌: 계속 켤지 (끝내기를 고르면 False)."""
+    from . import firstrun
+    if not firstrun.needed(data):
+        return True
+    from PySide6.QtWidgets import QDialog
+
+    from .ui.firstrun_dlg import FirstRunDialog
+    return FirstRunDialog(data).exec() == QDialog.Accepted
 
 
 def start_api(data: Path):
