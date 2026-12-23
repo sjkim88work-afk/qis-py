@@ -1,5 +1,6 @@
 """기준정보 (6단계-마1 · 마2) — v6.1 renderMaster · msSupTable · msPartTable · editSup · editPart · delSup · delPart · exportContactsCSV.
 
+- 세부 메뉴 (협력사 · 부품 · BOM 구성현황) 에서 하나를 골라 화면 전체 높이로 봄. '부품 수' · BOM 배지를 누르면 그 세부 메뉴로 옮겨 감.
 - 협력사: 검색 (코드 · 협력사명 · 약어 · 국가 · 품목 · 담당자) · 제목 줄 정렬 (다시 누르면 반대 — v6 msClick) · '부품 수' 를 누르면 그 협력사 부품만 ·
   '외 N명' 을 누르면 연락처 카드 · 수정 · 삭제 · '연락망 엑셀' · '+ 추가'.
 - 부품: 검색 (번호 · 품명 · 차종 · 협력사, 띄어 쓴 말은 모두 들어간 것) · 협력사 · 차종 · BOM 있음/없음 · '필터 해제' · 정렬 · 수정 · 삭제 · '+ 추가'.
@@ -17,7 +18,7 @@ from html import escape
 from PySide6.QtCore import QRegularExpression, Qt
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QTableWidget, QVBoxLayout,
+                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedWidget, QTableWidget, QVBoxLayout,
                                QWidget)
 
 from ...domain import Db
@@ -27,7 +28,7 @@ from ..flow import FlowRow
 from .. import lazycells
 from ..rich import badge, muted
 from ..undo import Track
-from ..widgets import grow_text, list_panel, page, toolbar
+from ..widgets import grow_text, list_panel, page, segment, toolbar
 from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
@@ -482,11 +483,21 @@ class MasterPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
-        sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
-        sc.setWidget(w)
-        outer.addWidget(sc)
+        outer.addWidget(w)
+        # 세부 메뉴 — 하나를 골라 화면 전체 높이로 봄 (v6.1 은 셋을 위아래로 두고 굴림, 사용자 요청 2026-12-23 — 협력사 품질과 같은 방식)
+        sub = FlowRow()
+        self.sup_tog = QPushButton("협력사", checkable=True, autoExclusive=True)
+        self.part_tog = QPushButton("부품", checkable=True, autoExclusive=True)
+        self.bom_tog = QPushButton("BOM 구성현황", checkable=True, autoExclusive=True)
+        self.tabs = {"sup": self.sup_tog, "part": self.part_tog, "bom": self.bom_tog}
+        segment(sub, list(self.tabs.values()))
+        sub.addStretch(1)
+        v.addLayout(sub)
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg.setVisible(False)              # 알림이 없을 때 빈 자리를 남기지 않음
         v.addWidget(self.status_msg)
+        self.views = QStackedWidget()
+        v.addWidget(self.views, 1)
         # 협력사
         box, pv = list_panel()
         bar, bh = toolbar()
@@ -511,12 +522,12 @@ class MasterPage(QWidget):
         self.sup_n = QLabel(objectName="muted")
         bv.addWidget(self.sup_n)
         self.sups = _table(len(M.SUP_HEAD) + 1)
+        self.sups.setObjectName("QTableWidget0")       # 열 너비를 기억하는 이름 (colwidth.table_key) — 세부 메뉴로 나누기 전과 같게 (쌓은 화면은 자식 순서가 바뀜)
         self.sups.horizontalHeader().sectionClicked.connect(self.sup_sort_by)
         self.sups.cellClicked.connect(self._sup_clicked)
-        self.sups.setMinimumHeight(280)
-        bv.addWidget(self.sups)
-        pv.addWidget(body)
-        v.addWidget(box)
+        bv.addWidget(self.sups, 1)
+        pv.addWidget(body, 1)
+        self.views.addWidget(box)
         # 부품
         box, pv = list_panel()
         bar, bh = toolbar()
@@ -550,17 +561,19 @@ class MasterPage(QWidget):
         self.part_n = QLabel(objectName="muted")
         bv.addWidget(self.part_n)
         self.parts = _table(len(M.PART_HEAD) + 1)
+        self.parts.setObjectName("QTableWidget1")
         self.parts.horizontalHeader().sectionClicked.connect(self.part_sort_by)
         self.parts.cellClicked.connect(self._part_clicked)
-        self.parts.setMinimumHeight(320)
-        bv.addWidget(self.parts)
-        pv.addWidget(body)
-        v.addWidget(box)
+        bv.addWidget(self.parts, 1)
+        pv.addWidget(body, 1)
+        self.views.addWidget(box)
+        # BOM 구성현황
         from .master_imp import BomCard
-        self.scroll = sc
         self.bom_card = BomCard(self)
-        v.addWidget(self.bom_card)
-        v.addStretch(1)
+        self.views.addWidget(self.bom_card)
+        for k, b in self.tabs.items():
+            b.clicked.connect(lambda _=False, k=k: self.show_view(k))
+        self.sup_tog.setChecked(True)
         for b in (self.btn_sa, self.btn_pa, self.btn_si, self.btn_pi):
             b.setEnabled(not self.ro)
             if self.ro:
@@ -569,6 +582,15 @@ class MasterPage(QWidget):
 
     def note(self, m: str) -> None:
         self.status_msg.setText(m)
+        self.status_msg.setVisible(bool(m))
+
+    def view(self) -> str:
+        """지금 보는 세부 메뉴: sup (협력사) · part (부품) · bom (BOM 구성현황)."""
+        return tuple(self.tabs)[self.views.currentIndex()]
+
+    def show_view(self, k: str) -> None:
+        self.tabs[k].setChecked(True)
+        self.views.setCurrentIndex(tuple(self.tabs).index(k))
 
     def apply_filter(self, f: dict | None) -> None:
         if f and "psup" in f:
@@ -653,12 +675,13 @@ class MasterPage(QWidget):
             self.open_contacts(sp.get("id"))
 
     def show_sup_parts(self, sid) -> None:
-        """'부품 수' (v6 msState.psup=id; pq=''; msRefreshPart(true))."""
+        """'부품 수' (v6 msState.psup=id; pq=''; msRefreshPart(true)) — 부품 세부 메뉴로 옮겨 감."""
         self.pf.sup, self.pf.q = sid, ""
         self.part_q.blockSignals(True)
         self.part_q.setText("")
         self.part_q.blockSignals(False)
         self.refresh()
+        self.show_view("part")
 
     def open_contacts(self, sid):
         from .sup import ContactDialog
@@ -759,7 +782,7 @@ class MasterPage(QWidget):
         lazycells.done(t)
 
     def _part_clicked(self, r: int, c: int) -> None:
-        """BOM 배지 (v6 bomGo) — 그 품번으로 BOM 구성현황을 찾고 카드로 옮겨 감."""
+        """BOM 배지 (v6 bomGo) — 그 품번으로 BOM 구성현황을 찾고 그 세부 메뉴로 옮겨 감."""
         heads = self._part_heads()
         if c >= len(heads) or heads[c][0] != "bom" or not getattr(self, "part_list", None) or r >= len(self.part_list):
             return
@@ -769,7 +792,7 @@ class MasterPage(QWidget):
 
     def bom_go(self, pn) -> None:
         self.bom_card.go(pn)
-        self.scroll.ensureWidgetVisible(self.bom_card, 0, 0)
+        self.show_view("bom")
 
     # ---- 가져오기 ----
     def open_import(self, kind: str):

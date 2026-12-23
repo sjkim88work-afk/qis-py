@@ -499,7 +499,6 @@ class BomCard(QWidget):
         row = QHBoxLayout()
         self.left = _table(len(B.LEFT_HEAD))
         self.left.setHorizontalHeaderLabels(B.LEFT_HEAD)
-        self.left.setMinimumHeight(320)
         self.left.setMaximumWidth(460)
         self.left.cellClicked.connect(self._left_clicked)
         row.addWidget(self.left, 2)
@@ -517,17 +516,18 @@ class BomCard(QWidget):
         rv.addLayout(hr)
         self.tree = _table(len(B.TREE_HEAD))
         self.tree.setHorizontalHeaderLabels(B.TREE_HEAD)
-        self.tree.setMinimumHeight(320)
         self.tree.cellClicked.connect(self._tree_clicked)
         rv.addWidget(self.tree, 1)
         self.pick = QLabel(objectName="muted")
-        rv.addWidget(self.pick)
+        rv.addWidget(self.pick, 0, Qt.AlignTop)
+        rv.addStretch(0)                         # 고르기 전 (표가 숨음) 에도 안내 글은 위쪽에
         row.addLayout(rv, 3)
         self.body_w = QWidget()
         self.body_w.setLayout(row)
         row.setContentsMargins(0, 0, 0, 0)
-        bv.addWidget(self.body_w)
-        pv.addWidget(body)
+        bv.addWidget(self.body_w, 1)
+        bv.addStretch(0)                         # BOM 이 없으면 안내 글만 위쪽에
+        pv.addWidget(body, 1)
         self.left_rows: list = []
         self.tree_rows: list = []
 
