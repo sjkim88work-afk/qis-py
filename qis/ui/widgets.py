@@ -51,6 +51,18 @@ def add_title(row, text: str) -> QLabel | None:
     return lab
 
 
+class NoteLabel(QLabel):
+    """화면 안 알림 줄 (저장 결과 등). 새 스타일: 글이 없으면 숨겨 빈 줄을 남기지 않음. v6.1: 늘 자리를 둠 (전과 같음)."""
+
+    def __init__(self):
+        super().__init__(objectName="muted", wordWrap=True)
+        self.setVisible(not _new())
+
+    def setText(self, t: str) -> None:  # noqa: N802 (Qt 이름)
+        super().setText(t)
+        self.setVisible(bool(t) or not _new())
+
+
 def segment(row, buttons: list[QPushButton]) -> None:
     """보기 단추 (checkable · autoExclusive) 를 줄에 넣음. 새 스타일: 회색 틀 안 붙은 단추 (세그먼트), 고른 것은 흰 칸.
     v6.1: 단추를 그대로 줄에 (전과 같음)."""

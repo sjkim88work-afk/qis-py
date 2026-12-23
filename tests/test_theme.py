@@ -240,3 +240,27 @@ def test_list_widgets_by_theme(qapp):
             assert pv.contentsMargins().left() == (20 if name == "v61" else 28)
     finally:
         theme.use("v61")
+
+
+def test_new_theme_top_is_low(qapp, data_dir):
+    """목록 화면 윗부분 (2026-12-23 사용자: 너무 높음) — 알림이 없으면 빈 줄 없음, 숫자 칸은 두 줄 높이."""
+    from qis.db import Store
+    from qis.ui import theme
+    from qis.ui.main_window import MainWindow
+    old = theme.CURRENT[0]
+    theme.use("new")
+    try:
+        win = MainWindow(Store(data_dir / "qis.db"))
+        for k in ("issue", "qrqc", "insp"):
+            win.go(k)
+            pg = win.page(k)
+            assert pg.status_msg.isHidden()
+            pg.status_msg.setText("저장했습니다")
+            assert not pg.status_msg.isHidden()
+            pg.status_msg.setText("")
+            assert pg.status_msg.isHidden()
+            c = pg.kpis[0]
+            assert c.sizeHint().height() < c.l.sizeHint().height() + c.v.sizeHint().height() + c.s.sizeHint().height()
+        win.close()
+    finally:
+        theme.use(old)

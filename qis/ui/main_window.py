@@ -167,13 +167,14 @@ class MainWindow(QMainWindow):
         if theme.CURRENT[0] == "new":
             self.head = QWidget(objectName="pageHead")
             self.head.setAttribute(Qt.WA_StyledBackground, True)
-            hv = QVBoxLayout(self.head)
-            hv.setContentsMargins(28, 18, 28, 0)            # 화면 여백 (widgets.page 새 스타일 28) 과 줄을 맞춤
-            hv.setSpacing(0)
+            hh = QHBoxLayout(self.head)                     # 큰 제목 + 묶음 이름을 한 줄에 (표가 보일 높이를 남김)
+            hh.setContentsMargins(28, 12, 28, 0)            # 화면 여백 (widgets.page 새 스타일 28) 과 줄을 맞춤
+            hh.setSpacing(10)
             self.head_group = QLabel(objectName="headGroup")
             self.head_title = QLabel(objectName="headTitle")
-            hv.addWidget(self.head_group)
-            hv.addWidget(self.head_title)
+            hh.addWidget(self.head_title, 0, Qt.AlignBaseline)
+            hh.addWidget(self.head_group, 0, Qt.AlignBaseline)
+            hh.addStretch(1)
             rv.addWidget(self.head)
         rv.addWidget(self.stack, 1)
         self._cap = cap_width(right, BODY_MAX)                # v6 main{max-width:1440px} — 넓은 화면에서 본문은 가운데 1440
