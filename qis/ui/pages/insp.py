@@ -32,7 +32,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..picker import part_picker
 from ..undo import Track
-from ..widgets import add_title, grow_text, list_panel, page, toolbar
+from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, toolbar
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -158,10 +158,10 @@ class InspPage(QWidget):
             b.setVisible(not self.ro)
             top.addWidget(b)
         v.addLayout(top)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         v.addWidget(self.status_msg)
         kr = FlowRow()
-        self.kpis = [Kpi(lambda n=n: self.kpi_go(n)) for n in range(5)]
+        self.kpis = [Kpi(lambda n=n: self.kpi_go(n), compact=True) for n in range(5)]
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)

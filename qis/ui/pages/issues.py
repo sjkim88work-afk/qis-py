@@ -20,7 +20,8 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
-from ..widgets import add_title, list_panel, page, toolbar
+from .. import theme
+from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
 C_NO, C_TITLE, C_AT, C_URG, C_ST, C_LOGS, C_FOL, C_OWNER, C_AGE = range(len(I.HEAD))
@@ -89,17 +90,27 @@ class IssueModel(QAbstractTableModel):
 
 
 class Kpi(QFrame):
-    """윗줄 한 칸 (누르면 거르기)."""
+    """윗줄 한 칸 (누르면 거르기). compact: 새 스타일에서 숫자를 왼쪽, 이름 · 설명을 오른쪽 두 줄로 놓아 낮게 (목록 화면 — 표가 보일 높이를 남김)."""
 
-    def __init__(self, on_click):
+    def __init__(self, on_click, compact: bool = False):
         super().__init__(objectName="kpi")
         self.setCursor(Qt.PointingHandCursor)
-        v = QVBoxLayout(self)
-        v.setContentsMargins(12, 8, 12, 8)
-        v.setSpacing(2)
         self.l, self.v, self.s = QLabel(objectName="muted"), QLabel(), QLabel(objectName="muted")
         self.s.setWordWrap(True)
-        for w in (self.l, self.v, self.s):
+        v = QVBoxLayout()
+        v.setSpacing(2)
+        if compact and theme.CURRENT[0] == "new":
+            h = QHBoxLayout(self)
+            h.setContentsMargins(14, 8, 12, 8)
+            h.setSpacing(12)
+            h.addWidget(self.v, 0, Qt.AlignVCenter)
+            h.addLayout(v, 1)
+            words = (self.l, self.s)
+        else:
+            self.setLayout(v)
+            v.setContentsMargins(12, 8, 12, 8)
+            words = (self.l, self.v, self.s)
+        for w in words:
             v.addWidget(w)
         self.on_click = on_click
 
@@ -132,11 +143,10 @@ class IssuePage(QWidget):
         self.add_btn.clicked.connect(self.new_issue)
         top.addWidget(self.add_btn)
         v.addLayout(top)
-        self.status_msg = QLabel(objectName="muted")
-        self.status_msg.setWordWrap(True)
+        self.status_msg = NoteLabel()
         v.addWidget(self.status_msg)
         kr = QHBoxLayout()
-        self.kpis = [Kpi(lambda n=n: self.kpi_go(n)) for n in range(4)]
+        self.kpis = [Kpi(lambda n=n: self.kpi_go(n), compact=True) for n in range(4)]
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)

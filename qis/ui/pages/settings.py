@@ -28,7 +28,7 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
 from ..gone import gone
-from ..widgets import grow_text
+from ..widgets import NoteLabel, grow_text
 
 LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
 
@@ -117,7 +117,7 @@ class SettingsPage(QWidget):
         right.addWidget(self.banner)
         self.sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
         right.addWidget(self.sc, 1)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         self.status_msg.setContentsMargins(16, 4, 16, 8)
         right.addWidget(self.status_msg)
         h.addLayout(right, 1)

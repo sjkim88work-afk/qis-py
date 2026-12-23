@@ -269,7 +269,7 @@ QPushButton#navItem[top="true"]:checked, QPushButton#navItem[top="true"]:focus {
 QFrame#navTop {{ border-bottom: 1px solid {T['line']}; }}
 QWidget#pageHead {{ background: {T['bg']}; }}
 QLabel#headGroup {{ color: {T['sub']}; font-size: 13px; font-weight: 600; }}
-QLabel#headTitle {{ font-size: 30px; font-weight: 700; padding-bottom: 2px; }}
+QLabel#headTitle {{ font-size: 22px; font-weight: 700; }}
 
 /* 대시보드 (디자인-4): 영역 카드 안 숫자 칸은 옅은 회색 바탕, 테두리 없음 */
 QFrame#kpi {{ background: {T['card']}; border: 0; border-radius: 12px; }}          /* 회색 화면 위: 흰 카드 */

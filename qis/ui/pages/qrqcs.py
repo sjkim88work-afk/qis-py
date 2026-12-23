@@ -18,7 +18,7 @@ from ..colfit import fit_columns
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..widgets import add_title, list_panel, page, toolbar
+from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 from .issues import Kpi
@@ -137,11 +137,10 @@ class QrqcPage(QWidget):
         self.add_btn.clicked.connect(self.new_qrqc)
         top.addWidget(self.add_btn)
         v.addLayout(top)
-        self.status_msg = QLabel(objectName="muted")
-        self.status_msg.setWordWrap(True)
+        self.status_msg = NoteLabel()
         v.addWidget(self.status_msg)
         kr = QHBoxLayout()
-        self.kpis = [Kpi(lambda n=n: self.kpi_go(n)) for n in range(4)]
+        self.kpis = [Kpi(lambda n=n: self.kpi_go(n), compact=True) for n in range(4)]
         for k in self.kpis:
             kr.addWidget(k, 1)
         v.addLayout(kr)
