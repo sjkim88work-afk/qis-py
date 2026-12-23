@@ -1,0 +1,177 @@
+[
+ [
+  "table",
+  "meta",
+  "CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT)"
+ ],
+ [
+  "table",
+  "records",
+  "CREATE TABLE records (\n  coll TEXT NOT NULL, id TEXT NOT NULL,\n  rev INTEGER NOT NULL DEFAULT 1, seq INTEGER NOT NULL, data TEXT,\n  deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_by TEXT,\n  PRIMARY KEY (coll, id)\n)"
+ ],
+ [
+  "index",
+  "ix_records_seq",
+  "CREATE INDEX ix_records_seq ON records(seq)"
+ ],
+ [
+  "table",
+  "record_versions",
+  "CREATE TABLE record_versions (\n  coll TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL,\n  data TEXT, saved_at TEXT, saved_by TEXT,\n  PRIMARY KEY (coll, id, rev)\n)"
+ ],
+ [
+  "table",
+  "audit",
+  "CREATE TABLE audit (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  ts TEXT NOT NULL, user_id INTEGER, username TEXT, name TEXT,\n  action TEXT NOT NULL, coll TEXT, rec_id TEXT, label TEXT,\n  detail TEXT, ip TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_audit_rec",
+  "CREATE INDEX ix_audit_rec ON audit(coll, rec_id)"
+ ],
+ [
+  "index",
+  "ix_audit_ts",
+  "CREATE INDEX ix_audit_ts ON audit(ts)"
+ ],
+ [
+  "trigger",
+  "audit_no_update",
+  "CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END"
+ ],
+ [
+  "trigger",
+  "audit_no_delete",
+  "CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END"
+ ],
+ [
+  "table",
+  "files",
+  "CREATE TABLE files (\n  id TEXT PRIMARY KEY, name TEXT, mime TEXT, size INTEGER, kind TEXT,\n  created_at TEXT, created_by TEXT,\n  deleted INTEGER NOT NULL DEFAULT 0, deleted_at TEXT, deleted_by TEXT\n)"
+ ],
+ [
+  "table",
+  "suppliers",
+  "CREATE TABLE suppliers (\n  id TEXT PRIMARY KEY, code TEXT, name TEXT, items TEXT,\n  deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, updated_at TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_suppliers_name",
+  "CREATE INDEX ix_suppliers_name ON suppliers(name)"
+ ],
+ [
+  "table",
+  "parts",
+  "CREATE TABLE parts (\n  id TEXT PRIMARY KEY, part_no TEXT, name TEXT, model TEXT,\n  supplier_ref TEXT, supplier_id TEXT REFERENCES suppliers(id),\n  deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, updated_at TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_parts_no",
+  "CREATE INDEX ix_parts_no ON parts(part_no)"
+ ],
+ [
+  "index",
+  "ix_parts_sref",
+  "CREATE INDEX ix_parts_sref ON parts(supplier_ref)"
+ ],
+ [
+  "table",
+  "ncrs",
+  "CREATE TABLE ncrs (\n  id TEXT PRIMARY KEY, no TEXT, title TEXT, basis TEXT, req_type TEXT, owner TEXT,\n  supplier_ref TEXT, supplier_id TEXT REFERENCES suppliers(id),\n  part_no TEXT, part_name TEXT, part_id TEXT REFERENCES parts(id),\n  issue_date TEXT, notify_date TEXT, request_date TEXT, due_date TEXT, d3_due TEXT, d3_date TEXT,\n  reply_date TEXT, verify_due TEXT, verify_date TEXT,\n  validity TEXT, verify_result TEXT, concession TEXT, repeat_of TEXT,\n  deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, updated_at TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_ncrs_no",
+  "CREATE INDEX ix_ncrs_no ON ncrs(no)"
+ ],
+ [
+  "index",
+  "ix_ncrs_sup",
+  "CREATE INDEX ix_ncrs_sup ON ncrs(supplier_id, issue_date)"
+ ],
+ [
+  "index",
+  "ix_ncrs_sref",
+  "CREATE INDEX ix_ncrs_sref ON ncrs(supplier_ref)"
+ ],
+ [
+  "index",
+  "ix_ncrs_pno",
+  "CREATE INDEX ix_ncrs_pno ON ncrs(part_no)"
+ ],
+ [
+  "table",
+  "defects",
+  "CREATE TABLE defects (\n  id TEXT PRIMARY KEY, date TEXT, source TEXT, type TEXT, model TEXT, lot TEXT,\n  part_no TEXT, part_name TEXT, part_id TEXT REFERENCES parts(id),\n  supplier_ref TEXT, supplier_id TEXT REFERENCES suppliers(id),\n  qty DOUBLE PRECISION, insp_qty DOUBLE PRECISION, fg_qty DOUBLE PRECISION,\n  disposition TEXT, resp TEXT, share DOUBLE PRECISION, owner TEXT,\n  ncr_ref TEXT, ncr_id TEXT REFERENCES ncrs(id),\n  deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, updated_at TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_defects_sup",
+  "CREATE INDEX ix_defects_sup ON defects(supplier_id, date)"
+ ],
+ [
+  "index",
+  "ix_defects_sref",
+  "CREATE INDEX ix_defects_sref ON defects(supplier_ref)"
+ ],
+ [
+  "index",
+  "ix_defects_pno",
+  "CREATE INDEX ix_defects_pno ON defects(part_no)"
+ ],
+ [
+  "index",
+  "ix_defects_nref",
+  "CREATE INDEX ix_defects_nref ON defects(ncr_ref)"
+ ],
+ [
+  "index",
+  "ix_defects_date",
+  "CREATE INDEX ix_defects_date ON defects(date)"
+ ],
+ [
+  "table",
+  "ncr_defects",
+  "CREATE TABLE ncr_defects (\n  ncr_id TEXT NOT NULL REFERENCES ncrs(id), defect_ref TEXT NOT NULL,\n  defect_id TEXT REFERENCES defects(id),\n  PRIMARY KEY (ncr_id, defect_ref)\n)"
+ ],
+ [
+  "index",
+  "ix_ncr_defects_ref",
+  "CREATE INDEX ix_ncr_defects_ref ON ncr_defects(defect_ref)"
+ ],
+ [
+  "table",
+  "receipts",
+  "CREATE TABLE receipts (\n  id TEXT PRIMARY KEY, kind TEXT, month TEXT, date TEXT, qty DOUBLE PRECISION, src TEXT,\n  supplier_ref TEXT, supplier_id TEXT REFERENCES suppliers(id),\n  part_no TEXT, part_id TEXT REFERENCES parts(id),\n  deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, updated_at TEXT\n)"
+ ],
+ [
+  "index",
+  "ix_receipts_sup",
+  "CREATE INDEX ix_receipts_sup ON receipts(supplier_id, month)"
+ ],
+ [
+  "index",
+  "ix_receipts_sref",
+  "CREATE INDEX ix_receipts_sref ON receipts(supplier_ref)"
+ ],
+ [
+  "index",
+  "ix_receipts_pno",
+  "CREATE INDEX ix_receipts_pno ON receipts(part_no)"
+ ],
+ [
+  "view",
+  "v_supplier_month",
+  "CREATE VIEW v_supplier_month AS\nSELECT s.id AS supplier_id, s.code AS supplier_code, s.name AS supplier_name, m.month AS month,\n       COALESCE(r.qty, 0) AS receipt_qty,\n       COALESCE(d.n, 0) AS defect_count, COALESCE(d.qty, 0) AS defect_qty, COALESCE(d.ppm_qty, 0) AS ppm_defect_qty,\n       CASE WHEN COALESCE(r.qty, 0) > 0 THEN COALESCE(d.ppm_qty, 0) * 1000000.0 / r.qty END AS ppm\nFROM (SELECT supplier_id, month FROM receipts WHERE deleted = 0 AND supplier_id IS NOT NULL AND month IS NOT NULL\n      UNION\n      SELECT supplier_id, substr(date, 1, 7) FROM defects WHERE deleted = 0 AND supplier_id IS NOT NULL AND date IS NOT NULL) m\nJOIN suppliers s ON s.id = m.supplier_id\nLEFT JOIN (SELECT supplier_id, month,\n                  CASE WHEN SUM(CASE WHEN kind = 'line' THEN 1 ELSE 0 END) > 0\n                       THEN SUM(CASE WHEN kind = 'line' THEN COALESCE(qty, 0) ELSE 0 END)\n                       ELSE SUM(COALESCE(qty, 0)) END AS qty\n           FROM receipts WHERE deleted = 0 GROUP BY supplier_id, month) r\n       ON r.supplier_id = m.supplier_id AND r.month = m.month\nLEFT JOIN (SELECT supplier_id, substr(date, 1, 7) AS month, COUNT(*) AS n, SUM(COALESCE(qty, 0)) AS qty,\n                  SUM(CASE WHEN resp IS NULL OR resp = '' OR resp = '협력사' THEN COALESCE(qty, 0)\n                           WHEN resp = '공동' THEN COALESCE(qty, 0) * CASE WHEN share IS NULL THEN 1.0 WHEN share < 0 THEN 0.0\n                                                                          WHEN share > 100 THEN 1.0 ELSE share / 100.0 END\n                           ELSE 0 END) AS ppm_qty\n           FROM defects WHERE deleted = 0 AND date IS NOT NULL GROUP BY supplier_id, substr(date, 1, 7)) d\n       ON d.supplier_id = m.supplier_id AND d.month = m.month"
+ ],
+ [
+  "view",
+  "v_ncr",
+  "CREATE VIEW v_ncr AS\nSELECT n.*, s.code AS supplier_code, s.name AS supplier_name,\n       (SELECT COUNT(*) FROM ncr_defects x WHERE x.ncr_id = n.id) AS defect_links\nFROM ncrs n LEFT JOIN suppliers s ON s.id = n.supplier_id"
+ ],
+ [
+  "table",
+  "users",
+  "CREATE TABLE \"users\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  username TEXT NOT NULL UNIQUE COLLATE NOCASE,\n  name TEXT NOT NULL,\n  created_at TEXT\n)"
+ ]
+]
