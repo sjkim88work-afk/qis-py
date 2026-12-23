@@ -29,7 +29,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..flow import FlowRow
-from ..widgets import page, panel, toolbar
+from ..widgets import add_title, page, panel, toolbar
 from .defect_form import save_changes
 from ..gone import gone
 
@@ -156,7 +156,7 @@ class RcaPage(ActRunner, QWidget):
         box = QWidget()
         v = QVBoxLayout(box)
         v.setContentsMargins(0, 0, 0, 0)
-        v.addWidget(QLabel("<b style='font-size:20px'>RCA · 사내 8D</b>"))
+        add_title(v, "RCA · 사내 8D")                  # 새 스타일에서는 위 제목 · 보기 단추와 겹쳐 넣지 않음
         v.addWidget(QLabel(RL.SUB, objectName="muted", wordWrap=True))
         tb, th = toolbar()
         self.todo: dict[str, QPushButton] = {}
@@ -296,7 +296,7 @@ class RcaPage(ActRunner, QWidget):
         box = QWidget()
         v = QVBoxLayout(box)
         v.setContentsMargins(0, 0, 0, 0)
-        v.addWidget(QLabel("<b style='font-size:20px'>조치</b>"))
+        add_title(v, "조치")
         v.addWidget(QLabel(RL.ACT_SUB, objectName="muted", wordWrap=True))
         tb, th = toolbar()
         self.act_tabs: dict[str, QPushButton] = {}

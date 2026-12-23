@@ -56,11 +56,13 @@ class NoteLabel(QLabel):
 
     def __init__(self):
         super().__init__(objectName="muted", wordWrap=True)
-        self.setVisible(not _new())
+        if _new():                  # v6.1 에서는 건드리지 않음 — 놓기 전에 setVisible(True) 하면 따로 창으로 뜸
+            self.hide()
 
     def setText(self, t: str) -> None:  # noqa: N802 (Qt 이름)
         super().setText(t)
-        self.setVisible(bool(t) or not _new())
+        if _new():
+            self.setVisible(bool(t))
 
 
 def segment(row, buttons: list[QPushButton]) -> None:

@@ -28,7 +28,7 @@ from ..flow import FlowRow
 from ..rich import badge
 from ..theme import T
 from ..undo import Track
-from ..widgets import list_panel, page, toolbar
+from ..widgets import NoteLabel, list_panel, page, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -126,11 +126,11 @@ class KpiPage(QWidget):
         for b in (self.btn_preset, self.btn_add, self.btn_exp):
             bh.addWidget(b)
         pv.addWidget(bar)
-        self.help = QLabel(wordWrap=True, objectName="muted")
+        self.help = QLabel(wordWrap=True, objectName="muted", textFormat=Qt.RichText)      # escape 한 글 (따옴표가 &quot; 로 보이지 않게)
         self.help.setContentsMargins(12, 6, 12, 8)
         self.help.linkActivated.connect(self.open_edit)
         pv.addWidget(self.help)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         self.status_msg.setContentsMargins(12, 0, 12, 6)
         pv.addWidget(self.status_msg)
         v.addWidget(box)

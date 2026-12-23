@@ -261,6 +261,9 @@ def test_new_theme_top_is_low(qapp, data_dir):
             assert pg.status_msg.isHidden()
             c = pg.kpis[0]
             assert c.sizeHint().height() < c.l.sizeHint().height() + c.v.sizeHint().height() + c.s.sizeHint().height()
+        for k in ("copq", "kpi", "data"):
+            win.go(k)
+            assert win.page(k).status_msg.isHidden()
         win.close()
     finally:
         theme.use(old)

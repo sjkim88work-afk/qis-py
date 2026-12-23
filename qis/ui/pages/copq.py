@@ -22,7 +22,7 @@ from ...domain import copq as CQ
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..theme import T
-from ..widgets import list_panel, page, toolbar
+from ..widgets import NoteLabel, list_panel, page, toolbar
 from .dashboard import Chart
 from .defect_form import save_changes
 from .issues import Kpi
@@ -91,7 +91,7 @@ class CopqPage(QWidget):
         self.help = QLabel(wordWrap=True, objectName="muted")
         self.help.setContentsMargins(12, 6, 12, 8)
         pv.addWidget(self.help)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         self.status_msg.setContentsMargins(12, 0, 12, 6)
         pv.addWidget(self.status_msg)
         v.addWidget(box)
