@@ -24,6 +24,7 @@ from qis.db import Store
 from qis.domain import Db
 from qis.domain import master as M
 from qis.paths import db_path
+from qis.ui.colwidth import table_key
 from qis.ui.main_window import MainWindow
 from qis.ui.pages import issue_form as UI
 from qis.ui.pages import master as UM
@@ -132,6 +133,7 @@ def test_tables_match_golden(env):
     assert p.part_n.text() == g["n"] and p.parts.columnCount() == 8
     assert _cells(p.parts, 7) == [[_ws(c) for c in r["cells"][:7]] for r in g["rows"]]
     assert p.sup_h.text() == f"<b>협력사 ({len(env['db'].c['suppliers'])})</b>" and "부품 (" in p.part_h.text()
+    p.show_view("part")
     assert not p.part_clear.isVisibleTo(p) and p.btn_si.isEnabled() and p.btn_pi.isEnabled()      # 엑셀 가져오기 (6단계-마2)
 
 
@@ -158,6 +160,7 @@ def test_sort_search_and_filters(env):
     p.part_q.setText("qp")
     r = next(i for i, s in enumerate(p.sup_list) if s["id"] == "s1")
     p._sup_clicked(r, 3)
+    assert p.view() == "part" and p.part_tog.isChecked()     # 부품 세부 메뉴로 옮겨 감
     g = _gpart("기준", psup="s1")
     assert p.pf.sup == "s1" and p.part_q.text() == "" and p.part_n.text() == g["n"] and p.part_clear.isVisibleTo(p)
     assert p.part_sup.currentData() == "s1"
@@ -177,7 +180,20 @@ def test_sort_search_and_filters(env):
 def test_empty(env):
     p = _page(env)
     assert _cells(p.sups, 1) == [["등록된 협력사가 없습니다."]] and _cells(p.parts, 1) == [["등록된 부품이 없습니다."]]
+    p.show_view("part")
     assert not p.part_bom.isVisibleTo(p) and p.parts.columnCount() == 7
+
+
+def test_sub_menu_shows_one_at_a_time(env):
+    """세부 메뉴 (협력사 · 부품 · BOM 구성현황): 하나만 보이고, 다시 그려도 보던 것 그대로. 열 너비를 기억하는 이름은 나누기 전과 같음."""
+    p = _page(env)
+    shown = {"sup": p.sups, "part": p.parts, "bom": p.bom_card}
+    assert [b.text() for b in p.tabs.values()] == ["협력사", "부품", "BOM 구성현황"] and p.view() == "sup"
+    for k, b in p.tabs.items():
+        b.click()
+        p.refresh()
+        assert p.view() == k and [x for x, w in shown.items() if w.isVisibleTo(p)] == [k]
+        assert [table_key(t) for t in (p.sups, p.parts)] == ["MasterPage/QTableWidget0/8", "MasterPage/QTableWidget1/8"]
 
 
 def test_contact_card_from_more_link(env):

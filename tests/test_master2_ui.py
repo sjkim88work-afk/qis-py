@@ -361,6 +361,7 @@ def test_bom_import_paste(env):
     assert _rec(env["data"], "doc", "bom") == g["res"]["bom"]
     assert p.bom_card.v.sel == g["res"]["sel"]
     assert g["res"]["toast"][0] in p.status_msg.text()
+    p.show_view("bom")
     assert p.bom_card.left.rowCount() > 0 and p.bom_card.tree.isVisibleTo(p)
 
 
@@ -398,6 +399,7 @@ def test_bom_card_matches_golden(env, i):
     g = G["view"][i]
     c = g["c"]
     p = _page(env)
+    p.show_view("bom")
     card = p.bom_card
     card.q.setText(c.get("q") or "")
     if c.get("sel"):
@@ -424,6 +426,7 @@ def test_bom_card_matches_golden(env, i):
 
 def test_bom_card_click_toggle_and_search(env):
     p = _page(env)
+    p.show_view("bom")
     card = p.bom_card
     card.select("FG-M1")
     r = next(i for i, x in enumerate(card.tree_rows) if x["can"])
@@ -451,6 +454,7 @@ def test_part_bom_badge_goes_to_bom(env):
     r = next(i for i, x in enumerate(p.part_list) if M.bom_use_n(env["db"], x) > 0)
     pn = p.part_list[r]["partNo"]
     p._part_clicked(r, c)
+    assert p.view() == "bom" and p.bom_tog.isChecked()       # 그 세부 메뉴로 옮겨 감
     assert p.bom_card.v.q == pn and p.bom_card.q.text() == pn
     p.bom_card.go("")
     r2 = next(i for i, x in enumerate(p.part_list) if M.bom_use_n(env["db"], x) == 0)
@@ -461,6 +465,7 @@ def test_part_bom_badge_goes_to_bom(env):
 
 def test_bom_export_and_clear(env):
     p = _page(env)
+    p.show_view("bom")
     card = p.bom_card
     assert card.btn_x.isVisibleTo(p) and card.btn_clear.isVisibleTo(p)
     assert card.export()
@@ -481,6 +486,7 @@ def test_bom_export_and_clear(env):
 @pytest.mark.parametrize("env", ["빈"], indirect=True)
 def test_empty_bom_card(env):
     p = _page(env)
+    p.show_view("bom")
     assert not p.bom_card.btn_x.isVisibleTo(p) and not p.bom_card.q.isVisibleTo(p)
     assert _ws(p.bom_card.help.text()) == _ws(B.EMPTY)
 
