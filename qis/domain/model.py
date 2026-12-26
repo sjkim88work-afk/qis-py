@@ -287,6 +287,10 @@ class Db:
         # 메모리(self.c)는 읽을 때 정리 · 동기화를 거친 값이라 저장된 내용과 다를 수 있음 (v6 도 같음 — 다음 저장 때 함께 저장)
         self.stored: dict[str, dict] = stored if stored is not None else {k: {x.get("id"): copy.deepcopy(x) for x in v} for k, v in colls.items()}
         self.read_drops: list[tuple[str, str]] = []
+        # 함께 쓰기 (qis/shared.py): 읽었을 때의 기록 판 번호 · 저장 순번. None 이면 혼자 쓰기 — 확인하지 않음
+        self.revs: dict[tuple[str, str], int] | None = None
+        self.seq = 0
+        self.on_conflict = None       # 다른 사람이 먼저 고친 기록이 있었을 때 부를 함수 (화면: 새로 읽기)
 
     # ---- 만들기 ----
     @classmethod
@@ -331,6 +335,18 @@ class Db:
 
     @classmethod
     def from_store(cls, store, today: str | None = None, now: str | None = None, lock: bool = True) -> "Db":
+        if getattr(store, "shared", False):
+            store.con.execute("BEGIN")             # 읽는 동안 다른 사람이 저장해도 한 시점의 내용으로
+            try:
+                db = cls._read(store, today, now, lock)
+                db.revs, db.seq = store.revs(), store.seq()
+                return db
+            finally:
+                store.con.execute("ROLLBACK")
+        return cls._read(store, today, now, lock)
+
+    @classmethod
+    def _read(cls, store, today, now, lock) -> "Db":
         recs = []
         for coll in COLLS:
             recs += [{"coll": coll, "id": x.get("id"), "data": x} for x in store.records(coll)]
@@ -415,6 +431,12 @@ class Db:
 
     def remove(self, coll: str, rid: str) -> None:
         self.put(coll, None, rid)
+
+    def adopt(self, new: "Db") -> None:
+        """새로 읽은 내용으로 바꿈 — 화면들이 쥔 이 객체는 그대로 (함께 쓰기: 다른 사람이 저장한 뒤)."""
+        for k in ("c", "settings", "bom", "stored", "read_drops", "revs", "seq"):
+            setattr(self, k, getattr(new, k))
+        self.changed()
 
     def changed(self) -> None:
         self._by_id.clear()

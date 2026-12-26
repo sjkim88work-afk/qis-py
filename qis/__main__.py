@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import timing
+from . import shared, timing
 from . import __version__
 from .db import DBError, Store
 from .lock import AlreadyRunning, InstanceLock
@@ -58,15 +58,29 @@ def main(argv: list[str] | None = None) -> int:
     if not (a.selftest or a.shot):
         timing.set_dir(data)
     result: dict = {"version": __version__, "data": str(data)}
-    lock = InstanceLock(data)
+    lock = InstanceLock(data)               # 함께 쓰기여도 이 PC 의 폴더를 잠금 — 한 PC 에서 두 번 켜지 않게
+    local, user = data, None
     note = ""
     try:
         lock.acquire()
-        if not (a.selftest or a.shot) and not first_run(data):
-            lock.release()
-            return 0
-        store, note = open_store(data)
-    except (AlreadyRunning, DBError, ConfigError, OSError) as e:
+        if a.selftest or a.shot:
+            share = None                    # 점검 — 이 폴더만 봄
+        else:
+            share = shared.folder(local)
+            if share is None and not first_run(data):
+                lock.release()
+                return 0
+            share = share or shared.folder(local)       # 첫 실행 창에서 연결했을 수 있음
+        if share is not None:
+            got = open_shared(local, share)
+            if got is None:
+                lock.release()
+                return 0
+            store, user = got
+            data = share
+        else:
+            store, note = open_store(data)
+    except (AlreadyRunning, DBError, ConfigError, OSError, shared.SharedError) as e:
         lock.release()
         result["error"] = str(e)
         if note:
@@ -86,18 +100,24 @@ def main(argv: list[str] | None = None) -> int:
     from .write import WriteError, Writer
     writer, ro_reason = None, ""
     try:
-        writer = Writer(data)
+        if user is None:
+            writer = Writer(data)
+        elif user["role"] == "viewer":
+            ro_reason = "조회 권한입니다 — 고치려면 관리자에게 작성자 권한을 요청하세요"
+        else:
+            writer = Writer(data, account=user["username"])
     except WriteError as e:
         ro_reason = str(e)
     timing.mark("저장 준비")
     api = None
     if not (a.selftest or a.shot):
-        api = start_api(data)
+        api = start_api(local, None if user is None else store.path)
     timing.mark("조회 API 시작")
     splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
     timing.mark("불러오는 중 창")
     try:
-        win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot))
+        win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot), user=user,
+                         local_dir=None if a.selftest or a.shot else local)
         timing.mark("첫 화면 (대시보드) 만들기")
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
@@ -153,12 +173,35 @@ def first_run(data: Path) -> bool:
     return FirstRunDialog(data).exec() == QDialog.Accepted
 
 
-def start_api(data: Path):
+def open_shared(local: Path, share: Path):
+    """공유 폴더의 DB 와 이 PC 의 사용자. 연결할 수 없으면 다시 할지 물음. 돌려줌: (Store, 사용자), 끝내면 None.
+    혼자 쓰던 데이터로 저절로 바꾸지 않음 — 모르고 다른 곳에 입력하게 됨."""
+    from PySide6.QtWidgets import QMessageBox
+    while True:
+        try:
+            p = shared.check(share)
+            user = shared.enter(p, shared.account(), shared.display_name())
+            return Store(p, shared=True), user
+        except (shared.SharedError, DBError, OSError) as e:
+            box = QMessageBox(QMessageBox.Warning, "QIS", str(e))
+            retry = box.addButton("다시 시도", QMessageBox.AcceptRole)
+            leave = box.addButton("이 PC 연결 끊기", QMessageBox.DestructiveRole)
+            box.addButton("끝내기", QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() is leave:
+                if QMessageBox.question(None, "QIS", "공유 폴더 연결을 끊을까요? 다시 켜면 이 PC 에 있던 데이터를 엽니다.") == QMessageBox.Yes:
+                    shared.disconnect(local)
+                    return None
+            elif box.clickedButton() is not retry:
+                return None
+
+
+def start_api(data: Path, db: Path | None = None):
     """조회 API /api/v1 (qis/api_v1.py) — 같은 PC 의 엑셀 · Power BI · Claude 의 QIS 확장이 읽음.
     포트를 열 수 없어도 (다른 프로그램이 씀) 프로그램은 그대로 연다. 돌려줌: 서버 또는 None."""
     from .api_v1 import ApiServer, port_of
     try:
-        srv = ApiServer(db_path(data), port_of(data))
+        srv = ApiServer(db or db_path(data), port_of(data))
     except Exception:
         return None
     return srv if srv.start() else None

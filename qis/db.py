@@ -20,12 +20,14 @@ class DBError(Exception):
 
 
 class Store:
-    def __init__(self, path: Path):
-        self.path = Path(path)
+    def __init__(self, path: Path, shared: bool = False):
+        """shared: 공유 폴더의 DB (qis/shared.py) — 기록마다 rev 도 읽어 저장할 때 다른 사람의 수정을 알아챔."""
+        self.path, self.shared = Path(path), shared
         if not self.path.exists():
             raise DBError(f"QIS 데이터 파일이 없습니다: {self.path}")
         # mode=ro: 파일을 바꾸지 않음. WAL 에 남은 최근 변경도 읽음 (immutable 은 쓰지 않음)
-        self.con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
+        self.con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False,
+                                   timeout=15 if shared else 5)
         self.con.row_factory = sqlite3.Row
         try:
             meta = {r["k"]: r["v"] for r in self.con.execute("SELECT k, v FROM meta")}
@@ -48,6 +50,14 @@ class Store:
     def settings(self) -> dict:
         return self.doc("settings") or {}
 
+    def revs(self) -> dict[tuple[str, str], int]:
+        """지운 기록도 — 되살릴 때 (되돌리기) 비교함."""
+        return {(r["coll"], r["id"]): r["rev"] for r in self.con.execute("SELECT coll, id, rev FROM records")}
+
+    def seq(self) -> int:
+        r = self.con.execute("SELECT v FROM meta WHERE k='seq'").fetchone()
+        return int(r["v"]) if r else 0
+
     def counts(self) -> dict[str, int]:
         return {r["coll"]: r["n"] for r in self.con.execute(
             "SELECT coll, COUNT(*) n FROM records WHERE deleted=0 GROUP BY coll ORDER BY coll")}
@@ -58,4 +68,4 @@ class Store:
     def reopen(self) -> None:
         """같은 파일을 다시 엶 (복원 · 가져오기 뒤). 열 수 없으면 DBError."""
         self.close()
-        self.__init__(self.path)
+        self.__init__(self.path, self.shared)

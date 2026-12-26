@@ -6,14 +6,15 @@
 """
 from __future__ import annotations
 
+import sqlite3
 import time
 from pathlib import Path
 
 from typing import Callable
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .. import __version__, timing
 from .. import backup as B
@@ -26,13 +27,14 @@ from ..domain import dash as D
 from . import nav as prog_nav
 from . import undo
 from .undo import UndoBar
+from .pages.admin import AdminPage
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 from .pages.insp import InspPage
 from .pages.issues import IssuePage
 from .pages.qrqcs import QrqcPage
 from .pages.ncrs import NcrPage
-from .pages.prog import ProgPage
+from .pages.prog import HistWindow, ProgPage
 from .pages.rca import RcaPage
 from .pages.sup import SupPage
 from .pages.copq import CopqPage
@@ -49,8 +51,10 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("분석", [("sup", "협력사 품질"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
+ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
+PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
 SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
@@ -76,6 +80,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "data": lambda s, w: SettingsPage(w.db, w.writer, w.readonly_reason, nav=w.go, host=w),
+    "admin": lambda s, w: AdminPage(w),
 }
 
 
@@ -89,19 +94,26 @@ class Placeholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None, auto_backup: bool = False):
+    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None, auto_backup: bool = False,
+                 user: dict | None = None, local_dir=None):
         """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__).
         data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더.
-        auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔)."""
+        auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔).
+        user: 함께 쓰기 (qis/shared.py) 의 이 PC 사용자 (이름 · 권한). None 이면 혼자 쓰기.
+        local_dir: 이 PC 의 데이터 폴더 (설정 › 함께 쓰기). 없으면 옮기기 · 연결 단추를 끔."""
         super().__init__()
         self.store = store
         self.writer = writer
         self.readonly_reason = readonly_reason
+        self.user, self.local_dir = user, Path(local_dir) if local_dir else None
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
         self.db = Db.from_store(store, lock=writer is not None)
         timing.mark("기록 읽기 (qis.db)")
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
-        self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
+        # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴
+        self.menu = MENU if user is None else [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])]
+        self.db.on_conflict = lambda: QTimer.singleShot(0, self.pull)
+        self._title()
         root = QWidget()
         h = QHBoxLayout(root)
         h.setContentsMargins(0, 0, 0, 0)
@@ -118,7 +130,7 @@ class MainWindow(QMainWindow):
         self.made: set[str] = set()                      # 이미 만든 화면 (나머지는 빈 자리 — 처음 열 때 만듦)
         self.buttons: dict[str, QPushButton] = {}
         self.badges: dict[str, QLabel] = {}
-        for group, items in MENU:
+        for group, items in self.menu:
             nv.addWidget(QLabel(group, objectName="navGroup"))
             for key, label in items:
                 b = QPushButton(label, objectName="navItem", checkable=True, autoExclusive=True)
@@ -152,7 +164,7 @@ class MainWindow(QMainWindow):
         self.top_row = FlowRow(self.top_nav, spacing=2)
         self.top_row.setContentsMargins(10, 6, 10, 6)
         self.top_seps: list[QFrame] = []               # 묶음 사이 가는 세로선 (v6.1 nav .gh, 맨 앞은 뺌)
-        for _ in MENU[1:]:
+        for _ in self.menu[1:]:
             f = QFrame(objectName="navSep")
             f.setFixedSize(1, 18)
             self.top_seps.append(f)
@@ -185,12 +197,64 @@ class MainWindow(QMainWindow):
         self.undo_bar = UndoBar(self, done=lambda: self.go(self.current))     # 삭제 뒤 10초 '되돌리기' (v6 offerUndo)
         undo.BARS[:] = [self.undo_bar]
         self.go("dash")
+        if user is not None:
+            self.pull_timer = QTimer(self, interval=PULL_EVERY_MS)
+            self.pull_timer.timeout.connect(lambda: self._typing() or self.pull())
+            self.pull_timer.start()
         self.auto_timer = None
         if auto_backup and writer is not None:
             self.auto_timer = QTimer(self, interval=AUTO_EVERY_MS)
             self.auto_timer.timeout.connect(self.auto_backup)
             self.auto_timer.start()
             QTimer.singleShot(5000, self.auto_backup)
+
+    # ---- 함께 쓰기 (qis/shared.py) ----
+    def _title(self, note: str = "") -> None:
+        who = ""
+        if self.user:
+            from ..shared import ROLES
+            who = f" — {self.user['name']} ({ROLES[self.user['role']]})"
+        self.setWindowTitle(f"QIS 품질정보시스템 {__version__}{who}{note}")
+
+    def _typing(self) -> bool:
+        """화면에 바로 쓰는 칸 (대시보드 검토 의견 · 설정) 에 쓰는 중 — 저절로 새로 그리면 쓰던 글이 사라짐. 다른 화면의 칸은 검색뿐."""
+        w = QApplication.focusWidget()
+        return self.current in ("dash", "data") and isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox)) or QApplication.activePopupWidget() is not None
+
+    def _form_open(self) -> bool:
+        """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
+        return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, HistWindow) for w in QApplication.topLevelWidgets())
+
+    def pull(self, refresh: bool = True) -> bool:
+        """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
+        if self.db.revs is None or self._form_open():
+            return False
+        dash = self.built("dash")
+        if hasattr(dash, "rev_flush"):
+            dash.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
+        try:
+            if self.store.seq() == self.db.seq:
+                self._title()
+                return False
+            new = Db.from_store(self.store, lock=self.writer is not None)
+        except (sqlite3.Error, OSError):                    # 네트워크가 끊김 — 지금 화면은 그대로 두고 다음에 다시
+            self._title(" · 공유 폴더에 연결할 수 없음")
+            return False
+        self.db.adopt(new)
+        if hasattr(dash, "rev_merge"):
+            dash.rev_merge()
+        self._title()
+        if refresh:
+            page = self.built(self.current)
+            if hasattr(page, "refresh") and self.current != ADMIN[0]:     # 관리자 화면은 기록을 보이지 않음 — 고치던 권한만 지워짐
+                page.refresh()
+            self.refresh_badges()
+        return True
+
+    def changeEvent(self, e) -> None:  # noqa: N802
+        super().changeEvent(e)
+        if e.type() == QEvent.ActivationChange and self.isActiveWindow() and self.user is not None:
+            QTimer.singleShot(0, lambda: self._typing() or self.pull())      # 기록 창을 닫고 돌아왔을 때
 
     # ---- 백업 · 복원 (6단계-사2a) ----
     def auto_backup(self) -> dict | None:
@@ -230,6 +294,8 @@ class MainWindow(QMainWindow):
         실패하면 RestoreError — qis.db · 메모리의 기록 (self.db) · 화면 모두 그대로."""
         if self.writer is None:
             raise B.RestoreError("보기 전용입니다")
+        if self.user is not None:                            # 다른 PC 가 열고 있는 파일을 바꿔치기하게 됨
+            raise B.RestoreError("함께 쓰는 데이터는 여기서 복원할 수 없습니다")
         dash = self.built("dash")
         if hasattr(dash, "rev_flush"):
             dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
@@ -254,7 +320,7 @@ class MainWindow(QMainWindow):
         self.db = db
         if self._saved not in db.listeners:
             db.listeners.append(self._saved)
-        labels = {k: lb for _, items in MENU for k, lb in items}
+        labels = {k: lb for _, items in self.menu for k, lb in items}
         failed = []
         for key, i in self.index.items():
             if key not in PAGES:
@@ -287,11 +353,11 @@ class MainWindow(QMainWindow):
         if top == self.nav_top:
             return
         self.nav_top = top
-        order = [k for _, items in MENU for k, _ in items]
+        order = [k for _, items in self.menu for k, _ in items]
         if top:
             self._side_at = {k: self.nav_v.indexOf(self.buttons[k]) for k in order}
             gi = 0
-            for gn, (_, items) in enumerate(MENU):
+            for gn, (_, items) in enumerate(self.menu):
                 if gn:
                     self.top_row.addWidget(self.top_seps[gi])
                     gi += 1
@@ -329,7 +395,7 @@ class MainWindow(QMainWindow):
         i = self.index[key]
         if key in PAGES and key not in self.made:
             self.made.add(key)
-            label = next(lb for _, items in MENU for k, lb in items if k == key)
+            label = next(lb for _, items in self.menu for k, lb in items if k == key)
             try:
                 new = PAGES[key](self.store, self)
             except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리고 나머지 화면은 씀
@@ -354,6 +420,7 @@ class MainWindow(QMainWindow):
         t0 = time.perf_counter()
         parts: dict[str, float] = {}
         try:
+            self.pull(refresh=False)            # 함께 쓰기: 다른 사람이 저장한 내용부터
             fresh = self.built(key) is None
             page = self.page(key)               # 처음 여는 화면은 여기서 만듦 (만들 때 계산까지 함 — 아래에서 다시 계산하지 않음)
             if fresh:
@@ -361,7 +428,7 @@ class MainWindow(QMainWindow):
             self.buttons[key].setChecked(True)
             self.stack.setCurrentIndex(self.index[key])
             if self.head is not None:
-                group, label = next((g, lb) for g, items in MENU for k, lb in items if k == key)
+                group, label = next((g, lb) for g, items in self.menu for k, lb in items if k == key)
                 self.head_group.setText(group)
                 self.head_title.setText(label)
             page.setUpdatesEnabled(False)
@@ -409,6 +476,9 @@ class MainWindow(QMainWindow):
             if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):
                 e.ignore()
                 return
+        admin = self.built(ADMIN[0]) if ADMIN[0] in self.index else None
+        if hasattr(admin, "lock"):
+            admin.lock()
         if self._prog_open in prog_nav.PROG_OPEN:         # 닫힌 창으로는 열지 않음
             prog_nav.PROG_OPEN.remove(self._prog_open)
         if self.undo_bar in undo.BARS:
