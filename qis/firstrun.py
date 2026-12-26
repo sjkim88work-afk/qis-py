@@ -96,10 +96,11 @@ def create_empty(data_dir: Path) -> Path:
     return dest
 
 
-def import_from(data_dir: Path, src: Path) -> dict:
+def import_from(data_dir: Path, src: Path, prepare=None, dest: Path | None = None) -> dict:
     """src (qis.db · 백업 DB) 와 그 첨부를 데이터 폴더로 복사. 첨부를 먼저, qis.db 를 마지막에 놓음
-    (도중에 멈추면 qis.db 가 없으므로 다시 고르게 됨 — 사진이 빠진 채 켜지지 않음). 첨부를 하나라도 못 복사하면 멈춤."""
-    src, dest = Path(src), db_path(data_dir)
+    (도중에 멈추면 qis.db 가 없으므로 다시 고르게 됨 — 사진이 빠진 채 켜지지 않음). 첨부를 하나라도 못 복사하면 멈춤.
+    prepare(임시 DB): 제자리에 놓기 직전에 손볼 일 · dest: DB 를 놓을 곳 (함께 쓰기 — qis/shared.py)."""
+    src, dest = Path(src), dest or db_path(data_dir)
     info = inspect(src)
     tmp = dest.with_name(dest.name + ".new")
     try:
@@ -113,6 +114,8 @@ def import_from(data_dir: Path, src: Path) -> dict:
             filled, failed = B.fill_files(to, info["files_dir"])
         if failed:
             raise FirstRunError(f"사진 · 첨부 {len(failed)}개를 복사하지 못했습니다 (예: {failed[0]}). 저장 공간과 원본 폴더를 확인한 뒤 다시 하세요")
+        if prepare is not None:
+            prepare(tmp)
         _place(tmp, dest)
     except (B.RestoreError, B.BackupError, OSError, shutil.Error, sqlite3.Error) as e:
         raise FirstRunError(f"가져오지 못했습니다: {e}") from e

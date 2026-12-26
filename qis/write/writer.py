@@ -14,12 +14,13 @@ import json
 import os
 import re
 import sqlite3
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import checks, docno
 from .relational import REL_VERSION, Relational
-from ..paths import ConfigError, db_path as _db_path, read_qis_json
+from ..paths import DB_NAME, ConfigError, db_path as _db_path, read_qis_json
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
 DOCS = ("settings", "bom")
@@ -108,11 +109,19 @@ def _json_text(col: str, key: str) -> str:
 class _Conn:
     """v6 SqliteDB 와 같은 연결 설정 · 묶음 (relational.py 가 쓰는 q · q1 · tx · get_meta 포함)."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, shared: bool = False):
         self.path = Path(path)
-        self.conn = sqlite3.connect(str(self.path), isolation_level=None)
+        if shared:
+            from ..shared import open_rw
+            self.conn = open_rw(self.path)
+        else:
+            self.conn = sqlite3.connect(str(self.path), isolation_level=None)
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA journal_mode=WAL")
+        # WAL 은 여러 컴퓨터가 함께 쓸 수 없음 → 공유 폴더에서는 DELETE
+        mode = self.conn.execute(f"PRAGMA journal_mode={'DELETE' if shared else 'WAL'}").fetchone()[0]
+        if shared and mode != "delete":
+            self.conn.close()
+            raise WriteError(f"공유 폴더의 DB 를 함께 쓰는 방식으로 열 수 없습니다 (journal_mode={mode})")
         self.conn.execute("PRAGMA synchronous=FULL")
         self.conn.execute("PRAGMA foreign_keys=ON")
 
@@ -199,14 +208,16 @@ class Writer:
               "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
 
     def __init__(self, data_dir, rules_mode: str | None = None, user_name: str | None = None, backup: bool = True,
-                 today: str | None = None):
+                 today: str | None = None, account: str | None = None):
         """data_dir: 데이터 폴더 (qis.json 이 있는 곳). DB 파일은 v6 과 같은 규칙으로 정함 (qis.json · QIS_DB_URL 의 db_url).
-        rules_mode 를 주지 않으면 qis.json · QIS_RULES_MODE 의 값 (기본 warn)."""
+        rules_mode 를 주지 않으면 qis.json · QIS_RULES_MODE 의 값 (기본 warn).
+        account: 함께 쓰기 (qis/shared.py) — data_dir 은 공유 폴더, 이 PC 계정의 이름 · 권한으로 저장."""
         self.data_dir = Path(data_dir).resolve()
         self._args = (rules_mode, user_name)           # 다시 열 때 (reopen) 같은 값으로
+        self.account = account
         try:
             self.cfg = load_cfg(self.data_dir)
-            self.db_path = _db_path(self.data_dir)
+            self.db_path = _db_path(self.data_dir) if account is None else self.data_dir / DB_NAME
         except ConfigError as e:
             raise WriteError(str(e)) from e
         if not self.db_path.exists():
@@ -218,7 +229,12 @@ class Writer:
         self._backed_up = False
         self.last_backup: Path | None = None
         self.user: dict | None = None
-        self.db = _Conn(self.db_path)
+        try:
+            self.db = _Conn(self.db_path, shared=account is not None)
+        except sqlite3.Error as e:
+            if account is None:
+                raise
+            raise WriteError(f"공유 폴더의 DB 를 열 수 없습니다: {e}") from e
         try:
             db = self.db
             schema = int(db.get_meta("schema") or 0) if db.has_table("meta") else 0
@@ -235,6 +251,15 @@ class Writer:
             if rel_n > int(REL_VERSION):
                 raise WriteError(f"이 DB 는 더 새 판의 QIS 가 만든 관계형 표(판 {rel})를 씁니다 — 이 프로그램을 새 판으로 바꾼 뒤 저장하세요")
             self.rel = Relational(db)
+            if account is not None:
+                from ..shared import member
+                self.user = member(db.conn, account)
+                if not self.user:
+                    raise WriteError(f"등록되지 않은 계정입니다: {account}")
+                if rel != REL_VERSION:
+                    self._safety_copy(self.user)
+                self.rel.ensure()
+                return
             name = (user_name or "").strip()
             u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (SOLO_USER,))
             will_write = rel != REL_VERSION or not u or (name and name != u["name"])
@@ -277,8 +302,11 @@ class Writer:
             return
         d = self.backup_root / "db"
         d.mkdir(parents=True, exist_ok=True)
+        if self.account is not None and any(d.glob(f"py_qis_{datetime.now().strftime('%Y%m%d')}_*.sqlite")):
+            self._backed_up = True                      # 함께 쓰기: 여러 PC 가 저마다 만들어 옛 사본을 밀어내지 않게 하루 한 번
+            return
         dest = d / f"py_qis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sqlite"
-        tmp = dest.with_name(dest.name + ".tmp")
+        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")          # 함께 쓰기: 두 PC 가 같은 초에 만들어도 섞이지 않게
         try:
             out = sqlite3.connect(str(tmp))
             try:
@@ -316,8 +344,9 @@ class Writer:
     def delete(self, coll: str, rid: str) -> dict:
         return self.save(coll, rid, None)
 
-    def sync(self, changes: list, files=None, owners=None) -> dict:
-        """files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
+    def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
+        """guard (함께 쓰기): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
+        files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
         결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
@@ -330,6 +359,15 @@ class Writer:
         saved = keep = False
         try:
             with self.db.tx() as c:
+                if self.account is not None:
+                    from ..shared import member
+                    self.user = member(c, self.account) or {**self.user, "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
+                    seq0 = self.db.seq()
+                    bad = {(ch.get("coll"), ch.get("id")): why for ch in changes if (why := self._refuse(c, ch))}
+                    if any(guard is None or k in guard for k in bad):
+                        return {"seq": seq0, "seq0": seq0, "warnings": [], "results": [
+                            self._reject(c, ch, *bad.get((ch.get("coll"), ch.get("id")), ("linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다")))
+                            for ch in changes], **({"files": {"saved": False, "trash_failed": []}} if st else {})}
                 if st:
                     c.execute("SAVEPOINT att")
                     st.apply_db(c, self.db, self.user, now())
@@ -358,9 +396,29 @@ class Writer:
         if len(rule_warns) > 3:
             warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
         out = {"seq": seq, "results": results, "warnings": warns}
+        if self.account is not None:
+            out["seq0"] = seq0
         if st:
             out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
         return out
+
+    def _refuse(self, c, ch) -> tuple[str, str] | None:
+        """함께 쓰기: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
+        from ..shared import denied
+        coll, rid, new = ch.get("coll"), ch.get("id"), ch.get("data")
+        if self.user.get("state") != "on":
+            return "forbidden", "사용이 중지된 계정입니다 — 관리자에게 말하세요"
+        row = c.execute("SELECT rev,data,deleted,updated_by FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
+        cur = json.loads(row["data"]) if row and row["data"] and not row["deleted"] else None
+        if (cur is None and new is None) or (cur is not None and new is not None and not diff(cur, new)):
+            return None                                   # 바뀔 것이 없음
+        why = denied(self.user, coll, rid, cur, new)
+        if why:
+            return "forbidden", why
+        if (row["rev"] if row else 0) != ch.get("rev", 0):
+            return "conflict", (f"{row['updated_by'] or '다른 사람'} 님이 이 기록을 먼저 고쳤습니다. 덮어쓰지 않도록 저장하지 않았습니다.\n"
+                                "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 고치세요.")
+        return None
 
     @property
     def files_root(self) -> Path:
@@ -370,6 +428,10 @@ class Writer:
     def _run(self, c, changes: list) -> list:
         out = []
         for ch in changes:
+            why = self._refuse(c, ch) if self.account is not None else None
+            if why:
+                out.append(self._reject(c, ch, *why))
+                continue
             try:
                 out.append(self._apply(c, self.user, ch))
             except ValueError as e:
@@ -456,7 +518,7 @@ class Writer:
         codes, warns, renumbered = [], [], False
         vs = checks.new_violations(coll, cur, result, self.today)
         vs += self._duplicates(c, coll, rid, cur, result)
-        if enforce and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
+        if (enforce or self.account is not None) and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
             old = result.get("no")
             st = c.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
             others = [json.loads(r["data"]) for r in c.execute(
@@ -502,4 +564,4 @@ class Writer:
         열 수 없으면 WriteError — 이때 연결은 닫힌 채."""
         self.close()
         rules_mode, user_name = self._args
-        self.__init__(self.data_dir, rules_mode=rules_mode, user_name=user_name, backup=self.backup, today=self.today)
+        self.__init__(self.data_dir, rules_mode=rules_mode, user_name=user_name, backup=self.backup, today=self.today, account=self.account)

@@ -319,6 +319,15 @@ class DashboardPage(ActRunner, QWidget):
         """저장하지 못한 (또는 아직 저장 전인) 검토 의견이 있는지."""
         return any(self._rev_pending.values())
 
+    def rev_merge(self) -> None:
+        """함께 쓰기: 다른 사람이 먼저 쓴 달이라 저장하지 못한 글 — 새로 읽은 글 아래에 붙여 둘 다 남김."""
+        for m, vals in self._rev_pending.items():
+            r = DR.get_review(self.db, m) or {}
+            for k in ("issues", "opinion"):
+                theirs = r.get(k) or ""
+                if k in vals and theirs.strip() and theirs.strip() not in vals[k]:
+                    vals[k] = DR.summary_append(theirs, vals[k])
+
     def rev_flush(self) -> bool:
         """쓰던 검토 내용을 저장 (v6 onReview 의 0.5초 뒤 save). 달마다 따로 저장. 돌려줌: 모두 저장했는지 (쓸 것이 없으면 True).
         거부되면 그 달의 글은 남겨 두고 (칸에도 그대로) 다음 입력 · 저장 때 다시 보낸다."""

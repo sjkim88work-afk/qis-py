@@ -6,14 +6,15 @@
 """
 from __future__ import annotations
 
+import sqlite3
 import time
 from pathlib import Path
 
 from typing import Callable
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .. import __version__, timing
 from .. import backup as B
@@ -32,7 +33,7 @@ from .pages.insp import InspPage
 from .pages.issues import IssuePage
 from .pages.qrqcs import QrqcPage
 from .pages.ncrs import NcrPage
-from .pages.prog import ProgPage
+from .pages.prog import HistWindow, ProgPage
 from .pages.rca import RcaPage
 from .pages.sup import SupPage
 from .pages.copq import CopqPage
@@ -51,6 +52,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
+PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
 SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
@@ -89,19 +91,24 @@ class Placeholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None, auto_backup: bool = False):
+    def __init__(self, store: Store, writer=None, readonly_reason: str = "", data_dir=None, auto_backup: bool = False,
+                 user: dict | None = None, local_dir=None):
         """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__).
         data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더.
-        auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔)."""
+        auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔).
+        user: 함께 쓰기 (qis/shared.py) 의 이 PC 사용자 (이름 · 권한). None 이면 혼자 쓰기.
+        local_dir: 이 PC 의 데이터 폴더 (설정 › 함께 쓰기). 없으면 옮기기 · 연결 단추를 끔."""
         super().__init__()
         self.store = store
         self.writer = writer
         self.readonly_reason = readonly_reason
+        self.user, self.local_dir = user, Path(local_dir) if local_dir else None
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
         self.db = Db.from_store(store, lock=writer is not None)
         timing.mark("기록 읽기 (qis.db)")
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
-        self.setWindowTitle(f"QIS 품질정보시스템 {__version__}")
+        self.db.on_conflict = lambda: QTimer.singleShot(0, self.pull)
+        self._title()
         root = QWidget()
         h = QHBoxLayout(root)
         h.setContentsMargins(0, 0, 0, 0)
@@ -185,12 +192,64 @@ class MainWindow(QMainWindow):
         self.undo_bar = UndoBar(self, done=lambda: self.go(self.current))     # 삭제 뒤 10초 '되돌리기' (v6 offerUndo)
         undo.BARS[:] = [self.undo_bar]
         self.go("dash")
+        if user is not None:
+            self.pull_timer = QTimer(self, interval=PULL_EVERY_MS)
+            self.pull_timer.timeout.connect(lambda: self._typing() or self.pull())
+            self.pull_timer.start()
         self.auto_timer = None
         if auto_backup and writer is not None:
             self.auto_timer = QTimer(self, interval=AUTO_EVERY_MS)
             self.auto_timer.timeout.connect(self.auto_backup)
             self.auto_timer.start()
             QTimer.singleShot(5000, self.auto_backup)
+
+    # ---- 함께 쓰기 (qis/shared.py) ----
+    def _title(self, note: str = "") -> None:
+        who = ""
+        if self.user:
+            from ..shared import ROLES
+            who = f" — {self.user['name']} ({ROLES[self.user['role']]})"
+        self.setWindowTitle(f"QIS 품질정보시스템 {__version__}{who}{note}")
+
+    def _typing(self) -> bool:
+        """화면에 바로 쓰는 칸 (대시보드 검토 의견 · 설정) 에 쓰는 중 — 저절로 새로 그리면 쓰던 글이 사라짐. 다른 화면의 칸은 검색뿐."""
+        w = QApplication.focusWidget()
+        return self.current in ("dash", "data") and isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox)) or QApplication.activePopupWidget() is not None
+
+    def _form_open(self) -> bool:
+        """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
+        return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, HistWindow) for w in QApplication.topLevelWidgets())
+
+    def pull(self, refresh: bool = True) -> bool:
+        """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
+        if self.db.revs is None or self._form_open():
+            return False
+        dash = self.built("dash")
+        if hasattr(dash, "rev_flush"):
+            dash.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
+        try:
+            if self.store.seq() == self.db.seq:
+                self._title()
+                return False
+            new = Db.from_store(self.store, lock=self.writer is not None)
+        except (sqlite3.Error, OSError):                    # 네트워크가 끊김 — 지금 화면은 그대로 두고 다음에 다시
+            self._title(" · 공유 폴더에 연결할 수 없음")
+            return False
+        self.db.adopt(new)
+        if hasattr(dash, "rev_merge"):
+            dash.rev_merge()
+        self._title()
+        if refresh:
+            page = self.built(self.current)
+            if hasattr(page, "refresh"):
+                page.refresh()
+            self.refresh_badges()
+        return True
+
+    def changeEvent(self, e) -> None:  # noqa: N802
+        super().changeEvent(e)
+        if e.type() == QEvent.ActivationChange and self.isActiveWindow() and self.user is not None:
+            QTimer.singleShot(0, lambda: self._typing() or self.pull())      # 기록 창을 닫고 돌아왔을 때
 
     # ---- 백업 · 복원 (6단계-사2a) ----
     def auto_backup(self) -> dict | None:
@@ -230,6 +289,8 @@ class MainWindow(QMainWindow):
         실패하면 RestoreError — qis.db · 메모리의 기록 (self.db) · 화면 모두 그대로."""
         if self.writer is None:
             raise B.RestoreError("보기 전용입니다")
+        if self.user is not None:                            # 다른 PC 가 열고 있는 파일을 바꿔치기하게 됨
+            raise B.RestoreError("함께 쓰는 데이터는 여기서 복원할 수 없습니다")
         dash = self.built("dash")
         if hasattr(dash, "rev_flush"):
             dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
@@ -354,6 +415,7 @@ class MainWindow(QMainWindow):
         t0 = time.perf_counter()
         parts: dict[str, float] = {}
         try:
+            self.pull(refresh=False)            # 함께 쓰기: 다른 사람이 저장한 내용부터
             fresh = self.built(key) is None
             page = self.page(key)               # 처음 여는 화면은 여기서 만듦 (만들 때 계산까지 함 — 아래에서 다시 계산하지 않음)
             if fresh:

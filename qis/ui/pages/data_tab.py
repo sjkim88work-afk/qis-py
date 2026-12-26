@@ -21,6 +21,8 @@ from ..theme import T
 
 
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
+T_PLACE_SHARED = "데이터는 회사 네트워크의 공유 폴더(qis.db · 첨부)에 저장됩니다."
+T_RESTORE_SHARED = "함께 쓰는 동안에는 복원할 수 없습니다 — 다른 PC 가 열고 있는 데이터를 바꾸게 됩니다."
 T_AUTO = "하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다."
 T_RESTORE = "백업 DB 파일(backup/db/qis_*.sqlite)로 지금 데이터를 바꿉니다. 지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다."
 T_AUDIT = "언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다."
@@ -70,8 +72,9 @@ class DataPane(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         w = self.writer
         data_dir = self.data_dir
-        self.place = self._group(v, "이 PC (QIS 프로그램)", [
-            ("저장 위치", f"{T_PLACE}<br><span style='color:{T['sub']}'>{escape(str(data_dir) if data_dir else '')}</span>",
+        shared = getattr(self.host, "user", None) is not None
+        self.place = self._group(v, "함께 쓰기" if shared else "이 PC (QIS 프로그램)", [
+            ("저장 위치", f"{T_PLACE_SHARED if shared else T_PLACE}<br><span style='color:{T['sub']}'>{escape(str(data_dir) if data_dir else '')}</span>",
              [("folder", "데이터 폴더 열기", self.open_data, bool(data_dir), "")]),
         ])
         last = B.last(w) if w is not None else None
@@ -80,7 +83,8 @@ class DataPane(QWidget):
         self._group(v, "백업 · 변경 이력", [
             ("자동 백업", f"{T_AUTO}<br><span style='color:{T['sub']}'>{lb}<br>백업 폴더: {escape(str(root) if root else '')}</span>",
              [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
-            ("백업에서 복원", T_RESTORE, [("restore", "복원…", self.restore, not self.ro and self.host is not None, "")]),
+            ("백업에서 복원", T_RESTORE_SHARED if shared else T_RESTORE,
+             [("restore", "복원…", self.restore, not self.ro and self.host is not None and not shared, "")]),
             ("변경 이력", T_AUDIT, [("audit", "변경 이력 보기", self.open_audit, self.db_file is not None, "")]),
         ])
         self._group(v, "내보내기", [

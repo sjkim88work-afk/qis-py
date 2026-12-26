@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 from .. import firstrun as F
+from .. import shared as S
 
 T_HEAD = "이 컴퓨터에는 QIS 데이터가 없습니다"
 T_BODY = "다른 컴퓨터에서 쓰던 데이터가 있으면 가져오고, 처음 쓰는 것이면 새로 시작하세요."
@@ -14,6 +15,7 @@ T_IMPORT = ("쓰던 컴퓨터에서 QIS 를 끄고 데이터 폴더(QIS)를 통�
             "사진 · 첨부(files 폴더)도 함께 가져옵니다. 백업 DB(backup/db/*.sqlite)도 고를 수 있습니다.\n"
             "쓰던 컴퓨터의 데이터 폴더 — 윈도우: %LOCALAPPDATA%\\QIS · 맥: ~/Library/Application Support/QIS")
 T_NEW = "협력사 · 부품 · 불량이 하나도 없는 빈 데이터로 시작합니다."
+T_JOIN = "회사 네트워크의 공유 폴더에서 다른 사람과 같은 데이터를 함께 씁니다."
 T_COLL = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고", "cases": "RCA",
           "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사"}
 
@@ -31,7 +33,11 @@ def _tell(parent, text: str, bad: bool = False) -> None:
     (QMessageBox.warning if bad else QMessageBox.information)(parent, "QIS", text)
 
 
-PICK, ASK, TELL = [_pick], [_ask], [_tell]
+def _pick_dir(parent) -> str:
+    return QFileDialog.getExistingDirectory(parent, "QIS 공유 폴더 고르기")
+
+
+PICK, ASK, TELL, PICK_DIR = [_pick], [_ask], [_tell], [_pick_dir]
 
 
 def summary(info: dict) -> str:
@@ -43,7 +49,7 @@ def summary(info: dict) -> str:
 
 
 class FirstRunDialog(QDialog):
-    """exec() 이 Accepted 면 qis.db 가 생긴 것. 닫거나 '끝내기' 면 아무것도 만들지 않음."""
+    """exec() 이 Accepted 면 qis.db 가 생겼거나 공유 폴더에 연결한 것. 닫거나 '끝내기' 면 아무것도 만들지 않음."""
 
     def __init__(self, data_dir: Path, parent=None):
         super().__init__(parent)
@@ -62,8 +68,9 @@ class FirstRunDialog(QDialog):
         v.addWidget(QLabel(T_BODY, wordWrap=True))
         self.import_btn = QPushButton("기존 데이터 가져오기…", objectName="primary")
         self.new_btn = QPushButton("새로 시작")
+        self.join_btn = QPushButton("공유 폴더에 연결…")
         self.quit_btn = QPushButton("끝내기")
-        for b, t in ((self.import_btn, T_IMPORT), (self.new_btn, T_NEW)):
+        for b, t in ((self.import_btn, T_IMPORT), (self.join_btn, T_JOIN), (self.new_btn, T_NEW)):
             v.addSpacing(10)
             v.addWidget(b, 0, Qt.AlignLeft)
             v.addWidget(QLabel(t, wordWrap=True, objectName="muted", textFormat=Qt.PlainText))
@@ -73,6 +80,8 @@ class FirstRunDialog(QDialog):
         h.addWidget(self.quit_btn)
         v.addLayout(h)
         self.new_btn.setAutoDefault(False)
+        self.join_btn.setAutoDefault(False)
+        self.join_btn.clicked.connect(self.do_join)
         self.quit_btn.setAutoDefault(False)
         self.import_btn.setDefault(True)
         self.import_btn.clicked.connect(self.do_import)
@@ -98,6 +107,17 @@ class FirstRunDialog(QDialog):
             return
         TELL[0](self, f"가져왔습니다. 사진 · 첨부 {r['files_filled']}개를 복사했습니다.\n\n"
                       "두 컴퓨터의 데이터는 서로 맞춰지지 않습니다. 앞으로는 한 컴퓨터에서만 입력하세요.")
+        self.accept()
+
+    def do_join(self) -> None:
+        d = PICK_DIR[0](self)
+        if not d:
+            return
+        try:
+            S.connect(self.data_dir, Path(d))
+        except (S.SharedError, OSError) as e:
+            TELL[0](self, str(e), True)
+            return
         self.accept()
 
     def do_new(self) -> None:

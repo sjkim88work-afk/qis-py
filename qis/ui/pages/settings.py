@@ -101,6 +101,11 @@ class SettingsPage(QWidget):
                 b.clicked.connect(lambda _=False, key=k: self.go_tab(key))
                 sv.addWidget(b)
                 self.nav_btns[k] = b
+        b = QPushButton("함께 쓰기", checkable=True)          # v6 에 없는 탭 (qis/shared.py) — ST.NAV 는 v6 과 같게 둠
+        b.setStyleSheet(self.nav_btns["backup"].styleSheet())
+        b.clicked.connect(lambda _=False: self.go_tab("shared"))
+        sv.addWidget(b)
+        self.nav_btns["shared"] = b
         sv.addStretch(1)
         h.addWidget(side)
         right = QVBoxLayout()
@@ -143,7 +148,13 @@ class SettingsPage(QWidget):
         body = QWidget()
         v = QVBoxLayout(body)
         v.setContentsMargins(16, 6, 16, 16)
-        if self.tab == "backup":
+        if self.tab == "shared":
+            self.view = {"title": "함께 쓰기", "groups": [], "help": ""}
+            self.title.setText("<h2>함께 쓰기</h2>")
+            from .shared_tab import SharedPane
+            self.pane = SharedPane(self.host)
+            v.addWidget(self.pane)
+        elif self.tab == "backup":
             self.view = {"title": ST.TITLE["backup"], "groups": [], "help": ""}
             self.title.setText(f"<h2>{escape(self.view['title'])}</h2>")
             from .data_tab import DataPane

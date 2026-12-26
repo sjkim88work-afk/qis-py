@@ -1,0 +1,492 @@
+"""함께 쓰기 (qis/shared.py) — 공유 폴더 하나를 두 PC 의 계정이 쓰는 경우. 실제 qis.db 에서."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+
+import pytest
+from PySide6.QtWidgets import QDialog, QLineEdit, QMessageBox
+from test_write_golden import base_db
+
+from qis import __main__ as M
+from qis import backup as B
+from qis import shared as S
+from qis.db import Store
+from qis.domain import Db
+from qis.ui import firstrun_dlg as FD
+from qis.ui.main_window import MainWindow
+from qis.ui.pages import shared_tab as ST
+from qis.ui.pages.defect_form import save_changes
+from qis.write import Writer
+
+ADMIN, KIM, LEE, VIEW = "CORP\\boss", "CORP\\kim", "CORP\\lee", "CORP\\view"
+
+
+class PC:
+    """한 PC 의 저장소 · 저장 · 메모리."""
+
+    def __init__(self, share, acc):
+        self.store = Store(share / "qis.db", shared=True)
+        self.w = Writer(share, account=acc)
+        self.db = Db.from_store(self.store)
+
+    def save(self, coll, rec, **kw):
+        return save_changes(self.db, self.w, [(coll, rec["id"], rec)], main=(coll, rec["id"]), **kw)
+
+    def close(self):
+        self.w.close()
+        self.store.close()
+
+
+def rows(share, sql, args=()):
+    c = sqlite3.connect(share / "qis.db")
+    c.row_factory = sqlite3.Row
+    try:
+        return [dict(r) for r in c.execute(sql, args)]
+    finally:
+        c.close()
+
+
+def rec(share, coll, rid):
+    return json.loads(rows(share, "SELECT data FROM records WHERE coll=? AND id=?", (coll, rid))[0]["data"])
+
+
+@pytest.fixture()
+def share(tmp_path):
+    local, d = tmp_path / "pc1", tmp_path / "share"
+    base_db(local)
+    (local / "files" / "ab").mkdir(parents=True)
+    (local / "files" / "ab" / "ab1.json").write_text("{}", encoding="utf-8")
+    d.mkdir()
+    before = (local / "qis.db").read_bytes()
+    S.create(local, d, ADMIN, "관리자")
+    assert (local / "qis.db").read_bytes() == before
+    c = S.open_rw(d / "qis.db")
+    for acc, name, role in ((KIM, "김", "editor"), (LEE, "이", "editor"), (VIEW, "박", "viewer")):
+        c.execute("INSERT INTO members(account,name,role,state,created_at) VALUES(?,?,?,'on','')", (acc, name, role))
+    c.close()
+    return d
+
+
+@pytest.fixture()
+def pcs(share):
+    a, b = PC(share, KIM), PC(share, LEE)
+    yield a, b
+    a.close()
+    b.close()
+
+
+def issue(i="new1", **kw):
+    return {"id": i, "no": f"ISS-{i}", "title": "처음", "memo": "", "date": "2026-12-20", **kw}
+
+
+# ---------------------------------------------------------------- 옮기기 · 연결
+def test_create_copies_everything(share, tmp_path):
+    a = {(r["coll"], r["id"]): r["data"] for r in rows(tmp_path / "pc1", "SELECT * FROM records")}
+    b = {(r["coll"], r["id"]): r["data"] for r in rows(share, "SELECT * FROM records")}
+    assert a == b and a
+    assert (share / "files" / "ab" / "ab1.json").exists()
+    assert rows(share, "PRAGMA journal_mode")[0]["journal_mode"] == "delete"
+    assert sorted(p.name for p in share.iterdir()) == ["files", "qis.db"]
+
+
+def test_create_refuses_folder_with_data(share, tmp_path):
+    before = (share / "qis.db").read_bytes()
+    with pytest.raises(S.SharedError, match="이미 QIS 데이터"):
+        S.create(tmp_path / "pc1", share, ADMIN, "x")
+    assert (share / "qis.db").read_bytes() == before
+
+
+def test_create_failure_leaves_no_db(tmp_path, monkeypatch):
+    base_db(tmp_path / "pc1")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(S, "MEMBERS", "CREATE nonsense")
+    with pytest.raises(S.SharedError):
+        S.create(tmp_path / "pc1", tmp_path / "s", ADMIN, "x")
+    assert not (tmp_path / "s" / "qis.db").exists()
+
+
+def test_connect_only_to_shared_data(share, tmp_path):
+    pc2 = tmp_path / "pc2"
+    assert S.folder(pc2) is None
+    for bad in (tmp_path / "none", tmp_path / "pc1"):          # 없는 폴더 · 혼자 쓰는 데이터
+        with pytest.raises(S.SharedError):
+            S.connect(pc2, bad)
+    assert S.folder(pc2) is None
+    S.connect(pc2, share)
+    assert S.folder(pc2) == share
+    (pc2 / S.POINTER).write_text("{", encoding="utf-8")         # 깨진 설정 — 혼자 쓰기로 조용히 바뀌지 않음
+    with pytest.raises(S.SharedError):
+        S.folder(pc2)
+
+
+# ---------------------------------------------------------------- 사용자
+def test_new_account_waits_for_approval(share):
+    p = share / "qis.db"
+    with pytest.raises(S.SharedError, match="승인 요청을 남겼습니다"):
+        S.enter(p, "CORP\\new", "새사람")
+    with pytest.raises(S.SharedError, match="승인을 기다리고"):
+        S.enter(p, "corp\\NEW", "새사람")
+    assert len(rows(share, "SELECT * FROM members WHERE account LIKE '%new'")) == 1
+    w = Writer(share, account=ADMIN)
+    m = rows(share, "SELECT id FROM members WHERE account='CORP\\new'")[0]["id"]
+    S.set_member(w, m, name="신입", role="editor", state="on")
+    assert S.enter(p, "CORP\\new", "")["role"] == "editor"
+    S.set_member(w, m, name="신입", role="editor", state="off")
+    with pytest.raises(S.SharedError, match="중지"):
+        S.enter(p, "CORP\\new", "")
+    w.close()
+    assert rows(share, "SELECT name, action FROM audit ORDER BY id")[-1] == {"name": "관리자", "action": "user.update"}
+
+
+def test_only_admin_changes_members_and_last_admin_stays(share):
+    ids = {r["account"]: r["id"] for r in rows(share, "SELECT id, account FROM members")}
+    k, a = Writer(share, account=KIM), Writer(share, account=ADMIN)
+    with pytest.raises(S.SharedError, match="관리자만"):
+        S.set_member(k, ids[KIM], name="김", role="admin", state="on")
+    for role, state in (("editor", "on"), ("admin", "off")):
+        with pytest.raises(S.SharedError, match="한 명은"):
+            S.set_member(a, ids[ADMIN], name="관리자", role=role, state=state)
+    assert rows(share, "SELECT role, state FROM members WHERE account=?", (ADMIN,)) == [{"role": "admin", "state": "on"}]
+    k.close()
+    a.close()
+
+
+def test_unregistered_account_cannot_write(share):
+    from qis.write import WriteError
+    with pytest.raises(WriteError):
+        Writer(share, account="CORP\\nobody")
+
+
+# ---------------------------------------------------------------- 저장
+def test_audit_has_real_names(share, pcs):
+    a, b = pcs
+    assert a.save("issues", issue("i1"))[0] and b.save("issues", issue("i2"))[0]
+    got = rows(share, "SELECT username, name, rec_id FROM audit WHERE coll='issues' ORDER BY id DESC LIMIT 2")
+    assert [(r["username"], r["name"], r["rec_id"]) for r in got] == [(LEE, "이", "i2"), (KIM, "김", "i1")]
+
+
+def test_later_save_does_not_overwrite(share, pcs):
+    a, b = pcs
+    called = []
+    b.db.on_conflict = lambda: called.append(1)
+    assert a.save("issues", issue())[0]
+    b.db.adopt(Db.from_store(b.store))
+    assert a.save("issues", issue(title="김이 고침"))[0]
+    ok, err, _ = b.save("issues", issue(memo="이가 고침"))
+    assert not ok and "김 님이 이 기록을 먼저 고쳤습니다" in err and called
+    assert rec(share, "issues", "new1")["title"] == "김이 고침"
+    assert b.db.by_id("issues", "new1")["title"] == "처음"        # 메모리도 저장된 척하지 않음
+    b.db.adopt(Db.from_store(b.store))
+    assert b.save("issues", issue(title="김이 고침", memo="이가 고침"))[0]
+    assert rec(share, "issues", "new1")["memo"] == "이가 고침"
+
+
+def test_own_saves_in_a_row(share, pcs):
+    a, _ = pcs
+    for i in range(3):
+        assert a.save("issues", issue(title=str(i)))[0]
+    assert a.db.seq == a.store.seq()                              # 내 저장만 있었으면 새로 읽을 것이 없음
+
+
+def test_seq_stays_behind_when_others_saved(share, pcs):
+    a, b = pcs
+    a.save("issues", issue("i1"))
+    b.save("issues", issue("i2"))
+    assert b.db.seq != b.store.seq()                              # i1 을 아직 못 읽음 → 새로 읽어야 함
+
+
+def test_delete_conflicts_and_undo(share, pcs):
+    a, b = pcs
+    a.save("issues", issue())
+    b.db.adopt(Db.from_store(b.store))
+    a.save("issues", issue(title="고침"))
+    assert not save_changes(b.db, b.w, [("issues", "new1", None)], main=("issues", "new1"))[0]
+    assert save_changes(a.db, a.w, [("issues", "new1", None)], main=("issues", "new1"))[0]
+    assert a.save("issues", issue(title="고침"))[0]                # 되돌리기
+    b.db.adopt(Db.from_store(b.store))
+    assert b.db.by_id("issues", "new1")["title"] == "고침"
+
+
+def test_conflict_cancels_whole_bundle_but_side_records_do_not(share, pcs):
+    a, b = pcs
+    a.save("issues", issue("i1"))
+    b.db.adopt(Db.from_store(b.store))
+    a.save("issues", issue("i1", title="고침"))
+    two = [("issues", "i1", issue("i1", memo="x")), ("issues", "i9", issue("i9"))]
+    assert not save_changes(b.db, b.w, two, main=[("issues", "i1"), ("issues", "i9")])[0]
+    assert not rows(share, "SELECT 1 FROM records WHERE id='i9'")
+    ok, err, notes = save_changes(b.db, b.w, two, main=("issues", "i9"))       # i1 은 함께 맞추려던 기록
+    assert (ok, err, notes) == (True, "", [])
+    assert rec(share, "issues", "i1")["title"] == "고침"
+
+
+def test_same_number_gets_a_new_one(share, pcs):
+    a, b = pcs
+    n = {"title": "t", "issueDate": "2026-12-20", "defectIds": []}
+    assert a.save("ncrs", {"id": "nx1", "no": "NCR-2612-901", **n})[0]
+    ok, _, notes = b.save("ncrs", {"id": "nx2", "no": "NCR-2612-901", **n})
+    nos = [rec(share, "ncrs", i)["no"] for i in ("nx1", "nx2")]
+    assert ok and len(set(nos)) == 2 and nos[1] in " ".join(notes)
+    assert b.db.by_id("ncrs", "nx2")["no"] == nos[1]
+
+
+def test_refused_save_keeps_no_attachment(share, pcs):
+    from qis.write.attach import FileOps
+    a, b = pcs
+    a.save("issues", issue())
+    files = FileOps(put=[{"id": "zz9", "name": "a.txt", "mime": "text/plain", "data": "data:text/plain;base64,YQ=="}])
+    assert not b.save("issues", issue(memo="x"), files=files)[0]
+    assert not list(share.rglob("zz9*")) and not rows(share, "SELECT 1 FROM files WHERE id='zz9'")
+
+
+def test_parallel_saves_lose_nothing(share):
+    errs = []
+
+    def run(acc, k):
+        w = Writer(share, account=acc)
+        try:
+            for i in range(15):
+                r = w.sync([{"coll": "issues", "id": f"{k}{i}", "data": issue(f"{k}{i}"), "rev": 0}])["results"][0]
+                if not r["ok"]:
+                    errs.append(r)
+        except Exception as e:  # noqa: BLE001
+            errs.append(e)
+        finally:
+            w.close()
+    seq = int(rows(share, "SELECT v FROM meta WHERE k='seq'")[0]["v"])
+    # 저장 연결은 그 스레드에서 만듦
+    ts = [threading.Thread(target=run, args=x) for x in ((KIM, "a"), (LEE, "b"), (ADMIN, "c"))]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errs
+    assert int(rows(share, "SELECT v FROM meta WHERE k='seq'")[0]["v"]) == seq + 45
+    assert B.check(share / "qis.db")["integrity"] == "ok"
+
+
+# ---------------------------------------------------------------- 권한
+def test_roles(share, pcs):
+    a, _ = pcs
+    adm = PC(share, ADMIN)
+    assert save_changes(adm.db, adm.w, [("doc", "settings", {"company": "우리"})], main=("doc", "settings"))[0]
+    a.db.adopt(Db.from_store(a.store))
+    st = a.store.settings()
+    sup = a.db.c["suppliers"][0]
+    bom = {"rows": [], "updatedAt": "x"}
+
+    def one(pc, coll, rid, data):
+        return save_changes(pc.db, pc.w, [(coll, rid, data)], main=(coll, rid))
+    new = {**st, "owners": [*(st.get("owners") or []), "새담당"]}
+    assert one(a, "doc", "settings", new)[0]                       # 담당자 더하기는 작성자도
+    k = next(k for k in st if k not in S.EDITOR_SETTINGS)
+    for coll, rid, data in (("doc", "settings", {**new, k: "바꿈"}), ("doc", "bom", {**bom, "rows": [{"a": 1}]}), ("suppliers", sup["id"], None)):
+        ok, err, _ = one(a, coll, rid, data)
+        assert not ok and "관리자만" in err, coll
+    adm.db.adopt(Db.from_store(adm.store))
+    assert one(adm, "doc", "settings", {**new, k: "바꿈"})[0]
+    adm.close()
+
+
+def test_stopped_while_open(share, pcs):
+    a, _ = pcs
+    w = Writer(share, account=ADMIN)
+    m = rows(share, "SELECT id FROM members WHERE account=?", (KIM,))[0]["id"]
+    S.set_member(w, m, name="김", role="viewer", state="on")
+    assert "조회 권한" in a.save("issues", issue())[1]
+    S.set_member(w, m, name="김", role="editor", state="off")
+    assert "중지" in a.save("issues", issue())[1]
+    w.close()
+
+
+def test_solo_mode_unchanged(tmp_path):
+    base_db(tmp_path)
+    s, w = Store(tmp_path / "qis.db"), Writer(tmp_path, backup=False)
+    db = Db.from_store(s)
+    assert db.revs is None
+    assert save_changes(db, w, [("issues", "i", issue("i"))], main=("issues", "i"))[0]
+    assert w.user["username"] == "local" and rows(tmp_path, "PRAGMA journal_mode")[0]["journal_mode"] == "wal"
+    w.close()
+    s.close()
+
+
+# ---------------------------------------------------------------- 화면
+@pytest.fixture()
+def win(share, qapp, tmp_path):
+    made = []
+
+    def make(acc):
+        st = Store(share / "qis.db", shared=True)
+        u = S.enter(share / "qis.db", acc, "")
+        w = Writer(share, account=acc) if u["role"] != "viewer" else None
+        m = MainWindow(st, w, "" if w else "조회 권한입니다", data_dir=share, user=u, local_dir=tmp_path / "pc")
+        made.append((m, w, st))
+        return m
+    yield make
+    for m, w, st in made:
+        m.pull_timer.stop()
+        m.close()
+        if w:
+            w.close()
+        st.close()
+
+
+def test_window_reads_others_changes(share, win, pcs):
+    a, _ = pcs
+    m = win(LEE)
+    assert "이 (작성자)" in m.windowTitle()
+    m.go("issue")
+    db = m.db
+    a.save("issues", issue(title="다른 PC"))
+    dlg = QDialog()
+    dlg.show()
+    assert not m.pull() and db.by_id("issues", "new1") is None     # 기록 창이 열려 있으면 읽지 않음
+    dlg.close()
+    assert m.pull() and m.db is db and db.by_id("issues", "new1")["title"] == "다른 PC"
+    assert m.built("issue").db is db
+    assert not m.pull()
+    a.save("issues", issue("i2"))
+    m.go("defect")                                                  # 메뉴를 옮길 때도
+    assert db.by_id("issues", "i2")
+
+
+def test_review_text_of_two_people_is_kept(share, win, pcs):
+    a, _ = pcs
+    m = win(LEE)
+    page = m.page("dash")
+    month = page._rev_shown
+    assert a.save("reviews", {"id": "rv1", "month": month, "issues": "김의 글", "opinion": "", "author": "김"})[0]
+    page._rev_pending[month] = {"issues": "이의 글"}
+    page._rev_shown = month
+    # 이 달의 기록이 아직 없는 줄 알고 새로 만들면 같은 달이 둘이 됨 → 먼저 읽은 기록이 있는 경우로
+    m.db.adopt(Db.from_store(m.store))
+    assert a.save("reviews", {"id": "rv1", "month": month, "issues": "김이 고친 글", "opinion": "", "author": "김"})[0]
+    m.pull()
+    assert rec(share, "reviews", "rv1")["issues"] == "김이 고친 글"
+    assert page.rev_flush()
+    assert rec(share, "reviews", "rv1")["issues"] == "김이 고친 글\n\n이의 글"
+
+
+def test_window_survives_lost_network(win, monkeypatch):
+    m = win(KIM)
+
+    def boom():
+        raise sqlite3.OperationalError("disk I/O error")
+    monkeypatch.setattr(m.store, "seq", boom)
+    assert not m.pull() and "연결할 수 없음" in m.windowTitle()
+    monkeypatch.undo()
+    m.pull()
+    assert "연결할 수 없음" not in m.windowTitle()
+
+
+def test_viewer_window_is_read_only(win):
+    m = win(VIEW)
+    assert m.writer is None
+    m.go("data")
+    p = m.page("data")
+    p.go_tab("shared")
+    assert not p.pane.rows and set(p.pane.btn) == {"leave"}
+
+
+def test_no_restore_while_shared(share, win):
+    m = win(ADMIN)
+    p = m.page("data")
+    p.go_tab("backup")
+    assert not p.pane.btn["restore"].isEnabled() and p.pane.btn["backup"].isEnabled()
+    with pytest.raises(B.RestoreError):
+        m.swap_db(share / "qis.db")
+    B.run(m.writer)
+    assert B.last(m.writer)["reason"] == "manual"
+
+
+def test_admin_approves_in_settings(share, win):
+    with pytest.raises(S.SharedError):
+        S.enter(share / "qis.db", "CORP\\new", "새사람")
+    m = win(ADMIN)
+    p = m.page("data")
+    p.go_tab("shared")
+    pane = p.pane
+    mid = next(u["id"] for u in S.members(m.store.con) if u["username"] == "CORP\\new")
+    name, role = pane.rows[mid]
+    name.setText("신입")
+    role.setCurrentIndex(role.findData("editor"))
+    pane.btn["on:CORP\\new"].click()
+    u = S.enter(share / "qis.db", "CORP\\new", "")
+    assert (u["name"], u["role"]) == ("신입", "editor")
+    assert isinstance(pane.rows[mid][0], QLineEdit)
+
+
+def test_move_and_join_from_settings(tmp_path, qapp, monkeypatch):
+    local, d = tmp_path / "pc1", tmp_path / "s"
+    base_db(local)
+    d.mkdir()
+    told = []
+    monkeypatch.setattr(S, "account", lambda: ADMIN)
+    monkeypatch.setattr(S, "display_name", lambda: "관리자")
+    ST.PICK[0] = lambda *a: str(d)
+    ST.ASK[0], ST.TELL[0] = (lambda *a: True), (lambda parent, t, bad=False: told.append((bad, t)))
+    try:
+        s, w = Store(local / "qis.db"), Writer(local, backup=False)
+        m = MainWindow(s, w, data_dir=local, local_dir=local)
+        p = m.page("data")
+        p.go_tab("shared")
+        p.pane.btn["move"].click()
+        assert told[-1][0] is False and S.folder(local) == d
+        assert S.enter(d / "qis.db", ADMIN, "")["role"] == "admin"
+        S.disconnect(local)
+        p.pane.btn["join"].click()
+        assert S.folder(local) == d
+        m.close()
+        w.close()
+        s.close()
+    finally:
+        ST.PICK[0], ST.ASK[0], ST.TELL[0] = ST._pick, ST._ask, ST._tell
+
+
+def test_first_run_can_join(share, tmp_path, qapp):
+    pc2 = tmp_path / "pc2"
+    dlg = FD.FirstRunDialog(pc2)
+    FD.PICK_DIR[0] = lambda parent: str(share)
+    try:
+        dlg.join_btn.click()
+    finally:
+        FD.PICK_DIR[0] = FD._pick_dir
+    assert dlg.result() == QDialog.Accepted and S.folder(pc2) == share and not (pc2 / "qis.db").exists()
+
+
+def test_start_opens_shared_folder(share, tmp_path, qapp, monkeypatch):
+    """main() — 연결된 PC 는 공유 폴더를 이 PC 의 계정으로 엶. 이 PC 의 옛 데이터는 건드리지 않음."""
+    pc2 = tmp_path / "pc2"
+    base_db(pc2)
+    before = (pc2 / "qis.db").read_bytes()
+    S.connect(pc2, share)
+    monkeypatch.setenv("QIS_DATA_DIR", str(pc2))
+    monkeypatch.setattr(S, "account", lambda: KIM)
+    monkeypatch.setattr(M, "start_api", lambda *a: None)
+    seen = {}
+
+    def fake_exec():
+        from PySide6.QtWidgets import QApplication
+        m = next(w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.isVisible())
+        seen.update(user=m.user["username"], path=m.store.path, title=m.windowTitle())
+        m.pull_timer.stop()
+        m.close()
+        return 0
+    monkeypatch.setattr(type(qapp), "exec", staticmethod(fake_exec))
+    assert M.main([]) == 0
+    assert seen["user"] == KIM and seen["path"] == share / "qis.db" and "김 (작성자)" in seen["title"]
+    assert (pc2 / "qis.db").read_bytes() == before
+
+
+def test_start_when_share_is_gone(share, tmp_path, qapp, monkeypatch):
+    """공유 폴더가 없으면 끝냄 — 이 PC 의 데이터를 대신 열지 않음."""
+    pc2 = tmp_path / "pc2"
+    base_db(pc2)
+    S.connect(pc2, share)
+    share.rename(tmp_path / "gone")
+    monkeypatch.setenv("QIS_DATA_DIR", str(pc2))
+    texts = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: texts.append(self.text()) or 0)
+    monkeypatch.setattr(M, "open_store", lambda *a: pytest.fail("이 PC 의 데이터를 열면 안 됨"))
+    assert M.main([]) == 0
+    assert "찾을 수 없습니다" in texts[0]

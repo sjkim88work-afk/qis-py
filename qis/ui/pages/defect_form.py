@@ -6,6 +6,7 @@ Writer 가 없으면(스키마 · 판이 맞지 않음) 보기 전용으로 연�
 """
 from __future__ import annotations
 
+import sqlite3
 from html import escape
 from typing import Callable
 
@@ -63,7 +64,16 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
 
     def send(chs: list, files=None) -> None:
         payload = [{"coll": c, "id": i, "data": d} for c, i, d in chs]
-        res = writer.sync(payload, files=files, owners=mains) if files else writer.sync(payload)
+        if db.revs is None:
+            res = writer.sync(payload, files=files, owners=mains) if files else writer.sync(payload)
+        else:                                    # 함께 쓰기 (qis/shared.py): 읽은 판을 함께 보내 다른 사람의 수정을 덮지 않음
+            for p in payload:
+                p["rev"] = db.revs.get((p["coll"], p["id"]), 0)
+            res = writer.sync(payload, files=files, owners=mains, guard=mains)
+            if res["seq0"] == db.seq:            # 그사이 다른 사람의 저장이 없었음 → 새로 읽지 않아도 됨
+                db.seq = res["seq"]
+            if any(r.get("error") == "conflict" for r in res["results"]) and db.on_conflict:
+                db.on_conflict()
         notes.extend(res.get("warnings") or [])
         if (res.get("files") or {}).get("trash_failed"):
             notes.append(f"뺀 첨부 {len(res['files']['trash_failed'])}개는 파일을 휴지통(_trash)으로 옮기지 못해 그대로 둡니다")
@@ -72,11 +82,16 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             if not r.get("ok"):
                 m = r.get("message") or "저장하지 못했습니다"
                 if mains is None or (coll, rid) in mains:
-                    main_err.append(m)
+                    if r.get("error") != "linked" or db.revs is None:
+                        main_err.append(m)
+                elif db.revs is not None and r.get("error") in ("conflict", "forbidden", "linked"):
+                    pass                         # 읽을 때 정리된 다른 기록 — 다른 사람이 먼저 고쳤거나 관리자가 저장할 것. 새로 읽으면 맞춰짐
                 else:
                     side.append(f"{COLL_KO.get(coll, coll)} {rid}: {m}")
                 continue
             saved.add(coll)
+            if db.revs is not None:
+                db.revs[(coll, rid)] = r["rev"]
             if data is None:
                 db.remove(coll, rid)
                 continue
@@ -102,6 +117,10 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             if not files:
                 raise
             return False, f"첨부 파일을 저장하지 못했습니다: {e}", []
+        except sqlite3.Error as e:
+            if db.revs is None:
+                raise
+            return False, f"공유 폴더에 저장하지 못했습니다. 네트워크 연결을 확인하고 다시 저장하세요. ({e})", []
     later = [ch for ch in held if not sup_referenced(db.stored, ch[1])]   # 저장된 기록 중 아직 가리키는 것이 없을 때만
     if later:
         send(later)
