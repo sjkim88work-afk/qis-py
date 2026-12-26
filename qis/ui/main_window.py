@@ -27,6 +27,7 @@ from ..domain import dash as D
 from . import nav as prog_nav
 from . import undo
 from .undo import UndoBar
+from .pages.admin import AdminPage
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
 from .pages.insp import InspPage
@@ -50,6 +51,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("분석", [("sup", "협력사 품질"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
+ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
 PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
@@ -78,6 +80,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "data": lambda s, w: SettingsPage(w.db, w.writer, w.readonly_reason, nav=w.go, host=w),
+    "admin": lambda s, w: AdminPage(w),
 }
 
 
@@ -107,6 +110,8 @@ class MainWindow(QMainWindow):
         self.db = Db.from_store(store, lock=writer is not None)
         timing.mark("기록 읽기 (qis.db)")
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
+        # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴
+        self.menu = MENU if user is None else [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])]
         self.db.on_conflict = lambda: QTimer.singleShot(0, self.pull)
         self._title()
         root = QWidget()
@@ -125,7 +130,7 @@ class MainWindow(QMainWindow):
         self.made: set[str] = set()                      # 이미 만든 화면 (나머지는 빈 자리 — 처음 열 때 만듦)
         self.buttons: dict[str, QPushButton] = {}
         self.badges: dict[str, QLabel] = {}
-        for group, items in MENU:
+        for group, items in self.menu:
             nv.addWidget(QLabel(group, objectName="navGroup"))
             for key, label in items:
                 b = QPushButton(label, objectName="navItem", checkable=True, autoExclusive=True)
@@ -159,7 +164,7 @@ class MainWindow(QMainWindow):
         self.top_row = FlowRow(self.top_nav, spacing=2)
         self.top_row.setContentsMargins(10, 6, 10, 6)
         self.top_seps: list[QFrame] = []               # 묶음 사이 가는 세로선 (v6.1 nav .gh, 맨 앞은 뺌)
-        for _ in MENU[1:]:
+        for _ in self.menu[1:]:
             f = QFrame(objectName="navSep")
             f.setFixedSize(1, 18)
             self.top_seps.append(f)
@@ -241,7 +246,7 @@ class MainWindow(QMainWindow):
         self._title()
         if refresh:
             page = self.built(self.current)
-            if hasattr(page, "refresh"):
+            if hasattr(page, "refresh") and self.current != ADMIN[0]:     # 관리자 화면은 기록을 보이지 않음 — 고치던 권한만 지워짐
                 page.refresh()
             self.refresh_badges()
         return True
@@ -315,7 +320,7 @@ class MainWindow(QMainWindow):
         self.db = db
         if self._saved not in db.listeners:
             db.listeners.append(self._saved)
-        labels = {k: lb for _, items in MENU for k, lb in items}
+        labels = {k: lb for _, items in self.menu for k, lb in items}
         failed = []
         for key, i in self.index.items():
             if key not in PAGES:
@@ -348,11 +353,11 @@ class MainWindow(QMainWindow):
         if top == self.nav_top:
             return
         self.nav_top = top
-        order = [k for _, items in MENU for k, _ in items]
+        order = [k for _, items in self.menu for k, _ in items]
         if top:
             self._side_at = {k: self.nav_v.indexOf(self.buttons[k]) for k in order}
             gi = 0
-            for gn, (_, items) in enumerate(MENU):
+            for gn, (_, items) in enumerate(self.menu):
                 if gn:
                     self.top_row.addWidget(self.top_seps[gi])
                     gi += 1
@@ -390,7 +395,7 @@ class MainWindow(QMainWindow):
         i = self.index[key]
         if key in PAGES and key not in self.made:
             self.made.add(key)
-            label = next(lb for _, items in MENU for k, lb in items if k == key)
+            label = next(lb for _, items in self.menu for k, lb in items if k == key)
             try:
                 new = PAGES[key](self.store, self)
             except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리고 나머지 화면은 씀
@@ -423,7 +428,7 @@ class MainWindow(QMainWindow):
             self.buttons[key].setChecked(True)
             self.stack.setCurrentIndex(self.index[key])
             if self.head is not None:
-                group, label = next((g, lb) for g, items in MENU for k, lb in items if k == key)
+                group, label = next((g, lb) for g, items in self.menu for k, lb in items if k == key)
                 self.head_group.setText(group)
                 self.head_title.setText(label)
             page.setUpdatesEnabled(False)
@@ -471,6 +476,9 @@ class MainWindow(QMainWindow):
             if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):
                 e.ignore()
                 return
+        admin = self.built(ADMIN[0]) if ADMIN[0] in self.index else None
+        if hasattr(admin, "lock"):
+            admin.lock()
         if self._prog_open in prog_nav.PROG_OPEN:         # 닫힌 창으로는 열지 않음
             prog_nav.PROG_OPEN.remove(self._prog_open)
         if self.undo_bar in undo.BARS:

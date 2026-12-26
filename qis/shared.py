@@ -1,8 +1,8 @@
 """함께 쓰기 — 회사 네트워크 공유 폴더의 qis.db 하나를 여러 PC 가 함께 쓴다 (2026-12-26 사용자).
 
-이 파일은 화면 없이 도는 일만 한다 (화면은 qis/ui/shared_dlg.py · qis/ui/pages/shared_tab.py).
+이 파일은 화면 없이 도는 일만 한다 (화면은 qis/ui/pages/shared_tab.py · admin.py).
   · 이 PC 의 데이터 폴더에 shared.json {"folder": 공유 폴더} 가 있으면 그 폴더의 qis.db 를 연다. 없으면 예전처럼 혼자 쓰기.
-  · 사용자는 PC 에 로그인한 계정으로 확인한다. 이름 · 권한은 공유 DB 의 members 표. 비밀번호는 없다.
+  · 사용자는 PC 에 로그인한 계정으로 확인한다. 이름 · 권한은 공유 DB 의 members 표. 비밀번호는 관리자 화면에 들어갈 때만 (Session).
   · 저장은 SQLite 의 잠금으로 한 명씩 차례로, 다른 사람이 먼저 고친 기록은 거부한다 (Writer.sync 의 rev 확인).
   · WAL 은 여러 컴퓨터가 함께 쓸 수 없는 방식이라 공유 DB 는 journal_mode=DELETE 로 쓴다.
 
@@ -11,8 +11,11 @@
 from __future__ import annotations
 
 import getpass
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 import sys
 from pathlib import Path
@@ -22,16 +25,22 @@ from .paths import DB_NAME
 ROLES = {"viewer": "조회", "editor": "작성자", "admin": "관리자"}
 STATES = {"pending": "승인 대기", "on": "사용", "off": "중지"}
 POINTER = "shared.json"
+PW_MIN = 8
 BUSY_S = 15                   # 다른 사람이 저장하는 동안 기다리는 시간
 
 MEMBERS = """CREATE TABLE IF NOT EXISTS members (
   id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('viewer','editor','admin')),
-  state TEXT NOT NULL CHECK (state IN ('pending','on','off')), created_at TEXT NOT NULL)"""
+  state TEXT NOT NULL CHECK (state IN ('pending','on','off')), created_at TEXT NOT NULL,
+  pw TEXT NOT NULL DEFAULT '')"""
 
 
 class SharedError(Exception):
     """공유 폴더를 쓸 수 없음 (연결 안 됨 · 함께 쓰는 데이터가 아님 · 권한 없음)."""
+
+
+class WrongPassword(SharedError):
+    pass
 
 
 # ---- 이 PC 의 계정 ----
@@ -148,7 +157,8 @@ def member(con: sqlite3.Connection, acc: str) -> dict | None:
 
 def as_user(r) -> dict:
     """Writer · 변경 이력이 쓰는 모양 (id · username · name) + 권한."""
-    return {"id": r["id"], "username": r["account"], "name": r["name"], "role": r["role"], "state": r["state"]}
+    return {"id": r["id"], "username": r["account"], "name": r["name"], "role": r["role"], "state": r["state"],
+            "has_pw": bool(r["pw"])}
 
 
 def members(con: sqlite3.Connection) -> list[dict]:
@@ -178,7 +188,7 @@ def enter(p: Path, acc: str, name: str) -> dict:
                 con.close()
         except sqlite3.Error as e:
             raise SharedError(f"등록되지 않은 계정입니다: {acc}\n\n승인 요청을 남기지 못했습니다 ({e}). 폴더에 쓰기 권한이 있는지 관리자에게 확인하세요.") from e
-        raise SharedError(f"관리자에게 승인 요청을 남겼습니다.\n\n계정: {acc}\n\n관리자가 설정 › 함께 쓰기에서 승인한 뒤 다시 켜세요.")
+        raise SharedError(f"관리자에게 승인 요청을 남겼습니다.\n\n계정: {acc}\n\n관리자가 '관리자' 메뉴에서 승인한 뒤 다시 켜세요.")
     if u["state"] == "pending":
         raise SharedError(f"관리자의 승인을 기다리고 있습니다.\n\n계정: {acc}")
     if u["state"] != "on":
@@ -186,14 +196,20 @@ def enter(p: Path, acc: str, name: str) -> dict:
     return u
 
 
+def _admin(c, writer) -> dict:
+    """지금도 관리자인지 (로그인한 뒤에 권한이 바뀌었을 수 있음)."""
+    me = member(c, writer.user["username"])
+    if not me or me["state"] != "on" or me["role"] != "admin":
+        raise SharedError("관리자만 바꿀 수 있습니다")
+    return me
+
+
 def set_member(writer, mid: int, *, name: str, role: str, state: str) -> None:
-    """관리자가 이름 · 권한 · 상태를 바꿈 (writer: 공유 DB 의 Writer). 마지막 관리자는 없앨 수 없음."""
+    """관리자가 이름 · 권한 · 상태를 바꿈 (writer: 관리자로 로그인한 Session). 마지막 관리자는 없앨 수 없음."""
     if role not in ROLES or state not in ("on", "off") or not name.strip():
         raise SharedError("이름과 권한을 확인하세요")
     with writer.db.tx() as c:
-        me = member(c, writer.user["username"])
-        if not me or me["state"] != "on" or me["role"] != "admin":
-            raise SharedError("관리자만 바꿀 수 있습니다")
+        me = _admin(c, writer)
         r = c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
         if r is None:
             raise SharedError("사용자를 찾을 수 없습니다")
@@ -206,6 +222,90 @@ def set_member(writer, mid: int, *, name: str, role: str, state: str) -> None:
         if not c.execute("SELECT 1 FROM members WHERE role='admin' AND state='on'").fetchone():
             raise SharedError("관리자가 한 명은 있어야 합니다")        # 묶음이 취소되어 원래대로
         writer.db.audit(c, user=me, action="user.update", coll="users", rec_id=str(mid), label=f"{new['name']} ({old['username']})", detail=ch)
+
+
+# ---- 관리자 로그인 ----
+def _hash(pw: str, salt: str) -> str:
+    return hashlib.scrypt(pw.encode("utf-8"), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1).hex()
+
+
+def _make(pw: str) -> str:
+    if len(pw) < PW_MIN:
+        raise SharedError(f"비밀번호는 {PW_MIN}자 이상이어야 합니다")
+    salt = secrets.token_hex(16)
+    return f"{salt}${_hash(pw, salt)}"
+
+
+def _same(pw: str, saved: str) -> bool:
+    salt, _, h = saved.partition("$")
+    return bool(h) and hmac.compare_digest(_hash(pw, salt), h)
+
+
+class Session:
+    """관리자로 로그인한 동안의 연결 (login 이 만듦). set_member 들이 쓰는 db · user 를 가짐."""
+
+    def __init__(self, db, user: dict):
+        self.db, self.user = db, user
+
+    def close(self) -> None:
+        try:
+            with self.db.tx() as c:
+                self.db.audit(c, user=self.user, action="logout")
+        except sqlite3.Error:                  # 네트워크가 끊겨도 로그아웃은 됨
+            pass
+        self.db.close()
+
+
+def login(p: Path, acc: str, pw: str) -> Session:
+    """관리자 화면에 들어감. 성공 · 실패 모두 변경 이력에 남김."""
+    from .write.writer import _Conn
+    db = _Conn(p, shared=True)
+    try:
+        r = db.conn.execute("SELECT * FROM members WHERE account=?", (acc,)).fetchone()
+        ok = r is not None and r["role"] == "admin" and r["state"] == "on" and _same(pw, r["pw"])
+        with db.tx() as c:
+            db.audit(c, user=as_user(r) if r else None, action="login" if ok else "login.fail", label="관리자 화면")
+        if not ok:
+            raise WrongPassword("비밀번호가 맞지 않습니다")
+        return Session(db, as_user(r))
+    except BaseException:
+        db.close()
+        raise
+
+
+def _set_pw(db, c, me: dict, mid: int, pw: str, what: str) -> None:
+    r = c.execute("SELECT * FROM members WHERE id=?", (mid,)).fetchone()
+    c.execute("UPDATE members SET pw=? WHERE id=?", (pw, mid))
+    db.audit(c, user=me, action="user.update", coll="users", rec_id=str(mid), label=f"{r['name']} ({r['account']}) {what}")
+
+
+def first_password(p: Path, acc: str, pw: str) -> None:
+    """acc: 이 PC 의 계정. 비밀번호가 아직 없는 관리자만."""
+    from .write.writer import _Conn
+    new = _make(pw)
+    db = _Conn(p, shared=True)
+    try:
+        with db.tx() as c:
+            me = member(c, acc)
+            if not me or me["role"] != "admin" or me["state"] != "on" or me["has_pw"]:
+                raise SharedError("비밀번호를 정할 수 없습니다. 화면을 다시 열어 주세요.")
+            _set_pw(db, c, me, me["id"], new, "비밀번호 정함")
+    finally:
+        db.close()
+
+
+def change_password(s: Session, old: str, pw: str) -> None:
+    new = _make(pw)
+    with s.db.tx() as c:
+        me = _admin(c, s)
+        if not _same(old, c.execute("SELECT pw FROM members WHERE id=?", (me["id"],)).fetchone()["pw"]):
+            raise WrongPassword("지금 비밀번호가 맞지 않습니다")
+        _set_pw(s.db, c, me, me["id"], new, "비밀번호 바꿈")
+
+
+def reset_password(s: Session, mid: int) -> None:
+    with s.db.tx() as c:
+        _set_pw(s.db, c, _admin(c, s), mid, "", "비밀번호 초기화")
 
 
 # ---- 권한 ----

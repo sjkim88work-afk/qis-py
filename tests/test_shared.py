@@ -6,7 +6,7 @@ import sqlite3
 import threading
 
 import pytest
-from PySide6.QtWidgets import QDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox
 from test_write_golden import base_db
 
 from qis import __main__ as M
@@ -385,7 +385,7 @@ def test_viewer_window_is_read_only(win):
     m.go("data")
     p = m.page("data")
     p.go_tab("shared")
-    assert not p.pane.rows and set(p.pane.btn) == {"leave"}
+    assert set(p.pane.btn) == {"leave"}
 
 
 def test_no_restore_while_shared(share, win):
@@ -399,21 +399,133 @@ def test_no_restore_while_shared(share, win):
     assert B.last(m.writer)["reason"] == "manual"
 
 
-def test_admin_approves_in_settings(share, win):
+PW = "비밀번호-1234"
+
+
+def admin_in(m, pw=PW):
+    m.go("admin")
+    p = m.page("admin")
+    p.pw.setText(pw)
+    p.pw2.setText(pw)
+    p.btn["login"].click()
+    return p
+
+
+def actions(share):
+    return [(r["action"], r["username"]) for r in rows(share, "SELECT action, username FROM audit ORDER BY id")]
+
+
+def test_admin_page_needs_login(share, win):
     with pytest.raises(S.SharedError):
         S.enter(share / "qis.db", "CORP\\new", "새사람")
     m = win(ADMIN)
-    p = m.page("data")
-    p.go_tab("shared")
-    pane = p.pane
+    m.go("admin")
+    p = m.page("admin")
+    assert p.session is None and set(p.btn) == {"login"} and not p.rows and p.first
+    p.pw.setText("짧음")
+    p.pw2.setText("짧음")
+    p.btn["login"].click()
+    assert p.session is None and "8자" in p.msg.text()
+    p.pw.setText(PW)
+    p.btn["login"].click()
+    assert p.session is None and "다릅니다" in p.msg.text()
+    admin_in(m)
     mid = next(u["id"] for u in S.members(m.store.con) if u["username"] == "CORP\\new")
-    name, role = pane.rows[mid]
+    name, role = p.rows[mid]
     name.setText("신입")
     role.setCurrentIndex(role.findData("editor"))
-    pane.btn["on:CORP\\new"].click()
+    p.btn["on:CORP\\new"].click()
     u = S.enter(share / "qis.db", "CORP\\new", "")
     assert (u["name"], u["role"]) == ("신입", "editor")
-    assert isinstance(pane.rows[mid][0], QLineEdit)
+    p.btn["logout"].click()
+    assert p.session is None and set(p.btn) == {"login"} and not p.rows and not p.first
+    assert [a for a, _ in actions(share)][-4:] == ["user.update", "login", "user.update", "logout"]
+    saved = rows(share, "SELECT pw FROM members WHERE account=?", (ADMIN,))[0]["pw"]
+    assert PW not in saved and len(saved) > 100
+    assert PW not in "".join(str(r) for r in rows(share, "SELECT * FROM audit"))
+
+
+def test_admin_wrong_password(share, win):
+    from qis.ui.pages import admin as A
+    S.first_password(share / "qis.db", ADMIN, PW)
+    m = win(ADMIN)
+    p = None
+    for _ in range(A.TRIES):
+        p = admin_in(m, "틀린비밀번호")
+        assert p.session is None and "맞지 않습니다" in p.msg.text()
+    assert actions(share)[-1] == ("login.fail", ADMIN)
+    p.pw.setText(PW)
+    p.btn["login"].click()                                          # 맞아도 잠시 기다려야 함
+    assert p.session is None and "초 뒤에" in p.msg.text()
+    p.wait_till = 0
+    p.btn["login"].click()
+    assert p.session is not None
+
+
+def test_admin_logs_in_on_viewers_pc(share, win):
+    """조회 PC — 메뉴는 보이지만 관리자만 들어감. 한 일은 로그인한 관리자의 이름으로."""
+    m = win(VIEW)
+    m.go("admin")
+    p = m.page("admin")
+    assert not p.btn["login"].isEnabled() and "그 관리자의 PC" in p.hint.text()      # 남의 PC 에서 첫 비밀번호를 정하지 못함
+    with pytest.raises(S.SharedError):
+        S.first_password(share / "qis.db", VIEW, PW)
+    S.first_password(share / "qis.db", ADMIN, PW)
+    with pytest.raises(S.SharedError):
+        S.first_password(share / "qis.db", ADMIN, PW)
+    admin_in(m)
+    kim = next(u["id"] for u in S.members(m.store.con) if u["username"] == KIM)
+    p.btn[f"off:{KIM}"].click()
+    assert rows(share, "SELECT state FROM members WHERE id=?", (kim,))[0]["state"] == "off"
+    assert actions(share)[-1] == ("user.update", ADMIN)
+    m.close()
+    assert p.session is None and actions(share)[-1] == ("logout", ADMIN)
+    with pytest.raises(S.WrongPassword):
+        S.login(share / "qis.db", VIEW, PW)
+
+
+def test_admin_password_change_and_reset(share, win):
+    p1 = share / "qis.db"
+    S.first_password(p1, ADMIN, PW)
+    s = S.login(p1, ADMIN, PW)
+    ids = {u["username"]: u["id"] for u in S.members(s.db.conn)}
+    with pytest.raises(S.WrongPassword):
+        S.change_password(s, "틀림", "새비밀번호-1234")
+    S.change_password(s, PW, "새비밀번호-1234")
+    with pytest.raises(S.WrongPassword):
+        S.login(p1, ADMIN, PW)
+    S.set_member(s, ids[KIM], name="김", role="admin", state="on")
+    S.first_password(p1, KIM, PW)
+    k = S.login(p1, KIM, PW)
+    S.reset_password(k, ids[ADMIN])
+    with pytest.raises(S.WrongPassword):
+        S.login(p1, ADMIN, "")
+    S.set_member(s, ids[KIM], name="김", role="editor", state="on")
+    with pytest.raises(S.SharedError, match="관리자만"):              # 로그인한 사이에 권한이 없어짐
+        S.reset_password(k, ids[ADMIN])
+    s.close()
+    k.close()
+
+
+def test_admin_menu_only_when_shared(tmp_path, win, qapp):
+    m = win(LEE)
+    assert "admin" in m.buttons and "admin" in m.index
+    m.resize(1200, 700)
+    m.set_nav_top(True)
+    m.set_nav_top(False)
+    assert m.nav_v.indexOf(m.buttons["admin"]) == m.nav_v.indexOf(m.buttons["data"]) + 1
+    d = m.page("data")
+    d.go_tab("backup")
+    d.pane.btn["audit"].click()                                     # 변경 이력은 관리자 화면에서만
+    assert m.current == "admin" and m.page("admin").session is None
+    base_db(tmp_path / "solo")
+    s = Store(tmp_path / "solo" / "qis.db")
+    one = MainWindow(s)
+    assert "admin" not in one.buttons
+    one.go("admin")
+    assert one.current == "dash"
+    one.close()
+    s.close()
 
 
 def test_move_and_join_from_settings(tmp_path, qapp, monkeypatch):

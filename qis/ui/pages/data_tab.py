@@ -85,6 +85,7 @@ class DataPane(QWidget):
              [("backup", "지금 백업", self.backup_now, not self.ro, ""), ("bfolder", "백업 폴더 열기", self.open_backup, not self.ro, "")]),
             ("백업에서 복원", T_RESTORE_SHARED if shared else T_RESTORE,
              [("restore", "복원…", self.restore, not self.ro and self.host is not None and not shared, "")]),
+            ("변경 이력", "관리자로 로그인하면 볼 수 있습니다.", [("audit", "관리자 화면 열기", lambda: self.host.go("admin"), True, "")]) if shared else
             ("변경 이력", T_AUDIT, [("audit", "변경 이력 보기", self.open_audit, self.db_file is not None, "")]),
         ])
         self._group(v, "내보내기", [

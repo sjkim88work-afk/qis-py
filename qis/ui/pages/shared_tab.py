@@ -1,12 +1,11 @@
-"""설정 › 함께 쓰기 — 공유 폴더로 옮기기 · 연결 · 끊기, 사용자 승인과 권한 (일은 qis/shared.py)."""
+"""설정 › 함께 쓰기 — 공유 폴더로 옮기기 · 연결 · 끊기 (일은 qis/shared.py). 사용자 승인과 권한은 admin.py."""
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
+                               QWidget)
 
 from ... import shared as S
 
@@ -43,7 +42,6 @@ class SharedPane(QWidget):
         self.user = getattr(host, "user", None)
         self.local = getattr(host, "local_dir", None)
         self.btn: dict[str, QPushButton] = {}
-        self.rows: dict[int, tuple[QLineEdit, QComboBox]] = {}
         self.v = QVBoxLayout(self)
         self.v.setContentsMargins(0, 0, 0, 0)
         if self.user is None:
@@ -53,12 +51,7 @@ class SharedPane(QWidget):
             return
         self.v.addWidget(QLabel(f"공유 폴더: {host.db.data_dir}\n이 PC 의 계정: {self.user['username']} · {self.user['name']} · "
                                 f"{S.ROLES[self.user['role']]}", wordWrap=True, textFormat=Qt.PlainText))
-        if self.user["role"] == "admin" and host.writer is not None:
-            self.v.addWidget(QLabel("<b>사용자</b>"))
-            self.box = QFrame(objectName="panel")
-            self.grid = QGridLayout(self.box)
-            self.v.addWidget(self.box)
-            self.draw()
+        self.v.addWidget(QLabel("사용자 승인과 권한은 왼쪽 메뉴의 '관리자' 에서 합니다.", wordWrap=True))
         self.v.addWidget(QLabel(T_SAFE, wordWrap=True, objectName="muted"))
         self._line("leave", "이 PC 연결 끊기", T_LEAVE, self.leave)
 
@@ -116,43 +109,3 @@ class SharedPane(QWidget):
         if ASK[0](self.window(), "이 PC 에서 공유 폴더 연결을 끊을까요?\n\n" + T_LEAVE):
             S.disconnect(self.local)
             self._quit("연결을 끊었습니다.")
-
-    # ---- 사용자 ----
-    def draw(self) -> None:
-        while self.grid.count():
-            w = self.grid.takeAt(0).widget()
-            w.hide()
-            w.deleteLater()
-        self.rows = {}
-        try:
-            us = S.members(self.host.store.con)
-        except sqlite3.Error as e:
-            self.grid.addWidget(QLabel(f"사용자를 읽지 못했습니다: {e}"), 0, 0)
-            return
-        for c, t in enumerate(("PC 계정", "이름", "권한", "상태", "")):
-            self.grid.addWidget(QLabel(t, objectName="muted"), 0, c)
-        for i, u in enumerate(us, 1):
-            name, role = QLineEdit(u["name"]), QComboBox()
-            for k, lb in S.ROLES.items():
-                role.addItem(lb, k)
-            role.setCurrentIndex(role.findData(u["role"]))
-            self.rows[u["id"]] = (name, role)
-            acts = QWidget()
-            h = QHBoxLayout(acts)
-            h.setContentsMargins(0, 0, 0, 0)
-            for key, label, state in {"pending": [("on", "승인", "on"), ("off", "거절", "off")], "on": [("save", "저장", "on"), ("off", "중지", "off")],
-                                      "off": [("on", "다시 사용", "on")]}[u["state"]]:
-                b = QPushButton(label)
-                b.clicked.connect(lambda _=False, m=u["id"], s=state: self.set_(m, s))
-                self.btn[f"{key}:{u['username']}"] = b
-                h.addWidget(b)
-            for c, w in enumerate((QLabel(u["username"], textFormat=Qt.PlainText), name, role, QLabel(S.STATES[u["state"]]), acts)):
-                self.grid.addWidget(w, i, c)
-
-    def set_(self, mid: int, state: str) -> None:
-        name, role = self.rows[mid]
-        try:
-            S.set_member(self.host.writer, mid, name=name.text(), role=role.currentData(), state=state)
-        except (S.SharedError, sqlite3.Error) as e:
-            TELL[0](self.window(), str(e), True)
-        self.draw()
