@@ -318,6 +318,37 @@ def test_eval_input_saved_with_window(env):
     assert e["score"] == 88 and e["verdict"] == "승인" and n["evalScore"] == 88 and n["validity"] == "적정"
 
 
+def test_eval_note_typing_keeps_scroll(env, qapp):
+    """사용자 의견 (2026-12-27): 종합 의견에 글을 쓰면 굴림이 위로 올라가 쓰던 칸이 안 보임 — 글자마다 단계 막대를 다시 만들던 것."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    dlg = UF.NcrDialog(env["db"], env["writer"], "z1", mode="reply")
+    dlg.show()
+    dlg.resize(1040, 600)
+    dlg.evalbox.w["start"].click()
+    sc, note = dlg.tabs.currentWidget(), dlg.evalbox.w["note"]
+    bar = sc.verticalScrollBar()
+    seen = []                                                                   # 연 직후의 배치 (긴 글 칸 높이) 가 끝날 때까지
+    while len(seen) < 50 and (len(seen) < 5 or len(set(seen[-4:])) > 1):
+        QTest.qWait(100)
+        seen.append(bar.maximum())
+    bar.setValue(bar.maximum())
+    top, steps = bar.value(), [dlg.track.itemAt(i).widget() for i in range(dlg.track.count())]
+    assert top > 0
+    QTest.mouseClick(note, Qt.LeftButton)
+    for ch in "abc":
+        QTest.keyClicks(note, ch)
+        QTest.qWait(50)
+        assert bar.value() == top
+    y = note.mapTo(sc.viewport(), QPoint(0, 0)).y()
+    assert note.text() == "abc" and 0 <= y and y + note.height() <= sc.viewport().height()
+    assert [dlg.track.itemAt(i).widget() for i in range(dlg.track.count())] == steps      # 보이는 것이 같으면 막대를 그대로 둠
+    on = next(b for b in steps if b.isChecked())
+    on.click()                                                                  # 지금 화면의 단계를 다시 눌러도 켜진 채
+    assert any(dlg.track.itemAt(i).widget().isChecked() for i in range(dlg.track.count()))
+    dlg.hide()
+
+
 def test_eval_delete_asks_and_readonly(env):
     db = env["db"]
     asked = []
