@@ -4,6 +4,7 @@
 이력 창: 줄을 누르면 (또는 두 번 누름 · Enter) 고른 건의 전체 이력이 새 창으로 — 이슈 · 불량 · FAR · NCR · RCA 단계와 기록을 날짜 순으로.
 출처를 누르면 그 창이 열림 (기록은 거기서 씀). v6.1 은 목록 오른쪽 칸 — 목록이 좁아져서 새 창으로 바꿈 (사용자 요청 2026-12-17).
 목록 · 이력의 글은 qis/domain/prog.py 가 만든다 (v6.1 과 같은 결과 — tests/test_prog_golden.py). 누르면 하는 일은 qis/ui/acts.py.
+보기: 목록 (v6.1) · 보드 · 타임라인 (v6.1 에 없음 — 같은 건을 다르게 그림, 규칙은 qis/domain/prog_view.py, 그림은 prog_views.py).
 'A3 보고서' (건이 종결된 뒤) · '이력 출력' 은 v6 과 같은 HTML 을 PDF 로 저장 (qis/domain/a3.py).
 """
 from __future__ import annotations
@@ -14,18 +15,20 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import a3 as A
 from ...domain import prog as PG
+from ...domain import prog_view as PV
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
 from ..fit import fit_dialog
-from ..widgets import add_title, page, panel, toolbar
+from ..widgets import add_title, page, panel, segment, toolbar
 from ..gone import gone
+from .prog_views import BoardView, TimelineView
 
 DONE_COL = {True: T["sub"], False: T["pri"]}
 
@@ -78,6 +81,12 @@ class ProgPage(ActRunner, QWidget):
         v.addLayout(top)
 
         tb, th = toolbar()
+        self.views: list[QPushButton] = []
+        for i, lab in enumerate(("목록", "보드", "타임라인")):
+            b = QPushButton(lab, checkable=True, autoExclusive=True, checked=i == 0)
+            b.clicked.connect(lambda _=False, i=i: self.set_view(i))
+            self.views.append(b)
+        segment(th, self.views)
         self.chips: list[QPushButton] = []
         for i in range(4):
             b = QPushButton(checkable=True)
@@ -102,6 +111,13 @@ class ProgPage(ActRunner, QWidget):
         self._deb.timeout.connect(lambda: self._set(q=self.q.text()))
         self.q.textChanged.connect(lambda _: self._deb.start())
         th.addWidget(self.q)
+        self.zoom = QComboBox(toolTip="타임라인 간격")
+        for lab, px in (("월 간격", 4), ("주 간격", 10), ("넓게", 22)):
+            self.zoom.addItem(lab, px)
+        self.zoom.setCurrentIndex(1)
+        self.zoom.currentIndexChanged.connect(lambda _: self.tline.set_zoom(self.zoom.currentData()))
+        self.zoom.hide()
+        th.addWidget(self.zoom)
         th.addStretch(1)
         v.addWidget(tb)
 
@@ -114,7 +130,14 @@ class ProgPage(ActRunner, QWidget):
         self.table.cellDoubleClicked.connect(lambda r, _c: self._row_open(r))
         self.table.activated.connect(lambda ix: self._row_open(ix.row()))          # Enter
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        lv.addWidget(self.table, 1)
+        self.board = BoardView()
+        self.board.opened.connect(self._row_open)
+        self.tline = TimelineView()
+        self.tline.opened.connect(self._row_open)
+        self.stack = QStackedWidget()
+        for x in (self.table, self.board, self.tline):
+            self.stack.addWidget(x)
+        lv.addWidget(self.stack, 1)
         self.help = QLabel(objectName="muted", wordWrap=True)
         self.help.setContentsMargins(12, 8, 12, 8)
         lv.addWidget(self.help)
@@ -175,6 +198,30 @@ class ProgPage(ActRunner, QWidget):
         hv.addWidget(self.ev, 1)
         hv.addWidget(QLabel(PG.HIST_HELP, objectName="muted", wordWrap=True))
         self.rv.addWidget(self.hbody, 1)
+
+    # ---- 보기 (목록 · 보드 · 타임라인) ----
+    def set_view(self, i: int) -> None:
+        self.views[i].setChecked(True)
+        self.stack.setCurrentIndex(i)
+        self.zoom.setVisible(i == 2)
+        self._draw_view()
+
+    def _draw_view(self) -> None:
+        """지금 보이는 보기만 그림 (목록은 refresh 가 그림). 거르기 · 순서 · 고른 건은 목록과 같음."""
+        i, L, db = self.stack.currentIndex(), self.lst, self.db
+        if L is None:
+            return
+        more = L.help[:-len(PG.HELP)]                       # '최근 300건만 보입니다 …' (있을 때만)
+        self.help.setText((L.help, more + PV.HELP_BOARD, more + PV.HELP_TIME)[i])
+        if i == 0:
+            return
+        cells = [PG.row_cells(db, c) for c in L.rows]
+        if i == 1:
+            self.board.draw(PV.board(db, L.rows, self.f.kind, self.f.done), cells, L.rows, [_due_html(x["due"]) for x in cells], L.sel, L.empty)
+        else:
+            tl = PV.timeline(db, L.rows)
+            sel = next((n for n, c in enumerate(L.rows) if L.sel and c["id"] == L.sel["id"]), -1)
+            self.tline.draw(tl, cells, sel, db.today, PV.span(db, tl), L.empty)
 
     # ---- 거르기 ----
     def _set(self, **kw) -> None:
@@ -293,7 +340,7 @@ class ProgPage(ActRunner, QWidget):
             t.clearSelection()
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.help.setText(L.help)
+        self._draw_view()
         self._hist(selc)
 
     def _show_win(self) -> None:
