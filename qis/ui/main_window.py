@@ -43,12 +43,15 @@ from .pages.settings import SettingsPage
 from .pages.master import MasterPage
 from .gone import gone
 
+# 묶음: 우리가 직접 푸는 일 (내부 공정: 신속대응 → RCA) 과 협력사에 요구하는 일 (NCR → 대책서) 을 나눔 — v6.1 과 일부러 다름
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("dash", "대시보드")]),
-    ("이슈 관리", [("issue", "이슈"), ("qrqc", "신속대응")]),
-    ("부적합 관리", [("defect", "불량 관리"), ("ncr", "NCR / 8D"), ("case", "RCA"), ("prog", "진행 현황")]),
+    ("이슈 관리", [("issue", "이슈")]),
+    ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
+    ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
+    ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질")]),
     ("정기검사 관리", [("insp", "정기검사")]),
-    ("분석", [("sup", "협력사 품질"), ("copq", "COPQ"), ("kpi", "KPI")]),
+    ("분석", [("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
 ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
