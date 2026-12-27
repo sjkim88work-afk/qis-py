@@ -10,12 +10,13 @@ from qis.ui.main_window import MENU, MainWindow
 from qis.ui.pages.defects import DefectsPage
 
 
-def test_menu_matches_v61(qapp, data_dir):
-    """메뉴 묶음 · 순서가 v6.1 과 같음 (진행 현황은 RCA 다음)."""
+def test_menu_groups(qapp, data_dir):
+    """메뉴 묶음 · 순서 — 신속대응 · RCA 는 내부 공정, NCR · 협력사 품질은 협력사 (v6.1 과 일부러 다름)."""
     w = MainWindow(Store(db_path(data_dir)))
-    assert [g for g, _ in MENU] == ["현황", "이슈 관리", "부적합 관리", "정기검사 관리", "분석", "관리"]
+    assert [g for g, _ in MENU] == ["현황", "이슈 관리", "부적합 관리", "내부 공정", "협력사", "정기검사 관리", "분석", "관리"]
+    assert [k for k, _ in dict(MENU)["내부 공정"]] == ["qrqc", "case"] and [k for k, _ in dict(MENU)["협력사"]] == ["ncr", "sup"]
     keys = [k for _, items in MENU for k, _ in items]
-    assert keys[:7] == ["dash", "issue", "qrqc", "defect", "ncr", "case", "prog"] and len(keys) == 13
+    assert keys[:8] == ["dash", "issue", "defect", "prog", "qrqc", "case", "ncr", "sup"] and len(keys) == 13
     assert w.current == "dash"
     w.go("defect")
     assert w.current == "defect" and w.buttons["defect"].isChecked()
