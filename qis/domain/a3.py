@@ -147,7 +147,7 @@ def a3_html(db: Db, kind: str, rid, photos) -> dict:
     if c:
         st = f"RCA {_t(c, 'CaseNo')} · {_t(c, 'Stage')} · {_t(c, 'Status')}"
     elif n:
-        st = f"{_t(n, 'no')} · {R.ncr_status(n)}"
+        st = f"{_t(n, 'no')} · {R.ncr_label(n)}"
     else:
         st = R.def_stage(db, d)["label"] if d else ""
     title = or_(c.get("Title") if c else None, n.get("title") if n else None,
@@ -221,7 +221,7 @@ def a3_html(db: Db, kind: str, rid, photos) -> dict:
                              "done": a.get("DoneDate"), "st": a.get("ActionStatus")})
     if n and (truthy(n.get("d5")) or truthy(n.get("d6"))):
         acts.append({"t": _T(n.get("d5"), n.get("d6")).replace("\n", " / "), "k": "협력사 대책", "o": sup, "due": n.get("dueDate"),
-                     "done": or_(n.get("approvedDate"), ""), "st": "승인" if n.get("validity") == "적정" else R.ncr_status(n)})
+                     "done": or_(n.get("approvedDate"), ""), "st": "승인" if n.get("validity") == "적정" else R.ncr_label(n)})
     if not c and (truthy(ic.get("d5")) or truthy(ic.get("d6"))):
         acts.append({"t": _T(ic.get("d5"), ic.get("d6")).replace("\n", " / "), "k": f"사내 대책 ({R.ica_level(db, d)})", "o": d.get("owner"),
                      "due": ic.get("due"), "done": ic.get("doneDate"), "st": "완료" if truthy(ic.get("doneDate")) else "진행"})

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QComboBox, QStackedWidget, QDialog, QHBoxLayout, 
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
+from ...domain import ncr_resp as NR
 from ...domain import rcv as RC
 from ...domain import sup as SU
 from ...domain.js import js_str, locale_num
@@ -243,6 +244,7 @@ class SupPage(QWidget):
         self.db, self.writer, self.readonly_reason, self.nav = db, writer, readonly_reason, nav
         self.f = SU.default_filter(db)
         self.lf = RC.RlFilter()                         # 입고 내역 거르기 (v6 state.rl)
+        self.nk, self.nd = "", 1                        # NCR 대응 현황 정렬
         self.rk, self.rd, self.year = "", 1, ""        # 입고 현황 정렬 · 연도 (v6 msState.rcvq · state.rcvYear)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -283,9 +285,10 @@ class SupPage(QWidget):
         # 세부 메뉴 — 하나를 골라 화면 전체 높이로 봄 (v6.1 은 접는 묶음 셋을 위아래로 — 표가 낮아져 줄이 잘림, 사용자 요청 2026-12-17)
         sub = FlowRow()
         self.sq_tog = QPushButton("협력사별 품질 현황", checkable=True, autoExclusive=True)
+        self.nr_tog = QPushButton("NCR 대응 현황", checkable=True, autoExclusive=True)
         self.rcv_tog = QPushButton("월별 입고수량 현황", checkable=True, autoExclusive=True)
         self.rl_tog = QPushButton("입고 내역", checkable=True, autoExclusive=True)
-        self.tabs = {"sq": self.sq_tog, "rcv": self.rcv_tog, "rl": self.rl_tog}
+        self.tabs = {"sq": self.sq_tog, "nr": self.nr_tog, "rcv": self.rcv_tog, "rl": self.rl_tog}
         segment(sub, list(self.tabs.values()))
         sub.addStretch(1)
         v.addLayout(sub)
@@ -304,6 +307,20 @@ class SupPage(QWidget):
         self.table.cellClicked.connect(self._clicked)
         sv.addWidget(self.table, 1)
         self.views.addWidget(self.sq_body)
+        # NCR 대응 현황 (v6.1 에 없음 — 미회신 · 강제 종결 집계, 2026-12-27)
+        self.nr_body = QWidget()
+        nv = QVBoxLayout(self.nr_body)
+        nv.setContentsMargins(0, 0, 0, 0)
+        self.nr_head = _head("")
+        nv.addWidget(self.nr_head)
+        nv.addWidget(QLabel("발행일이 기간 안인 NCR 을 셉니다. 파란 글자를 누르면 그 NCR 목록을 엽니다.", wordWrap=True, objectName="muted"))
+        self.nr = _table(len(NR.HEAD))
+        self.nr.setObjectName("supNcrResp")
+        self.nr.horizontalHeader().setStretchLastSection(False)
+        self.nr.horizontalHeader().sectionClicked.connect(self.nr_sort_by)
+        self.nr.cellClicked.connect(self._nr_clicked)
+        nv.addWidget(self.nr, 1)
+        self.views.addWidget(self.nr_body)
         # 월별 입고수량 현황
         self.rcv_body = QWidget()
         rv = QVBoxLayout(self.rcv_body)
@@ -389,6 +406,11 @@ class SupPage(QWidget):
             self.rk, self.rd = k, SU.default_dir(k)
         self.fill_rcv()
 
+    def nr_sort_by(self, col: int) -> None:
+        k = NR.KEYS[col]
+        self.nk, self.nd = (k, -self.nd) if self.nk == k else (k, SU.default_dir(k))
+        self.fill_nr()
+
     def _year(self, _i) -> None:
         y = self.year_box.currentData()
         if y and y != self.year:
@@ -396,14 +418,16 @@ class SupPage(QWidget):
             self.fill_rcv()
 
     def view(self) -> str:
-        """지금 보는 세부 메뉴: sq (협력사별 품질 현황) · rcv (월별 입고수량 현황) · rl (입고 내역)."""
-        return ("sq", "rcv", "rl")[self.views.currentIndex()]
+        """지금 보는 세부 메뉴: sq (협력사별 품질 현황) · nr (NCR 대응 현황) · rcv (월별 입고수량 현황) · rl (입고 내역)."""
+        return ("sq", "nr", "rcv", "rl")[self.views.currentIndex()]
 
     def show_view(self, k: str) -> None:
         self.tabs[k].setChecked(True)
-        self.views.setCurrentIndex(("sq", "rcv", "rl").index(k))
+        self.views.setCurrentIndex(("sq", "nr", "rcv", "rl").index(k))
         if k == "rcv":
             self.fill_rcv()
+        elif k == "nr":
+            self.fill_nr()
 
     # ---- 그리기 ----
     def refresh(self) -> None:
@@ -411,6 +435,8 @@ class SupPage(QWidget):
         self.fill_list()
         if self.view() == "rcv":
             self.fill_rcv()
+        elif self.view() == "nr":
+            self.fill_nr()
         self.fill_lines()
 
     def fill_list(self) -> None:
@@ -436,6 +462,33 @@ class SupPage(QWidget):
                     h = f"<a href='#'><b>{escape(cell['t'])}</b></a>" + (" " + muted(cell["sub"]) if cell.get("sub") else "")
                 t.setItem(r, c, _item(h, right=SU.HEAD[c][2], rid=x["s"].get("id")))
         _fit(t)
+
+    def fill_nr(self) -> None:
+        """NCR 대응 현황 — 끝 줄은 합계."""
+        xs = self.nr_rows = NR.rows(self.db, self.f.frm, self.f.to, self.nk, self.nd)
+        t = self.nr
+        t.setHorizontalHeaderLabels([f"{h[1]} {_arrow(self.nk == h[0], self.nd)}" for h in NR.HEAD])
+        for c, h in enumerate(NR.HEAD):
+            t.horizontalHeaderItem(c).setToolTip((f"{h[3]} · " if h[3] else "") + "클릭해서 정렬")
+        self.nr_head.setText(NR.summary(xs))
+        t.clearSpans()
+        t.setRowCount(len(xs) + 1)
+        if not xs:
+            t.setSpan(0, 0, 1, len(NR.HEAD))
+            t.setItem(0, 0, _item(muted(NR.EMPTY)))
+        for r, x in enumerate([*xs, NR.total(xs)] if xs else []):
+            for c, (h, v) in enumerate(zip(NR.HEAD, NR.cells(x))):
+                txt = f"<b>{escape(v)}</b>" if r == len(xs) or c == 0 else escape(v)
+                if v and r < len(xs) and h[4] is not None and x["sid"]:
+                    txt = f"<a href='#'>{txt}</a>"
+                t.setItem(r, c, _item(txt if v else "", right=h[2], rid=x["sid"]))
+        _fit(t)
+
+    def _nr_clicked(self, r: int, c: int) -> None:
+        """협력사 · 대책 요청 · 미회신 · 강제 종결 → 그 협력사의 같은 기간 NCR 목록."""
+        st = NR.HEAD[c][4]
+        if self.nav and st is not None and 0 <= r < len(self.nr_rows) and self.nr_rows[r]["sid"] and (c == 0 or self.nr_rows[r][NR.KEYS[c]]):
+            self.nav("ncr", {"status": st, "sup": self.nr_rows[r]["sid"], "from": self.f.frm, "to": self.f.to})
 
     def fill_rcv(self) -> None:
         ys = SU.rcv_years(self.db)

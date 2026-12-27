@@ -23,7 +23,7 @@ from .js import diff_days, js_round, js_str, js_trim, locale_num, num, number, o
 from .model import Db
 from .ncr_print import esc
 from .ppm import share_of, sup_month_ppm
-from .rules import ncr_close_date
+from .rules import ncr_close_date, ncr_forced
 
 KPI_DIR = {"down": "낮을수록 좋음", "up": "높을수록 좋음"}
 KPI_AGG = {"sum": "합계", "avg": "평균", "last": "마지막 값"}
@@ -124,8 +124,8 @@ def _ncr8d(db: Db, m: str) -> tuple:
     L = [n for n in db.ncrs if n.get("reqType") != "단순 통보" and _in_m(n.get("verifyDue"), m) and s(n.get("verifyDue")) <= t]
 
     def ok(n):
-        c = ncr_close_date(n)
-        return truthy(c) and s(c) <= s(n.get("verifyDue"))
+        c = ncr_close_date(n)                 # 강제 종결은 대책이 끝난 것이 아니므로 기한 내 종결로 세지 않음
+        return truthy(c) and not ncr_forced(n) and s(c) <= s(n.get("verifyDue"))
     return sum(1 for n in L if ok(n)), len(L)
 
 

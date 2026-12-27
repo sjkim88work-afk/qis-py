@@ -119,7 +119,7 @@ def ncr_of(db: Db, c: dict):
 
 def ncr_st(db: Db, c: dict) -> str:
     n = ncr_of(db, c)
-    return R.ncr_status(n) if n else ""
+    return R.ncr_label(n) if n else ""        # 강제 종결은 대책 승인 · 검증 완료로 보지 않음
 
 
 def ncr_ok(db: Db, c: dict) -> bool:
@@ -515,7 +515,7 @@ def head(db: Db, c: dict, show_gate: bool, tab: str = "basic") -> dict:
     scope = {"t": f"사내 분석: {_s(RCA_LBL.get(sc) if isinstance(sc, str) else None)}", "cls": "bg " + ("mut" if sc == "없음" else "warn")} if truthy(sc) else None
     if n or ds:
         if n:
-            lnk.append({"t": f"{_s(n.get('no'))} · {R.ncr_status(n)}", "cls": "bg inf"})
+            lnk.append({"t": f"{_s(n.get('no'))} · {R.ncr_label(n)}", "cls": "bg inf"})
         if ds:
             lnk.append({"t": f"불량 {len(ds)}건 · {locale_num(_sum_qty(ds))}개", "cls": "bg mut"})
             g = sorted(R.sev_of(db, d)["grade"] for d in ds)[0]
@@ -561,7 +561,7 @@ def ncr_note(db: Db, c: dict, where: str) -> str:
     n = ncr_of(db, c)
     if not n:
         return ""
-    st, ok = R.ncr_status(n), ncr_ok(db, c)
+    st, ok = R.ncr_label(n), ncr_ok(db, c)
     no = _s(n.get("no"))
     if where == "cause":
         return ((f"협력사 대책서가 승인되어 {no}의 D4 원인을 발생 원인에 옮겼습니다." if ok else f"협력사 원인분석은 {no}에서 받습니다 (현재: {st}).")

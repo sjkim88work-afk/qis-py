@@ -199,7 +199,7 @@ def act_cell(db: Db, d: dict) -> ActCell:
     elif r == "미정" and not done:
         A.todos.append(ActTodo("FAR 요청", "귀책 조사 요청", True, ("far", did)))
     if n:
-        A.lines.append(ActLine("NCR", f"{s(n.get('no'))} {R.ncr_status(n)}", "inf", ("ncr", n.get("id"))))
+        A.lines.append(ActLine("NCR", f"{s(n.get('no'))} {R.ncr_label(n)}", "inf", ("ncr", n.get("id"))))
     elif r in ("협력사", "공동") and not done:
         rs = R.ncr_reasons(db, d)
         A.todos.append(ActTodo("NCR 발행", " / ".join(rs) or "협력사에 대책서 요청", len(rs) > 0, ("ncr_new", did)))

@@ -510,7 +510,7 @@ def rep_hint(db: Db, f: NcrForm) -> tuple[str, str]:
     if rep:
         p = next((x for x in db.ncrs if x.get("no") == rep and x.get("id") != me), None)
         if p:
-            return (f"이전 NCR {p.get('issueDate') or ''} 발행 · {R.ncr_status(p)}" + (f" · 검증 {p['verifyResult']}" if truthy(p.get("verifyResult")) else ""), "")
+            return (f"이전 NCR {p.get('issueDate') or ''} 발행 · {R.ncr_label(p)}" + (f" · 검증 {p['verifyResult']}" if truthy(p.get("verifyResult")) else ""), "")
         return "등록되지 않은 번호입니다 (그대로 저장은 됩니다)", ""
     sid, pn = v["supplierId"], js_trim(v["partNo"])
     if not pn:
@@ -519,7 +519,7 @@ def rep_hint(db: Db, f: NcrForm) -> tuple[str, str]:
                key=lambda x: s(or_(x.get("issueDate"), "")), reverse=True)
     if not c:
         return "", ""
-    return f"같은 품번의 이전 NCR {c[0]['no']} ({c[0].get('issueDate') or ''} · {R.ncr_status(c[0])})", c[0]["no"]
+    return f"같은 품번의 이전 NCR {c[0]['no']} ({c[0].get('issueDate') or ''} · {R.ncr_label(c[0])})", c[0]["no"]
 
 
 # ---- 불량에서 NCR 발행 (v6 ncrFromDefect) ----
@@ -774,7 +774,7 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
     touch(n)
     _after_save(db, colls, today, now)
     n = next(x for x in colls["ncrs"] if x.get("id") == n["id"])
-    msg = f"{n['no']} 저장됨 (상태: {R.ncr_status(n)})"
+    msg = f"{n['no']} 저장됨 (상태: {R.ncr_label(n)})"
     follow = None
     if not was_closed and R.ncr_status(n) == "종결":
         a, follow = _after_close(db, colls, n)

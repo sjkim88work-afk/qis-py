@@ -236,7 +236,11 @@ def notify_late(db: Db, n: dict) -> bool:
     return (not ncr_notified(n)) and truthy(n.get("issueDate")) and db.today > add_days(n["issueDate"], NOTIFY_GRACE)
 
 
-def ncr_status(n: dict) -> str:
+FORCED = "강제 종결"
+
+
+def ncr_flow(n: dict) -> str:
+    """강제 종결을 보지 않은 원래 단계 (v6.1 ncrStatus)."""
     if truthy(n.get("verifyDate")) and vf_ok(n.get("verifyResult")):
         return "종결"
     if truthy(n.get("verifyDate")) and vf_ng(n.get("verifyResult")):
@@ -254,9 +258,33 @@ def ncr_status(n: dict) -> str:
     return "발행"
 
 
+def ncr_forced(n: dict) -> bool:
+    """협력사 대응이 끝나지 않은 채 강제 종결한 NCR (v6.1 에 없는 규칙, 2026-12-27). 뒤에 '유효'로 검증하면 보통 종결로 봄."""
+    return truthy(n.get("forceClose")) and ncr_flow(n) != "종결"
+
+
+def ncr_status(n: dict) -> str:
+    """판정에 쓰는 상태. 강제 종결도 '종결' — 화면에 보일 글은 ncr_label."""
+    return "종결" if truthy(n.get("forceClose")) else ncr_flow(n)
+
+
+def ncr_label(n: dict) -> str:
+    """화면에 보일 상태 — 강제 종결을 보통 종결과 나눠 보임."""
+    return FORCED if ncr_forced(n) else ncr_status(n)
+
+
+def ncr_no_reply(db: Db, n: dict) -> bool:
+    """대책서 미회신 — 회신 기한이 지났거나, 회신을 받지 못한 채 강제 종결한 NCR."""
+    if n.get("reqType") == "단순 통보" or not ncr_notified(n) or truthy(n.get("replyDate")):
+        return False
+    return ncr_forced(n) or (truthy(n.get("dueDate")) and db.today > s(n["dueDate"]))
+
+
 def ncr_close_date(n: dict) -> str:
     if ncr_status(n) != "종결":
         return ""
+    if ncr_forced(n):
+        return s(or_(n["forceClose"].get("date"), ""))
     return or_(n.get("verifyDate"), or_(n.get("notifyDate"), n.get("issueDate"), "") if n.get("reqType") == "단순 통보" else "")
 
 
@@ -341,6 +369,8 @@ def ncr_flags(db: Db, n: dict) -> dict:
     t, st, info = db.today, ncr_status(n), n.get("reqType") == "단순 통보"
     notified = ncr_notified(n)
     vd = n.get("verifyDue")
+    if ncr_forced(n):                 # 강제 종결 — 더 기다릴 기한이 없음
+        return dict.fromkeys(("requestLate", "d3Late", "replyLate", "verifyLate", "verifySoon", "farLate", "rework"), False)
     return {
         "requestLate": notify_late(db, n),
         "d3Late": (not info) and notified and truthy(n.get("d3Due")) and not truthy(n.get("d3Date"))
@@ -433,6 +463,8 @@ def def_stage0(db: Db, d: dict) -> dict:
     n = _ncr_of(db, d)
     if n:
         st = ncr_status(n)
+        if ncr_forced(n):
+            return {"done": True, "label": "완료(강제 종결)", "cls": "ok"}
         if st == "검증 무효":
             return {"label": "재발 — 재대책 필요", "cls": "bad"}
         if n.get("reqType") == "단순 통보":

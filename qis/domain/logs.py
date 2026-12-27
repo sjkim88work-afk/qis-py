@@ -172,6 +172,10 @@ def auto_events(db: Db, d: dict | None, n: dict | None, lbl: str = "") -> list[d
             add(n["approvedDate"], f"대책서 승인 — 연결 불량 완료 처리 · 유효성 검증 기한 {or_(n.get('verifyDue'), '-')}", "NCR")
         if truthy(n.get("verifyDate")):
             add(n["verifyDate"], f"유효성 검증 — {or_(n.get('verifyResult'), '결과 미입력')}", "NCR")
+        for x in [*(n.get("forceHist") or []), *([n["forceClose"]] if truthy(n.get("forceClose")) else [])]:
+            add(x.get("date"), f"강제 종결 — {js_str(or_(x.get('reason'), ''))}{' · ' + js_str(x['text']) if truthy(x.get('text')) else ''}", "NCR")
+            if truthy(x.get("cancelDate")):
+                add(x["cancelDate"], "강제 종결 취소", "NCR")
         f = n.get("far")
         if truthy(f) and truthy(f.get("reqDate")):
             add(f["reqDate"], f"FAR 요청 — {or_(f.get('purpose'), '불량 분석')}{' · 시료 ' + js_str(f['sampleQty']) if truthy(f.get('sampleQty')) else ''}"

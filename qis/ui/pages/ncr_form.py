@@ -94,6 +94,9 @@ class NcrDialog(QDialog):
         self.b_rca = QPushButton("RCA 요청")
         self.b_rca.clicked.connect(self.rca)
         foot.addWidget(self.b_rca)
+        self.b_force = QPushButton(R.FORCED)
+        self.b_force.clicked.connect(self.force)
+        foot.addWidget(self.b_force)
         self.dirty = QLabel("", objectName="muted")
         foot.addWidget(self.dirty, 1)
         self.b_8d = QPushButton("8D 출력", toolTip="8D 보고서를 PDF 파일로 저장 (저장하지 않은 바꾼 값이 있으면 먼저 저장)")
@@ -445,11 +448,16 @@ class NcrDialog(QDialog):
         self._track()
         self.dirty.setText("저장하지 않은 바꾼 값이 있습니다 — 진행 기록과 달리 다른 칸은 '저장'을 눌러야 저장됩니다" if f.other else "")
         rec = db.by_id("ncrs", f.nid) if f.nid else None
-        self.rework_box.setVisible(bool(rec) and R.vf_ng(rec.get("verifyResult")) and not self.ro)       # v6: 연 때의 기록 기준
+        self.rework_box.setVisible(bool(rec) and R.vf_ng(rec.get("verifyResult")) and not R.ncr_forced(rec) and not self.ro)       # v6: 연 때의 기록 기준
         hist = (rec or {}).get("verifyHist") or []
         self.vf_hist.setText("이전 검증 이력: " + " · ".join(f"{i + 1}차 {h.get('date') or ''} {h.get('result') or ''}" for i, h in enumerate(hist)) if hist else "")
         self.b_del.setVisible(bool(f.nid) and f.mode == "issue" and not self.ro)
         self.b_rca.setVisible(bool(f.nid))
+        from ...domain import ncr_actions as NA
+        undo = bool(f.nid) and NA.can_unforce(db, f.nid)
+        self.b_force.setText("강제 종결 취소" if undo else R.FORCED)
+        self.b_force.setToolTip("" if undo else "협력사 대응이 되지 않는 NCR 을 사유를 남기고 종결합니다")
+        self.b_force.setVisible(bool(f.nid) and not self.ro and (undo or NA.can_force(db, f.nid)))
         self.b_8d.setVisible(bool(f.nid) and f.mode == "verify")                       # v6 ncrFoot: 8D 출력은 검증 · 종결 화면
         from .. import nav
         self.b_hist.setVisible(bool(f.nid) and f.mode != "reply" and nav.available())
@@ -477,7 +485,10 @@ class NcrDialog(QDialog):
                         + ("" if far.get("src") and self.db.by_id("defects", far["src"]) else " (연결 불량이 없는 NCR — 읽기만 됩니다)"))
         if f.nid:
             n = self.db.by_id("ncrs", f.nid) or {}
-            if R.ncr_status(n) == "종결":
+            fc = n.get("forceClose")
+            if R.ncr_forced(n):
+                bits.append(badge(R.FORCED, "mut") + " " + escape(" · ".join(str(x) for x in (fc.get("date"), fc.get("reason"), fc.get("text")) if x)))
+            elif R.ncr_status(n) == "종결":
                 bits.append(badge("종결", "ok"))
             elif R.ncr_esc(self.db, n):
                 bits.append(badge("에스컬레이션", "bad") + f" 대책서 보완요청·반려·검증 무효가 {R.ncr_rejects(self.db, n)}회입니다. 현장 감사나 상위 보고를 검토하세요.")
@@ -661,6 +672,18 @@ class NcrDialog(QDialog):
             return True
         return False
 
+    def force(self) -> bool:
+        """강제 종결 · 강제 종결 취소."""
+        from ...domain.ncr_actions import can_unforce
+        if self.ro or not self.f.nid or not self._leave_ok():
+            return False
+        fn = self.actions.unforce if can_unforce(self.db, self.f.nid) else self.actions.force
+        if fn(self.f.nid):
+            self.changed, self.saved_id = True, self.f.nid
+            self.accept()
+            return True
+        return False
+
     def rca(self) -> str:
         if not self.f.nid:
             return ""
@@ -765,7 +788,7 @@ def issue_from_defect(parent, db: Db, writer, did: str, extra: list[str] | None 
     for kind, title, ok in F.from_defect_questions(chk):
         if kind == "open":
             body = "같은 건이면 기존 NCR에 이 불량을 연결하세요. 다른 건이면 새 NCR을 발행하세요.\n\n" + "\n".join(
-                f"{n.get('no')} — {R.ncr_status(n)}" + (f" · {sup_name(db, n.get('supplierId'))}" if n.get("supplierId") else "")
+                f"{n.get('no')} — {R.ncr_label(n)}" + (f" · {sup_name(db, n.get('supplierId'))}" if n.get("supplierId") else "")
                 + (f" · {n.get('partNo')}" if n.get("partNo") else "") + f" · 연결 불량 {len(n.get('defectIds') or [])}건" for n in chk["open"])
             r = ask(title, body, ok, True)
             if not r:

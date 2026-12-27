@@ -132,6 +132,27 @@ class Actions:
             return False
         return self._save(A.rework(self.db, nid), nid)
 
+    def force(self, nid: str, values: dict | None = None) -> bool:
+        """강제 종결 — 창에서 사유를 고르고 저장 (values 를 주면 창 없이: 시험용)."""
+        self.on_start()
+        if not self.can() or not A.can_force(self.db, nid):
+            return False
+        if values is None:
+            dlg = ForceDialog(self.parent, self.db, nid)
+            if not dlg.exec():
+                return False
+            values = dlg.values()
+        return self._save(A.force_close(self.db, nid, values["reason"], values.get("text", "")), nid, undo=True)
+
+    def unforce(self, nid: str) -> bool:
+        self.on_start()
+        if not self.can() or not A.can_unforce(self.db, nid):
+            return False
+        n = self.db.by_id("ncrs", nid)
+        if not self.ask(f"{n.get('no')} 강제 종결을 취소할까요?", "강제 종결 전 단계로 돌아갑니다. 강제 종결했던 기록은 이력에 남습니다.", "강제 종결 취소"):
+            return False
+        return self._save(A.unforce(self.db, nid), nid)
+
     def delete(self, nid: str) -> bool:
         self.on_start()
         q = A.question(self.db, "delete", nid)
@@ -161,6 +182,47 @@ class Actions:
             if from_ncr(self.parent, self.db, self.writer, nid, notify=self.notify):
                 self.refresh()
         return k
+
+
+class ForceDialog(QDialog):
+    """강제 종결 — 지금까지의 대응 · 사유 · 내용."""
+
+    def __init__(self, parent, db: Db, nid: str):
+        super().__init__(parent)
+        n = db.by_id("ncrs", nid) or {}
+        d = A.force_info(db, nid)
+        self.setWindowTitle(f"{n.get('no')} 강제 종결")
+        self.setMinimumWidth(480)
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel(d["facts"], wordWrap=True))
+        f = QFormLayout()
+        self.reason = QComboBox()
+        self.reason.addItems(A.FORCE_REASONS)
+        self.reason.setCurrentText(d["reason"])
+        self.text = QPlainTextEdit(placeholderText="예: 3회 독촉했으나 회신 없음")
+        grow_text(self.text, 70)
+        f.addRow("사유", self.reason)
+        f.addRow("내용", self.text)
+        v.addLayout(f)
+        self.err = QLabel("", objectName="muted")
+        v.addWidget(self.err)
+        v.addWidget(QLabel(f"NCR 을 종결하고 연결 불량 {d['defects']}건의 협력사 대응을 끝냅니다. 미회신 · 강제 종결 건수는 ‘협력사 품질 › NCR 대응 현황’에 남습니다. "
+                           "나중에 NCR 창에서 취소할 수 있습니다.", objectName="muted", wordWrap=True))
+        bb = QDialogButtonBox()
+        bb.addButton("강제 종결", QDialogButtonBox.AcceptRole)
+        bb.addButton("취소", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self._ok)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def _ok(self) -> None:
+        if self.values()["reason"] == "기타" and not self.values()["text"].strip():
+            self.err.setText("사유가 ‘기타’이면 내용을 입력하세요")      # 창을 닫지 않고 알림
+            return
+        self.accept()
+
+    def values(self) -> dict:
+        return {"reason": self.reason.currentText(), "text": self.text.toPlainText()}
 
 
 class NudgeDialog(QDialog):

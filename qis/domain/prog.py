@@ -84,7 +84,7 @@ def prog_done_cases(db: Db) -> list[dict]:
         if (R.ncr_status(n) == "종결" or hand) and not any(x.get("NcrId") == n.get("id") for x in cases):
             C.append({"kind": "ncr", "obj": n, "id": n.get("id"), "title": n.get("no"),
                       "sub": js_trim(f"{js_str(or_(n.get('partNo'), ''))} {js_str(or_(n.get('partName'), ''))}"),
-                      "sup": P.sup_name(db, n.get("supplierId")), "status": "수동 종결" if hand else "종결", "owner": or_(n.get("owner"), ""), "end": P.case_last(db, "ncr", n)})
+                      "sup": P.sup_name(db, n.get("supplierId")), "status": "수동 종결" if hand else R.ncr_label(n), "owner": or_(n.get("owner"), ""), "end": P.case_last(db, "ncr", n)})
     for d in db.defects:
         iv = R.ica_verify(db, d)
         if not truthy(d.get("ncrId")) and not R.def_case(db, d) and R.is_done(db, d) and not (iv and iv.get("k") in ("wait", "late", "ng")):
@@ -333,7 +333,7 @@ def hist(db: Db, c: dict, f: ProgFilter) -> Hist:
         steps.append(("FAR", ok, "판정 " + js_str(far[0]["inv"]["verdict"]) if ok else "조사 중"))
     if B["ncr"]:
         st = R.ncr_status(B["ncr"])
-        steps.append(("NCR", st == "종결", f"{_tpl(B['ncr'].get('no'))} · {st}"))
+        steps.append(("NCR", st == "종결", f"{_tpl(B['ncr'].get('no'))} · {R.ncr_label(B['ncr'])}"))
     if B["rca"]:
         r = B["rca"]
         steps.append(("RCA", r.get("Status") in ("종결", "취소"), f"{_tpl(r.get('CaseNo'))} · {js_str(or_(r.get('Stage'), ''))}"))

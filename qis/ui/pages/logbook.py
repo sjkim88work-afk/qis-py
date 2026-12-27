@@ -217,7 +217,7 @@ class LogDialog(QDialog):
     def _head_ncr(self) -> str:
         from ...domain import ncr_list as NL
         db, n = self.db, (self.book.obj if self.deferred else self.db.by_id("ncrs", self.did)) or {}
-        st = R.ncr_status(n)
+        st = R.ncr_label(n)
         bits = [badge(st, NL.ST_CLS.get(st, "mut")), badge(str(n.get("reqType") or "8D 보고서"), "mut"),
                 badge(f"연결 불량 {len(n.get('defectIds') or [])}건", "mut")]
         fs = R.far_state(db, n)
@@ -242,7 +242,7 @@ class LogDialog(QDialog):
                 badge(f"처리 {d.get('disposition') or '-'}", "mut"), badge(f"귀책 {d.get('resp') or '-'}", "mut"), badge(st["label"], st["cls"])]
         if vf:
             bits.append(badge(vf["label"], vf["cls"]))
-        bits.append(badge(f"{n.get('no')} · {R.ncr_status(n)}", "inf") if n else badge(f"NCR 없음 ({sv['resp']})", "mut"))
+        bits.append(badge(f"{n.get('no')} · {R.ncr_label(n)}", "inf") if n else badge(f"NCR 없음 ({sv['resp']})", "mut"))
         if L.cost_total(d):
             bits.append(badge(f"비용 {L.won(L.cost_total(d))}원", "mut"))
         cs = L.claim_status(d)
