@@ -62,6 +62,7 @@ class NcrDialog(QDialog):
         if self.ro:
             v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
         self.track = QHBoxLayout()
+        self._track_key = None               # 지금 단계 막대에 보이는 것
         v.addLayout(self.track)
         self.banner = QLabel(wordWrap=True)
         self.banner.setTextFormat(Qt.RichText)
@@ -484,6 +485,14 @@ class NcrDialog(QDialog):
         self.banner.setVisible(bool(bits))
 
     def _track(self) -> None:
+        """단계 막대. 보이는 것이 같으면 그대로 둠 — 글자를 칠 때마다 (_other) 지우고 다시 만들면 막대가 잠깐 없어져
+        아래 탭이 커졌다 줄고, 굴림 위치가 막대 높이만큼 위로 밀려 쓰던 칸 (대책서 평가의 종합 의견) 이 화면 밖으로 나감."""
+        n = {**(self.db.by_id("ncrs", self.f.nid) or {}), "reqType": self.f.values["reqType"]} if self.f.nid else None
+        steps = [(x["l"], NL.step_text(self.db, x), bool(x["late"])) for x in NL.ncr_steps(self.db, n)["S"]] if n else []
+        key = (self.f.mode, steps)
+        if key == self._track_key:
+            return
+        self._track_key = key
         while self.track.count():
             it = self.track.takeAt(0)
             w = it.widget()
@@ -491,15 +500,12 @@ class NcrDialog(QDialog):
                 w.hide()
                 w.setParent(None)
                 gone(w)
-        if not self.f.nid:
-            return
-        n = {**(self.db.by_id("ncrs", self.f.nid) or {}), "reqType": self.f.values["reqType"]}
-        for x in NL.ncr_steps(self.db, n)["S"]:
-            b = QPushButton(f"{x['l']}\n{NL.step_text(self.db, x)}")
+        for lab, txt, late in steps:
+            b = QPushButton(f"{lab}\n{txt}")
             b.setCheckable(True)
-            go = F.NCR_STEP_GO.get(x["l"], ("issue", "a"))
+            go = F.NCR_STEP_GO.get(lab, ("issue", "a"))
             b.setChecked(go[0] == self.f.mode)
-            if x["late"]:
+            if late:
                 b.setStyleSheet(f"color:{T['red']};font-weight:600")
             b.clicked.connect(lambda _=False, go=go: self.set_mode(go[0], go[1]))
             self.track.addWidget(b)
@@ -567,6 +573,7 @@ class NcrDialog(QDialog):
         if m == "reply" and self.f.values["reqType"] == "단순 통보":
             m = "issue"
         self.f.mode = m if m in F.NCR_MODES else "issue"
+        self._track_key = None               # 누른 단추가 켜짐 · 꺼짐이 바뀌어 있으므로 막대를 다시 그림
         tabs = F.tabs_of(self.f)
         for i, k in enumerate(TAB_KEYS):
             self.tabs.setTabVisible(i, k in tabs)
