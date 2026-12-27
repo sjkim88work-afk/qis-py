@@ -394,7 +394,7 @@ def week_report(db: Db, memo: dict | None = None) -> dict:
              + [("독촉", n, l.get("date")) for n, l in nudges])
     sec3 = tb(["구분", "NCR", "협력사", "부품", "일자", "상태"],
               [[k, esc(n.get("no")), esc(sup(n.get("supplierId"))), f"{esc(or_(n.get('partNo'), ''))} {esc(or_(n.get('partName'), ''))}",
-                esc(d), esc(R.ncr_status(n))] for k, n, d in nrows], "이번 주 NCR 변동 없음")
+                esc(d), esc(R.ncr_label(n))] for k, n, d in nrows], "이번 주 NCR 변동 없음")
     crows = [("등록", c, c.get("Created")) for c in c_new] + [("종결", c, c.get("CloseDate")) for c in c_close]
     sec4 = tb(["구분", "RCA", "제목", "TIER", "일자", "단계"],
               [[k, esc(c.get("CaseNo")), esc(c.get("Title")), esc(or_(c.get("Tier"), "")), esc(d), esc(c.get("Stage"))] for k, c, d in crows],

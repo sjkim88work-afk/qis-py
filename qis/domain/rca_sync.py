@@ -27,6 +27,7 @@ def _flow(st: str, n: dict, today: str):
         "승인(검증대기)": lambda: ["나", "대책 효과(유효성) 검증 — NCR " + no, n.get("verifyDue") or add_days(today, 14)],
         "종결": lambda: ["나", ("NCR 단순 통보 완료" if n.get("reqType") == "단순 통보" and not truthy(n.get("verifyDate"))
                                else "NCR 유효성 검증 완료") + " — RCA 단계 마무리", today],
+        R.FORCED: lambda: ["나", "NCR 강제 종결 — 남은 원인 · 대책을 사내에서 마무리 (NCR " + no + ")", today],
         "검증 무효": lambda: ["나", "유효성 검증 무효 — 재대책 요구 여부 결정", today],
     }.get(st)
 
@@ -63,7 +64,7 @@ def cz_sync_case(c: dict, defects_by_id, ncrs_by_id, today: str, now: str) -> bo
             set_("FARIssueDate", fs["inv"].get("farReq"))
     n = ncrs_by_id(c["NcrId"]) if truthy(c.get("NcrId")) else None
     if n and c.get("Status") not in ("종결", "취소"):
-        st = R.ncr_status(n)
+        st = R.ncr_label(n)
         if c.get("_ncrSt") != st:
             c["_ncrSt"] = st
             ch = True

@@ -193,7 +193,7 @@ def detail(db: Db, iid: str) -> dict:
              "badges": [_sev_badge(db, d), (R.def_stage(db, d)["label"], R.def_stage(db, d)["cls"])]}
             for d in L["ds"]]
            + [{"tag": ("NCR", "inf"), "id": n.get("id"), "kind": "ncr", "text": f"{I._esc(n.get('no'))} · {I._esc(n.get('reqType') or '8D 보고서')}",
-               "badges": [(R.ncr_status(n), NCR_ST_CLS.get(R.ncr_status(n), "mut"))] + ([(f"회신 기한 {js_str(n['dueDate'])[5:]}", "bad" if R.ncr_flags(db, n)["replyLate"] else "warn")]
+               "badges": [(R.ncr_label(n), NCR_ST_CLS.get(R.ncr_label(n), "mut"))] + ([(f"회신 기한 {js_str(n['dueDate'])[5:]}", "bad" if R.ncr_flags(db, n)["replyLate"] else "warn")]
                                                     if truthy(n.get("dueDate")) and not truthy(n.get("replyDate")) and n.get("reqType") != "단순 통보" else [])}
               for n in L["ns"]]
            + [{"tag": ("RCA", "warn"), "id": c.get("id"), "kind": "case", "text": f"{I._esc(c.get('CaseNo'))} · {I._esc(c.get('Title') or '')}",

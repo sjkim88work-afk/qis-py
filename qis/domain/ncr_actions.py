@@ -155,14 +155,14 @@ def nudge_mail(db: Db, nid: str) -> tuple[str, str, str] | None:
 
 def can_rework(db: Db, nid: str) -> bool:
     n = db.by_id("ncrs", nid)
-    return bool(n) and R.vf_ng(n.get("verifyResult"))
+    return bool(n) and R.vf_ng(n.get("verifyResult")) and not R.ncr_forced(n)
 
 
 def rework(db: Db, nid: str, now: str | None = None) -> Built:
     """v6 ncrRework — 검증 무효(재발) → 재대책 요청. 이번 검증은 이력으로 남기고 대책서를 오늘 다시 요청한 상태로."""
     now = now or now_iso()
     colls, n = _open(db, nid)
-    if not n or not R.vf_ng(n.get("verifyResult")):
+    if not n or not R.vf_ng(n.get("verifyResult")) or R.ncr_forced(n):
         return Built(error="")
     vf_archive(n, {"approvedDate": or_(n.get("approvedDate"), ""), "replyDate": or_(n.get("replyDate"), "")}, db.today)
     n["validity"] = ""
@@ -174,13 +174,71 @@ def rework(db: Db, nid: str, now: str | None = None) -> Built:
     return _finish(db, colls, n, now, f"{n.get('no')} 재대책 요청 — 회신 기한 {n['dueDate']}")
 
 
+# ---- 강제 종결 (v6.1 에 없음, 2026-12-27 사용자 요청) ----
+FORCE_REASONS = ["협력사 미회신", "대책 미흡 (보완 안 됨)", "협력사 거래 종료", "기타"]
+
+
+def can_force(db: Db, nid: str) -> bool:
+    """협력사에 통보했고 아직 종결하지 않은 NCR. 통보 전이면 대응이 안 된 것이 아니므로 뺌."""
+    n = db.by_id("ncrs", nid)
+    return bool(n) and R.ncr_notified(n) and R.ncr_status(n) != "종결"
+
+
+def can_unforce(db: Db, nid: str) -> bool:
+    n = db.by_id("ncrs", nid)
+    return bool(n) and R.ncr_forced(n)
+
+
+def force_info(db: Db, nid: str) -> dict:
+    """강제 종결 창의 처음 값과 안내 줄."""
+    n = db.by_id("ncrs", nid) or {}
+    k = diff_days(n["dueDate"], db.today) if truthy(n.get("dueDate")) and not truthy(n.get("replyDate")) else 0
+    facts = [f"상태 {R.ncr_label(n)}", f"통보 {or_(n.get('notifyDate'), '-')}",
+             f"회신 {n['replyDate']}" if truthy(n.get("replyDate")) else "회신 없음" + (f" (기한 {k}일 지남)" if k > 0 else ""),
+             f"독촉 {len(nudge_logs(n))}회"]
+    if R.ncr_rejects(db, n):
+        facts.append(f"보완요청 · 반려 {R.ncr_rejects(db, n)}회")
+    return {"reason": FORCE_REASONS[1] if truthy(n.get("replyDate")) else FORCE_REASONS[0],
+            "facts": f"{sup_name(db, n.get('supplierId'))} · " + " · ".join(facts), "defects": len(n.get("defectIds") or [])}
+
+
+def force_close(db: Db, nid: str, reason: str, text: str = "", now: str | None = None) -> Built:
+    """대책이 끝나지 않은 NCR 을 사유를 남기고 종결. 회신 · 승인 · 검증 칸은 그대로 두어 어디까지 대응했는지 집계에 남김."""
+    from .ncr_form import _after_close
+    now = now or now_iso()
+    reason, text = js_trim(reason), js_trim(text)
+    if not reason:
+        return Built(error="강제 종결 사유를 고르세요")
+    if reason == "기타" and not text:
+        return Built(error="사유가 ‘기타’이면 내용을 입력하세요")
+    if not can_force(db, nid):
+        return Built(error="강제 종결은 협력사에 통보했고 아직 종결하지 않은 NCR 만 할 수 있습니다")
+    colls, n = _open(db, nid)
+    owners = db.settings.get("owners") or []
+    n["forceClose"] = {"date": db.today, "reason": reason, "text": text, "from": R.ncr_status(n), "by": owners[0] if owners else "", "at": now}
+    b = _finish(db, colls, n, now, "")
+    left, _follow = _after_close(db, colls, b.record)      # 아직 안 끝난 연결 불량 (사내 몫) 이 있으면 알림
+    b.message = f"{n.get('no')} 강제 종결 — {reason}" + (f" · {left}" if left else "")
+    return b
+
+
+def unforce(db: Db, nid: str, now: str | None = None) -> Built:
+    """강제 종결 취소 — 원래 단계로 돌아감. 강제 종결했던 것은 이력(forceHist)에 남김."""
+    now = now or now_iso()
+    if not can_unforce(db, nid):
+        return Built(error="")
+    colls, n = _open(db, nid)
+    n["forceHist"] = list(n.get("forceHist") or []) + [{**n.pop("forceClose"), "cancelDate": db.today, "cancelAt": now}]
+    return _finish(db, colls, n, now, f"{n.get('no')} 강제 종결 취소 — 상태: {R.ncr_label(n)}")
+
+
 def delete_info(db: Db, nid: str) -> list[str]:
     """삭제 확인에 보이는 줄 (v6 delNcr)."""
     from .ncr_form import D8
     n = db.by_id("ncrs", nid) or {}
     filled = sum(1 for k, _ in D8 if js_trim(str(n.get(k) or "")))
     return [f"{sup_name(db, n.get('supplierId'))} · {or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}", f"{or_(n.get('title'), '')}",
-            f"상태: {R.ncr_status(n)}" + (f" · 8D 작성 항목 {filled}개 함께 삭제" if filled else ""),
+            f"상태: {R.ncr_label(n)}" + (f" · 8D 작성 항목 {filled}개 함께 삭제" if filled else ""),
             f"연결된 불량 {len(n.get('defectIds') or [])}건은 유지 (연결만 해제)"]
 
 

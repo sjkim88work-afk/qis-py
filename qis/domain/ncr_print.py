@@ -284,7 +284,7 @@ def eightd_html(db: Db, nid: str, photos: Photos) -> dict | None:
             + ('<tr><th>발행 근거</th><td colspan="3">기타</td></tr>' if basis == "기타" else "") + "\n"
             f'  <tr><th>대책 요청일</th><td>{esc(n.get("requestDate"))}</td><th>회신 기한 / 회신일</th><td>{esc(n.get("dueDate"))} / {esc(n.get("replyDate"))}</td></tr>\n'
             f'  <tr><th>유효성 기한</th><td>{esc(n.get("verifyDue"))}</td><th>검증일 / 결과</th><td>{esc(n.get("verifyDate"))} / {esc(n.get("verifyResult"))}</td></tr>\n'
-            f'  <tr><th>상태</th><td>{R.ncr_status(n)}{f" · 보완요청·반려 {rej}회" if rej else ""}</td><th>담당</th><td>{esc(n.get("owner"))}</td></tr>'
+            f'  <tr><th>상태</th><td>{R.ncr_label(n)}{f" · 보완요청·반려 {rej}회" if rej else ""}</td><th>담당</th><td>{esc(n.get("owner"))}</td></tr>'
             + (f'<tr><th>발송한 통보서 파일</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in nds)}</td></tr>' if nds else "")
             + (f'<tr><th>협력사 대책서 파일</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in rds)}</td></tr>' if rds else "")
             + (f'<tr><th>D3 봉쇄 기한 / 회신일</th><td>{esc(n.get("d3Due"))} / {esc(n.get("d3Date"))}</td><th>클린 포인트</th><td>{esc(n.get("cleanPoint"))}'

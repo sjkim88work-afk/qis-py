@@ -485,7 +485,7 @@ def report_html(db: Db, cid: str) -> dict | None:
     part = f"{_tp(p.get('partNo'))} {_tp(p.get('name'))}" if p else ""
     sup = f"{sup_name(db, g('SupplierId')) or '-'} / {_o(g('Customer')) or '-'}"
     tier = f"{_f(c, 'Tier')} (S{_f(c, 'SevS')} × I{_f(c, 'ImpI')}) / {_f(c, 'Response')}"
-    ncr = f"{_tp(n.get('no'))} ({R.ncr_status(n)})" if n else ""
+    ncr = f"{_tp(n.get('no'))} ({R.ncr_label(n)})" if n else ""
     body = (
         f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(g("CaseNo"))} 문제해결 보고서</title><style>{REPORT_CSS}</style></head><body>'
         f'{logo_head(db)}\n'

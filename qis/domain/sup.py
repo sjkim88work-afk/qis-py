@@ -114,7 +114,7 @@ def sup_stats(db: Db, frm: str, to: str) -> list[dict]:
         for n in replied:
             tot = tot + diff_days(n["requestDate"], n["replyDate"])
         avg_reply = tot / len(replied) if replied else None
-        late = sum(1 for n in ns if R.ncr_flags(db, n)["replyLate"] or (truthy(n.get("replyDate")) and truthy(n.get("dueDate"))
+        late = sum(1 for n in ns if R.ncr_flags(db, n)["replyLate"] or (R.ncr_forced(n) and R.ncr_no_reply(db, n)) or (truthy(n.get("replyDate")) and truthy(n.get("dueDate"))
                                                                          and s(n["replyDate"]) > s(n["dueDate"])))
         grade = "-" if ppm is None else "A" if _le(ppm, S, "gradeA") else "B" if _le(ppm, S, "gradeB") else \
             "C" if _le(ppm, S, "gradeC") else "D"
@@ -334,5 +334,5 @@ def detail(db: Db, sid, frm: str, to: str) -> dict | None:
             "def_sec": f"불량 이력 ({frm} ~ {to}, {len(ds)}건)", "ncr_sec": f"NCR 이력 (전체 {len(ns)}건)",
             "defects": [{"id": d.get("id"), "cells": [e(d.get("date")), f"{e(d.get('partNo'))} {e(d.get('partName'))}", e(d.get("type")),
                                                        js_str(num(d.get("qty"))), e(d.get("disposition")), ncr_no(d)]} for d in ds],
-            "ncrs": [{"id": n.get("id"), "cells": [e(n.get("no")), e(n.get("issueDate")), e(n.get("title"))], "st": R.ncr_status(n),
-                      "cls": ST_CLS.get(R.ncr_status(n), "mut")} for n in ns]}
+            "ncrs": [{"id": n.get("id"), "cells": [e(n.get("no")), e(n.get("issueDate")), e(n.get("title"))], "st": R.ncr_label(n),
+                      "cls": ST_CLS.get(R.ncr_label(n), "mut")} for n in ns]}

@@ -16,12 +16,13 @@ from .model import Db
 NCR_ST_ORD = ["미통보", "발행", "대책요청", "대책서 검토", "보완요청", "승인(검증대기)", "검증 무효", "종결"]
 REQ_TYPES = ["8D 보고서", "간이 대책서", "단순 통보"]
 ST_CLS = {"미통보": "warn", "발행": "mut", "대책요청": "inf", "보완요청": "warn", "대책서 검토": "inf", "승인(검증대기)": "ok",
-          "검증 무효": "bad", "종결": "ok"}
+          "검증 무효": "bad", "종결": "ok", R.FORCED: "mut"}
 FAR_CLS = {"요청": "inf", "지연": "bad", "회신": "ok", "재분석 요청": "warn"}
 VD_CLS = {"승인": "ok", "보완요청": "warn", "반려": "bad"}
 STATUS_OPTS = [("open", "미종결"), ("late", "지연 항목"), ("replyLate", "대책서 회신 지연"), ("verifyLate", "유효성 검증 지연"), ("", "전체"),
                ("미통보", "미통보"), ("발행", "발행"), ("대책요청", "대책요청"), ("대책서 검토", "대책서 검토"), ("보완요청", "보완요청"),
-               ("승인(검증대기)", "승인 · 검증 대기"), ("검증 무효", "검증 무효"), ("종결", "종결")]
+               ("승인(검증대기)", "승인 · 검증 대기"), ("검증 무효", "검증 무효"), ("종결", "종결"),
+               ("force", R.FORCED), ("noReply", "대책서 미회신 (강제 종결 포함)")]
 HEAD = ["NCR 번호", "발행일", "협력사", "부품", "차종", "제목", "상태", "통보", "회신 기한", "회신일", "유효성 기한", "연결 불량", "담당"]
 
 
@@ -75,7 +76,11 @@ def filter_ncrs(db: Db, f: NcrFilter) -> list[dict]:
             continue
         if f.status == "verifyLate" and not fl["verifyLate"]:
             continue
-        if f.status and f.status not in ("open", "late", "replyLate", "verifyLate") and st != f.status:
+        if f.status == "force" and not R.ncr_forced(n):
+            continue
+        if f.status == "noReply" and not R.ncr_no_reply(db, n):
+            continue
+        if f.status and f.status not in ("open", "late", "replyLate", "verifyLate", "force", "noReply") and st != f.status:
             continue
         if q:
             hay = " ".join(_t(v) for v in [n.get("no"), n.get("title"), n.get("partNo"), n.get("partName"), P.sup_name(db, n.get("supplierId")),
@@ -122,6 +127,10 @@ def ncr_steps(db: Db, n: dict) -> dict:
                   "done": truthy(n.get("verifyDate")) and n.get("verifyResult") == "유효",
                   "due": n.get("verifyDue") if not truthy(n.get("verifyDate")) else False})
     S.append({"l": "종결", "d": R.ncr_close_date(n), "done": closed})
+    if R.ncr_forced(n):                  # 하지 않은 단계는 비워 둠 (지난 것처럼 보이지 않게) · 기한도 보지 않음
+        for x in S:
+            x.update(state="past" if x["done"] else "", late=False, due="", d=x["d"] if x["done"] else "")
+        return {"S": S, "cur": len(S), "closed": True, "bad": False, "forced": True}
     cur = next((i for i, x in enumerate(S) if not x["done"] and not x.get("skip")), len(S))
     for i, x in enumerate(S):
         x["state"] = "past" if i < cur or x["done"] else "cur" if i == cur else ""
@@ -132,6 +141,8 @@ def ncr_steps(db: Db, n: dict) -> dict:
 def mini(db: Db, n: dict) -> list[bool]:
     """단계 점 (v6 ncrMini) — 발행 뒤의 단계마다 지났는지."""
     r = ncr_steps(db, n)
+    if r.get("forced"):
+        return [bool(x["done"]) for x in r["S"][1:]]
     return [bool(i + 1 < r["cur"] or x["done"]) for i, x in enumerate(r["S"][1:])]
 
 
@@ -176,7 +187,7 @@ def cells(db: Db, n: dict) -> dict:
         tags.append(("현장 감사", "inf"))
     title = [[(_t(n.get("title")), "")], tags]
     # 상태
-    line = [(st, ST_CLS.get(st, "mut"))]
+    line = [(R.ncr_label(n), ST_CLS.get(R.ncr_label(n), "mut"))]
     fs = R.far_state(db, n)
     if fs:
         line.append((f"FAR {fs}", FAR_CLS[fs]))
@@ -200,7 +211,7 @@ def cells(db: Db, n: dict) -> dict:
         notify = [[("통보 지연" if late else "미통보", "bad" if late else "warn")]]
         buttons.append("통보 완료")
     # 회신 기한
-    due = [dday(db, n.get("dueDate"), truthy(n.get("replyDate")))]
+    due = [dday(db, n.get("dueDate"), truthy(n.get("replyDate")) or R.ncr_forced(n))]
     if fl["d3Late"]:
         due.append([("D3 봉쇄 지연", "bad")])
     # 회신일

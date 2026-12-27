@@ -184,14 +184,15 @@ class NcrPage(QWidget):
         self.refresh()
 
     def apply_filter(self, f: dict) -> None:
-        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 협력사 · 유형 · 기간 · 검색을 풀고 상태만 건 NCR 목록."""
+        """대시보드 숫자를 눌렀을 때 (v6 dashGo): 협력사 · 유형 · 기간 · 검색을 풀고 상태만 건 NCR 목록.
+        NCR 대응 현황에서 오면 협력사(sup) · 발행일(from, to) 도 검."""
         for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
             wdg.blockSignals(True)
         self.status.setCurrentIndex(max(0, self.status.findData(f.get("status", ""))))
-        self.sup.setCurrentIndex(0)
+        self.sup.setCurrentIndex(max(0, self.sup.findData(f["sup"])) if f.get("sup") else 0)
         self.typ.setCurrentIndex(0)
-        self.d_from.set_iso("")
-        self.d_to.set_iso("")
+        self.d_from.set_iso(f.get("from", ""))
+        self.d_to.set_iso(f.get("to", ""))
         self.q.setText("")
         for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
             wdg.blockSignals(False)
@@ -237,6 +238,10 @@ class NcrPage(QWidget):
                     for x in ("통보 완료", "회신 접수", "재회신 접수") if x in b]
             if A.can_nudge(self.db, nid):                 # v6 대시보드와 같이 회신 지연 건에만
                 out.append(("독촉 기록", lambda: self.actions.nudge(nid)))
+            if A.can_force(self.db, nid):
+                out.append(("강제 종결", lambda: self.actions.force(nid)))
+            elif A.can_unforce(self.db, nid):
+                out.append(("강제 종결 취소", lambda: self.actions.unforce(nid)))
         out.append(("진행 기록", lambda: self.open_log(nid)))
         return out
 

@@ -284,6 +284,7 @@ def _auto_dates(db: Db, d: dict | None, n: dict | None) -> list:
             out += [x.get("date") for x in (n.get("resubs") or [])]
         out += [e.get("date") for e in (n.get("evals") or []) if R.eval_done(e)]
         out += [n.get("approvedDate"), n.get("verifyDate")]
+        out += [y for x in [*(n.get("forceHist") or []), n.get("forceClose") or {}] for y in (x.get("date"), x.get("cancelDate"))]
         f = n.get("far")
         if truthy(f) and truthy(f.get("reqDate")):
             out += [f["reqDate"], f.get("shipDate"), f.get("replyDate")]

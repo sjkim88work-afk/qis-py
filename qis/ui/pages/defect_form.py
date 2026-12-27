@@ -618,7 +618,7 @@ class DeleteDialog(QDialog):
         self._cases: list[QRadioButton] = []
         if Lk["ncr"]:
             n = Lk["ncr"]["n"]
-            self._ncr = self._opt(v, f"NCR {n.get('no') or ''} · {R.ncr_status(n)} · {n.get('reqType') or '8D 보고서'}", "NCR도 삭제",
+            self._ncr = self._opt(v, f"NCR {n.get('no') or ''} · {R.ncr_label(n)} · {n.get('reqType') or '8D 보고서'}", "NCR도 삭제",
                                   Lk["ncr"]["others"] > 0, f"다른 불량 {Lk['ncr']['others']}건도 이 NCR에 연결되어 있어 삭제할 수 없습니다. 연결만 해제됩니다.")
         for x in Lk["cases"]:
             c = x["c"]

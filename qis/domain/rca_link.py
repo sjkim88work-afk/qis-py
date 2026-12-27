@@ -81,7 +81,7 @@ def link_box(db: Db, c: dict) -> dict:
     sid = c.get("SupplierId")
     o: dict = {"head": LINK_HEAD}
     if n:
-        st = R.ncr_status(n)
+        st = R.ncr_label(n)
         info = f"{_s(or_(n.get('reqType'), ''))} · 회신 기한 {_s(or_(n.get('dueDate'), '-'))}"
         if truthy(n.get("replyDate")):
             info += " · 회신 " + _s(n["replyDate"])
