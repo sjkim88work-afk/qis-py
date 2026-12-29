@@ -224,6 +224,38 @@ def test_log_and_save_all(env):
     assert dlg.save_all() and _rec(data, "issues", "u1")["logs"][-1]["text"] == "쓰던 기록"
 
 
+def test_log_form_is_popup(env, monkeypatch):
+    """이슈의 기록 남기기 · 수정 · 취소 처리는 팝업 — 쓰던 것이 있으면 닫기 전에 물음 (2026-12-29 사용자)."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    lw = UI.IssueDialog(db, w, "u1").logw
+    n = len(_rec(data, "issues", "u1").get("logs") or [])
+    ans, asked = [QMessageBox.No], []
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: asked.append(a[2]) or ans[0]))
+    assert lw.mode is None and not lw.pop.isVisible()              # 저절로 뜨지 않음
+    lw.btn["add"].click()
+    assert lw.pop.isVisible() and lw.pop.isModal() and lw.e_text.window() is lw.pop and lw.b_save.window() is lw.pop
+    assert lw.pop.windowTitle() == "기록 남기기 — ISS-2612-002"
+    lw.pop.reject()                                               # 쓴 것이 없으면 묻지 않고 닫음 (Esc · ✕)
+    assert not lw.pop.isVisible() and lw.mode is None and not asked
+    lw.btn["add"].click()
+    lw.b_save.click()                                             # 내용이 없으면 알리고 팝업은 그대로
+    assert lw.pop.isVisible() and env["boxes"][-1][1] == "저장 전 확인"
+    lw.e_text.setPlainText("설비 점검")
+    lw.pop.close()                                                # ✕ — '아니요' 면 쓰던 글이 남음
+    assert len(asked) == 1 and lw.pop.isVisible() and lw.e_text.toPlainText() == "설비 점검"
+    lw.b_save.click()
+    assert not lw.pop.isVisible() and lw.mode is None
+    logs = _rec(data, "issues", "u1")["logs"]
+    assert len(logs) == n + 1 and logs[-1]["text"] == "설비 점검"
+    lw.select_own(len(lw.book.own) - 1)
+    lw.btn["edit"].click()
+    assert lw.pop.isVisible() and lw.e_text.toPlainText() == "설비 점검"
+    lw.e_text.setPlainText("바꾼 글")
+    ans[0] = QMessageBox.Yes
+    lw.b_cancel.click()
+    assert not lw.pop.isVisible() and _rec(data, "issues", "u1")["logs"][-1]["text"] == "설비 점검"
+
+
 def test_delete_unlinks_followers(env):
     db, w, data = env["db"], env["writer"], env["data"]
     linked = [d["id"] for d in db.c["defects"] if d.get("issueId") == "u4"]
@@ -382,7 +414,7 @@ def test_issue_delete_partial_failure_notice(env):
 
 
 def test_issue_log_long_text_not_clipped(env, qapp):
-    """이슈 창 안의 기록 칸에 긴 글 — 칸이 창 높이에 막혀 아래가 잘리지 않음 (굴림 영역 안에서 다 보임 · 결과 칸은 위로 맞춤)."""
+    """기록 팝업의 칸에 긴 글 — 칸이 창 높이에 막혀 아래가 잘리지 않음 (굴림 영역 안에서 다 보임 · 결과 칸은 위로 맞춤)."""
     from PySide6.QtWidgets import QScrollArea
     dlg = UI.IssueDialog(env["db"], env["writer"], "u1")
     dlg.resize(1180, 760)
@@ -400,7 +432,7 @@ def test_issue_log_long_text_not_clipped(env, qapp):
     assert e.height() > 360 and bottom <= body.height()                 # 칸 전체가 굴림 내용 안에 있음 (잘리지 않음)
     assert body.height() > sc.viewport().height()                       # 창보다 길면 굴려 봄
     assert lw.e_result.y() == e.y()                                     # 결과 칸은 내용 칸과 같은 높이에서 시작
-    dlg.activateWindow()                                                # 끝 줄에서 쓰면 굴림이 따라 내려감
+    lw.pop.activateWindow()                                             # 끝 줄에서 쓰면 굴림이 따라 내려감
     e.setFocus()
     c = e.textCursor()
     c.movePosition(c.MoveOperation.End)
@@ -409,4 +441,5 @@ def test_issue_log_long_text_not_clipped(env, qapp):
         qapp.processEvents()
     if e.hasFocus():
         assert sc.verticalScrollBar().value() > 0
+    lw._mode(None)                                                      # 팝업을 닫고 창을 닫음
     dlg.close()

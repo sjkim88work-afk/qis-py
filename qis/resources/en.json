@@ -2643,6 +2643,7 @@
 "기준정보": "Master data",
 "설정 · 백업": "Settings · backup",
 "저장하지 못한 검토 의견이 있습니다 — 닫을까요?": "A review comment is not saved — close anyway?",
+"쓰던 내용이 있습니다 — 닫을까요?": "You have unsaved text — close?",
 "닫으면 쓰던 내용은 사라집니다.": "If you close, the text is lost.",
 "파이썬판에서 아직 만들지 않은 화면입니다. 지금은 v6.1 에서 쓰세요.": "This screen is not in the Python version yet. Use v6.1 for now.",
 "QIS 품질정보시스템 {}": "QIS Quality Information System {}",
