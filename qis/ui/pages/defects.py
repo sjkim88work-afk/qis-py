@@ -22,6 +22,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..dates import NoWheelDate, ko_dates
+from ..period import PeriodPick
 from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
 
@@ -257,10 +258,9 @@ class DefectsPage(QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("기간", objectName="muted"))
-        self.d_from, self.d_to = DateBox(), DateBox()
-        bh.addWidget(self.d_from)
-        bh.addWidget(QLabel("~"))
-        bh.addWidget(self.d_to)
+        self.period = PeriodPick(lambda: db.today)
+        self.d_from, self.d_to = self.period.d_from, self.period.d_to
+        bh.addWidget(self.period)
         self.sup = QComboBox()
         self.sup.addItem("전체 협력사", "")
         for sp in sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or "")):
@@ -282,8 +282,7 @@ class DefectsPage(QWidget):
         for wdg in (self.sup, self.typ, self.sev, self.status):
             bh.addWidget(wdg)
             wdg.currentIndexChanged.connect(lambda _: self.refresh())
-        for dbx in (self.d_from, self.d_to):
-            dbx.dateChanged.connect(lambda _: self.refresh())
+        self.period.changed.connect(self.refresh)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())
@@ -334,13 +333,10 @@ class DefectsPage(QWidget):
         keep: 받은 칸만 바꾸고 다른 거르기 · 보기는 그대로 — 입고 내역의 '불량 N' (v6 state.df={...state.df, q, from:'', to:''}),
         COPQ '귀책 미정 비용' 의 '목록' (v6 state.df={...state.df, status:'inv', from:''})."""
         if f.get("keep"):
-            ws = (self.d_from, self.d_to, self.q, self.status)
+            ws = (self.q, self.status)
             for wdg in ws:
                 wdg.blockSignals(True)
-            if "from" in f:
-                self.d_from.set_iso(f["from"])
-            if "to" in f:
-                self.d_to.set_iso(f["to"])
+            self.period.set_range(f.get("from"), f.get("to"))
             if "q" in f:
                 self.q.setText(f["q"])
             if "status" in f:
@@ -349,14 +345,13 @@ class DefectsPage(QWidget):
                 wdg.blockSignals(False)
             self.refresh()
             return
-        for wdg in (self.sup, self.typ, self.sev, self.status, self.d_from, self.d_to, self.q):
+        for wdg in (self.sup, self.typ, self.sev, self.status, self.q):
             wdg.blockSignals(True)
-        self.d_from.set_iso(f.get("from", ""))
-        self.d_to.set_iso(f.get("to", ""))
+        self.period.set_range(f.get("from", ""), f.get("to", ""))
         for wdg, k in ((self.sup, "sup"), (self.typ, "type"), (self.sev, "sev"), (self.status, "status")):
             wdg.setCurrentIndex(max(0, wdg.findData(f.get(k, ""))))
         self.q.setText("")
-        for wdg in (self.sup, self.typ, self.sev, self.status, self.d_from, self.d_to, self.q):
+        for wdg in (self.sup, self.typ, self.sev, self.status, self.q):
             wdg.blockSignals(False)
         self.v_all.setChecked(True)
         self._view_changed()
@@ -368,6 +363,7 @@ class DefectsPage(QWidget):
 
     def refresh(self) -> None:
         db = self.db
+        self.period.set_years(d.get("date") for d in db.defects)
         rows = L.filter_defects(db, self.current_filter())
         self.proxy.sort(-1)  # 규칙의 순서(발생일 최근 순)로 되돌림
         self.model.set_rows(rows)

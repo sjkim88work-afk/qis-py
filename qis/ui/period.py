@@ -1,0 +1,127 @@
+"""기간 고르기 (연도 · 월) — 거르기 줄에 넣는 칸.
+
+[전체 기간 | 2026년 | 2025년 | … | 직접 지정]  [1년 전체 | 1월 | … | 12월]
+- 연도만 고르면 그 해, 월까지 고르면 그 달. 전체 기간에서 월을 고르면 올해의 그 달.
+- 직접 지정: 월 칸 대신 날짜 두 칸 (시작 ~ 끝) 이 보임. 고르고 있던 기간에서 시작.
+- 기간의 값은 늘 날짜 두 칸 (d_from · d_to) 에 있음. 연도 · 월은 그 두 칸을 채울 뿐이라, 거르는 쪽은 두 칸만 읽으면 됨.
+"""
+from __future__ import annotations
+
+from calendar import monthrange
+from collections.abc import Callable, Iterable
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QWidget
+
+from .dates import DateField
+
+ALL, CUSTOM = "", "custom"
+
+
+def span(year: int, month: int = 0) -> tuple[str, str]:
+    """그 해 (month 0) 또는 그 달의 첫날 · 끝날."""
+    a, b = (month, month) if month else (1, 12)
+    return f"{year}-{a:02d}-01", f"{year}-{b:02d}-{monthrange(year, b)[1]:02d}"
+
+
+def match(frm: str, to: str) -> tuple[int, int] | None:
+    """두 날짜가 꼭 한 해 · 한 달이면 (연도, 월 또는 0), 아니면 None."""
+    if len(frm) != 10 or frm[:4] != to[:4]:
+        return None
+    y, m = int(frm[:4]), int(frm[5:7])
+    return next(((y, k) for k in (0, m) if span(y, k) == (frm, to)), None)
+
+
+class PeriodPick(QWidget):
+    changed = Signal()
+
+    def __init__(self, today: Callable[[], str]):
+        super().__init__()
+        self.today = today                          # 부를 때마다 — 켜 둔 채 해가 바뀔 수 있음
+        self.year, self.month = QComboBox(), QComboBox()
+        self.month.addItem("1년 전체", 0)
+        for m in range(1, 13):
+            self.month.addItem(f"{m}월", m)
+        self.month.setMaxVisibleItems(13)
+        self.d_from, self.d_to = DateField(special="—"), DateField(special="—")
+        self.tilde = QLabel("~")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        for w in (self.year, self.month, self.d_from, self.tilde, self.d_to):
+            h.addWidget(w)
+        self._years: list[int] = []
+        self.set_years(())
+        self._show()
+        self.year.currentIndexChanged.connect(lambda _: self._picked())
+        self.month.currentIndexChanged.connect(lambda _: self._month_picked())
+        for d in (self.d_from, self.d_to):
+            d.dateChanged.connect(lambda _: self._typed())
+
+    def set_years(self, dates: Iterable) -> None:
+        """고를 수 있는 연도 — 기록이 있는 해 + 올해 + 지금 고른 해 (최근 해가 위). 고른 것은 그대로."""
+        cur = self.year.currentData()
+        ys = {int(d[:4]) for d in dates if isinstance(d, str) and d[:4].isdecimal() and int(d[:4]) > DateField.EMPTY.year()}
+        ys.add(int(self.today()[:4]))
+        if isinstance(cur, int):
+            ys.add(cur)
+        years = sorted(ys, reverse=True)
+        if years == self._years:
+            return
+        self._years = years
+        self.year.blockSignals(True)
+        self.year.clear()
+        self.year.addItem("전체 기간", ALL)
+        for y in years:
+            self.year.addItem(f"{y}년", y)
+        self.year.addItem("직접 지정", CUSTOM)
+        self.year.setCurrentIndex(max(0, self.year.findData(cur)))
+        self.year.blockSignals(False)
+
+    def set_range(self, frm: str | None = None, to: str | None = None) -> None:
+        """다른 화면에서 기간을 받아 넣음 (None 은 그대로 둠). 한 해 · 한 달이면 연도 · 월로 보임. changed 는 보내지 않음."""
+        self._put(self.d_from.iso() if frm is None else frm, self.d_to.iso() if to is None else to)
+        frm, to = self.d_from.iso(), self.d_to.iso()
+        ym = match(frm, to)
+        self._pick(ym[0] if ym else (CUSTOM if frm or to else ALL), ym[1] if ym else 0)
+
+    # ---- 안쪽 ----
+    def _put(self, frm: str, to: str) -> None:
+        for w, v in ((self.d_from, frm), (self.d_to, to)):
+            w.blockSignals(True)
+            w.set_iso(v)
+            w.blockSignals(False)
+
+    def _pick(self, year, month: int) -> None:
+        if isinstance(year, int) and year not in self._years:
+            self.set_years([f"{y}" for y in (*self._years, year)])
+        for w, v in ((self.year, year), (self.month, month)):
+            w.blockSignals(True)
+            w.setCurrentIndex(w.findData(v))
+            w.blockSignals(False)
+        self._show()
+
+    def _show(self) -> None:
+        custom = self.year.currentData() == CUSTOM
+        self.month.setVisible(not custom)
+        for w in (self.d_from, self.tilde, self.d_to):
+            w.setVisible(custom)
+
+    def _picked(self) -> None:
+        y = self.year.currentData()
+        if y == ALL:
+            self._put("", "")
+            self._pick(ALL, 0)
+        elif y != CUSTOM:
+            self._put(*span(y, self.month.currentData()))
+        self._show()
+        self.changed.emit()
+
+    def _month_picked(self) -> None:
+        if self.year.currentData() == ALL:          # 월만 고르면 올해
+            self._pick(int(self.today()[:4]), self.month.currentData())
+        self._picked()
+
+    def _typed(self) -> None:
+        self._pick(CUSTOM, 0)
+        self.changed.emit()

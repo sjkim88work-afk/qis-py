@@ -3731,5 +3731,9 @@
 "{} 등록 (이력 기록 도입 전 — 날짜로 추정)": "{} registered (before history records started — estimated from dates)",
 "귀책 판정 반영 — 원인분석 결론으로 연결된 불량의 귀책을 판정합니다 (귀책 조사 종료) {}": "Apply responsibility decision — decide the responsibility of the linked defects from the cause analysis (ends the investigation) {}",
 "대책서 평가일 ({}) 이 발행일 ({}) 보다 빠릅니다": "The CAR evaluation date ({}) is before the issue date ({})",
-"보완": "Revision"
+"보완": "Revision",
+"1년 전체": "Whole year",
+"직접 지정": "Custom dates",
+"{}년": "{}",
+"{}월": "{}"
 }
