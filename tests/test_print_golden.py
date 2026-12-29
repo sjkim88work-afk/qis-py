@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,8 @@ def _diff(a: str, b: str) -> str:
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_print_same_as_v6(case, files):
+def test_print_same_as_v6(case, files, monkeypatch):
+    monkeypatch.setattr(P, "BILINGUAL", False)           # 영문 병기는 v6.1 에 없음
     want = BY[case["name"]]
     db = Db.from_records(G["base"], today=G["today"], now=G["now"])
     if case.get("settings"):
@@ -44,6 +46,34 @@ def test_print_same_as_v6(case, files):
     assert r["fname"] == want["fname"]
     assert ([r["toast"]] if r["toast"] else []) == want["toasts"]
     assert r["html"] == want["html"], _diff(want["html"], r["html"])
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_bilingual_only_adds(case, files):
+    """영문 병기 — 한국어 글은 하나도 빠지지 않고, 표의 항목 이름마다 영문이 있음."""
+    db = Db.from_records(G["base"], today=G["today"], now=G["now"])
+    if case.get("settings"):
+        db.settings.update(json.loads(json.dumps(case["settings"])))
+    k, nid = case["op"]
+    h = (P.notice_html if k == "notice" else P.eightd_html)(db, nid, files.get_many)["html"]
+    body, old = (re.sub(r"<style>.*?</style>", "", x, flags=re.S) for x in (h, BY[case["name"]]["html"]))
+    left = re.findall("[가-힣]+", body)
+    for w in re.findall("[가-힣]+", old):
+        assert w in left, w
+        left.remove(w)
+    for th in re.findall(r"<th[^>]*>(.*?)</th>", body, re.S):
+        assert not re.search("[가-힣]", th) or re.search("[A-Za-z]{2}", th), th
+
+
+def test_bilingual_pdf_fits(qapp, tmp_path, files):
+    """영문을 넣어도 통보서는 A4 한 쪽."""
+    from qis.ui.report_pdf import html_to_pdf, pdf_info
+    db = Db.from_records(G["base"], today=G["today"], now=G["now"])
+    nid = CASES[0]["op"][1]
+    ok, err = html_to_pdf(P.notice_html(db, nid, files.get_many)["html"], tmp_path / "n.pdf", P.NOTICE_MARGIN_MM)
+    assert ok, err
+    i = pdf_info(tmp_path / "n.pdf")
+    assert i["pages"] == 1 and "Issue Date" in i["text"] and "발행일" in i["text"]
 
 
 def test_golden_covers():
@@ -147,3 +177,11 @@ def test_reader_without_data_dir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert reader(None)([f["id"]]) == [] and reader("")([f["id"]]) == []
     assert [x["id"] for x in reader(tmp_path)([f["id"]])] == [f["id"]]
+
+
+def test_bilingual_values(files):
+    """정해진 값은 사전의 영문을 붙이고, 사용자가 만든 값은 그대로. 자동으로 넣는 요구 사항 중 한국어로만 된 줄은 저장된 NCR 도 병기."""
+    assert P._val("재작업") == "재작업 (Rework)" and P._val("우리만의 유형 <1>") == "우리만의 유형 &lt;1&gt;" and P._val(None) == ""
+    recs = [{**r, "data": {**r["data"], "reqType": "단순 통보", "requirements": ""}} if r["coll"] == "ncrs" and r["id"] == "p12" else r for r in G["base"]]
+    h = P.notice_html(Db.from_records(recs, today=G["today"], now=G["now"]), "p12", files.get_many)["html"]
+    assert P.WATCH_EN in h
