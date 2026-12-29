@@ -7,9 +7,12 @@ PDF 로 바꾸는 일은 화면 쪽 (qis/ui/report_pdf.py).
 """
 from __future__ import annotations
 
+import json
 import re
+from functools import lru_cache
 from typing import Callable
 
+from .. import i18n
 from . import contain as K
 from . import rules as R
 from .defect_form import _part_by_no
@@ -33,6 +36,52 @@ NOTICE_MARGIN_MM = 8           # 통보서: @page{size:A4;margin:8mm} (REPORT_HE
 REPORT_MARGIN_MM = 11          # 8D 등: REPORT_HEAD 의 @page{size:A4;margin:11mm}
 BLANK_TPL_MSG = "불량 내용 서술이 작성 양식 그대로라 비워서 출력합니다 — NCR 창에서 내용을 쓰세요"
 _ESC = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
+
+
+# ---------------- 영문 병기 (2026-12-29, 사용자 요청 — v6.1 에 없음) ----------------
+BILINGUAL = True               # 골든 시험 (v6.1 과 글자 비교) 에서만 끔
+LABEL_EN = {                   # 8D 보고서의 항목 이름
+    "출력일": "Printed", "협력사": "Supplier", "발행일": "Issue date", "품번": "Part no.", "품명": "Part name", "제목": "Title", "발행 근거": "Basis of issue",
+    "대책 요청일": "Request date", "회신 기한 / 회신일": "Reply due / Replied", "유효성 기한": "Verification due", "검증일 / 결과": "Verified / Result",
+    "상태": "Status", "담당": "Owner", "발송한 통보서 파일": "Notice files sent", "협력사 대책서 파일": "Supplier report files",
+    "D3 봉쇄 기한 / 회신일": "D3 containment due / Replied", "클린 포인트": "Clean point", "특채": "Concession", "협력사 평가 감점": "Supplier penalty",
+    "재고 위치": "Stock location", "대상 (EA)": "Target", "선별 (EA)": "Sorted", "불량 (EA)": "Defective", "처리": "Disposition", "완료일": "Completed",
+    "검증 LOT": "Verified lot", "입고일": "Received", "검사 (EA)": "Inspected", "판정": "Judgment",
+    "D1 팀 구성": "Team", "D2 문제 기술 (5W2H)": "Problem description", "D3 임시조치 (봉쇄)": "Containment action",
+    "D4 근본원인 (발생원인 / 유출원인)": "Root cause (occurrence / escape)", "D5 영구대책 선정": "Permanent corrective action",
+    "D6 영구대책 실행 및 효과 확인": "Implementation and effect check", "D7 재발방지 (표준화 · FMEA/CP 반영)": "Recurrence prevention (standards · FMEA/CP)",
+    "D8 종결 및 팀 치하": "Closure and team recognition",
+    "항목": "Item", "배점": "Weight", "평가": "Rating", "점수": "Score", "의견": "Comment", "종합 의견": "Overall comment",
+    "발생일": "Occurred", "발생처": "Found at", "부품": "Part", "유형": "Type", "수량": "Qty", "납품일자": "Delivered", "내용": "Description",
+    "조사 · 진행 경과": "Investigation and progress", "일자": "Date", "구분": "Category", "불량 사진": "Defect photos",
+}
+EN_CSS = "th{word-break:keep-all}.en{font-size:9px;font-weight:normal;color:#444}"
+
+
+@lru_cache(maxsize=1)
+def _dict() -> dict[str, str]:
+    """정해진 값 (상태 · 판정 · 불량 유형 …) 의 영문 — 화면과 같은 사전. 화면 언어와 상관없이 씀."""
+    return json.loads(i18n._dict_path().read_text(encoding="utf-8"))
+
+
+def _lab(ko: str, sep: str = "<br>") -> str:
+    """항목 이름 — 한국어 아래에 작은 영문."""
+    return f'{ko}{sep}<span class="en">{LABEL_EN[ko]}</span>' if BILINGUAL else ko
+
+
+def _val(v) -> str:
+    """정해진 값 — 사전에 있으면 '선별 (Sort)'. 사용자가 만든 값이나 쓴 글은 그대로."""
+    e = _dict().get(v) if BILINGUAL and isinstance(v, str) else None
+    return esc(v) + (f" ({esc(e)})" if e and e != v else "")
+
+
+def _ths(*names: str) -> str:
+    return "<tr>" + "".join(f"<th>{_lab(x)}</th>" for x in names) + "</tr>"
+
+
+def _t(ko: str, en: str) -> str:
+    """문장 조각 — 병기할 때만 en 을 씀."""
+    return en if BILINGUAL else ko
 
 
 def esc(v) -> str:
@@ -76,22 +125,22 @@ def _defects(db: Db, n: dict) -> list[dict]:
     return out
 
 
-def logo_head(db: Db) -> str:
+def logo_head(db: Db, en: bool = False) -> str:
     S = db.settings
     if not (truthy(S.get("logo")) or truthy(S.get("company"))):
         return ""
     return ('<div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px">'
             + (f'<img src="{esc(S.get("logo"))}" style="max-height:44px;max-width:180px;object-fit:contain">' if truthy(S.get("logo")) else "")
             + f'<div style="flex:1"><b style="font-size:15px">{esc(S.get("company"))}</b><br><span style="font-size:11px;color:#555">{esc(S.get("dept"))}</span></div>\n'
-            f'        <div style="font-size:11px;color:#555">출력일 {db.today}</div></div>')
+            f'        <div style="font-size:11px;color:#555">{_lab("출력일", " ") if en else "출력일"} {db.today}</div></div>')
 
 
 def ct_print_html(rows) -> str:
     r = K.ct_clean(rows)
     if not r:
         return ""
-    return ("<table class=\"sm\"><tr><th>재고 위치</th><th>대상 (EA)</th><th>선별 (EA)</th><th>불량 (EA)</th><th>처리</th><th>완료일</th></tr>"
-            + "".join(f"<tr><td>{esc(x['loc'])}</td><td>{esc(x['target'])}</td><td>{esc(x['sorted'])}</td><td>{esc(x['ng'])}</td><td>{esc(x['act'])}</td>"
+    return ("<table class=\"sm\">" + _ths("재고 위치", "대상 (EA)", "선별 (EA)", "불량 (EA)", "처리", "완료일")
+            + "".join(f"<tr><td>{_val(x['loc'])}</td><td>{esc(x['target'])}</td><td>{esc(x['sorted'])}</td><td>{esc(x['ng'])}</td><td>{_val(x['act'])}</td>"
                       f"<td>{esc(x['done'])}</td></tr>" for x in r) + "</table>")
 
 
@@ -99,9 +148,9 @@ def vf_lots_print(rows) -> str:
     rows = rows if isinstance(rows, list) else []
     if not rows:
         return ""
-    return ("<table class=\"sm\"><tr><th>검증 LOT</th><th>입고일</th><th>검사 (EA)</th><th>불량 (EA)</th><th>판정</th></tr>"
+    return ("<table class=\"sm\">" + _ths("검증 LOT", "입고일", "검사 (EA)", "불량 (EA)", "판정")
             + "".join(f"<tr><td>{esc(r.get('lot'))}</td><td>{esc(r.get('date'))}</td><td>{esc(r.get('insp'))}</td><td>{esc(r.get('ng'))}</td>"
-                      f"<td>{vlot_verdict(r)}</td></tr>" for r in rows) + "</table>")
+                      f"<td>{_val(vlot_verdict(r))}</td></tr>" for r in rows) + "</table>")
 
 
 # ---------------- 부적합 통보서 (printNotice) ----------------
@@ -136,6 +185,12 @@ NOTICE_CSS = """  @page{size:A4;margin:8mm}
   """
 
 
+NOTICE_EN_CSS = "  .rl{display:inline-block;font-size:6.5pt;line-height:1.1;text-align:center;vertical-align:middle}.hd .dt{line-height:1.4}\n  "
+ROLE_EN = {"작성": "Prepared", "승인": "Approved"}
+WATCH_KO = "2. 다음 입고 LOT에서 재발 여부 확인 예정"
+WATCH_EN = "2. We will check the next received lots for recurrence (다음 입고 LOT에서 재발 여부 확인 예정)"
+
+
 def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
     """돌려줌: {html, fname, toast} — v6 printNotice 가 reportShow 에 넘기는 것과 같음. 없는 NCR 이면 None."""
     n0 = next((x for x in db.c["ncrs"] if x.get("id") == nid), None)
@@ -155,6 +210,8 @@ def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
     att = contact(db, n) if sp else None
     due = ncr_due(db, n)
     remark = js_trim(_s(n.get("requirements"))) or default_req(n.get("reqType") or REQ_TYPES[0], due, n.get("far"), n.get("siteAudit") == "요청", esc_level(ds))
+    if BILINGUAL:
+        remark = remark.replace(WATCH_KO, WATCH_EN)          # 자동으로 넣는 글 중 한국어로만 된 줄 (이미 저장된 NCR 도 출력할 때 병기)
     project = n.get("project") or n.get("model") or (part or {}).get("model") or (ds[0].get("model") if ds else None) or ""
     stock = n.get("stock") if truthy(n.get("stock")) and len(n["stock"]) else [{"loc": x} for x in STOCK_DEF]
     inv = []
@@ -166,7 +223,8 @@ def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
     sg = S.get("signs") or {}
 
     def signer(role, name):
-        return f"{role} {esc(name)}" + (f'<img class="sg" src="{sg[name]}">' if truthy(sg.get(name)) else "") if truthy(name) else ""
+        lab = f'<span class="rl">{ROLE_EN[role]}<br>({role})</span>' if BILINGUAL else role
+        return f"{lab} {esc(name)}" + (f'<img class="sg" src="{sg[name]}">' if truthy(sg.get(name)) else "") if truthy(name) else ""
 
     def v(x):
         return f": {x or ''}"
@@ -182,10 +240,10 @@ def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
     basis = n.get("basis")
     rt = n.get("reqType")
     html = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(n.get("no"))} Non-conformance Report</title><style>\n'
-            + NOTICE_CSS.replace("%COLS%", str(cols)) + '</style></head><body><div class="pg">\n'
+            + NOTICE_CSS.replace("%COLS%", str(cols)) + (NOTICE_EN_CSS if BILINGUAL else "") + '</style></head><body><div class="pg">\n'
             + '  <table class="hd"><tr><td class="lg">' + (f'<img src="{S["logo"]}">' if truthy(S.get("logo")) else f'<b style="font-size:15pt">{esc(S.get("company"))}</b>')
             + '</td>\n    <td class="tt"><div class="en">Non-conformance Report (External)</div><div class="ko">부적합 통보서</div></td>\n'
-            f'    <td class="dt">발행일:<span>{esc(n.get("issueDate"))}</span></td></tr></table>\n'
+            f'    <td class="dt">{_t("발행일:", "Issue Date<br>(발행일) :")}<span>{esc(n.get("issueDate"))}</span></td></tr></table>\n'
             '  <table class="inf"><colgroup><col style="width:17%"><col style="width:33%"><col style="width:14%"><col style="width:36%"></colgroup>'
             + "".join(f'<tr><td class="k">{l[0]}</td><td class="v mid">{v(l[1]) if l[0] else ""}</td><td class="k k2">{Rr[k][0]}</td>\n'
                       f'        <td class="v v2{" nm" if Rr[k][0] == "Name" else ""}">{v(Rr[k][1]) if Rr[k][0] else ""}</td></tr>' for k, l in enumerate(L))
@@ -200,7 +258,7 @@ def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
             + (('<div class="ph">' + "".join(f'<figure><img src="{p.get("data")}">'
                                              + (f"<figcaption>{esc(p.get('caption'))}</figcaption>" if truthy(p.get("caption")) else "") + "</figure>" for p in phs)
                 + "</div>") if phs else
-               ("" if (desc or is_sys_basis(n)) else '<div class="nop">(사진 없음 — 불량 기록에 사진을 첨부하면 이 영역에 들어갑니다)</div>'))
+               ("" if (desc or is_sys_basis(n)) else '<div class="nop">(' + _t("", "No photo / ") + '사진 없음 — 불량 기록에 사진을 첨부하면 이 영역에 들어갑니다)</div>'))
             + "</div>\n"
             f'  <table class="iv"><tr><td class="sit" rowspan="{len(inv) + 2}">Supplied part Situation<br>(공급품 현황) :'
             + (f'<div style="margin-top:2mm;font-size:9pt">{nl(n.get("supplySit"))}</div>' if truthy(n.get("supplySit")) else "")
@@ -240,14 +298,20 @@ def _eval_tables(db: Db, n: dict) -> str:
             v = e["sc"][it["k"]]
             lv = next((x for x in R.EV_LV if x[0] == v), ("", "", ""))
             cm = e.get("cm") if isinstance(e.get("cm"), dict) else {}
-            rows.append(f"<tr><td>{it['t']}</td><td>{it['w']}</td><td>{lv[2]}</td><td>{_round_js(v, it['w'])}</td><td>{esc(cm.get(it['k']))}</td></tr>")
+            rows.append(f"<tr><td>{_val_t(it['t'])}</td><td>{it['w']}</td><td>{_val(lv[2])}</td><td>{_round_js(v, it['w'])}</td><td>{esc(cm.get(it['k']))}</td></tr>")
         out.append('<table class="sm" style="break-inside:avoid"><tr>\n'
-                   f'        <th colspan="5" style="background:#dde4ef">대책서 평가 {i + 1}차 — {esc(e.get("date"))} · 평가자 {esc(e.get("by"))} · '
-                   f'<b>{R.eval_score(e)}점 / {R.eval_verdict(db, e)}</b></th></tr>\n'
-                   "    <tr><th>항목</th><th>배점</th><th>평가</th><th>점수</th><th>의견</th></tr>\n    "
+                   f'        <th colspan="5" style="background:#dde4ef">{_t(f"대책서 평가 {i + 1}차", f"대책서 평가 {i + 1}차 (Evaluation, round {i + 1})")} — {esc(e.get("date"))} · {_t("평가자", "평가자 (By)")} {esc(e.get("by"))} · '
+                   f'<b>{R.eval_score(e)}{_t("점", "점 (pt)")} / {_val(R.eval_verdict(db, e))}</b></th></tr>\n'
+                   "    " + _ths("항목", "배점", "평가", "점수", "의견") + "\n    "
                    + "".join(rows) + "\n    "
-                   + (f'<tr><th>종합 의견</th><td colspan="4">{esc(e.get("note"))}</td></tr>' if truthy(e.get("note")) else "") + "</table>")
+                   + (f'<tr><th>{_lab("종합 의견")}</th><td colspan="4">{esc(e.get("note"))}</td></tr>' if truthy(e.get("note")) else "") + "</table>")
     return "".join(out)
+
+
+def _val_t(ko: str) -> str:
+    """평가 항목 — 'D4 근본원인' 아래에 작은 영문 (번호는 한 번만)."""
+    e = _dict().get(ko) if BILINGUAL else None
+    return ko + (f'<br><span class="en">{esc(re.sub("^D[1-8] ", "", e))}</span>' if e else "")
 
 
 def _round_js(v, w) -> str:
@@ -273,42 +337,42 @@ def eightd_html(db: Db, nid: str, photos: Photos) -> dict | None:
     rej = R.ncr_rejects(db, n)
     pen = n.get("penalty", ...)
     logs = sorted([*(n.get("logs") or []), *({**lg, "dd": d} for d in ds for lg in (d.get("logs") or []))], key=lambda x: x.get("date") or "")
-    body = (f'{logo_head(db)}<h1>8D Report — {esc(n.get("no"))}</h1>\n'
-            f'  <table><tr><th>협력사</th><td>{esc((sp or {}).get("name") or "")}</td><th>발행일</th><td>{esc(n.get("issueDate"))}</td></tr>\n'
-            f'  <tr><th>품번</th><td>{esc(n.get("partNo"))}</td><th>품명</th><td>{esc(n.get("partName"))}</td></tr>\n'
-            f'  <tr><th>제목</th><td colspan="3">{esc(n.get("title"))}</td></tr>'
-            + (f'<tr><th>발행 근거</th><td colspan="3">공정 감사 — {esc(n.get("auditDate"))} {esc(n.get("auditType"))} {esc(n.get("auditRef"))}'
+    body = (f'{logo_head(db, en=True)}<h1>8D Report — {esc(n.get("no"))}</h1>\n'
+            f'  <table><tr><th>{_lab("협력사")}</th><td>{esc((sp or {}).get("name") or "")}</td><th>{_lab("발행일")}</th><td>{esc(n.get("issueDate"))}</td></tr>\n'
+            f'  <tr><th>{_lab("품번")}</th><td>{esc(n.get("partNo"))}</td><th>{_lab("품명")}</th><td>{esc(n.get("partName"))}</td></tr>\n'
+            f'  <tr><th>{_lab("제목")}</th><td colspan="3">{esc(n.get("title"))}</td></tr>'
+            + (f'<tr><th>{_lab("발행 근거")}</th><td colspan="3">{_val("공정 감사")} — {esc(n.get("auditDate"))} {_val(n.get("auditType"))} {esc(n.get("auditRef"))}'
                + ("<br>" + esc(n.get("finding")) if truthy(n.get("finding")) else "") + "</td></tr>" if basis == "공정 감사" else "")
-            + (f'<tr><th>발행 근거</th><td colspan="3">PPM 초과 — {esc(n.get("ppmFrom"))}~{esc(n.get("ppmTo"))} 실적 {esc(n.get("ppmVal"))} PPM / 목표 '
+            + (f'<tr><th>{_lab("발행 근거")}</th><td colspan="3">{_t("PPM 초과", "PPM 초과 (PPM target exceeded)")} — {esc(n.get("ppmFrom"))}~{esc(n.get("ppmTo"))} {_t("실적", "실적 (Actual)")} {esc(n.get("ppmVal"))} PPM / {_t("목표", "목표 (Target)")} '
                f'{esc(n.get("ppmTarget"))} PPM</td></tr>' if basis == "PPM 초과" else "")
-            + ('<tr><th>발행 근거</th><td colspan="3">기타</td></tr>' if basis == "기타" else "") + "\n"
-            f'  <tr><th>대책 요청일</th><td>{esc(n.get("requestDate"))}</td><th>회신 기한 / 회신일</th><td>{esc(n.get("dueDate"))} / {esc(n.get("replyDate"))}</td></tr>\n'
-            f'  <tr><th>유효성 기한</th><td>{esc(n.get("verifyDue"))}</td><th>검증일 / 결과</th><td>{esc(n.get("verifyDate"))} / {esc(n.get("verifyResult"))}</td></tr>\n'
-            f'  <tr><th>상태</th><td>{R.ncr_label(n)}{f" · 보완요청·반려 {rej}회" if rej else ""}</td><th>담당</th><td>{esc(n.get("owner"))}</td></tr>'
-            + (f'<tr><th>발송한 통보서 파일</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in nds)}</td></tr>' if nds else "")
-            + (f'<tr><th>협력사 대책서 파일</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in rds)}</td></tr>' if rds else "")
-            + (f'<tr><th>D3 봉쇄 기한 / 회신일</th><td>{esc(n.get("d3Due"))} / {esc(n.get("d3Date"))}</td><th>클린 포인트</th><td>{esc(n.get("cleanPoint"))}'
+            + (f'<tr><th>{_lab("발행 근거")}</th><td colspan="3">{_val("기타")}</td></tr>' if basis == "기타" else "") + "\n"
+            f'  <tr><th>{_lab("대책 요청일")}</th><td>{esc(n.get("requestDate"))}</td><th>{_lab("회신 기한 / 회신일")}</th><td>{esc(n.get("dueDate"))} / {esc(n.get("replyDate"))}</td></tr>\n'
+            f'  <tr><th>{_lab("유효성 기한")}</th><td>{esc(n.get("verifyDue"))}</td><th>{_lab("검증일 / 결과")}</th><td>{esc(n.get("verifyDate"))} / {_val(n.get("verifyResult"))}</td></tr>\n'
+            f'  <tr><th>{_lab("상태")}</th><td>{_val(R.ncr_label(n))}{f" · 보완요청·반려 {rej}회" + _t("", f" (Revision requested · rejected: {rej})") if rej else ""}</td><th>{_lab("담당")}</th><td>{esc(n.get("owner"))}</td></tr>'
+            + (f'<tr><th>{_lab("발송한 통보서 파일")}</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in nds)}</td></tr>' if nds else "")
+            + (f'<tr><th>{_lab("협력사 대책서 파일")}</th><td colspan="3">{" · ".join(esc(r.get("name")) for r in rds)}</td></tr>' if rds else "")
+            + (f'<tr><th>{_lab("D3 봉쇄 기한 / 회신일")}</th><td>{esc(n.get("d3Due"))} / {esc(n.get("d3Date"))}</td><th>{_lab("클린 포인트")}</th><td>{esc(n.get("cleanPoint"))}'
                + ("<br>" + esc(n.get("cleanMark")) if truthy(n.get("cleanMark")) else "") + "</td></tr>" if n.get("reqType") != "단순 통보" else "")
-            + (f'<tr><th>특채</th><td colspan="3">{esc(n.get("concession"))}'
-               + (f' · 첨부 문서 {len(n["concDocs"])}건' if len(n.get("concDocs") or []) else "") + "</td></tr>"
+            + (f'<tr><th>{_lab("특채")}</th><td colspan="3">{_val(n.get("concession"))}'
+               + (f' · 첨부 문서 {len(n["concDocs"])}건' + _t("", f' (Attached: {len(n["concDocs"])})') if len(n.get("concDocs") or []) else "") + "</td></tr>"
                if truthy(n.get("concession")) and n.get("concession") != "없음" else "")
-            + (f'<tr><th>협력사 평가 감점</th><td colspan="3">{esc(pen)}점</td></tr>' if pen is not ... and pen != "" else "")
+            + (f'<tr><th>{_lab("협력사 평가 감점")}</th><td colspan="3">{esc(pen)}{_t("점", "점 (pt)")}</td></tr>' if pen is not ... and pen != "" else "")
             + "</table>" + ct_print_html(n.get("contain")) + vf_lots_print(n.get("vlots")) + "\n"
-            "  <table>" + "".join(f'<tr><th>{lab}</th><td style="height:48px">{nl(n.get(k))}</td></tr>' for k, lab in D8) + "</table>\n  "
+            "  <table>" + "".join(f'<tr><th>{_lab(lab)}</th><td style="height:48px">{nl(n.get(k))}</td></tr>' for k, lab in D8) + "</table>\n  "
             + _eval_tables(db, n) + "\n  "
-            + (('<table class="sm"><tr><th>발생일</th><th>발생처</th><th>부품</th><th>유형</th><th>수량</th><th>납품일자</th><th>내용</th></tr>'
-                + "".join(f'<tr><td>{esc(d.get("date"))}</td><td>{esc(d.get("source"))}</td><td>{esc(d.get("partNo"))} {esc(d.get("partName"))}</td>\n'
-                          f'                <td>{esc(d.get("type"))}</td><td>{js_str(num(d.get("qty")))}</td><td>{esc(d.get("delivDate") or d.get("lot"))}</td>'
+            + ((f'<table class="sm"><tr><th>{_lab("발생일")}</th><th>{_lab("발생처")}</th><th>{_lab("부품")}</th><th>{_lab("유형")}</th><th>{_lab("수량")}</th><th>{_lab("납품일자")}</th><th>{_lab("내용")}</th></tr>'
+                + "".join(f'<tr><td>{esc(d.get("date"))}</td><td>{_val(d.get("source"))}</td><td>{esc(d.get("partNo"))} {esc(d.get("partName"))}</td>\n'
+                          f'                <td>{_val(d.get("type"))}</td><td>{js_str(num(d.get("qty")))}</td><td>{esc(d.get("delivDate") or d.get("lot"))}</td>'
                           f'<td>{nl(d.get("desc"))}</td></tr>' for d in ds) + "</table>") if ds else "")
             + "\n  "
-            + (('<table class="sm"><tr><th colspan="3" style="background:#dde4ef">조사 · 진행 경과</th></tr><tr><th>일자</th><th>구분</th><th>내용</th></tr>'
-                + "".join(f'<tr><td style="white-space:nowrap">{esc(lg.get("date"))}</td><td style="white-space:nowrap">{esc(lg.get("kind"))}</td>'
+            + (('<table class="sm"><tr><th colspan="3" style="background:#dde4ef">' + _lab("조사 · 진행 경과", " ") + f'</th></tr><tr><th>{_lab("일자")}</th><th>{_lab("구분")}</th><th>{_lab("내용")}</th></tr>'
+                + "".join(f'<tr><td style="white-space:nowrap">{esc(lg.get("date"))}</td><td style="white-space:nowrap">{_val(lg.get("kind"))}</td>'
                           f'<td>{nl(lg.get("text"))}</td></tr>' for lg in logs) + "</table>") if logs else "")
             + "\n  "
-            + (('<h3 style="font-size:14px">불량 사진</h3><div class="pg">'
+            + (('<h3 style="font-size:14px">' + _lab("불량 사진", " ") + '</h3><div class="pg">'
                 + "".join(_fig(ds, p) for p in phs) + "</div>") if phs else "")
             + "\n  </body></html>")
-    html = report_frame(f'<!doctype html><html><head><meta charset="utf-8"><title>{esc(n.get("no"))} 8D</title><style>{EIGHTD_CSS}</style></head><body>\n  ' + body)
+    html = report_frame(f'<!doctype html><html><head><meta charset="utf-8"><title>{esc(n.get("no"))} 8D</title><style>{EIGHTD_CSS}{EN_CSS if BILINGUAL else ""}</style></head><body>\n  ' + body)
     return {"html": html, "fname": f"8D_{js_str(n.get('no'))}.html", "toast": "", "margin_mm": REPORT_MARGIN_MM}
 
 

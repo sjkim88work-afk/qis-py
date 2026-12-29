@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 H = re.compile("[가-힣]")
 HOLE = "\x00"
-SKIP_FILES = {"qis/i18n.py", "qis/ui/lang.py", "qis/domain/v6_css.py", "qis/timing.py", "qis/domain/sqlite_export.py", "qis/write/relational.py",
+SKIP_FILES = {"qis/i18n.py", "qis/domain/ncr_print.py", "qis/ui/lang.py", "qis/domain/v6_css.py", "qis/timing.py", "qis/domain/sqlite_export.py", "qis/write/relational.py",
               "qis/write/schema.py", "qis/domain/collate.py"}
 
 
