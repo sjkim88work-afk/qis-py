@@ -17,6 +17,8 @@ from PySide6.QtCore import QEvent, QObject, QRect, QSettings, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QWidget
 
+from ..i18n import on
+
 PAD_W, PAD_H = 32, 48                 # v6 창 바깥 여백 (좌우 16 · 위아래 24)
 FULL_BELOW = 760                      # 이보다 좁은 화면은 창을 화면 가득 (v6 @media max-width:760px)
 MAIN_W, MAIN_H = 1440, 880            # 주 창 처음 크기
@@ -130,6 +132,8 @@ def first_size(dlg: QWidget, w: int, h: int | None) -> tuple[int, int, bool]:
 def fit_dialog(dlg: QDialog, w: int, h: int | None = None, key: str = "") -> None:
     """창 크기를 화면에 맞추고 최대화 단추를 켬. key 가 있으면 닫을 때 크기를 기억하고 다음에 그 크기로 엶.
     창을 max(w, 1040) 보다 넓게 하면 내용은 그 너비로 가운데 (v6 창 너비 상한)."""
+    if on():
+        w, key = int(w * 1.2), key and key + "@en"      # 영문은 글이 길어 처음 창을 조금 넓게, 기억하는 크기도 따로
     dlg._qis_cap = cap_width(dlg, max(w, MODAL_MAX))
     dlg.setWindowFlags(dlg.windowFlags() | Qt.WindowMaximizeButtonHint | Qt.WindowMinimizeButtonHint)
     cw, ch, full = first_size(dlg, w, h)

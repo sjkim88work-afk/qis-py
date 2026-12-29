@@ -12,6 +12,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableView, QVBoxLayout, QWidget)
 
+from ...i18n import on, tr
 from ...domain import Db, rules as R
 from ..attach_box import PhotoPicker
 from ..attach_box import head as att_head
@@ -23,6 +24,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
+from ..flow import FlowRow
 from ..theme import T
 
 HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
@@ -50,7 +52,7 @@ class InvModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(HEAD)
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        return HEAD[section] if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+        return tr(HEAD[section]) if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
@@ -86,6 +88,7 @@ class InvView(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         self.kpi = QLabel()
+        self.kpi.setWordWrap(on())                    # 영문은 글이 길어 좁은 창에서 줄을 바꿈
         self.kpi.setTextFormat(Qt.RichText)
         v.addWidget(self.kpi)
         box, pv = list_panel()
@@ -275,7 +278,8 @@ class InvDialog(QDialog):
         g.addWidget(QLabel("요청 목적"), 0, 2)
         g.addWidget(self._combo("farPurpose"), 1, 2)
         g.addWidget(QLabel("요청 분석 항목"), 2, 0, 1, 3)
-        items = QHBoxLayout()
+        iw = QWidget()
+        items = FlowRow(iw) if on() else QHBoxLayout(iw)      # 영문은 길어서 줄바꿈
         self.item_boxes = []
         for x in V.FAR_ITEMS:
             cb = QCheckBox(x, checked=x in f.items)
@@ -283,8 +287,6 @@ class InvDialog(QDialog):
             self.item_boxes.append(cb)
             self.w["item_" + x] = cb
             items.addWidget(cb)
-        iw = QWidget()
-        iw.setLayout(items)
         g.addWidget(iw, 3, 0, 1, 3)
         g.addWidget(QLabel("시료 (수량 · 송부 방법)"), 4, 0)
         g.addWidget(self._line("sample", "예: 3EA 택배 송부"), 5, 0)

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..i18n import tr
 from ..write.checks import is_date
 from .dates import DateField
 
@@ -43,6 +44,9 @@ class _CellDelegate(QStyledItemDelegate):
     @staticmethod
     def calendar_ok(v: str) -> bool:
         return v == "" or (is_date(v) and v > "2000-01-01")
+
+    def displayText(self, value, locale):
+        return tr(value) if isinstance(value, str) else super().displayText(value, locale)
 
     def createEditor(self, parent, option, index):
         kind = self.rt.cols[index.column()][2] if index.column() < len(self.rt.cols) else ""

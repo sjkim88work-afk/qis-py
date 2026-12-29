@@ -12,6 +12,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
+from ...i18n import tr
 from ...domain import Db
 from ...domain import qrqc as Q
 from ..colfit import fit_columns
@@ -79,10 +80,10 @@ class QrqcModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return Q.HEAD[section]
+            return tr(Q.HEAD[section])
         if orientation == Qt.Horizontal and role == Qt.ToolTipRole and C_CRIT0 <= section < C_OWNER:
             c = Q.QQ_CRIT[section - C_CRIT0]
-            return f"{c['g']} {c['l']}"
+            return tr(c["g"]) + " " + tr(c["l"])
         return None
 
     def data(self, index, role=Qt.DisplayRole):

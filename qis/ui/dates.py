@@ -18,7 +18,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import i18n
+
 KO = QLocale(QLocale.Korean, QLocale.SouthKorea)
+EN = QLocale(QLocale.English, QLocale.UnitedStates)
+
+
+def _locale() -> QLocale:
+    return EN if i18n.on() else KO
 
 
 class KoCalendar(QCalendarWidget):
@@ -26,7 +33,7 @@ class KoCalendar(QCalendarWidget):
     def __init__(self, edit: QDateEdit, empty: QDate):
         super().__init__()
         self.edit, self.empty = edit, empty
-        self.setLocale(KO)
+        self.setLocale(_locale())
         self.setFirstDayOfWeek(Qt.Sunday)
         self.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
         self.setGridVisible(False)
@@ -79,7 +86,7 @@ class _ClearKeys(QObject):
 
 def ko_dates(edit: QDateEdit, empty: QDate | None = None) -> QDateEdit:
     """날짜 칸에 한국어 달력 · 지우기 · 오늘을 붙임. empty: 빈 날짜로 쓰는 값 (없으면 지우기 단추를 숨김)."""
-    edit.setLocale(KO)
+    edit.setLocale(_locale())
     cal = KoCalendar(edit, empty if empty is not None else edit.minimumDate())
     cal.clear_btn.setVisible(empty is not None)
     edit.setCalendarWidget(cal)

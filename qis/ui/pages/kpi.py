@@ -20,6 +20,7 @@ from typing import Callable
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
+from ...i18n import tr_html
 from ...domain import Db
 from ...domain import kpi as K
 from ...domain.defect_form import _html_num
@@ -71,7 +72,7 @@ class KpiChart(QWidget):
         self._w, self._r = None, None
 
     def svg(self) -> str:
-        return K.kpi_chart_svg(self.row, max(200, self.width()))
+        return tr_html(K.kpi_chart_svg(self.row, max(200, self.width())))
 
     def paintEvent(self, e):
         p = QPainter(self)
