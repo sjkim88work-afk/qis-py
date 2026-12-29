@@ -209,7 +209,36 @@ class SettingsPage(QWidget):
         cb.activated.connect(lambda i: self._pick_theme(cb.itemData(i)))
         h.addWidget(cb)
         v.addWidget(box)
+        v.addWidget(self._lang_box())
         return w
+
+    def _lang_box(self) -> QWidget:
+        """표시 언어 (qis/ui/lang.py) — 화면 스타일처럼 이 PC 에만 기억, 다시 켤 때 바뀜."""
+        from ... import i18n
+        from .. import lang
+        box = QFrame(objectName="panel")
+        h = QHBoxLayout(box)
+        h.setContentsMargins(12, 10, 12, 10)
+        info = QVBoxLayout()
+        info.addWidget(QLabel("언어 (Language)"))
+        info.addWidget(QLabel("메뉴와 화면 글의 언어입니다. 입력한 내용과 출력물 (PDF · 엑셀) 은 바뀌지 않습니다. 프로그램을 다시 켜면 바뀝니다.",
+                              objectName="muted", wordWrap=True))
+        h.addLayout(info, 1)
+        cb = QComboBox(objectName="langPick")
+        for k, name in i18n.LANGS.items():
+            cb.addItem(name, k)
+        cb.setCurrentIndex(cb.findData(lang.saved()))
+        cb.activated.connect(lambda i: self._pick_lang(cb.itemData(i)))
+        h.addWidget(cb)
+        return box
+
+    def _pick_lang(self, name: str) -> None:
+        from .. import lang
+        if name == lang.saved():
+            return
+        lang.save(name)
+        self.note("언어를 바꿨습니다 — 프로그램을 다시 켜면 바뀝니다." if name == "ko" else
+                  "The language changes to English when you start QIS again.")
 
     def _pick_theme(self, name: str) -> None:
         from .. import theme

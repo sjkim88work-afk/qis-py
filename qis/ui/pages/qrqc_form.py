@@ -20,6 +20,7 @@ from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
 from ... import attach as A
+from ...i18n import on
 from ...write.attach import FileOps
 from ..attach_box import AttachBox
 from ..attach_box import head as att_head
@@ -86,6 +87,8 @@ class QrqcFormDialog(QDialog):
         cells = [("발견일자 *", date("date")), ("품번", pn), ("품명 *", line("part", "예: 프론트 도어래치")), ("차종", line("model", "예: NE1")),
                  ("발견장소 *", combo("line", L["lines"], True)), ("재발유무", combo("recur", L["recur"])),
                  ("주관부서", combo("dept", L["depts"], True)), ("담당", combo("owner", [x for x in owners if x], True))]
+        if on():
+            self.w["recur"].setItemData(0, "One-time", Qt.DisplayRole)      # 이 ‘일시’ 는 날짜 · 시각이 아니라 한 번뿐이라는 뜻
         for lab, wd in cells:
             g.add(QLabel(lab), wd)
         self.w["line"].lineEdit().setPlaceholderText("예: 도어래치 조립 2라인")

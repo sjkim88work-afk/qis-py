@@ -7,7 +7,8 @@
 """
 from __future__ import annotations
 
-from html import escape
+import re
+from html import escape, unescape
 from typing import Callable
 
 from PySide6.QtCore import QByteArray, QDate, QRectF, Qt, QTime, QTimer
@@ -17,6 +18,8 @@ from PySide6.QtWidgets import (QCompleter, QDateEdit, QDialog, QDialogButtonBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QTableWidget, QToolButton,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ..flow import FlowRow
+from ...i18n import on, tr, tr_html
 from ...domain import Db
 from ...domain import dash as D
 from ...domain import dash_report as DR
@@ -42,6 +45,13 @@ def _rev_ask(parent, m: str) -> bool:
     b.addButton("버리고 옮기기", QMessageBox.DestructiveRole)
     b.exec()
     return b.clickedButton() is not keep
+
+
+_BAR = re.compile(r"(<title>(.*?): [^<]*</title></rect><text [^>]*>[^<]*</text><text [^>]*>)[^<]*</text>")
+
+
+def _cut(t: str, n: int) -> str:
+    return t if len(t) <= n else t[:n - 1].rstrip(" (/·") + "…"
 
 
 class WeekMemo(QDialog):
@@ -104,7 +114,11 @@ class Chart(QWidget):
 
     def svg(self) -> str:
         """화면용: Qt 의 SVG 그리기는 paint-order 를 몰라 누적% 글자의 흰 테두리가 글자를 덮으므로 그 테두리만 뺌 (PDF 는 v6 그대로)."""
-        return DR.card_svg(self.card, max(200, self.width())).replace(' stroke="#fff" stroke-width="3" paint-order="stroke"', "")
+        s = DR.card_svg(self.card, max(200, self.width())).replace(' stroke="#fff" stroke-width="3" paint-order="stroke"', "")
+        if on() and self.card["kind"] == "pareto":      # 막대 이름은 이미 잘려 있음 — 온전한 이름 (<title>) 을 옮긴 뒤 막대 간격에 맞춰 자름
+            n = max(6, int((self.width() - 88) / max(1, min(8, s.count("<title>"))) / 6.2))
+            s = _BAR.sub(lambda m: m[1] + escape(_cut(tr(unescape(m[2])), n)) + "</text>", s)
+        return tr_html(s)
 
     def empty(self) -> bool:
         return self.card["kind"] == "pareto" and not DR.has_data(self.card["map"])
@@ -113,7 +127,7 @@ class Chart(QWidget):
         p = QPainter(self)
         if self.empty():
             p.setPen(Qt.gray)
-            p.drawText(self.rect(), Qt.AlignCenter, "해당 기간 데이터 없음")
+            p.drawText(self.rect(), Qt.AlignCenter, tr("해당 기간 데이터 없음"))
             return
         w = max(200, self.width())
         if self._w != w:
@@ -380,7 +394,7 @@ class DashboardPage(ActRunner, QWidget):
                 self, "자동 요약을 넣을까요?", "이미 작성한 특이사항이 있습니다. 자동 요약은 기존 내용 아래에 추가됩니다.",
                 QMessageBox.Yes | QMessageBox.Cancel) != QMessageBox.Yes:
             return
-        self.rev_issues.setPlainText(DR.summary_append(cur, DR.auto_summary(self.db, self.m())))
+        self.rev_issues.setPlainText(DR.summary_append(cur, tr(DR.auto_summary(self.db, self.m()))))
         self.rev_issues.setFocus()
         self.status_msg.setText("자동 요약 초안을 넣었습니다. 필요한 부분을 고쳐 쓰세요.")
 
@@ -457,13 +471,14 @@ class DashboardPage(ActRunner, QWidget):
                 tg.addWidget(t, n // 2, n % 2)
             fv.addLayout(tg)
             if g["btns"]:
-                bl = QHBoxLayout()
+                bl = FlowRow(spacing=6) if on() else QHBoxLayout()      # 영문은 글이 길어 다음 줄로 넘길 수 있게
                 for b in g["btns"]:
                     pb = QPushButton(b["t"])
                     pb.setProperty("small", True)      # 새 스타일: 좁은 카드에 네 개가 들어가게 작은 알약 (v6.1 은 이 이름을 안 씀)
                     pb.clicked.connect(lambda _=False, a=b["go"]: self.run(a))
                     bl.addWidget(pb)
-                bl.addStretch(1)
+                if not on():
+                    bl.addStretch(1)
                 fv.addLayout(bl)
             fv.addStretch(1)
             self.grid.addWidget(fr, 0, col)

@@ -15,6 +15,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
+from ...i18n import tr
 from ...domain import Db
 from ...domain import ncr_actions as A
 from ...domain import ncr_list as N
@@ -67,7 +68,7 @@ class NcrModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(N.HEAD)
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        return N.HEAD[section] if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+        return tr(N.HEAD[section]) if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():

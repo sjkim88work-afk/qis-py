@@ -9,10 +9,11 @@ from __future__ import annotations
 import math
 from html import escape
 
-from PySide6.QtCore import QModelIndex, QSize, Qt
+from PySide6.QtCore import QEvent, QModelIndex, QSize, Qt
 from PySide6.QtGui import QAbstractTextDocumentLayout, QPalette, QTextDocument
-from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+from PySide6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolTip
 
+from ..i18n import on, tr, tr_html
 from .theme import MONO, T
 
 HTML_ROLE = Qt.UserRole + 10
@@ -53,10 +54,20 @@ class HtmlDelegate(QStyledItemDelegate):
         doc.setDefaultFont(option.font)
         doc.setDocumentMargin(0)
         doc.setDefaultStyleSheet(f"body{{color:{T['ink']}}}")
-        doc.setHtml(html)
+        doc.setHtml(tr_html(html))
         if width:
             doc.setTextWidth(width)
         return doc
+
+    def displayText(self, value, locale):
+        return tr(value) if isinstance(value, str) else super().displayText(value, locale)
+
+    def helpEvent(self, event, view, option, index):
+        tip = index.data(Qt.ToolTipRole) if on() and event.type() == QEvent.ToolTip else None
+        if isinstance(tip, str) and tip:
+            QToolTip.showText(event.globalPos(), tr(tip), view)
+            return True
+        return super().helpEvent(event, view, option, index)
 
     def paint(self, painter, option, index: QModelIndex):
         html = index.data(HTML_ROLE)

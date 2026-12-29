@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
+from ...i18n import on, tr
 from ...domain import Db
 from ...domain import issue as I
 from ..colfit import fit_columns
@@ -59,7 +60,7 @@ class IssueModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(I.HEAD)
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        return I.HEAD[section] if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+        return tr(I.HEAD[section]) if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
@@ -97,6 +98,7 @@ class Kpi(QFrame):
         self.setCursor(Qt.PointingHandCursor)
         self.l, self.v, self.s = QLabel(objectName="muted"), QLabel(), QLabel(objectName="muted")
         self.s.setWordWrap(True)
+        self.l.setWordWrap(on())
         v = QVBoxLayout()
         v.setSpacing(2)
         if compact and theme.CURRENT[0] == "new":

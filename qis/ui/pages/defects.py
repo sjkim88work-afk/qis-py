@@ -11,6 +11,7 @@ from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterP
 from PySide6.QtWidgets import (QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
+from ...i18n import tr
 from ...domain import Db, rules as R
 from ...domain import contain as K
 from ...domain import defect_list as L
@@ -119,7 +120,7 @@ class DefectModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return COLS[section]
+            return tr(COLS[section])
         return None
 
     def _cell(self, r: int, c: int) -> tuple:
