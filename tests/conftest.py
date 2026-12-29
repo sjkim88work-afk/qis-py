@@ -83,5 +83,6 @@ def prog_open_reset():
 @pytest.fixture()
 def v61_rules(monkeypatch):
     """v6.1 골든과 비교하는 시험: v6.1 에 없는 규칙을 끔 (수동 종결 불량만 남은 NCR 을 진행 현황에서 빼는 것)."""
-    from qis.domain import progress
+    from qis.domain import prog, progress
     monkeypatch.setattr(progress, "HAND_CLOSE", False)
+    monkeypatch.setattr(prog, "SHOW_YEAR", False)

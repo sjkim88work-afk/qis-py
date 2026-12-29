@@ -345,8 +345,13 @@ def hist(db: Db, c: dict, f: ProgFilter) -> Hist:
                 ("openCase", c["kind"], c["id"]), f"{prog_kind(c['kind'])} 열기", steps, kinds, shown, len(E))
 
 
-def event_cells(e: dict) -> dict:
-    return {"date": js_str(e["date"])[5:] + (" " + js_str(e["time"]) if truthy(e["time"]) else ""), "kind": e["kind"], "text": e["text"],
+SHOW_YEAR = True      # 시험: v6.1 골든과 비교할 때는 False (tests/conftest.py 의 v61_rules)
+
+
+def event_cells(e: dict, today: str = "") -> dict:
+    """today 를 주면 올해가 아닌 날짜는 연도까지 보임 — 월-일만 보이면 다른 해의 기록이 순서가 틀린 것처럼 보임."""
+    d = js_str(e["date"])
+    return {"date": (d if SHOW_YEAR and today and d[:4] != today[:4] else d[5:]) + (" " + js_str(e["time"]) if truthy(e["time"]) else ""), "kind": e["kind"], "text": e["text"],
             "att": e["att"], "src": js_str(e["src"]) if e["src"] is not None else "", "by": js_str(or_(e["by"], "자동" if e["auto"] else ""))}
 
 

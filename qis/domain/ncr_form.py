@@ -669,6 +669,9 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
                         ("verifyDate", "유효성 검증일", "c")):
         if o[k] and o[k] < o["issueDate"]:
             return _err(f"{lbl}이 발행일 ({o['issueDate']}) 보다 빠릅니다", tab)
+    for e in f.evals:
+        if R.eval_done(e) and truthy(e.get("date")) and s(e["date"]) < o["issueDate"]:
+            return _err(f"대책서 평가일 ({e['date']}) 이 발행일 ({o['issueDate']}) 보다 빠릅니다", "r")
     if o["verifyDate"] and o["replyDate"] and o["verifyDate"] < o["replyDate"]:
         return _err(f"유효성 검증일이 대책서 회신일 ({o['replyDate']}) 보다 빠릅니다", "c")
     if o["no"] and any(x.get("id") != nid and x.get("no") == o["no"] for x in db.ncrs):
@@ -759,7 +762,11 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
     if truthy(rp) and (n.get("validity") == "적정" or (le and or_(le.get("id"), "") != or_((rp or {}).get("evalId"), ""))):
         del n["resubPending"]
     if n.get("validity") == "적정":
-        if not truthy(n.get("approvedDate")):
+        # 평가일로 정해진 승인일은 평가일을 고치면 따라감 (v6.1 은 처음 값이 남음)
+        was = latest_eval(db, old) if old else None
+        moved = (was and le and was.get("id") == le.get("id") and truthy(le.get("date")) and le["date"] != was.get("date")
+                 and n.get("approvedDate") == was.get("date"))
+        if moved or not truthy(n.get("approvedDate")):
             n["approvedDate"] = or_((le and le["verdict"] == "승인" and le.get("date")) or "", n.get("replyDate"), today)
     else:
         n.pop("approvedDate", None)

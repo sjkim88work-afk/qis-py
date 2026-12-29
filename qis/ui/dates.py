@@ -92,7 +92,14 @@ def ko_dates(edit: QDateEdit, empty: QDate | None = None) -> QDateEdit:
     return edit
 
 
-class DateField(QDateEdit):
+class NoWheelDate(QDateEdit):
+    """바퀴로 값이 바뀌지 않는 날짜 칸 — 창을 내리다 연도가 바뀌면 모르고 저장하게 됨 (3칸 = 3년). 바퀴는 바깥 창이 받음."""
+
+    def wheelEvent(self, e) -> None:
+        e.ignore()
+
+
+class DateField(NoWheelDate):
     """빈 값을 가질 수 있는 날짜 칸 (가장 이른 날짜 2000-01-01 을 '없음' 으로) — 한국어 달력 · 지우기 · 오늘."""
 
     EMPTY = QDate(2000, 1, 1)
