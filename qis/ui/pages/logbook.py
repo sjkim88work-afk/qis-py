@@ -4,6 +4,7 @@
 기록은 v6 처럼 할 때마다 바로 저장한다. 순서 · 저장할 기록은 qis/domain/logs.py (v6.1 과 같음 — tests/test_costlog_golden.py).
 증빙 첨부 (사진 · 문서 — 파일 선택 · 끌어다 놓기 · 쓰는 칸에서 Ctrl+V): 기록을 저장할 때 함께 저장 (qis/ui/attach_box.py).
 고른 기록의 증빙은 표 아래에 (누르면 크게 보기 · 열기). 기록에서 빼도 파일은 지우지 않음 (v6 과 같음).
+이슈는 쓰는 칸을 팝업으로 띄움 (_FormPopup), 다른 창은 표 아래에.
 아직 없는 것: 기록 출력.
 """
 from __future__ import annotations
@@ -38,6 +39,25 @@ from ..gone import gone
 
 BANDS = [("", "시각 입력"), ("오전", "오전"), ("오후", "오후"), ("야간", "야간"), ("?", "시간 모름")]
 _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class _FormPopup(QDialog):
+    """쓰는 칸을 담는 팝업 (이슈 — 2026-12-29 사용자). Esc · ✕ 도 '취소' 와 같은 길로 닫음 (쓰던 것이 있으면 물음).
+    한 줄 칸의 Enter 로 저장 · 닫기 단추가 눌리지 않음."""
+
+    def __init__(self, parent: QWidget, on_cancel: Callable[[], None]):
+        super().__init__(parent)
+        self.on_cancel = on_cancel
+        self.setModal(True)
+
+    def keyPressEvent(self, e) -> None:  # noqa: N802
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+    def reject(self) -> None:
+        self.on_cancel()
 
 
 class LogDialog(QDialog):
@@ -112,8 +132,11 @@ class LogDialog(QDialog):
         v.addLayout(self.sel_ev)
         self._sel_box: AttachBox | None = None
         self.pending: dict[str, dict] = {}    # 붙였지만 아직 저장하지 않은 증빙 (새 건 — 창을 저장할 때 함께)
-        # 쓰는 칸 (새 기록 · 수정 · 취소 사유)
-        self.form = QGroupBox()
+        # 쓰는 칸 (새 기록 · 수정 · 취소 사유) — 이슈는 팝업으로 띄움, 다른 창은 표 아래에
+        self.pop = _FormPopup(self, self._cancel) if kind == "issue" and not self.ro else None
+        self._snap: tuple | None = None       # 팝업을 열 때의 값 (닫을 때 쓰던 것이 있는지)
+        self._fsc = self._sc                  # 쓰는 칸을 품은 굴림 영역 (커서 따라가기)
+        self.form = QGroupBox() if self.pop is None else QWidget()      # 팝업은 제목 줄이 있어 묶음 상자가 필요 없음
         g = QGridLayout(self.form)
         self.e_date = DateField("")
         self.e_band = QComboBox()
@@ -133,7 +156,7 @@ class LogDialog(QDialog):
         self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
         for e in (self.e_text, self.e_result):
             grow_text(e, 70, 600)          # 글에 맞춰 자람 (마감 2) — 창보다 길면 창 안 굴림으로 봄
-            if scroll:                     # 쓰는 줄이 창 밖으로 나가면 굴림을 따라 내림
+            if scroll or self.pop is not None:       # 쓰는 줄이 창 밖으로 나가면 굴림을 따라 내림
                 e.cursorPositionChanged.connect(lambda e=e: self._follow_later(e))
         self.e_reason = QLineEdit()
         self.l_reason = QLabel()
@@ -163,15 +186,18 @@ class LogDialog(QDialog):
         g.addLayout(self.ev_host, 3, 0, 1, 4)
         self.ev: AttachBox | None = None
         self.b_cancel = QPushButton("취소")
-        self.b_cancel.clicked.connect(lambda: self._mode(None))
-        self.b_save = QPushButton("저장")
+        self.b_cancel.clicked.connect(self._cancel)
+        self.b_save = QPushButton("저장", objectName="primary" if self.pop is not None else "")
         self.b_save.clicked.connect(self.commit)
         self.to_ncr = QCheckBox()               # 연결된 NCR 에 남기기 (불량 창 · 새 기록) — 두 창에 모두 보임
         self.to_ncr.setVisible(False)
         g.addWidget(self.to_ncr, 4, 0, 1, 2)
-        g.addWidget(self.b_cancel, 4, 2)
-        g.addWidget(self.b_save, 4, 3)
-        v.addWidget(self.form)
+        if self.pop is None:
+            g.addWidget(self.b_cancel, 4, 2)
+            g.addWidget(self.b_save, 4, 3)
+            v.addWidget(self.form)
+        else:
+            self._build_pop()
         close = QHBoxLayout()
         from .. import nav
         self.b_hist = QPushButton(nav.LABEL, toolTip=nav.TIP)      # v6 불량 진행 창: 진행 현황의 전체 이력 (A3 는 거기서)
@@ -185,11 +211,45 @@ class LogDialog(QDialog):
         v.addLayout(close)
         self.rows: list[dict] = []
         self.refresh()
-        self._mode(("add",) if (not self.ro and self.book is not None and not self.book.own) else None)
+        self._mode(("add",) if (self.pop is None and not self.ro and self.book is not None and not self.book.own) else None)
+
+    def _build_pop(self) -> None:
+        """팝업: 쓰는 칸 (길어지면 굴림) + 늘 보이는 취소 · 저장."""
+        fit_dialog(self.pop, 760, 440, "log_popup")
+        pv = QVBoxLayout(self.pop)
+        self._fsc = QScrollArea(widgetResizable=True)
+        self._fsc.setFrameShape(QFrame.NoFrame)
+        host = QWidget()
+        hv = QVBoxLayout(host)
+        hv.setContentsMargins(0, 0, 0, 0)
+        hv.addWidget(self.form)
+        hv.addStretch(1)
+        self._fsc.setWidget(host)
+        pv.addWidget(self._fsc, 1)
+        foot = QHBoxLayout()
+        foot.addStretch(1)
+        for b in (self.b_cancel, self.b_save):
+            foot.addWidget(b)
+        pv.addLayout(foot)
+
+    def _at(self) -> QWidget:
+        """알림 창을 띄울 곳 — 팝업이 떠 있으면 그 위에 (뒤에 가려지지 않게)."""
+        return self.pop if self.pop is not None and self.pop.isVisible() else self
+
+    def _cancel(self) -> None:
+        """쓰는 칸 닫기. 팝업은 ✕ · Esc 로도 닫히므로 쓰던 것이 있으면 먼저 물음."""
+        if self.pop is not None and self.mode is not None and self._now() != self._snap and QMessageBox.question(
+                self._at(), "닫기", "쓰던 내용이 있습니다 — 닫을까요?\n\n닫으면 쓰던 내용은 사라집니다.",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self._mode(None)
+
+    def _now(self) -> tuple:
+        return self._values(), self.e_time.text(), self.e_reason.text()
 
     def _follow_later(self, e) -> None:
         """칸 높이를 다시 잰 다음 차례에 따라감 (grow_text 도 다음 차례에 잼)."""
-        if self._sc is None:
+        if self._fsc is None:
             return
         t = getattr(self, "_follow_t", None)
         if t is None:
@@ -202,11 +262,11 @@ class LogDialog(QDialog):
 
     def _follow(self, e) -> None:
         """글 칸의 커서가 보이게 굴림 영역을 옮김 (칸이 자라서 창보다 길어졌을 때)."""
-        if self._sc is None or not e.hasFocus():
+        if self._fsc is None or not e.hasFocus():
             return
         r = e.cursorRect()
-        p = e.viewport().mapTo(self._sc.widget(), r.center())
-        self._sc.ensureVisible(p.x(), p.y(), 20, r.height() + 12)
+        p = e.viewport().mapTo(self._fsc.widget(), r.center())
+        self._fsc.ensureVisible(p.x(), p.y(), 20, r.height() + 12)
 
     def open_hist(self) -> bool:
         """'전체 이력 · A3 보고서' (v6 progOpen('defect', id)) — 창을 닫고 진행 현황에서 이 불량을 엶. 쓰던 기록이 있으면 먼저 물음."""
@@ -338,13 +398,19 @@ class LogDialog(QDialog):
         self.e_reason.setText("")
 
     def _form_head(self, title: str, note: str) -> None:
-        self.form.setTitle(title)
+        if self.pop is not None:              # 제목은 팝업의 제목 줄에
+            no = (self.db.by_id(self.coll, self.did) or {}).get("no") or ""
+            self.pop.setWindowTitle(f"{title} — {no}")
+        else:
+            self.form.setTitle(title)
         self.form_note.setText(f"— {note}")
 
     def _mode(self, m: tuple | None) -> None:
         self.mode = m
         self.form.setVisible(m is not None and not self.ro)
         if m is None:
+            if self.pop is not None:
+                self.pop.done(QDialog.Accepted)
             self._sel()
             return
         kind = m[0]
@@ -375,6 +441,10 @@ class LogDialog(QDialog):
             self.e_reason.setText("")
             self.e_reason.setPlaceholderText("예: 다른 건 기록을 잘못 입력")
         self._sel()
+        if self.pop is not None:
+            self._snap = self._now()
+            self.pop.show()
+            (self.e_reason if kind == "void" else self.e_text).setFocus()
 
     def _ev_box(self, ids: list, kind: str) -> None:
         if self.ev is not None:
@@ -386,7 +456,7 @@ class LogDialog(QDialog):
         self.ev = AttachBox(self.db, ids, mode="chip", paste="focus", accept=A.RD_ACCEPT,
                             add_label="📎 증빙 첨부" if kind == "add" else "📎 증빙 추가",
                             empty="메일 · 성적서 · 현장 사진 (캡처 후 Ctrl+V 가능)" if kind == "add" else "",
-                            notify=lambda m: QMessageBox.information(self, "증빙", m))
+                            notify=lambda m: QMessageBox.information(self._at(), "증빙", m))
         for j, r in enumerate(self.ev.items):          # 아직 저장하지 않은 새 증빙 (새 건)
             if r.get("_missing") and r["id"] in self.pending:
                 self.ev.items[j] = dict(self.pending[r["id"]])
@@ -481,7 +551,7 @@ class LogDialog(QDialog):
         """바로 저장 (v6 tlPersist). files: 기록이 쓰는 새 증빙 — 기록과 함께 저장 (기록이 거부되면 증빙도 저장하지 않음).
         확인에 걸리거나 저장하지 못하면 화면의 기록을 저장된 상태로 되돌림."""
         if b.error:
-            QMessageBox.warning(self, "저장 전 확인", b.error)
+            QMessageBox.warning(self._at(), "저장 전 확인", b.error)
             self._reload()
             return False
         if self.deferred:                 # 새 건 — 창을 저장할 때 함께 저장 (v6 tlPersist 가 저장하지 않음)
@@ -496,12 +566,12 @@ class LogDialog(QDialog):
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(coll or self.coll, oid or self.did), files=files or None)
         self._reload()
         if not ok:
-            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            QMessageBox.critical(self._at(), "저장하지 못했습니다", err)
             return False
         self.changed = True
         self.notify(" · ".join(x for x in (b.message, *warns) if x))
         if warns:
-            QMessageBox.information(self, "저장 알림", "\n".join(warns))
+            QMessageBox.information(self._at(), "저장 알림", "\n".join(warns))
         return True
 
     def _reload(self) -> None:
