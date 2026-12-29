@@ -8,7 +8,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QDateEdit, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+from PySide6.QtWidgets import (QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
@@ -20,7 +20,7 @@ from ..colfit import fit_columns
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..dates import ko_dates
+from ..dates import NoWheelDate, ko_dates
 from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
 
@@ -201,7 +201,7 @@ class SortProxy(QSortFilterProxyModel):
             return str(x) < str(y)
 
 
-class DateBox(QDateEdit):
+class DateBox(NoWheelDate):
     """빈 값(—)을 가질 수 있는 날짜 칸 — 가장 이른 날짜를 '없음'으로 씀."""
 
     EMPTY = QDate(2000, 1, 1)

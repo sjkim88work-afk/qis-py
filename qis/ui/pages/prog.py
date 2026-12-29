@@ -402,7 +402,7 @@ class ProgPage(ActRunner, QWidget):
         else:
             ev.setRowCount(len(h.events))
         for i, e in enumerate(h.events):
-            x = PG.event_cells(e)
+            x = PG.event_cells(e, self.db.today)
             ev.setItem(i, 0, QTableWidgetItem(x["date"]))
             it = QTableWidgetItem(x["kind"])
             fn = it.font()
