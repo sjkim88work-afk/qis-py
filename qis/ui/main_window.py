@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLa
 from .. import __version__, timing
 from .. import backup as B
 from .fit import BODY_MAX, cap_width
-from . import colwidth, theme
+from . import colwidth, lang, theme
 from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
@@ -115,6 +115,7 @@ class MainWindow(QMainWindow):
         self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
         # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴
         self.menu = MENU if user is None else [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])]
+        lang.watch(self.db)
         self.db.on_conflict = lambda: QTimer.singleShot(0, self.pull)
         self._title()
         root = QWidget()
@@ -244,6 +245,7 @@ class MainWindow(QMainWindow):
             self._title(" · 공유 폴더에 연결할 수 없음")
             return False
         self.db.adopt(new)
+        lang.refresh(self.db)
         if hasattr(dash, "rev_merge"):
             dash.rev_merge()
         self._title()
@@ -320,6 +322,8 @@ class MainWindow(QMainWindow):
         cur = self.current
         self.undo_bar.clear()                              # 옛 DB 의 되돌리기는 새 DB 에 쓰지 않음
         undo.LAST.clear()
+        if db is not self.db:
+            lang.watch(db)
         self.db = db
         if self._saved not in db.listeners:
             db.listeners.append(self._saved)

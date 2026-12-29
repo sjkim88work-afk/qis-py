@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ..i18n import on, tr
 from . import theme
 from .flow import FlowRow
 
@@ -78,6 +79,9 @@ def segment(row, buttons: list[QPushButton]) -> None:
     h.setContentsMargins(3, 3, 3, 3)
     h.setSpacing(2)
     for b in buttons:
+        if on():                     # 고르면 굵어짐 — 긴 영문이 잘리지 않게 굵은 글자 몫을 둠
+            b.ensurePolished()
+            b.setMinimumWidth(b.fontMetrics().horizontalAdvance(tr(b.text())) * 108 // 100 + 32)
         h.addWidget(b)
     row.addWidget(box)
 

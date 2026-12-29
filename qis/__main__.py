@@ -1,9 +1,10 @@
-"""QIS 실행 — python -m qis [--data 폴더] [--selftest 결과.json] [--shot 폴더] [--theme v61|new]
+"""QIS 실행 — python -m qis [--data 폴더] [--selftest 결과.json] [--shot 폴더] [--theme v61|new] [--lang ko|en]
 
   --data       데이터 폴더 (기본: v6 과 같은 곳, paths.user_data_dir)
   --selftest   창을 화면에 띄우지 않고 열어 본 뒤 결과를 JSON 으로 적고 끝냄 (빌드 점검용)
   --shot       각 화면을 그림 파일로 저장하고 끝냄 (화면 확인용)
   --theme      이번 실행만 이 화면 스타일로 (v61 · new — 기억하지 않음. 없으면 설정에서 고른 것)
+  --lang       이번 실행만 이 언어로 (ko · en — 기억하지 않음. 없으면 설정에서 고른 것)
 """
 from __future__ import annotations
 
@@ -25,13 +26,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--selftest", metavar="JSON")
     ap.add_argument("--shot", metavar="DIR")
     ap.add_argument("--theme", choices=["v61", "new"], help="이번 실행만 이 화면 스타일로 (기억하지 않음)")
+    ap.add_argument("--lang", choices=["ko", "en"], help="이번 실행만 이 언어로 (기억하지 않음)")
     a = ap.parse_args(argv)
 
     timing.mark("시작 준비")
     from PySide6.QtCore import QCoreApplication, Qt
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from .ui import theme
+    from .ui import lang, theme
     from .ui.fit import fit_main
     timing.mark("Qt 읽기")
 
@@ -50,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         app.setFont(theme.app_font())
     if app.styleSheet() != qss:
         app.setStyleSheet(qss)
+    lang.start(a.lang or lang.saved())                  # 영문이면 화면 부품에 끼워 넣음 (qis/ui/lang.py) — 첫 창을 띄우기 전에
     timing.mark("화면 스타일")
     from .ui.main_window import MENU, MainWindow
     timing.mark("화면 코드 읽기")

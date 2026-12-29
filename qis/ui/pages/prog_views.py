@@ -7,6 +7,7 @@ from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QAbstractScrollArea, QFrame, QHBoxLayout, QLabel, QScrollArea, QToolTip, QVBoxLayout, QWidget
 
+from ...i18n import tr
 from ...domain import prog_view as PV
 from ..gone import gone
 from ..theme import T
@@ -213,7 +214,7 @@ class TimelineView(QAbstractScrollArea):
         p.fillRect(0, 0, W, H, QColor(T["card"]))
         if not self.tl:
             p.setPen(QColor(T["sub"]))
-            p.drawText(QRect(0, 0, W, H), Qt.AlignCenter, self.empty)
+            p.drawText(QRect(0, 0, W, H), Qt.AlignCenter, tr(self.empty))
             return
         base = QFont(self.font())
         bold = QFont(base)
@@ -247,7 +248,7 @@ class TimelineView(QAbstractScrollArea):
             t, mid = self.tl[i], ys[i] + self.ROW / 2
             if not t["start"]:
                 p.setPen(QColor(T["sub"]))
-                p.drawText(QRectF(nw + 10, ys[i], 200, self.ROW), Qt.AlignVCenter | Qt.AlignLeft, "날짜 없음")
+                p.drawText(QRectF(nw + 10, ys[i], 200, self.ROW), Qt.AlignVCenter | Qt.AlignLeft, tr("날짜 없음"))
                 continue
             late = any(m["late"] for m in t["marks"])
             a, b = self.x_of(t["start"]), self.x_of(t["end"])
@@ -280,7 +281,7 @@ class TimelineView(QAbstractScrollArea):
                 p.setFont(f)
                 p.setPen(QColor(col))
                 p.drawText(QRect(12, y + dy, nw - 20, 19), Qt.AlignVCenter | Qt.AlignLeft,
-                           p.fontMetrics().elidedText(txt, Qt.ElideRight, nw - 20))
+                           p.fontMetrics().elidedText(tr(txt), Qt.ElideRight, nw - 20))
         p.restore()
         if nw < tx < W:
             p.setFont(bold)
@@ -289,4 +290,4 @@ class TimelineView(QAbstractScrollArea):
             p.setBrush(QColor(T["ink"]))
             p.drawRoundedRect(r, 4, 4)
             p.setPen(QColor(T["card"]))
-            p.drawText(r, Qt.AlignCenter, "오늘")
+            p.drawText(r, Qt.AlignCenter, tr("오늘"))
