@@ -216,7 +216,14 @@ def row(db: Db, r: dict) -> dict:
             "part": _t(r.get("part")), "sub": " · ".join(x for x in (_t(r.get("partNo")), _t(r.get("model"))) if x),
             "line": _t(r.get("line")), "issue": _t(r.get("issue")), "cells": [cell(db, r, c) for c in QQ_CRIT],
             "owner": _t(r.get("owner")), "dept": _t(r.get("dept")), "action": _t(r.get("action")), "logs": n,
-            "fc": (_e(r.get("ac")) + " 완료") if truthy(r.get("ac")) else _t(r.get("fc")), "late": ov == "R"}
+            "fc": (_e(r.get("ac")) + " 완료") if truthy(r.get("ac")) else _t(r.get("fc")), "late": ov == "R", "rca": _rca_text(db, r)}
+
+
+def _rca_text(db: Db, r: dict) -> str:
+    """RCA 로 넘긴 건: 'RCA 번호 · 지금 단계' (아니면 '')."""
+    from .qrqc_rca import case_of, case_text
+    c = case_of(db, r)
+    return f"{_e(c.get('CaseNo'))} · {case_text(c)}" if c else ""
 
 
 def empty_text(db: Db, ro: bool) -> str:

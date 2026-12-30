@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QCompleter, Q
 
 from ...domain import Db
 from ...domain import contain as K
+from ...domain import qrqc_rca as QR
 from ...domain import rca_case as C
 from ...domain import rca_ana as AN
 from ...domain import rca_link as L
@@ -689,10 +690,17 @@ class CaseDialog(ActRunner, QDialog):
             r1.addWidget(q)
             self.btns[b["act"]] = q
         v.addLayout(r1)
-        if h["lnk"]:
+        self.qq_btns = []
+        qs = QR.qrqcs_of(self.db, self.cid)              # 이 RCA 로 넘긴 신속대응 (v6 에 없음)
+        if h["lnk"] or qs:
             r2 = QHBoxLayout()
             for x in h["lnk"]:
                 r2.addWidget(_chip(x))
+            for q in qs:
+                b = QPushButton(f"신속대응 {q.get('no') or ''} 열기")
+                b.clicked.connect(lambda _=False, rid=q.get("id"): self.run(("qqOpen", rid)))
+                r2.addWidget(b)
+                self.qq_btns.append(b)
             r2.addStretch(1)
             v.addLayout(r2)
         sr = QHBoxLayout()

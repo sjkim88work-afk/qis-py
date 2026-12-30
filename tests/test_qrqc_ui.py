@@ -11,6 +11,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMessageBox
 
@@ -143,7 +144,7 @@ def test_crit_pick_autofill_save(env):
     db, w, data = env["db"], env["writer"], env["data"]
     seen = []
     dlg = UQ.QrqcDialog(db, w, "w3", notify=seen.append, crit="rca")
-    assert dlg.draft.k == "rca" and dlg.editor.isVisibleTo(dlg) and dlg.cards["rca"].isChecked()
+    assert dlg.draft.k == "rca" and dlg.cards["rca"].isChecked()
     dlg.sbtn["G"].click()
     assert dlg.draft.s == "G" and dlg.draft.done == TODAY and dlg.ed_done.iso() == TODAY and dlg.ed_checker.text() == dlg.draft.checker
     dlg.ed_note.setPlainText("5 Why 완료")
@@ -156,12 +157,41 @@ def test_crit_pick_autofill_save(env):
     dlg.cset("done", "2099-01-01")
     assert not dlg.crit_save() and env["boxes"][-1][2] == "완료일자는 오늘 이후일 수 없습니다"
     dlg.cset("done", TODAY)
-    assert dlg.crit_save() and dlg.draft is None and not dlg.editor.isVisibleTo(dlg)
+    assert dlg.crit_save() and dlg.draft is None and dlg.editor.isHidden()
     r = _rec(data, "qrqcs", "w3")
     c = r["crit"]["rca"]
     assert c["s"] == "G" and c["done"] == TODAY and c["note"] == "5 Why 완료"
     assert r["logs"][-1]["kind"] == "상태 변경" and "→" in r["logs"][-1]["text"] and seen[-1].endswith("저장했습니다")
     assert dlg.changed
+
+
+def test_crit_opens_as_popup(env, qapp):
+    """항목을 누르면 팝업 창 — 닫을 때 적던 내용이 있으면 묻고, 저장하면 닫힘."""
+    db, w = env["db"], env["writer"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    dlg.show()
+    qapp.processEvents()
+    ed = dlg.editor
+    assert ed.isWindow() and not ed.isVisible()
+    dlg.cards["rca"].click()
+    assert ed.isVisible() and ed.windowModality() == Qt.WindowModal and "원인분석" in ed.windowTitle()
+    ed.reject()                                                          # 고친 것이 없으면 묻지 않음
+    assert not ed.isVisible() and dlg.draft is None and not env["asked"] and not dlg.cards["rca"].isChecked()
+    dlg.cards["rca"].click()
+    dlg.sbtn["Y"].click()
+    env["answers"]["confirm"] = False
+    ed.close()                                                           # ✕ — 아니오면 그대로
+    assert ed.isVisible() and dlg.draft.s == "Y" and env["asked"][-1] == "적던 내용을 버릴까요?"
+    dlg.ed_save.click()
+    assert not ed.isVisible() and dlg.isVisible() and _rec(env["data"], "qrqcs", "w3")["crit"]["rca"]["s"] == "Y"
+    dlg.close()
+    d2 = UQ.QrqcDialog(db, w, "w3", crit="cont")                         # 항목을 정해 열면 창이 뜬 다음에 팝업
+    assert not d2.editor.isVisible()
+    d2.show()
+    qapp.processEvents()
+    assert d2.editor.isVisible()
+    d2.editor.reject()
+    d2.close()
 
 
 def test_save_all_saves_draft_and_log(env):
