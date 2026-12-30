@@ -29,8 +29,9 @@ FAR_EN = {                     # FAR 요청서의 항목 이름
     "불량 현상": "Defect description", "당사 임시조치": "Containment at our site", "요청 목적": "Purpose of request", "요청 분석 항목": "Requested analysis",
     "불량 샘플": "Defect samples", "요청 사항": "Requests", "불량 사진": "Defect photos",
 }
+# b:has(+.pg) = '불량 사진' 제목 — 사진이 다음 쪽으로 넘어가면 제목도 함께 (제목만 앞 쪽 끝에 남던 것)
 FAR_RE_EN = {"재요청 사유": "Reason for re-request", "지난 회신": "Previous reply"}       # 재요청서에만 나오는 이름
-FAR_EN_CSS = "th,td{padding:4px 8px}.req{margin:6px 0}.sig{margin-top:8px}th{word-break:keep-all}.en{font-size:10px;font-weight:normal;color:#444}.req .en,.ntc .en{display:block}.ntc .en{color:#7a1414}"
+FAR_EN_CSS = "b:has(+.pg){display:block;break-after:avoid;margin-bottom:4px}th,td{padding:4px 8px}.req{margin:6px 0}.sig{margin-top:8px}th{word-break:keep-all}.en{font-size:10px;font-weight:normal;color:#444}.req .en,.ntc .en{display:block}.ntc .en{color:#7a1414}"
 _SUM = [("대상 ", "대상 (Target) "), ("선별 ", "선별 (Sorted) "), ("불량 ", "불량 (NG) "), ("남음 ", "남음 (Left) ")]
 FAR_CSS = """
   body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:19px;margin:6px 0 2px;text-align:center;letter-spacing:2px}
