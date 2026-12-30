@@ -18,6 +18,7 @@ from . import progress as P
 from . import rules as R
 from .defect_form import Built, _after_save, _changed, _work_copy, now_iso, uid
 from .js import js_str, js_trim, locale_num, num, or_, s, truthy
+from .far import rounds
 from .model import Db, log_norm
 from .progress import def_label
 
@@ -147,9 +148,17 @@ def auto_events(db: Db, d: dict | None, n: dict | None, lbl: str = "") -> list[d
         sl = lbl or ""
         iv = d.get("inv") if truthy(d.get("inv")) else {}
         ic = d.get("ica") if truthy(d.get("ica")) else {}
-        if truthy(iv.get("farReq")):
+        again = rounds(iv) if truthy(iv.get("farRounds")) else []      # 재요청한 건 (v6.1 에 없음): 회차마다 요청 · 회신
+        for i, r in enumerate(again):
+            if i:
+                add(r.get("req"), f"FAR 재요청 {i}차 — 회신 기한 {or_(r.get('due'), '-')} · {js_str(r.get('why') or '')}", sl)
+            else:
+                add(r.get("req"), f"FAR 요청 — 회신 기한 {or_(r.get('due'), '-')}{' · 비용 청구 가능성 통보' if truthy(iv.get('costNotice')) else ''}", sl)
+            late = truthy(r.get("due")) and s(r.get("recv") or "") > s(r["due"])
+            add(r.get("recv"), f"{'FAR 재회신 접수' if i else 'FAR 회신 접수'}{' (기한 초과)' if late else ''}", sl)
+        if not again and truthy(iv.get("farReq")):
             add(iv["farReq"], f"FAR 요청 — 회신 기한 {or_(iv.get('farDue'), '-')}{' · 비용 청구 가능성 통보' if truthy(iv.get('costNotice')) else ''}", sl)
-        if truthy(iv.get("farRecv")):
+        if not again and truthy(iv.get("farRecv")):
             late = truthy(iv.get("farDue")) and s(iv["farRecv"]) > s(iv["farDue"])
             add(iv["farRecv"], f"FAR 회신 접수{' (기한 초과)' if late else ''}", sl)
         if truthy(iv.get("verdict")):
@@ -206,9 +215,15 @@ def auto_events(db: Db, d: dict | None, n: dict | None, lbl: str = "") -> list[d
                 add(x["cancelDate"], "강제 종결 취소", "NCR")
         f = n.get("far")
         if truthy(f) and truthy(f.get("reqDate")):
+            src = db.by_id("defects", f["src"]) if truthy(f.get("src")) else None
+            rds = rounds((src or {}).get("inv"))
+            if len(rds) > 1:                             # 재요청한 건: 요청일은 처음 것이므로 기한도 처음 것
+                f = {**f, "due": rds[0].get("due")}
             add(f["reqDate"], f"FAR 요청 — {or_(f.get('purpose'), '불량 분석')}{' · 시료 ' + js_str(f['sampleQty']) if truthy(f.get('sampleQty')) else ''}"
                               f" · 회신 기한 {or_(f.get('due'), '-')}", "NCR")
             add(f.get("shipDate"), f"FAR 시료 발송{' — ' + js_str(f['shipRef']) if truthy(f.get('shipRef')) else ''}", "NCR")
+            if len(rds) > 1:
+                f["due"] = rds[-1]["due"]
             late = truthy(f.get("due")) and s(f.get("replyDate")) > s(f["due"])
             add(f.get("replyDate"), f"FAR 분석 결과 회신 — {or_(f.get('verdict'), '판정 미입력')}{' (기한 초과)' if late else ''}", "NCR")
     return E
@@ -302,16 +317,17 @@ class LogBook:
     oid: str
     own: list                 # 이 건의 기록 (고칠 수 있는 사본)
     hide_auto: bool = False
+    far: bool = False         # FAR 창의 '메일 · 연락 기록' — 불량의 기록 중 FAR 로 남긴 것 (x.far) 과 FAR 자동 기록만 보임
     me: str = ""
     obj: dict | None = None   # 아직 저장하지 않은 새 건 (새 NCR) — 기록은 창을 저장할 때 함께 저장 (v6 tlPersist 가 저장하지 않음)
 
 
-def open_book(db: Db, kind: str, oid: str) -> LogBook | None:
+def open_book(db: Db, kind: str, oid: str, far: bool = False) -> LogBook | None:
     o = db.by_id(COLL[kind], oid)
     if not o:
         return None
     owners = db.settings.get("owners") or []
-    return LogBook(kind=kind, oid=oid, own=[log_norm(l) for l in copy.deepcopy(_logs(o))], me=owners[0] if owners else "")
+    return LogBook(kind=kind, oid=oid, own=[log_norm(l) for l in copy.deepcopy(_logs(o))], me=owners[0] if owners else "", far=far)
 
 
 def new_book(db: Db, kind: str, obj: dict) -> LogBook:
@@ -328,7 +344,11 @@ def _obj(db: Db, b: LogBook):
 
 def entries(db: Db, b: LogBook) -> list[dict]:
     """창에 보이는 줄 (최근 것이 위). 직접 쓴 기록에는 _i (own 의 자리)가 붙음."""
-    L = [{**x, "_i": i} for i, x in enumerate(b.own)] + tl_readonly(db, b.kind, _obj(db, b))
+    if b.far:
+        L = [{**x, "_i": i} for i, x in enumerate(b.own) if truthy(x.get("far"))] \
+            + [e for e in auto_events(db, _obj(db, b), None) if e["text"].startswith("FAR ")]
+    else:
+        L = [{**x, "_i": i} for i, x in enumerate(b.own)] + tl_readonly(db, b.kind, _obj(db, b))
     if b.hide_auto:
         L = [e for e in L if not truthy(e.get("auto"))]
     return sorted(L, key=KEY_DESC)
@@ -409,7 +429,7 @@ def draft_entry(db: Db, b: LogBook, date: str, band: str, time: str, kind: str, 
     if d > db.today:
         return None, "실행일은 오늘 이후일 수 없습니다. 실제로 한 일만 기록합니다."
     return ({"id": new_id or uid(), "date": d, "time": at[11:16], "band": bnd, "kind": kind, "party": js_trim(party), "method": method,
-             "text": t, "result": js_trim(result), "photos": list(photos or []), "by": b.me, "at": now}, "")
+             "text": t, "result": js_trim(result), "photos": list(photos or []), "by": b.me, "at": now, **({"far": True} if b.far else {})}, "")
 
 
 def edit_log(db: Db, b: LogBook, i: int, date: str, band: str, time: str, kind: str, party: str, method: str, text: str, result: str,
@@ -489,6 +509,15 @@ def is_late(x: dict) -> bool:
         return diff_days(x["date"], day) >= 2
     except ValueError:
         return False
+
+
+def far_defaults(db: Db, did: str) -> dict:
+    """FAR 창의 새 기록 칸 — 협력사와 주고받은 메일이 처음 값. 상대방은 그 협력사의 대표 담당자."""
+    from .master import primary_of
+    sp = db.by_id("suppliers", (db.by_id("defects", did) or {}).get("supplierId") or "")
+    att = primary_of(sp) if sp else None
+    who = " ".join(str(x) for x in ((sp or {}).get("name"), (att or {}).get("name")) if x)
+    return {**draft_defaults(db, "defect"), "kind": "협력사 연락", "method": "메일", "party": who}
 
 
 def draft_defaults(db: Db, kind: str = "defect", now_min: str | None = None) -> dict:
