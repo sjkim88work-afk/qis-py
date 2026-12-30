@@ -32,7 +32,7 @@ from .issue_form import _confirm
 from .logbook import LogDialog
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 from ..gone import gone
 
@@ -65,7 +65,7 @@ class QrqcFormDialog(QDialog):
             return e
 
         def combo(k, items, editable=False):
-            c = QComboBox(editable=editable)
+            c = Combo(editable=editable)
             for x in items:
                 c.addItem(x, x)
             if editable:
@@ -101,7 +101,7 @@ class QrqcFormDialog(QDialog):
             self.w[k] = t
             g.add(QLabel(lab), t, span=FULL)
         cells = [("예상 완료일자", date("fc")), ("실제 완료일자", date("ac")), ("고객 완료일자", date("cc"))]
-        ic = QComboBox()
+        ic = Combo()
         for iid, lab in L["issues"]:
             ic.addItem(lab, iid)
         ic.setCurrentIndex(max(0, ic.findData(val["issueId"])))

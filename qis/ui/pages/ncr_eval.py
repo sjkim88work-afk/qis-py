@@ -9,7 +9,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from ...domain import Db
 from ...domain import ncr_eval as E
@@ -18,6 +18,7 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import DateField
 from ..gone import gone
+from ..widgets import Combo
 
 LV_COLOR = {0: T["red2"], 1: T["amb2"], 2: T["ok3"]}      # 미흡 · 부분 · 충족 (v6 .evb.on0 · on05 · on1)
 
@@ -80,7 +81,7 @@ class EvalBox(QWidget):
         d.dateChanged.connect(lambda *_: self._field("date", d.iso()))
         top.addWidget(d)
         top.addWidget(QLabel("평가자"))
-        by = QComboBox(editable=True)
+        by = Combo(editable=True)
         by.addItems([str(x) for x in (self.db.settings.get("owners") or [])])
         by.setEditText(v["by"])
         by.setEnabled(not self.ro)

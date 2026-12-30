@@ -9,13 +9,13 @@ from html import escape
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from ...domain import rca_ana as A
 from ..flow import FlowRow
 from ..grid import AutoGrid
 from ..theme import T
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 
 if TYPE_CHECKING:
     from .rca_case import CaseDialog
@@ -45,13 +45,11 @@ class Tools:
             w.setEnabled(not self.ro)
             w.toggled.connect(lambda on, p=c["p"]: dlg.ana_set(aid, p, bool(on)))
         elif "o" in c:
-            w = QComboBox()
+            w = Combo()
             for v, lab in c["o"]:
                 w.addItem(lab, v)
             w.setCurrentIndex(max(0, w.findData(c["v"])))
             w.setEnabled(not self.ro)
-            w.setFocusPolicy(Qt.StrongFocus)
-            w.installEventFilter(dlg._wheel)
             if c["st"]:
                 w.setStyleSheet(STY.get(c["st"], ""))
             w.activated.connect(lambda _=0, w=w, p=c["p"], v0=c["v"]: dlg.ana_set(aid, p, w.currentData()) if w.currentData() != v0 else None)

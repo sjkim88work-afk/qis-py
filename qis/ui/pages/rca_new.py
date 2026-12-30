@@ -14,7 +14,7 @@ from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_new as N
 from ..fit import fit_dialog
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..picker import part_picker
 from .defect_form import save_changes
 from .issue_form import _confirm
@@ -161,7 +161,7 @@ class NewCaseDialog(QDialog):
 
     @staticmethod
     def _combo(L: list, cur: str) -> QComboBox:
-        cb = QComboBox()
+        cb = Combo()
         for val, t in L:
             cb.addItem(t, val)
         cb.setCurrentIndex(max(0, cb.findData(cur)))

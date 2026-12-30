@@ -32,7 +32,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..picker import part_picker
 from ..undo import Track
-from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, toolbar
+from ..widgets import Combo, NoteLabel, add_title, grow_text, list_panel, page, toolbar
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .issues import Kpi
@@ -529,7 +529,7 @@ class InspFormDialog(QDialog):
         self.w["date"] = DateField(val["date"])
         self.w["date"].setMaximumDate(QDate.fromString(db.today, "yyyy-MM-dd"))
         owners = [x for x in dict.fromkeys([*(db.settings.get("owners") or []), val["inspector"]]) if x]
-        ins = self.w["inspector"] = QComboBox(editable=True)
+        ins = self.w["inspector"] = Combo(editable=True)
         ins.addItems(owners)
         ins.setEditText(val["inspector"])
         cells = [("품번 *", pn), ("품명 · 협력사", self.info), ("검사일 *", self.w["date"]), ("검사자", ins)]
@@ -540,7 +540,7 @@ class InspFormDialog(QDialog):
         self.boxes: dict[str, AttachBox] = {}    # 항목별 성적서 · 기타 첨부 (v6 inspDraft — 저장할 때 기록과 함께)
         r0 = 3
         for k, lab in IN.INSP_ITEMS:
-            c = self.w["it_" + k] = QComboBox()
+            c = self.w["it_" + k] = Combo()
             for x in IN.INSP_IS:
                 c.addItem(x, x)
             c.setCurrentIndex(max(0, c.findData(val["it_" + k])))

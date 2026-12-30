@@ -8,7 +8,7 @@ from __future__ import annotations
 from html import escape
 from typing import Callable
 
-from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
@@ -20,7 +20,7 @@ from ..rich import badge
 from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 
 
@@ -92,13 +92,13 @@ class IcaDialog(QDialog):
         g = QGroupBox(f"사내 대책 (RCA → 대책)  —  심각도 기준 권장: {f.auto} — A: 8D · B: 간이 대책 · C: 기록만")
         lay = QGridLayout(g)
         self.v.addWidget(g)
-        lv = QComboBox()
+        lv = Combo()
         for x in f.lists["level"]:
             lv.addItem(x, x)
         lv.setCurrentIndex(max(0, lv.findData(f.values["level"])))
         lv.activated.connect(lambda _: self.set_level(lv.currentData()))
         self.w["level"] = lv
-        vr = QComboBox()
+        vr = Combo()
         for x in f.lists["verifyResult"]:
             vr.addItem(x, x)
         vr.setCurrentIndex(max(0, vr.findData(f.values["verifyResult"])))
@@ -129,7 +129,7 @@ class IcaDialog(QDialog):
             sl.addWidget(QLabel(h, objectName="muted"), 0, col)
         for r, (k, lab) in enumerate(K.SD_DOCS, start=1):
             sl.addWidget(QLabel(lab), r, 0)
-            st = QComboBox()
+            st = Combo()
             for val, txt in K.SD_ST:
                 st.addItem(txt, val)
             st.setCurrentIndex(max(0, st.findData(f.docs[k]["st"])))

@@ -36,7 +36,7 @@ from .defect_form import DateField, save_changes
 from .issue_form import _confirm, _reason
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..picker import part_picker
 from .rca_new import ask_text
 from ..gone import gone
@@ -58,13 +58,6 @@ class _Area(QPlainTextEdit):
         self.left.emit()
 
 
-class _Wheel(QObject):
-    """고르기 상자 위에서 바퀴를 굴려도 값이 바뀌지 않게 (긴 창을 내리다 잘못 바꾸지 않게)."""
-
-    def eventFilter(self, o, e):
-        return e.type() == QEvent.Wheel and not o.hasFocus()
-
-
 def _chip(x: dict) -> QLabel:
     cls = x["cls"].split()[-1]
     if x["cls"].startswith("badge"):
@@ -80,14 +73,12 @@ def _chip(x: dict) -> QLabel:
     return lab
 
 
-def _combo(L: list, cur: str, on: Callable[[str], None], ro: bool, wheel: QObject) -> QComboBox:
-    cb = QComboBox()
+def _combo(L: list, cur: str, on: Callable[[str], None], ro: bool) -> QComboBox:
+    cb = Combo()
     for v, t in L:
         cb.addItem(t, v)
     cb.setCurrentIndex(max(0, cb.findData(cur)))
     cb.setEnabled(not ro)
-    cb.setFocusPolicy(Qt.StrongFocus)
-    cb.installEventFilter(wheel)
     cb.activated.connect(lambda _=0, cb=cb: on(cb.currentData()))
     return cb
 
@@ -289,7 +280,6 @@ class CaseDialog(ActRunner, QDialog):
         self.changed = False
         self.deleted = False
         self.w: dict[str, QWidget] = {}         # 칸 이름 → 칸 (시험 · 포커스 되돌리기)
-        self._wheel = _Wheel(self)
         self._busy = False
         self._drawing = False
         self._old: list[QWidget] = []
@@ -669,7 +659,7 @@ class CaseDialog(ActRunner, QDialog):
         t = QLabel(h["h2"], textFormat=Qt.PlainText)
         t.setStyleSheet("font-size:17px;font-weight:600")
         r1.addWidget(t, 1)
-        st = _combo(h["status_opts"], h["status"], lambda val: self.set("Status", val), self.ro, self._wheel)
+        st = _combo(h["status_opts"], h["status"], lambda val: self.set("Status", val), self.ro)
         self.w["Status"] = st
         r1.addWidget(st)
         self.btns: dict[str, QPushButton] = {}
@@ -717,7 +707,7 @@ class CaseDialog(ActRunner, QDialog):
         fl = QHBoxLayout()
         fl.addWidget(QLabel(BALL))
         fl.addWidget(TermHint(BALL, "재확인일"))
-        ball = _combo(h["ball_opts"], h["ball"], lambda val: self.set("Ball", val), self.ro, self._wheel)
+        ball = _combo(h["ball_opts"], h["ball"], lambda val: self.set("Ball", val), self.ro)
         if h["ballMiss"]:
             ball.setStyleSheet(f"border:1px solid {RED}")
         self.w["Ball"] = ball
@@ -860,7 +850,7 @@ class CaseDialog(ActRunner, QDialog):
             for i, ((k, lab_), cells) in enumerate(zip(K.SD_DOCS, f["sd"]), start=1):
                 gg.addWidget(QLabel(lab_), i, 0)
                 (fs, vs), (fr, vr), (fd, vd) = cells
-                cb = _combo([[a, b] for a, b in K.SD_ST], vs, lambda val, fs=fs: self.set(fs, val), ro, self._wheel)
+                cb = _combo([[a, b] for a, b in K.SD_ST], vs, lambda val, fs=fs: self.set(fs, val), ro)
                 gg.addWidget(cb, i, 1)
                 le = _line(vr, lambda val, fr=fr: self.set(fr, val), ro)
                 gg.addWidget(le, i, 2)
@@ -869,7 +859,7 @@ class CaseDialog(ActRunner, QDialog):
                 self.w[fs], self.w[fr], self.w[fd] = cb, le, de
             inp = gw
         elif t == "select":
-            inp = _combo(f["opts"], f["value"], lambda val, key=key: self.set(key, val), ro, self._wheel)
+            inp = _combo(f["opts"], f["value"], lambda val, key=key: self.set(key, val), ro)
         elif t in ("text", "number"):
             inp = _line(f["value"], lambda val, key=key: self.set(key, val), ro)
             if f.get("combo") == "parts":
@@ -941,12 +931,10 @@ class CaseDialog(ActRunner, QDialog):
         else:
             r.addWidget(QLabel("없음", objectName="muted"))
             if o["candN"] and not ro:
-                cb = QComboBox()
+                cb = Combo()
                 cb.addItem("— 기존 NCR 연결 —", "")
                 for val, t in o["candN"]:
                     cb.addItem(t, val)
-                cb.installEventFilter(self._wheel)
-                cb.setFocusPolicy(Qt.StrongFocus)
                 self.l_ncr_sel = cb
                 r.addWidget(cb, 1)
                 b = QPushButton("연결")
@@ -1007,11 +995,9 @@ class CaseDialog(ActRunner, QDialog):
             lv.addWidget(QLabel(o["none"], objectName="muted"))
         if o["candD"] and not ro:
             r2 = QHBoxLayout()
-            cb = QComboBox()
+            cb = Combo()
             for val, t_ in o["candD"]:
                 cb.addItem(t_, val)
-            cb.installEventFilter(self._wheel)
-            cb.setFocusPolicy(Qt.StrongFocus)
             self.l_def_sel = cb
             r2.addWidget(cb, 1)
             b = QPushButton("추가")
@@ -1129,7 +1115,7 @@ class CaseDialog(ActRunner, QDialog):
         self.b_add = add
         bar.addWidget(add)
         v.addLayout(bar)
-        self.atable = act_table(self, b["rows"], False, self.ro, self._wheel, self.act_set, self.del_act, self.ghost, lambda cid: None)
+        self.atable = act_table(self, b["rows"], False, self.ro, self.act_set, self.del_act, self.ghost, lambda cid: None)
         v.addWidget(self.atable)
 
 
@@ -1137,7 +1123,7 @@ ACT_F = ["Title", "Category", "Assignee", "ExternalOwner", "DueDate", "DoneDate"
 ACT_COLS = ["조치 내용", "구분", "담당자", "외부 담당", "기한", "완료일", "상태", ""]
 
 
-def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObject, on_set, on_del, on_ghost, on_case) -> QTableWidget:
+def act_table(parent, rows: list[dict], show_case: bool, ro: bool, on_set, on_del, on_ghost, on_case) -> QTableWidget:
     """조치 표 (v6 czActRow · czGhostRows) — RCA 창과 RCA 화면의 조치 목록이 같이 씀. 칸을 고치면 바로 저장."""
     cols = (["RCA"] if show_case else []) + ACT_COLS
     t = QTableWidget(len(rows), len(cols))
@@ -1172,7 +1158,7 @@ def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObjec
             a.linkActivated.connect(lambda _=None, cid=r["case_id"]: on_case(cid))
             t.setCellWidget(i, 0, a)
         t.setCellWidget(i, o, _line(r["Title"], lambda val, aid=aid: on_set(aid, "Title", val), ro))
-        t.setCellWidget(i, o + 1, _combo(r["catOpts"], r["Category"], lambda val, aid=aid: on_set(aid, "Category", val), ro, wheel))
+        t.setCellWidget(i, o + 1, _combo(r["catOpts"], r["Category"], lambda val, aid=aid: on_set(aid, "Category", val), ro))
         asg = _line(r["Assignee"], lambda val, aid=aid: on_set(aid, "Assignee", val), ro)
         t.setCellWidget(i, o + 2, asg)
         t.setCellWidget(i, o + 3, _line(r["ExternalOwner"], lambda val, aid=aid: on_set(aid, "ExternalOwner", val), ro))
@@ -1181,7 +1167,7 @@ def act_table(parent, rows: list[dict], show_case: bool, ro: bool, wheel: QObjec
             due.setStyleSheet(f"color:{RED};border:1px solid {RED}")
         t.setCellWidget(i, o + 4, due)
         t.setCellWidget(i, o + 5, _date(r["DoneDate"], lambda val, aid=aid: on_set(aid, "DoneDate", val), ro))
-        t.setCellWidget(i, o + 6, _combo(r["stOpts"], r["ActionStatus"], lambda val, aid=aid: on_set(aid, "ActionStatus", val), ro, wheel))
+        t.setCellWidget(i, o + 6, _combo(r["stOpts"], r["ActionStatus"], lambda val, aid=aid: on_set(aid, "ActionStatus", val), ro))
         x = QPushButton("✕", toolTip="삭제")
         if ro:
             x.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸

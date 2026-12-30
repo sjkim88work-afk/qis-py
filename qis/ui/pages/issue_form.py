@@ -27,7 +27,7 @@ from ..undo import Track
 from .defect_form import DateField, save_changes
 from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 from ..gone import gone
 
@@ -85,7 +85,7 @@ class IssueFormDialog(QDialog):
         g.addWidget(QLabel("무엇이 (제목) *"), 0, 0)
         g.addWidget(self.w["title"], 0, 1, 1, 3)
         self.d_date = DateField(val["date"])
-        self.d_band = QComboBox()
+        self.d_band = Combo()
         for k, lab in BANDS:
             self.d_band.addItem(lab, k)
         self.d_band.setCurrentIndex(max(0, self.d_band.findData(val["band"])))
@@ -99,7 +99,7 @@ class IssueFormDialog(QDialog):
         row.addStretch(1)
         g.addWidget(QLabel("언제 * (날짜는 필수 · 시간은 선택)"), 1, 0)
         g.addLayout(row, 1, 1, 1, 3)
-        self.w["source"] = QComboBox()
+        self.w["source"] = Combo()
         for x in self.f.lists["source"]:
             self.w["source"].addItem(x, x)
         self.w["source"].setCurrentIndex(max(0, self.w["source"].findData(val["source"])))
@@ -108,7 +108,7 @@ class IssueFormDialog(QDialog):
         self.w["partNo"] = QLineEdit(val["partNo"], placeholderText="품번 · 품명 · 차종 · 협력사로 검색 (모르면 비워 두기)")
         self.pick = part_picker(self.w["partNo"], db)
         self.w["qty"] = QLineEdit(val["qty"])
-        self.w["urg"] = QComboBox()
+        self.w["urg"] = Combo()
         for x in self.f.lists["urg"]:
             self.w["urg"].addItem(x, x)
         self.w["urg"].setCurrentIndex(max(0, self.w["urg"].findData(val["urg"])))

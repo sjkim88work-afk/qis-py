@@ -9,7 +9,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableView, QVBoxLayout, QWidget)
 
 from ...i18n import on, tr
@@ -22,7 +22,7 @@ from ...domain.js import locale_num, num, or_
 from ...domain.progress import sup_name
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import grow_text, list_panel, segment, toolbar
+from ..widgets import Combo, grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..flow import FlowRow
@@ -255,7 +255,7 @@ class InvDialog(QDialog):
         return e
 
     def _combo(self, k, labels=None):
-        c = QComboBox()
+        c = Combo()
         for x in self.f.lists[k]:
             c.addItem((labels or {}).get(x, x), x)
         cur = self.f.values.get(k, "") if k != "cause_sup" else self.f.cause_sup

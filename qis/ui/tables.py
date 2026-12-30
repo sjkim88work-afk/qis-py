@@ -12,7 +12,7 @@ from PySide6.QtCore import QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
+    
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import tr
 from ..write.checks import is_date
+from .widgets import Combo
 from .dates import DateField
 
 
@@ -122,7 +123,7 @@ class RowTable(QWidget):
         for i, r in enumerate(self.rows):
             for j, (key, _, kind, *extra) in enumerate(self.cols):
                 if kind == "choice":
-                    cb = QComboBox()
+                    cb = Combo()
                     for val, lab in extra[0]:
                         cb.addItem(lab, val)
                     cb.setCurrentIndex(max(0, cb.findData(r.get(key) or "")))

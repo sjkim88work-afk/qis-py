@@ -17,7 +17,7 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -28,7 +28,7 @@ from ..rich import badge
 from ..theme import T
 from .defect_form import save_changes
 from ..gone import gone
-from ..widgets import NoteLabel, grow_text
+from ..widgets import Combo, NoteLabel, grow_text
 
 LATER = "이 버전에서는 쓸 수 없습니다"
 
@@ -206,7 +206,7 @@ class SettingsPage(QWidget):
         info.addWidget(QLabel("이 PC 에만 적용됩니다. 프로그램을 다시 켜면 바뀝니다. 출력물 (PDF) 모양은 그대로입니다.",
                               objectName="muted", wordWrap=True))
         h.addLayout(info, 1)
-        cb = QComboBox(objectName="themePick")
+        cb = Combo(objectName="themePick")
         for k in ("new", "v61"):
             cb.addItem(theme.NAMES[k], k)
         cb.setCurrentIndex(cb.findData(theme.saved()))
@@ -228,7 +228,7 @@ class SettingsPage(QWidget):
         info.addWidget(QLabel("메뉴와 화면 글의 언어입니다. 입력한 내용과 출력물 (PDF · 엑셀) 은 바뀌지 않습니다. 프로그램을 다시 켜면 바뀝니다.",
                               objectName="muted", wordWrap=True))
         h.addLayout(info, 1)
-        cb = QComboBox(objectName="langPick")
+        cb = Combo(objectName="langPick")
         for k, name in i18n.LANGS.items():
             cb.addItem(name, k)
         cb.setCurrentIndex(cb.findData(lang.saved()))
@@ -307,7 +307,7 @@ class SettingsPage(QWidget):
             e.setPlaceholderText(a.get("placeholder") or "")
             return self._ctl(on, e)
         if tag == "select":
-            c = QComboBox()
+            c = Combo()
             for val, text, _ in n["o"]:
                 c.addItem(text, val)
             c.setCurrentIndex(next((i for i, (_, _, s) in enumerate(n["o"]) if s), 0))

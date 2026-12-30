@@ -7,7 +7,7 @@ from __future__ import annotations
 from html import escape
 from typing import Callable
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -21,6 +21,7 @@ from ..tables import RowTable
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..theme import T
+from ..widgets import Combo
 
 
 class CostDialog(QDialog):
@@ -79,7 +80,7 @@ class CostDialog(QDialog):
         self.bq.textEdited.connect(lambda t: self.set_base("qty", t))
         self.bp.textEdited.connect(lambda t: self.set_base("price", t))
         self.b_amt = QLabel()
-        self.b_cat = QComboBox()
+        self.b_cat = Combo()
         for x in C.COST_CATS:
             self.b_cat.addItem(x, x)
         self.b_cat.setCurrentIndex(self.b_cat.findData(C.default_cat(f)))
@@ -143,7 +144,7 @@ class CostDialog(QDialog):
                               new_row=lambda: {"date": db.today, "amt": ""}, add_label="+ 회수 줄", readonly=self.ro, on_change=self._refresh,
                               height=110)
         lay.addWidget(self.recvs, 5, 0, 1, 4)
-        self.c_method = QComboBox()
+        self.c_method = Combo()
         ms = [""] + C.METHODS + ([str(c["method"])] if c.get("method") and c["method"] not in C.METHODS else [])
         for x in ms:
             self.c_method.addItem(x, x)

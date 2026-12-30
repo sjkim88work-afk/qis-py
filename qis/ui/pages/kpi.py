@@ -34,7 +34,7 @@ from ..month import MonthEdit
 from ..rich import badge
 from ..theme import T
 from ..undo import Track
-from ..widgets import NoteLabel, list_panel, page, toolbar
+from ..widgets import Combo, NoteLabel, list_panel, page, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .chart import Chart
@@ -251,7 +251,7 @@ class KpiPage(ActRunner, QWidget):
             t.setParent(None)
             gone(t)
         self.mon_tiles = []
-        for k in D.top(self.db, m, self.ro)[-1]["kpis"]:
+        for k in D.month_kpis(self.db, m):
             t = MonthTile(lambda a=k["go"]: self.run(a))
             t.set(k)
             t.setMinimumWidth(170)
@@ -428,7 +428,7 @@ class KpiEditDialog(QDialog):
             return e
 
         def combo(name, opts, cur):
-            c = QComboBox()
+            c = Combo()
             for k, t in opts:
                 c.addItem(t, k)
             i = c.findData(cur)

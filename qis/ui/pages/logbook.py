@@ -14,7 +14,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
@@ -33,7 +33,7 @@ from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..grid import AutoGrid
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 from ..gone import gone
 
@@ -139,15 +139,15 @@ class LogDialog(QDialog):
         self.form = QGroupBox() if self.pop is None else QWidget()      # 팝업은 제목 줄이 있어 묶음 상자가 필요 없음
         g = QGridLayout(self.form)
         self.e_date = DateField("")
-        self.e_band = QComboBox()
+        self.e_band = Combo()
         for val, lab in BANDS:
             self.e_band.addItem(lab, val)
         self.e_band.activated.connect(lambda _: self.e_time.setVisible(self.e_band.currentData() == ""))
         self.e_time = QLineEdit(placeholderText="HH:MM")
         self.e_time.setFixedWidth(70)
-        self.e_kind = QComboBox()
+        self.e_kind = Combo()
         self.e_party = QLineEdit(placeholderText="예: 대성정밀 박OO 과장 / 생산팀 · 생산기술팀")
-        self.e_method = QComboBox()
+        self.e_method = Combo()
         for x in [""] + G.LOG_METHODS:
             self.e_method.addItem(x, x)
         self.e_text = QPlainTextEdit()

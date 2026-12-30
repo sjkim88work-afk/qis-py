@@ -493,7 +493,7 @@ def nav_counts(db: Db) -> dict:
             "insp": insp_late_n(db)}
 
 
-# ---- 대시보드 윗줄 (v6 renderDash) ----
+# ---- 이번 달 발생 (v6 renderDash) ----
 def fmt_short(v) -> str:
     if v >= 1e8:
         return str(Decimal(v / 1e8).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)) + "억"
@@ -527,77 +527,24 @@ def _delta(a, b) -> str:
     return f"전월 {locale_num(b)} → {'▲' if a > b else '▼' if a < b else '－'} {locale_num(abs(a - b))}"
 
 
-def top(db: Db, m: str, ro: bool = False) -> list[dict]:
-    """윗줄 — 영역 카드 셋 (v6.1 dashAreaCards: 이슈 관리 · 부적합 관리 · 정기검사 관리) + '{m} 발생' (이번 달).
-    [{h, kpis: [{l, s, v, cls, go}], btns: [{t, go}]}]. go = Act. 값이 0 이면 cls 'z' (약하게)."""
+def month_kpis(db: Db, m: str) -> list[dict]:
+    """KPI 화면 '월별 불량' 의 숫자 넷 (v6.1 대시보드 '{m} 발생'). [{l, s, v, cls, go}], go = Act. 값이 0 이면 cls 'z' (약하게)."""
     pm = last_months(m, 2)[0]
     ds = [d for d in db.defects if s(or_(d.get("date"), "")).startswith(m)]
-    gA = sum(1 for d in ds if R.sev_of(db, d)["grade"] == "A")
-    gB = sum(1 for d in ds if R.sev_of(db, d)["grade"] == "B")
     pds = [d for d in db.defects if s(or_(d.get("date"), "")).startswith(pm)]
+    gr = [R.sev_of(db, d)["grade"] for d in ds]
+    gA, gB = gr.count("A"), gr.count("B")
     qty, pqty = _sum_qty(ds), _sum_qty(pds)
     cost = sum_js(cost_in(d, m) for d in db.defects)
     rec = sum_js(recv_in(d, m) for d in db.defects)
-    op = [n for n in db.ncrs if R.ncr_status(n) != "종결"]
-    fl = [R.ncr_flags(db, n) for n in op]
-    reply_late = sum(1 for f in fl if f["replyLate"])
-    ver_late = sum(1 for f in fl if f["verifyLate"])
-    t = db.today
-    recs = 0
-    for d in db.defects:
-        if not truthy(d.get("ncrId")) and truthy(d.get("date")):
-            x = _dd(d["date"], t)
-            if x is not None and x <= 90 and R.ncr_reasons(db, d):
-                recs += 1
-    invs = [d for d in db.defects if R.inv_open(db, d)]
-    far_late = sum(1 for d in invs if R.inv_info(db, d).get("late"))
-    S = db.settings
-    T = P.insp_targets(db)
-    st = [P.insp_state(db, p) for p in T]
-    nI = lambda *ks: sum(1 for x in st if x in ks)  # noqa: E731
-    iss_open = [i for i in db.c["issues"] if not truthy(i.get("closedAt"))]
-    wait = sum(1 for i in iss_open if I.wait(db, i))
-    qq_open = [r for r in db.c["qrqcs"] if not Q.qq_done(r)]
-    red = Q.qq_red_n(db)
-    def_open = sum(1 for d in db.defects if not R.is_done(db, d))
-    rca_open = sum(1 for c in db.c["cases"] if c.get("Status") in ("진행중", "보류"))
 
-    def kp(label, v, sub, cls, go):           # 영역 카드 (v 가 0 이면 약하게)
-        return {"l": label, "s": sub, "v": js_str(v), "cls": cls if v else "z", "go": go}
-
-    def k(key, cls, label, v, sub, zero):     # 이번 달 발생
+    def k(key, cls, label, v, sub, zero):
         return {"l": label, "s": sub, "v": v, "cls": "z" if zero else cls, "go": ("dashGo", key)}
-
-    def B(t_, go):
-        return {"t": t_, "go": go}
-    return [
-        {"h": "이슈 관리 접수 · 분류 · 신속대응",
-         "kpis": [kp("진행 중 이슈", len(iss_open), f"분류 대기 {wait}", "on", ("go", "issue")),
-                  kp("신속대응 진행 중", len(qq_open), f"계획일 초과 R {red}", "bad" if red else "on", ("go", "qrqc"))],
-         "btns": [B("이슈", ("go", "issue")), B("신속대응", ("go", "qrqc"))]
-         + ([] if ro else [B("+ 이슈 등록", ("editIssue",)), B("+ 신속대응 등록", ("editQrqc",))])},
-        {"h": "부적합 관리 불량 · NCR / 8D · RCA",
-         "kpis": [kp("미완료 불량", def_open, f"귀책 조사 중 {len(invs)} · FAR 지연 {far_late}", "bad" if far_late else "on", ("dashGo", "inv")),
-                  kp("미종결 NCR", len(op), f"전체 {len(db.ncrs)}건", "on", ("dashGo", "ncrOpen")),
-                  kp("대책서 회신 지연", reply_late,
-                     f"회신 기한 (8D {js_str(num(S.get('reply8D')) or 7)}일 · 간이 {js_str(num(S.get('replySimple')) or 5)}일) 기준", "bad",
-                     ("dashGo", "replyLate")),
-                  kp("유효성 검증 지연", ver_late, f"승인 후 D+{js_str(S.get('verifyDays'))} 기준", "bad", ("dashGo", "verifyLate")),
-                  kp("NCR 미발행 (A·B등급)", recs, "최근 90일", "on", ("dashGo", "ncrRec")),
-                  kp("진행 중 RCA", rca_open, f"내가 챙길 {cz_badge_n(db)}", "on", ("go", "case"))],
-         "btns": [B("불량 관리", ("go", "defect")), B("NCR / 8D", ("go", "ncr")), B("RCA", ("go", "case")), B("진행 현황", ("go", "prog"))]},
-        {"h": "정기검사 관리 협력사 부품 정기검사",
-         "kpis": [kp("대상 부품", len(T), "주기를 정한 부품", "on", ("go", "insp")),
-                  kp("도래 · 미검사", nI("soon", "none"), f"예정일 {P.INSP_SOON}일 안", "warn", ("go", "insp", "due")),
-                  kp("지연 · 재검사", nI("late", "ng"), "예정일이 지남 · 불합격", "bad", ("go", "insp", "late"))],
-         "btns": [B("정기검사", ("go", "insp"))] + ([] if ro else [B("+ 검사 등록", ("editInsp",)), B("차종 주기 설정", ("inspModelCycles",))])},
-        {"h": f"{m} 발생 이번 달", "btns": [], "kpis": [
-            k("defM", "on", "불량 건수", locale_num(len(ds)), _delta(len(ds), len(pds)), not ds),
+    return [k("defM", "on", "불량 건수", locale_num(len(ds)), _delta(len(ds), len(pds)), not ds),
             k("defM", "on", "불량 수량", locale_num(qty), _delta(qty, pqty), not truthy(qty)),
             k("copq", "on", "실패비용 (COPQ)", fmt_short(cost), f"회수 {won(rec)}원 ({js_round(rec / cost * 100) if truthy(cost) else 0}%)",
               not truthy(cost)),
-            k("sevA", "bad", "심각도 A", str(gA), f"B {gB} · C {len(ds) - gA - gB}", not gA)]},
-    ]
+            k("sevA", "bad", "심각도 A", str(gA), f"B {gB} · C {len(ds) - gA - gB}", not gA)]
 
 
 # ---- dashGo: 숫자를 누르면 걸리는 거르기 (v6 dashGo) ----

@@ -1,4 +1,4 @@
-"""대시보드 골든 — v6.1 (qis-desktop 6fe15b7) 대시보드의 윗줄 (영역 카드 셋 + 이번 달 발생), 메뉴 옆 숫자, '할 일' 표가
+"""대시보드 골든 — v6.1 (qis-desktop 6fe15b7) 대시보드의 '이번 달 발생', 메뉴 옆 숫자, '할 일' 표가
 이 프로그램 (qis/domain/dash.py) 과 같은지. 무작위 기록 네 묶음 (기본 · 최근 + PPM · 적음 · 빈 DB), 기준월 네 개.
 
 할 일 표: 줄마다 구분 배지 (색 · 글 · 풍선 도움말) · 대상 (글 · 누르면 하는 일) · 내용 글 · 내용 안의 링크 · 단추, 머리의 배지 · 건수 ·
@@ -65,16 +65,14 @@ def test_nav_counts(case):
     assert D.nav_counts(db) == out["nav"], name
 
 
-def test_top(case):
+def test_month_kpis(case):
+    """'이번 달 발생' 숫자 넷 (골든 윗줄의 마지막 묶음). 앞의 영역 카드 셋은 대시보드를 없애면서 뺐음."""
     name, db, out = case
     for g in out["kp"]:
-        assert g["top"] == f"{db.settings.get('company') or '품질정보시스템'} · {db.today}"
-        mine = D.top(db, g["m"])
-        assert [x["h"] for x in mine] == [x["h"] for x in g["groups"]], (name, g["m"])
-        for a, b in zip(mine, g["groups"]):
-            assert [(k["l"], k["s"], k["v"], k["cls"], k["go"]) for k in a["kpis"]] == \
-                   [(k["l"], k["s"], k["v"], k["cls"], act(k["go"])) for k in b["kpis"]], (name, g["m"], a["h"])
-            assert [(x["t"], x["go"]) for x in a["btns"]] == [(x["t"], act(x["go"])) for x in b["btns"]], (name, a["h"])
+        b = g["groups"][-1]
+        assert b["h"].startswith(f"{g['m']} 발생")
+        assert [(k["l"], k["s"], k["v"], k["cls"], k["go"]) for k in D.month_kpis(db, g["m"])] == \
+               [(k["l"], k["s"], k["v"], k["cls"], act(k["go"])) for k in b["kpis"]], (name, g["m"])
 
 
 def _row(r: D.Row) -> dict:
