@@ -1,4 +1,4 @@
-"""2자 심사 — 협력사별 심사 계획 · 실시 결과 · 보고서 첨부와 지적 사항 (불량 NCR 과 따로).
+"""협력사 심사 (내가 협력사에 가서 하는 2자 심사) — 협력사별 심사 계획 · 실시 결과 · 보고서 첨부와 지적 사항 (불량 NCR 과 따로).
 
 판정 · 번호 · 저장 전 확인은 qis/domain/supaudit.py. 목록은 두 가지 보기: 심사 (한 줄 = 심사 한 번) · 지적 사항 (한 줄 = 지적 하나).
 줄을 누르면 심사 창 (계획 · 결과 · 보고서 · 지적 카드) 이 열린다. 첨부는 창의 '저장' 때 기록과 함께 저장한다.
@@ -39,7 +39,7 @@ WIDE = {"audit": 8, "find": 4}
 ID_ROLE = Qt.UserRole + 50
 RES_CLS = {"적합": "ok", "조건부 적합": "warn", "부적합": "bad"}
 LV_CLS = {"중부적합": "bad", "경부적합": "warn", "관찰사항": "mut"}
-EMPTY = "2자 심사 기록이 없습니다. '+ 심사 계획 등록' 을 눌러 협력사와 계획일을 넣으세요."
+EMPTY = "협력사 심사 기록이 없습니다. '+ 심사 계획 등록' 을 눌러 협력사와 계획일을 넣으세요."
 
 
 class SupAuditPage(QWidget):
@@ -53,7 +53,7 @@ class SupAuditPage(QWidget):
         w, v = page()
         outer.addWidget(w)
         top = FlowRow()
-        add_title(top, "2자 심사")
+        add_title(top, "협력사 심사")
         top.addWidget(QLabel("협력사 심사 계획 · 보고서 · 지적 사항 — 지적은 불량 NCR 과 따로 관리합니다", objectName="muted", wordWrap=True), 1)
         self.b_new = QPushButton("+ 심사 계획 등록", objectName="primary")
         self.b_new.clicked.connect(lambda: self.open(None))
@@ -308,7 +308,7 @@ class AuditDialog(QDialog):
         self.saved_any = False
         self._new_id: str | None = None              # 저장되지 못한 뒤 다시 저장할 때 같은 id 로
         self._gone: list[str] = []                   # 지운 지적에 있던 첨부
-        self.setWindowTitle(f"2자 심사 {a.get('no')}" if rid else "2자 심사 계획 등록")
+        self.setWindowTitle(f"협력사 심사 {a.get('no')}" if rid else "협력사 심사 계획 등록")
         fit_dialog(self, 960, 760, "supaudit_form")
         v = QVBoxLayout(self)
         if self.ro:

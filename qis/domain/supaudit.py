@@ -1,4 +1,4 @@
-"""2자 심사 (v6.1 에 없음 — 2026-12-30 사용자 요청) — 협력사별 심사 계획 · 실시 결과 · 보고서와 지적 사항.
+"""협력사 심사 (내가 협력사에 가서 하는 2자 심사) (v6.1 에 없음 — 2026-12-30 사용자 요청) — 협력사별 심사 계획 · 실시 결과 · 보고서와 지적 사항.
 
 지적 사항은 불량 NCR 과 섞지 않는다: 이 기록 (saudits) 안에만 있고 번호도 따로 (심사 번호-1, -2 …) 이며,
 NCR 건수 · 회신율 · PPM · 협력사 F/U 는 이 묶음을 읽지 않는다.
@@ -278,7 +278,7 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
         r = {**copy.deepcopy(old), **o, "updatedAt": now}
     else:
         r = {"id": new_id or uid(), "no": next_no(db, o["planDate"]), **o, "createdAt": now, "updatedAt": now}
-    return Built(changes=[(COLL, r["id"], r)], record=r, message=f"{name} 2자 심사 {r['no']} 저장됨 — {state(db, r).t}")
+    return Built(changes=[(COLL, r["id"], r)], record=r, message=f"{name} 협력사 심사 {r['no']} 저장됨 — {state(db, r).t}")
 
 
 # ---- 삭제 ----
@@ -294,4 +294,4 @@ def delete(db: Db, rid: str) -> Built:
     a = db.by_id(COLL, rid)
     if a is None:
         return Built(error="이 심사 기록을 찾을 수 없습니다")
-    return Built(changes=[(COLL, rid, None)], message=f"2자 심사 {s(a.get('no') or '')} 기록을 삭제했습니다")
+    return Built(changes=[(COLL, rid, None)], message=f"협력사 심사 {s(a.get('no') or '')} 기록을 삭제했습니다")

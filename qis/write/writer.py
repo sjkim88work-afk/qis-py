@@ -31,7 +31,7 @@ SOLO_USER = "local"
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
              "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
-             "saudits": "2자 심사", "doc": "설정"}
+             "saudits": "협력사 심사", "doc": "설정"}
 
 
 class WriteError(Exception):
@@ -207,7 +207,7 @@ class Writer:
               "cases": ("CaseNo", "case.no.duplicate", "RCA 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "issues": ("no", "issue.no.duplicate", "이슈 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "qrqcs": ("no", "qrqc.no.duplicate", "신속대응 번호 중복 — {} 은(는) 이미 사용 중입니다"),
-              "saudits": ("no", "saudit.no.duplicate", "2자 심사 번호 중복 — {} 은(는) 이미 사용 중입니다"),
+              "saudits": ("no", "saudit.no.duplicate", "협력사 심사 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "suppliers": ("name", "supplier.name.duplicate", "같은 이름의 협력사가 이미 있습니다 ({})"),
               "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
 

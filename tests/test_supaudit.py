@@ -1,4 +1,4 @@
-"""2자 심사 — 판정 · 번호 · 확인 (도메인) 과 화면 (저장 · 첨부 · 삭제 · 되돌리기). 불량 NCR 과 섞이지 않는지."""
+"""협력사 심사 — 판정 · 번호 · 확인 (도메인) 과 화면 (저장 · 첨부 · 삭제 · 되돌리기). 불량 NCR 과 섞이지 않는지."""
 from __future__ import annotations
 
 import sqlite3
@@ -101,7 +101,7 @@ def test_not_mixed_with_defect_ncr():
 
 def test_supplier_delete_keeps_name():
     db = db_of(aud(**DONE))
-    assert "2자 심사 1건 (협력사 이름은 남음)" in M.del_sup_ask(db, "s1")["items"]
+    assert "협력사 심사 1건 (협력사 이름은 남음)" in M.del_sup_ask(db, "s1")["items"]
     first, mains, *_ = M.del_sup(db, "s1")
     assert mains == [("saudits", "a1")]
     r = next(d for k, _i, d in first if k == "saudits")
@@ -172,7 +172,7 @@ def test_save_report_finding_delete_undo(env, qapp):
 def test_readonly_and_empty(env):
     db = env["db"]
     p = U.SupAuditPage(db)
-    assert p.b_new.isHidden() and "2자 심사 기록이 없습니다" in p.empty.text() and p.open(None) is None
+    assert p.b_new.isHidden() and "협력사 심사 기록이 없습니다" in p.empty.text() and p.open(None) is None
     db.put("saudits", aud(**DONE, findings=[fnd()]))
     d = U.AuditDialog(db, None, "a1")
     assert d.b_save.isHidden() and d.b_add.isHidden() and not d.sup.isEnabled() and not d.cards[0].text.isEnabled()

@@ -92,7 +92,7 @@ def test_export_and_inspect_same_as_v6(tmp_path, case):
     c.close()
     assert ex["meta"]["saved"].endswith("Z")
     ex["meta"]["saved"] = ""
-    assert ex.pop("saudits") == []                       # 2자 심사 — v6.1 에 없는 모음
+    assert ex.pop("saudits") == []                       # 협력사 심사 — v6.1 에 없는 모음
     assert json.dumps(ex, ensure_ascii=False) == json.dumps(g["export"], ensure_ascii=False)     # 키 순서까지
 
 

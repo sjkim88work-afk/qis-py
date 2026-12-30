@@ -142,7 +142,7 @@ class NcrDialog(QDialog):
             w = QComboBox()
             for val in self.f.lists[key]:
                 if key == "basis" and val == "공정 감사" and self.f.values[key] != val:
-                    continue                     # 심사 지적은 '2자 심사' 메뉴에 따로 기록 (이미 이 근거로 발행한 NCR 은 그대로 보임)
+                    continue                     # 심사 지적은 '협력사 심사' 메뉴에 따로 기록 (이미 이 근거로 발행한 NCR 은 그대로 보임)
                 lab = (sup_name(self.db, val) or "-") if key == "supplierId" else (val or "-" if key != "notifyMethod" else val)
                 w.addItem(lab, val)
             w.activated.connect(lambda _=0, key=key, w=w: self.set(key, w.currentData()))

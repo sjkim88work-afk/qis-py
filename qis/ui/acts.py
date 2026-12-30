@@ -149,7 +149,7 @@ class ActRunner:
             ch = from_defect(self, db, w, args[0], notify=note, readonly_reason=rr)
             self._done(ch)
             return ch
-        if fn == "saOpen":                  # 2자 심사 (심사 현황에서)
+        if fn == "saOpen":                  # 협력사 심사 (심사 현황에서)
             from .pages.supaudit import AuditDialog
             if not db.by_id("saudits", args[0]):
                 return None

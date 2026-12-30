@@ -37,7 +37,7 @@ RECS = [
     _ncr("done", d3Due="2026-11-03", d3Date="2026-11-02", replyDate="2026-11-05", replyDocs=["f1"], validity="적정", approvedDate="2026-11-06",
          verifyDate="2026-12-01", verifyResult="유효"),
     _ncr("vlate", replyDate="2026-11-05", replyDocs=["f1"], validity="적정", approvedDate="2026-11-06", verifyDue="2026-12-01"),
-    _ncr("audit", basis="공정 감사", dueDate="2026-11-08"),                              # 2자 심사 지적 — 불량 NCR 에 세지 않음
+    _ncr("audit", basis="공정 감사", dueDate="2026-11-08"),                              # 협력사 심사 지적 — 불량 NCR 에 세지 않음
     _ncr("old", issueDate="2025-03-01", dueDate="2025-03-08"),
     _def("d1"), _def("d2", disposition="", closed=True), _def("d3", resp="사내"), _def("d4", source="고객", type=""),
     ("saudits", "a1", {"id": "a1", "no": "SA-26-001", "supplierId": "s1", "planDate": "2026-10-01", "doneDate": "2026-10-02", "reportDocs": ["r"],
@@ -65,7 +65,7 @@ def test_claim_counts_only_customer_defects():
 
 
 def test_no_defect_ncr_here():
-    """불량 NCR 은 이 화면에 없음 — NCR 만 달라져도 2자 심사와 고객 영향 숫자는 그대로 (사용자 결정)."""
+    """불량 NCR 은 이 화면에 없음 — NCR 만 달라져도 협력사 심사와 고객 영향 숫자는 그대로 (사용자 결정)."""
     assert "ncr" not in {g for g, _ in AV.GROUPS} | {x[1] for x in AV.AUTO}
     assert not any("NCR" in x[2] + x[4] for x in AV.AUTO)
     no_ncr = _db([r for r in RECS if r[0] != "ncrs"])
@@ -104,7 +104,7 @@ def test_reqs_state_and_kpis():
 def test_save_override_custom_delete():
     db = _db()
     before = {k: v for k, v in db.settings.items()}
-    ch, err, key = AV.save(db, "finding", {"title": "2자 심사 지적 개선", "src": "고객사 3.1", "note": "메모"}, "2026")
+    ch, err, key = AV.save(db, "finding", {"title": "협력사 심사 지적 개선", "src": "고객사 3.1", "note": "메모"}, "2026")
     assert not err and key == "finding" and ch[0][:2] == ("doc", "settings")
     st = ch[0][2]
     assert st[AV.KEY]["finding"] == {"src": "고객사 3.1", "note": "메모", "hide": False}        # 고치지 않은 제목은 두지 않음
@@ -159,7 +159,7 @@ def test_page_draws_filters_and_opens(env):
     navs = []
     p = UV.AuditViewPage(env["db"], env["w"], nav=lambda k, f=None: navs.append(k))
     heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
-    assert heads == ["2자 심사", "협력사 평가"]                              # 불량 NCR 은 없음
+    assert heads == ["협력사 심사", "협력사 평가"]                              # 불량 NCR 은 없음
     i = _row(p, "plan")
     assert p.table.item(i, 0).text() == "보완 필요 1건" and p.table.item(i, 4).text() == "1 / 3" and "SA-26-002" in p.table.item(i, 5).text()
     p.set_view("ok")
