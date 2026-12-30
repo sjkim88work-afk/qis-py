@@ -11,11 +11,14 @@ from html import escape
 
 from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import attach as A
+from ... import backup as B
 from ...domain import Db
+from ...domain import ncr_move as NM
+from ...domain import rules as R
 from ...domain import supaudit as SA
 from ...domain import supaudit_print as SP
 from ...write.attach import FileOps
@@ -58,6 +61,9 @@ class SupAuditPage(QWidget):
         top = FlowRow()
         add_title(top, "협력사 심사 · 평가")
         top.addWidget(QLabel("협력사 심사 계획 · 보고서 · 지적 사항 — 지적은 불량 NCR 과 따로 관리합니다", objectName="muted", wordWrap=True), 1)
+        self.b_move = QPushButton()
+        self.b_move.clicked.connect(self.move_ncrs)
+        top.addWidget(self.b_move)
         self.b_new = QPushButton("+ 심사 계획 등록", objectName="primary")
         self.b_new.clicked.connect(lambda: self.open(None))
         self.b_new.setVisible(not self.ro)
@@ -185,6 +191,10 @@ class SupAuditPage(QWidget):
 
     def _fill(self) -> None:
         db = self.db
+        ns = [] if self.ro else NM.targets(db)
+        n = sum(1 for x in ns if not NM.why_not(db, x))
+        self.b_move.setText(f"공정 감사 NCR {n}건 옮기기" if n else f"공정 감사 NCR {len(ns)}건 남음")      # 남음: 옮길 수 없는 것만 (창에 까닭)
+        self.b_move.setVisible(bool(ns))
         for k, x in SA.kpis(db).items():
             self.kpis[k].set(x)
         yr = self.mode == "year"
@@ -237,7 +247,7 @@ class SupAuditPage(QWidget):
         st = SA.f_state(self.db, f)
         no, lv = SA.f_no(a, f), f.get("level") or ""
         return (a["id"], f.get("id")), bool(st.late), [
-            (st.t, badge(st.t, st.cls)), (no, escape(no)), (SA.sup_name(self.db, a), f"<b>{escape(SA.sup_name(self.db, a))}</b>"),
+            (st.t, badge(st.t, st.cls)), (no, escape(no) + ("<br>" + muted(f["ncrNo"]) if f.get("ncrNo") else "")), (SA.sup_name(self.db, a), f"<b>{escape(SA.sup_name(self.db, a))}</b>"),
             (lv, badge(lv, LV_CLS.get(lv, "mut"))), (f.get("text") or "", escape(f.get("text") or "").replace("\n", "<br>")),
             *((d, escape(d)) for d in (f.get(k) or "" for k in ("reqDate", "dueDate", "replyDate", "okDate")))]
 
@@ -309,6 +319,13 @@ class SupAuditPage(QWidget):
         dlg.exec()
         if dlg.saved:
             self._fill()
+        return dlg
+
+    def move_ncrs(self) -> "MoveDialog":
+        dlg = MoveDialog(self.db, self.writer, self, self.status_msg.setText)
+        dlg.exec()
+        if dlg.moved:
+            self.refresh()
         return dlg
 
     # ---- 창 ----
@@ -405,6 +422,81 @@ class PlanDialog(QDialog):
         super().reject()
 
 
+class MoveDialog(QDialog):
+    """'공정 감사' NCR 을 협력사 심사로 옮기기 — 무엇이 어디로 가는지 보이고, 백업한 뒤 옮김."""
+
+    def __init__(self, db: Db, writer, parent=None, notify=None):
+        super().__init__(parent)
+        self.db, self.writer, self.moved = db, writer, False
+        self.notify = notify or (lambda m: None)
+        self.setWindowTitle("공정 감사 NCR 을 협력사 심사 · 평가로 옮기기")
+        fit_dialog(self, 860, 560, "supaudit_move")
+        self.plan = p = NM.plan(db)
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel("NCR 하나가 지적 사항 하나가 됩니다. 원래 NCR 의 번호 · 대책서 · 진행 기록 · 첨부는 지적에서 그대로 볼 수 있습니다. "
+                           "옮긴 NCR 은 NCR 목록과 NCR 건수 · 회신율에서 빠집니다. 옮기기 전에 전체 백업을 만듭니다.", objectName="muted", wordWrap=True))
+        t = self.table = _table(5)
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.setHorizontalHeaderLabels(["NCR 번호", "협력사", "감사일", "NCR 상태", "옮길 곳"])
+        rows = [(n, badge(no, "ok"), no) for n, no in p.moved] + [(n, badge("그대로 둠", "warn") + " " + escape(why), why) for n, why in p.left]
+        t.setRowCount(len(rows))
+        for r, (n, html, text) in enumerate(rows):
+            sup = SA.sup_name(db, n)
+            for c, (tx, h) in enumerate([(str(n.get("no") or ""), f"<b>{escape(str(n.get('no') or ''))}</b>"), (sup, escape(sup)),
+                                         *((x, escape(x)) for x in (n.get("auditDate") or "", R.ncr_label(n))), (text, html)]):
+                it = QTableWidgetItem(tx)
+                it.setData(HTML_ROLE, h)
+                t.setItem(r, c, it)
+        fit_columns(t, 4, ((1, 220),), ((4, 220),))
+        fit_rows(t)
+        v.addWidget(t, 1)
+        h = QHBoxLayout()
+        h.addWidget(QLabel(f"옮길 NCR {len(p.moved)}건 → 심사 {len(p.news)}건" + (f" · 그대로 둘 NCR {len(p.left)}건" if p.left else "")), 1)
+        x = QPushButton("취소")
+        x.clicked.connect(self.reject)
+        h.addWidget(x)
+        self.b_ok = QPushButton("백업하고 옮기기", objectName="primary")
+        self.b_ok.setEnabled(bool(p.moved) and writer is not None)
+        self.b_ok.clicked.connect(self.run)
+        h.addWidget(self.b_ok)
+        v.addLayout(h)
+
+    def _fail(self, title: str, err: str) -> bool:
+        QMessageBox.critical(self, title, err)
+        return False
+
+    def run(self) -> bool:
+        p = self.plan
+        if not p.moved or self.writer is None:
+            return False
+        self.b_ok.setEnabled(False)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            info = B.run(self.writer, "ncrmove")
+        except Exception as e:  # noqa: BLE001 — 백업하지 못하면 까닭이 무엇이든 옮기지 않음
+            self.b_ok.setEnabled(True)
+            return self._fail("백업하지 못해 옮기지 않았습니다", str(e))
+        finally:
+            QApplication.restoreOverrideCursor()
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save([(SA.COLL, a["id"], a) for a in p.news], main=[(SA.COLL, a["id"]) for a in p.news])
+        if ok:                                       # 심사가 모두 저장된 뒤에만 NCR 을 지움
+            ids = [n["id"] for n, _ in p.moved]
+            ok, err, w2 = t.save([("ncrs", i, None) for i in ids], main=[("ncrs", i) for i in ids])
+            warns += w2
+        if not ok:
+            u = t.build("")
+            back, why = u.run() if u is not None else (True, "")
+            return self._fail("옮기지 못했습니다", err + ("\n모두 옮기기 전으로 되돌렸습니다." if back else
+                                                  f"\n되돌리지 못한 기록이 있습니다: {why}\n옮기기 전 백업: {info['dir']} / {info['db']}"))
+        msg = f"공정 감사 NCR {len(p.moved)}건을 협력사 심사 {len(p.news)}건으로 옮겼습니다"
+        self.notify(" · ".join([msg, f"옮기기 전 백업: {info['db']}", *warns]))
+        t.offer(msg)
+        self.moved = True
+        self.accept()
+        return True
+
+
 # ---- 지적 카드 ----
 class FindingCard(QFrame):
     """지적 하나 — 내용 · 개선 요청 · 회신 · 종결. 번호는 심사 번호-순번."""
@@ -422,6 +514,10 @@ class FindingCard(QFrame):
         self.title = QLabel(textFormat=Qt.RichText)
         h.addWidget(self.title)
         h.addStretch(1)
+        self.b_old = QPushButton(f"원래 NCR 보기 ({f.get('ncrNo')})")
+        self.b_old.setVisible(bool(f.get("ncr")))
+        self.b_old.clicked.connect(self.open_old)
+        h.addWidget(self.b_old)
         self.b_del = QPushButton("지적 삭제", objectName="danger")
         self.b_del.setVisible(not ro)
         self.b_del.clicked.connect(lambda: dlg.drop_finding(self))
@@ -457,6 +553,16 @@ class FindingCard(QFrame):
         self.level.currentIndexChanged.connect(lambda _: self.head())
         self._auto = self.d["dueDate"].iso() == SA.due_for(db, self.d["reqDate"].iso())      # 기한을 직접 고치지 않았는지
         self.head()
+
+    def open_old(self) -> QDialog:
+        """옮기기 전 NCR 을 보기 전용 창으로 — 대책서 · 평가 · 진행 기록 · 첨부 그대로."""
+        from .ncr_form import NcrDialog
+        dlg = NcrDialog(NM.old_view(self.dlg.db, self.dlg.a, self.f), None, self.f["ncr"]["id"], self,
+                        readonly_reason="협력사 심사 · 평가로 옮긴 NCR 의 원래 기록입니다")
+        for b in (dlg.b_hist, dlg.b_rca, dlg.b_force, dlg.b_del):
+            b.hide()
+        dlg.exec()
+        return dlg
 
     def _req(self) -> None:
         """개선 요청일을 넣으면 회신 기한을 채움 (직접 고친 기한은 그대로)."""
@@ -597,7 +703,9 @@ class AuditDialog(QDialog):
         return c
 
     def drop_finding(self, c: FindingCard) -> None:
-        if (c.text.toPlainText().strip() or c.docs.ids()) and not _confirm(self, "이 지적을 삭제할까요?", c.text.toPlainText().strip(), ok="삭제"):
+        old = "옮겨 온 원래 NCR 기록도 함께 삭제됩니다." if c.f.get("ncr") else ""
+        if (c.text.toPlainText().strip() or c.docs.ids()) and not _confirm(
+                self, "이 지적을 삭제할까요?", "\n".join(x for x in (c.text.toPlainText().strip(), old) if x), ok="삭제"):
             return
         self._gone += [i for i in [*c.docs.ids(), *c.docs.removed] if i not in {r["id"] for r in c.docs.new_recs()}]
         self.cards.remove(c)
@@ -618,7 +726,9 @@ class AuditDialog(QDialog):
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
         boxes = [self.report, *(c.docs for c in self.cards)]
-        files = FileOps(put=[r for x in boxes for r in x.new_recs()], drop=[*(i for x in boxes for i in x.removed), *self._gone])
+        keep = SA.kept_files(self.a)
+        files = FileOps(put=[r for x in boxes for r in x.new_recs()],
+                        drop=[i for i in [*(i for x in boxes for i in x.removed), *self._gone] if i not in keep])
         rid = b.record["id"]
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(SA.COLL, rid), files=files)
         if not ok:

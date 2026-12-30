@@ -92,6 +92,15 @@ class Track:
         return save_changes(self.db, self.writer, changes, main=main)
 
     def offer(self, msg: str) -> Undo | None:
+        u = self.build(msg)
+        if u is not None:
+            LAST[:] = [u]
+            for bar in BARS:
+                bar.show_undo(u)
+        return u
+
+    def build(self, msg: str) -> Undo | None:
+        """되돌리기만 만듦 (줄은 띄우지 않음)."""
         items = []
         for (k, i), b in self.before.items():
             a = _state(self.db, k, i)
@@ -99,11 +108,7 @@ class Track:
                 items.append((k, i, b, a))
         if not items or self.writer is None:
             return None
-        u = Undo(self.db, self.writer, msg, items, {(k, i): self.mem.get((k, i)) for k, i, _b, _a in items})
-        LAST[:] = [u]
-        for bar in BARS:
-            bar.show_undo(u)
-        return u
+        return Undo(self.db, self.writer, msg, items, {(k, i): self.mem.get((k, i)) for k, i, _b, _a in items})
 
 
 class UndoBar(QFrame):

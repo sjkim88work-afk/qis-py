@@ -18,7 +18,7 @@ from .defect_form import _after_save, _changed, _html_date, _html_num, _work_cop
 from .js import js_str, js_trim, num, number, truthy
 from .master import CURS
 from .model import Db
-from .ncr_form import gen_doc_no
+from .ncr_form import gen_doc_no, gen_ncr_no
 from .rca_new import case_no
 
 NAV = [("옵션", [("general", "일반"), ("brand", "로고 · 서명"), ("defect", "불량 관리"), ("sev", "심각도 평가"), ("ncr", "NCR · 통보서"),
@@ -242,7 +242,7 @@ def next_no(db: Db, k: str, case_seq=0) -> str:
     if k in ("rca", "i8d"):
         return case_no(db, k, d, db.c.get("cases", []), case_seq)[0]
     if k == "ncr":
-        recs = [(n.get("no"), n.get("issueDate")) for n in db.ncrs]
+        return gen_ncr_no(db, d)
     elif k == "iss":
         recs = [(x.get("no"), (js_str(x.get("at")) if truthy(x.get("at")) else "")[:10]) for x in db.c.get("issues", [])]
     else:
