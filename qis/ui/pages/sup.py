@@ -164,6 +164,7 @@ class DetailDialog(QDialog):
         self.db, self.sid, self.writer, self.readonly_reason = db, sid, writer, readonly_reason
         self.notify = notify or (lambda m: None)
         self.saved = False
+        self.frm, self.to = frm, to
         o = SU.detail(db, sid, frm, to)
         self.card = o
         self.setWindowTitle(o["title"])
@@ -192,27 +193,32 @@ class DetailDialog(QDialog):
         for c in self.charts:
             ch.addWidget(c, 1)
         v.addLayout(ch)
-        v.addWidget(QLabel(f"<b>{escape(o['def_sec'])}</b>"))
-        self.defects = _table(6)
+        # 이력 — 하나를 골라 봄 (심사 · 정기검사까지 위아래로 두면 길어짐)
+        sub = FlowRow()
+        self.tab_btns = [QPushButton(checkable=True, autoExclusive=True) for _ in range(4)]
+        segment(sub, self.tab_btns)
+        sub.addStretch(1)
+        v.addLayout(sub)
+        self.sec = QLabel(objectName="muted")
+        v.addWidget(self.sec)
+        self.views = QStackedWidget()
+        self.views.setMinimumHeight(280)
+        v.addWidget(self.views, 1)
+        self.defects, self.ncrs, self.audits, self.insps = _table(6), _table(4), _table(6), _table(6)
+        for t, nm, fn in ((self.defects, "supDefects", self.open_defect), (self.ncrs, "supNcrs", self.open_ncr),
+                          (self.audits, "supAudits", self.open_audit), (self.insps, "supInsps", self.open_insp)):
+            t.setObjectName(nm)
+            t.setToolTip("두 번 누르면 열립니다")
+            t.cellDoubleClicked.connect(lambda r, _c, t=t, fn=fn: t.item(r, 0) and fn(t.item(r, 0).data(ID_ROLE)))
+            self.views.addWidget(t)
         self.defects.setHorizontalHeaderLabels(["발생일", "부품", "유형", "수량", "처리", "NCR"])
-        self.defects.setRowCount(len(o["defects"]))
-        for r, d in enumerate(o["defects"]):
-            for k, val in enumerate(d["cells"]):
-                self.defects.setItem(r, k, _item(escape(val), right=k == 3, rid=d["id"]))
-        _fit(self.defects)
-        self.defects.setMinimumHeight(240)
-        v.addWidget(self.defects)
-        v.addWidget(QLabel(f"<b>{escape(o['ncr_sec'])}</b>"))
-        self.ncrs = _table(4)
         self.ncrs.horizontalHeader().hide()
-        self.ncrs.setRowCount(len(o["ncrs"]))
-        for r, n in enumerate(o["ncrs"]):
-            for k, val in enumerate(n["cells"]):
-                self.ncrs.setItem(r, k, _item(escape(val), rid=n["id"]))
-            self.ncrs.setItem(r, 3, _item(badge(n["st"], n["cls"]), rid=n["id"]))
-        _fit(self.ncrs, 420)
-        self.ncrs.setMinimumHeight(200)
-        v.addWidget(self.ncrs)
+        self.audits.setHorizontalHeaderLabels(["번호", "심사일 (계획일)", "심사", "결과", "지적", "상태"])
+        self.insps.setHorizontalHeaderLabels(["검사일", "부품", "결과", "검사자", "비고", "불량"])
+        for n, b in enumerate(self.tab_btns):
+            b.clicked.connect(lambda _=False, n=n: self.show_tab(n))
+        self.fill()
+        self.show_tab(0)
         bar = QHBoxLayout()
         self.contact_btn = QPushButton("연락처 · 변경 이력")
         self.contact_btn.clicked.connect(self.open_contacts)
@@ -225,6 +231,81 @@ class DetailDialog(QDialog):
         c.clicked.connect(self.accept)
         bar.addWidget(c)
         outer.addLayout(bar)
+
+    # ---- 이력 표 ----
+    def fill(self) -> None:
+        o, m = SU.detail(self.db, self.sid, self.frm, self.to), SU.detail_more(self.db, self.sid)
+        if o is None:
+            return
+        self.card, self.more = o, m
+        self.defects.setRowCount(len(o["defects"]))
+        for r, d in enumerate(o["defects"]):
+            for k, val in enumerate(d["cells"]):
+                self.defects.setItem(r, k, _item(escape(val), right=k == 3, rid=d["id"]))
+        self.ncrs.setRowCount(len(o["ncrs"]))
+        for r, n in enumerate(o["ncrs"]):
+            for k, val in enumerate(n["cells"]):
+                self.ncrs.setItem(r, k, _item(escape(val), rid=n["id"]))
+            self.ncrs.setItem(r, 3, _item(badge(n["st"], n["cls"]), rid=n["id"]))
+        self.audits.setRowCount(len(m["audits"]))
+        for r, a in enumerate(m["audits"]):
+            for k, val in enumerate(a["cells"]):
+                self.audits.setItem(r, k, _item(escape(val), rid=a["id"]))
+            self.audits.setItem(r, 5, _item(badge(a["st"], a["cls"]), rid=a["id"]))
+        self.insps.setRowCount(len(m["insps"]))
+        for r, x in enumerate(m["insps"]):
+            c = x["cells"]
+            for k, h in enumerate((escape(c[0]), escape(c[1]), badge(x["st"], x["cls"]), escape(c[2]), escape(c[3]), escape(c[4]))):
+                self.insps.setItem(r, k, _item(h, rid=x["part"]))
+        for t, w in ((self.defects, 260), (self.ncrs, 420), (self.audits, 260), (self.insps, 260)):
+            _fit(t, w)
+        self.secs = [o["def_sec"], o["ncr_sec"], m["aud_sec"], m["insp_sec"]]
+        for b, lab, n in zip(self.tab_btns, ("불량", "NCR", "협력사 심사", "정기검사"),
+                             (len(o["defects"]), len(o["ncrs"]), len(m["audits"]), len(m["insps"]))):
+            b.setText(f"{lab} {n}")
+        self.sec.setText(self.secs[self.views.currentIndex()])
+
+    def show_tab(self, n: int) -> None:
+        self.tab_btns[n].setChecked(True)
+        self.views.setCurrentIndex(n)
+        self.sec.setText(self.secs[n])
+
+    def _after(self, changed) -> None:
+        if changed:
+            self.saved = True
+            self.fill()
+
+    def open_defect(self, did):
+        from .defect_form import DefectForm
+        if not self.db.by_id("defects", did):
+            return None
+        dlg = DefectForm(self.db, self.writer, did, parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        self._after(dlg.saved_any or dlg.saved_id)
+        return dlg
+
+    def open_ncr(self, nid):
+        from .ncr_form import open_ncr_window
+        if not self.db.by_id("ncrs", nid):
+            return None
+        dlg = open_ncr_window(self, self.db, self.writer, nid, notify=self.notify, readonly_reason=self.readonly_reason)
+        self._after(dlg.changed)
+        return dlg
+
+    def open_audit(self, aid):
+        from .supaudit import AuditDialog
+        if not self.db.by_id("saudits", aid):
+            return None
+        dlg = AuditDialog(self.db, self.writer, aid, parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
+        dlg.exec()
+        self._after(dlg.saved_any)
+        return dlg
+
+    def open_insp(self, part_no):
+        from .insp import open_history
+        dlg = open_history(self, self.db, self.writer, part_no, notify=self.notify, readonly_reason=self.readonly_reason)
+        self._after(dlg is not None and dlg.changed)
+        return dlg
 
     def open_contacts(self) -> ContactDialog:
         dlg = ContactDialog(self.db, self.sid, parent=self, writer=self.writer, readonly_reason=self.readonly_reason, notify=self.notify)

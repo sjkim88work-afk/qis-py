@@ -353,6 +353,65 @@ def _head(db: Db) -> str:
 SIGN = '<table class="sign"><tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr></table></div>'
 
 
+def _rows_table(h: list[str], rows: list, empty: str, top: int = 20) -> str:
+    if not rows:
+        return f"<div>{empty}</div>"
+    return ("<table><tr>" + "".join(f"<th>{x}</th>" for x in h) + "</tr>"
+            + "".join("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in r) + "</tr>" for r in rows[:top])
+            + (f'<tr><td colspan="{len(h)}">외 {len(rows) - top}건</td></tr>' if len(rows) > top else "") + "</table>")
+
+
+def link_sections(db: Db, frm: str, to: str, now_tag: str = "") -> str:
+    """보고서 끝의 '7. 이슈 · 신속대응' 과 '8. 협력사 심사' — frm ~ to 에 바뀐 것과, 지금 끝나지 않은 수 (v6.1 에는 없음)."""
+    if not P.LINKS:
+        return ""
+    from . import issue as I
+    from . import qrqc as Q
+    from . import supaudit as SA
+
+    def day(v) -> str:
+        return js_str(v)[:10] if truthy(v) else ""
+
+    def hit(v) -> bool:
+        return bool(day(v)) and frm <= day(v) <= to
+    iss, qs = db.c["issues"], db.c["qrqcs"]
+    rows = []
+    for i in iss:
+        t = [i.get("no"), i.get("title")]
+        rows += [(day(i.get(k)), ["이슈", w, *t, day(i.get(k)), I.status_label(db, i)]) for k, w in (("at", "등록"), ("closedAt", "종결")) if hit(i.get(k))]
+    for r in qs:
+        t, st = [r.get("no"), Q.qq_title(r)], {"G": "완료", "R": "계획일 초과", "Y": "진행 중"}[Q.qq_overall(db, r)]
+        rows += [(day(r.get(k)), ["신속대응", w, *t, day(r.get(k)), st]) for k, w in (("date", "발견"), ("ac", "완료")) if hit(r.get(k))]
+    rows.sort(key=lambda x: x[0])
+    op_i = [i for i in iss if not truthy(i.get("closedAt"))]
+    op_q = [r for r in qs if not Q.qq_done(r)]
+    red = sum(1 for r in op_q if Q.qq_overall(db, r) == "R")
+    s7 = (f"<div>현재 진행 중{now_tag}: 이슈 {len(op_i)}건 (분류 대기 {sum(1 for i in op_i if I.wait(db, i))}건) · "
+          f"신속대응 {len(op_q)}건 (계획일 초과 {red}건)</div>"
+          + _rows_table(["구분", "변동", "번호", "내용", "일자", "상태"], [x for _, x in rows], "이 기간의 이슈 · 신속대응 변동 없음"))
+    rows = []
+    A = SA.audits(db)
+    for a in A:
+        kind = " · ".join(js_str(a[k]) for k in ("kind", "scope") if truthy(a.get(k)))
+        who = SA.sup_name(db, a)
+        if hit(a.get("doneDate")):
+            rows.append((day(a["doneDate"]), ["심사 실시", a.get("no"), who, " · ".join(x for x in (kind, js_str(or_(a.get("result"), ""))) if x),
+                                              day(a["doneDate"]), SA.state(db, a).t]))
+        elif not truthy(a.get("doneDate")) and hit(a.get("planDate")):
+            rows.append((day(a["planDate"]), ["심사 계획", a.get("no"), who, kind, day(a["planDate"]), SA.state(db, a).t]))
+        for f in SA.findings(a):
+            for k, w in (("reqDate", "개선 요청"), ("replyDate", "개선 회신"), ("okDate", "지적 종결")):
+                if hit(f.get(k)):
+                    rows.append((day(f[k]), [w, SA.f_no(a, f), who, f.get("text"), day(f[k]), SA.f_state(db, f).t]))
+    rows.sort(key=lambda x: x[0])
+    fs = [f for a in A for f in SA.open_findings(a)]
+    s8 = (f"<div>현재{now_tag}: 지연된 심사 {SA.badge_n(db)}건 · 종결 안 된 지적 {len(fs)}건 "
+          f"(회신 지연 {sum(1 for f in fs if SA.f_state(db, f).late)}건)</div>"
+          + _rows_table(["구분", "번호", "협력사", "내용", "일자", "상태"], [x for _, x in rows], "이 기간의 협력사 심사 변동 없음"))
+    return (f'  <div class="sec"><h2>7. 이슈 · 신속대응</h2>{s7}</div>\n'
+            f'  <div class="sec"><h2>8. 협력사 심사</h2>{s8}</div>\n')
+
+
 def week_report(db: Db, memo: dict | None = None) -> dict:
     """v6 weekReport — 오늘까지 최근 7일. 돌려줌: {html, fname, margin_mm}.
     memo: 점선 칸에 넣을 글 {memo: 이번 주 특이사항, plan: 다음 주 계획} (v6 은 인쇄 직전에 그 칸에 바로 씀 — 저장하지 않음). 비우면 빈 칸."""
@@ -421,7 +480,7 @@ def week_report(db: Db, memo: dict | None = None) -> dict:
             f'  <div class="sec"><h2>4. RCA 진행</h2>{sec4}</div>\n'
             f'  <div class="sec"><h2>5. 지연 중인 건 ({len(late)}건)</h2>{sec5}</div>\n'
             f'  <div class="sec"><h2>6. 다음 7일 기한 ({len(nxt)}건)</h2>{sec6}</div>\n'
-            '  </body></html>')
+            + link_sections(db, frm, to) + '  </body></html>')
     return {"html": report_frame(html), "fname": f"주간품질보고_{to}.html", "margin_mm": 11}
 
 
@@ -580,5 +639,5 @@ def month_report(db: Db, m: str) -> dict:
             f'  <div class="sec"><h2>4. 협력사별 현황 ({m})</h2>{sec4}</div>\n'
             f'  <div class="sec"><h2>5. 주요 불량 (수량 상위)</h2>{sec5}</div>\n'
             f'  <div class="sec"><h2>6. 조치 필요 항목{now_tag}</h2>{sec6}</div>\n'
-            '  </body></html>')
+            + link_sections(db, m + "-01", m + "-31", now_tag) + '  </body></html>')
     return {"html": report_frame(html), "fname": f"품질현황보고_{m}.html", "margin_mm": 11}

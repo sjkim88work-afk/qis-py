@@ -257,6 +257,8 @@ class QrqcDialog(QDialog):
         self.b_next.clicked.connect(lambda: self.go(self._d.get("next")))
         self.b_def = QPushButton("불량 등록")
         self.b_def.clicked.connect(self.add_defect)
+        self.b_link = QPushButton("등록된 불량 연결")
+        self.b_link.clicked.connect(lambda _=False: self.link_defects())
         self.b_edit = QPushButton("기본 정보 수정")
         self.b_edit.clicked.connect(self.edit)
         self.b_close = QPushButton("닫기")
@@ -274,7 +276,7 @@ class QrqcDialog(QDialog):
         for b in (self.b_del, self.b_prev, self.b_next):
             bar.addWidget(b)
         bar.addStretch(1)
-        for b in (self.offer_msg, self.b_offer, self.b_def, self.b_edit, self.b_close, self.b_save):
+        for b in (self.offer_msg, self.b_offer, self.b_def, self.b_link, self.b_edit, self.b_close, self.b_save):
             bar.addWidget(b)
         v.addLayout(bar)
         self._d: dict = {}
@@ -469,7 +471,7 @@ class QrqcDialog(QDialog):
         else:
             self.logw._reload()
         w_ok = not self.ro
-        for b in (self.b_del, self.b_def, self.b_edit, self.b_save):
+        for b in (self.b_del, self.b_def, self.b_link, self.b_edit, self.b_save):
             b.setVisible(w_ok)
         self.b_prev.setVisible(bool(d["prev"]))
         self.b_next.setVisible(bool(d["next"]))
@@ -548,6 +550,15 @@ class QrqcDialog(QDialog):
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))
         return dlg
+
+    def link_defects(self) -> bool:
+        """이미 등록한 불량을 골라 이 신속대응에 연결."""
+        from .link_def import link_defects
+        ok = link_defects(self, self.db, self.writer, "qrqc", self.rid, notify=self.notify)
+        if ok:
+            self.changed = True
+            self.refresh()
+        return ok
 
     def offer(self, text: str, label: str, fn) -> None:
         self.offer_msg.setText(text)

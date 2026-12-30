@@ -32,6 +32,9 @@ def _defs(db: Db, ids) -> list[dict]:
 HAND_CLOSE = True     # 시험: v6.1 골든과 비교할 때는 False (tests/conftest.py 의 v61_rules)
 
 
+LINKS = True          # 불량 · NCR 의 이력과 주간 · 월간 보고에 신속대응 · 정기검사 · 이슈 · 협력사 심사를 넣음 (v6.1 에 없음). 시험은 v61_rules 에서 끔
+
+
 FU_RULES = True       # 보완 미회신 · 우리 검토 지연도 지연으로 봄, D3 · 보완 · FAR 도 독촉 (v6.1 에 없음, 2026-12-30). 시험은 v61_rules 에서 끔
 
 

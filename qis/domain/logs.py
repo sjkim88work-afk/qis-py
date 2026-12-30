@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from functools import cmp_to_key
 
 from . import defect_list as DL
+from . import progress as P
 from . import rules as R
 from .defect_form import Built, _after_save, _changed, _work_copy, now_iso, uid
 from .js import js_str, js_trim, locale_num, num, or_, s, truthy
@@ -205,8 +206,23 @@ def case_readonly(db: Db, kind: str, obj: dict) -> list[dict]:
     return out
 
 
+def came_from(db: Db, defs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """불량들이 나온 (신속대응, 정기검사 기록) — v6.1 이력에는 없음 (P.LINKS)."""
+    if not P.LINKS or not defs:
+        return [], []
+    ids, qs = {d.get("id") for d in defs}, {d["qrqcId"] for d in defs if truthy(d.get("qrqcId"))}
+    return ([r for r in db.c["qrqcs"] if r.get("id") in qs or ids & {x for x in (r.get("defectIds") or []) if isinstance(x, str)}],
+            [r for r in db.c["inspections"] if truthy(r.get("defectId")) and r["defectId"] in ids])
+
+
+def insp_text(r: dict) -> str:
+    """정기검사 한 줄 — 결과 · 검사자 — 비고."""
+    return (f"{js_str(or_(r.get('result'), '-'))}{' · ' + js_str(r['inspector']) if truthy(r.get('inspector')) else ''}"
+            f"{' — ' + js_str(r['note']) if truthy(r.get('note')) else ''}")
+
+
 def tl_readonly(db: Db, kind: str, obj: dict) -> list[dict]:
-    """기록 창에 보이는 읽기 전용 기록 = case_readonly + 이 건이 나온 이슈의 기록."""
+    """기록 창에 보이는 읽기 전용 기록 = case_readonly + 이 건이 나온 이슈 · 신속대응 · 정기검사의 기록."""
     if kind == "qrqc":
         return []
     if kind == "issue":                      # 이슈 창: 이 이슈에서 만든 불량 · NCR 의 자동 기록과 실행 기록
@@ -230,6 +246,10 @@ def tl_readonly(db: Db, kind: str, obj: dict) -> list[dict]:
     out = case_readonly(db, kind, obj)
     for i in iss:
         out += [{**log_norm(l), "src": f"이슈 {js_str(i.get('no'))}", "ro": True} for l in _logs(i)]
+    qs, xs = came_from(db, ds)
+    for r in qs:
+        out += [{**log_norm(l), "src": f"신속대응 {js_str(r.get('no'))}", "ro": True} for l in _logs(r)]
+    out += [{"date": r.get("date"), "kind": "자동", "text": f"정기검사 {insp_text(r)}", "auto": True, "src": "정기검사"} for r in xs if truthy(r.get("date"))]
     return out
 
 
