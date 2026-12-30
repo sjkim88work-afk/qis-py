@@ -212,7 +212,8 @@ def gen_doc_no(db: Db, k: str, date: str, recs: list[tuple]) -> str:
 
 
 def gen_ncr_no(db: Db, date: str, ncrs: list[dict] | None = None) -> str:
-    return gen_doc_no(db, "ncr", date, [(n.get("no"), n.get("issueDate")) for n in (ncrs if ncrs is not None else db.ncrs)])
+    from .supaudit import moved_nos            # 협력사 심사로 옮긴 NCR 의 번호는 다시 쓰지 않음
+    return gen_doc_no(db, "ncr", date, [(n.get("no"), n.get("issueDate")) for n in (ncrs if ncrs is not None else db.ncrs)] + moved_nos(db))
 
 
 # ---- 창 ----

@@ -6,6 +6,7 @@ NCR 건수 · 회신율 · PPM · 협력사 F/U 는 이 묶음을 읽지 않는�
 {id, no, supplierId, supplierName, kind, scope, planDate, auditor, doneDate, result, note, reportDocs: [첨부 id], findings: [지적]}
 지적 = {id, seq, level, text, reqDate, dueDate, replyDate, action, docs: [첨부 id], okDate, okBy}
 planDate0 = 결재받은 계획의 계획일 — 그 해 계획서에 결재일이 있을 때 계획일을 바꾸면 남김 (계획 대비 실적은 이 날짜로 셈).
+'공정 감사' NCR 에서 옮긴 심사 (fromNcr, qis/domain/ncr_move.py) 는 계획일이 없을 수 있고, 지적에 원래 번호 (ncrNo) 와 원래 NCR (ncr) 이 있음.
 해마다의 계획서 (결재일 · 결재본 첨부 · 메모) 는 설정 문서의 saPlans {연도: {okDate, docs, note}}.
 흐름: 계획 → 실시 → 보고서 첨부 → 지적마다 (개선 요청 → 개선 결과 회신 → 확인 · 종결) → 완료. 판정은 모두 날짜에서 계산한다.
 """
@@ -24,6 +25,7 @@ COLL = "saudits"
 KINDS = ["정기 심사", "특별 심사", "신규 등록 심사", "사후 확인 심사"]
 SCOPES = ["공정", "제품", "시스템"]
 RESULTS = ["", "적합", "조건부 적합", "부적합"]
+NCR_FIELDS = ("noticeDocs", "replyDocs", "concDocs")
 LEVELS = ["중부적합", "경부적합", "관찰사항"]
 SOON = 30                        # '30일 안 계획'
 VIEWS = ("late", "soon", "find", "done")
@@ -159,7 +161,7 @@ def _hit(db: Db, a: dict, f: Filter) -> bool:
     q = f.q.strip().lower()
     if q:
         words = [sup_name(db, a), *(a.get(k) for k in ("no", "kind", "scope", "auditor", "result", "note")),
-                 *(x.get(k) for x in findings(a) for k in ("text", "action", "level"))]
+                 *(x.get(k) for x in findings(a) for k in ("text", "action", "level", "ncrNo"))]
         return q in " ".join(s(w or "") for w in words).lower()
     return True
 
@@ -343,7 +345,7 @@ def check(db: Db, o: dict) -> str:
     """저장 전 확인 — 걸린 이유 (없으면 '')."""
     if not (o.get("supplierId") or o.get("supplierName")):
         return "협력사를 고르세요"
-    if not o.get("planDate"):
+    if not o.get("planDate") and not (o.get("fromNcr") and o.get("doneDate")):
         return "계획일을 입력하세요"
     if (o.get("doneDate") or "") > db.today:
         return "실시일은 오늘 이후일 수 없습니다"
@@ -361,7 +363,7 @@ def check(db: Db, o: dict) -> str:
             return f"지적 {n}: 회신 기한이 개선 요청일보다 빠릅니다"
         if any((f.get(k) or "") > db.today for k in ("replyDate", "okDate")):
             return f"지적 {n}: 회신일과 종결일은 오늘 이후일 수 없습니다"
-        if f.get("okDate") and not f.get("replyDate") and f.get("level") != "관찰사항":
+        if f.get("okDate") and not f.get("replyDate") and f.get("level") != "관찰사항" and not f.get("ncr"):
             return f"지적 {n}: 종결하려면 개선 결과 회신일을 입력하세요"
         if f.get("okDate") and f.get("replyDate") and f["okDate"] < f["replyDate"]:
             return f"지적 {n}: 종결일이 회신일보다 빠릅니다"
@@ -378,6 +380,8 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
          "findings": [{**f, **{k: js_trim(f.get(k) or "") for k in F_FIELDS}} for f in copy.deepcopy(_arr(o.get("findings")))]}
     name = _sup_name(db, o["supplierId"]) or (old or {}).get("supplierName") or ""
     o["supplierName"] = name
+    if (old or {}).get("fromNcr"):
+        o["fromNcr"] = True
     err = check(db, o)
     if err:
         return Built(error=err)
@@ -392,12 +396,24 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
     return Built(changes=[(COLL, r["id"], r)], record=r, message=f"{name} 협력사 심사 {r['no']} 저장됨 — {state(db, r).t}")
 
 
+# ---- NCR 에서 옮긴 지적 ----
+def moved_nos(db: Db) -> list[tuple]:
+    """옮긴 NCR 의 [(번호, 발행일)] — 새 NCR 이 그 번호를 다시 쓰지 않게."""
+    return [(f.get("ncrNo"), f["ncr"].get("issueDate")) for a in audits(db) for f in findings(a) if isinstance(f.get("ncr"), dict)]
+
+
+def kept_files(a: dict | None) -> set:
+    """원래 NCR 이 가리키는 첨부 — 지적에서 빼도 파일은 지우지 않음 (원래 NCR 보기에 필요)."""
+    return {i for f in findings(a or {}) if isinstance(f.get("ncr"), dict) for k in NCR_FIELDS for i in _arr(f["ncr"].get(k))}
+
+
 # ---- 삭제 ----
 def delete_ask(db: Db, rid: str) -> tuple[str, str]:
     a = db.by_id(COLL, rid) or {}
     n = len(_arr(a.get("reportDocs"))) + sum(len(_arr(f.get("docs"))) for f in findings(a))
     items = [f"{s(a.get('no') or '')} · {sup_name(db, a)} · {day_of(a)}", f"지적 사항 {len(findings(a))}건도 함께 삭제" if findings(a) else "",
-             f"첨부 {n}개 — 파일은 지우지 않고 남겨 둡니다" if n else ""]
+             f"첨부 {n}개 — 파일은 지우지 않고 남겨 둡니다" if n else "",
+             "옮겨 온 원래 NCR 기록도 함께 삭제" if any(f.get("ncr") for f in findings(a)) else ""]
     return "이 심사 기록을 삭제할까요?", "\n".join(x for x in items if x)
 
 
