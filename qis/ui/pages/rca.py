@@ -24,11 +24,13 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
 from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_list as RL
+from ...domain.terms import BALL, ball_text
 from ..acts import ActRunner
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..flow import FlowRow
+from ..help import TermHint
 from ..widgets import add_title, page, panel, toolbar
 from .defect_form import save_changes
 from ..gone import gone
@@ -40,7 +42,7 @@ ST_STY = {"st-ing": f"color:{T['pri']};font-weight:600", "st-hold": f"color:{T['
           "st-cancel": f"color:{T['sub']};text-decoration:line-through"}
 DATE_STY = {"late": f"color:{RED};font-weight:600", "today": f"color:{T['warn']};font-weight:600", "": "", "muted": f"color:{T['sub']}"}
 START = ("<b style='font-size:15px'>RCA · 사내 8D</b><br>사내 문제의 원인분석(RCA)과 공정 개선 · 내부 8D를 관리합니다. "
-         "공 · 다음 행동 · 재확인일과 IATF 단계 게이트로 끝까지 추적합니다.<br><b>불량 관리</b>의 진행 보기에서 ‘RCA 요청’을 누르면 불량 정보·심각도가 그대로 채워집니다.")
+         "지금 처리할 쪽 · 다음 행동 · 재확인일과 IATF 단계 게이트로 끝까지 추적합니다.<br><b>불량 관리</b>의 진행 보기에서 ‘RCA 요청’을 누르면 불량 정보·심각도가 그대로 채워집니다.")
 CSV_LAB = {"cases": "Cases", "actions": "Actions", "parts": "Parts", "suppliers": "Suppliers"}
 
 
@@ -174,7 +176,7 @@ class RcaPage(ActRunner, QWidget):
         th.addWidget(self.q)
         self.sel: dict[str, QComboBox] = {}
         for k, items in (("status", [("", "상태 전체")] + [(x, x) for x in RL.STATUS]), ("stage", [("", "단계 전체")] + [(x, x) for x in RL.CZ_STAGES]),
-                         ("tier", [("", "TIER 전체")] + [(x, x) for x in RL.TIERS]), ("ball", [("", "공 전체")] + [(x, x) for x in RL.BALL]),
+                         ("tier", [("", "TIER 전체")] + [(x, x) for x in RL.TIERS]), ("ball", [("", "처리할 쪽 전체")] + [(x, x) for x in RL.BALL]),
                          ("late", [("", "지연 전체"), ("1", "지연만")])):
             cb = QComboBox()
             for val, lab in items:
@@ -182,6 +184,8 @@ class RcaPage(ActRunner, QWidget):
             cb.currentIndexChanged.connect(lambda _=0, k=k, cb=cb: self._set(**{k: cb.currentData()}))
             th.addWidget(cb)
             self.sel[k] = cb
+            if k in ("tier", "ball"):
+                th.addWidget(TermHint("TIER" if k == "tier" else BALL))
         th.addStretch(1)
         th.addWidget(QLabel("SharePoint 이전용 CSV", objectName="muted"))
         self.csv_btns: dict[str, QPushButton] = {}
@@ -192,7 +196,7 @@ class RcaPage(ActRunner, QWidget):
             self.csv_btns[k] = b
         v.addWidget(tb)
         pbox, pv = panel()
-        self.table = _table(RL.HEAD)
+        self.table = _table([ball_text(x) for x in RL.HEAD])
         self.table.cellClicked.connect(self._case_clicked)
         pv.addWidget(self.table, 1)
         v.addWidget(pbox, 1)

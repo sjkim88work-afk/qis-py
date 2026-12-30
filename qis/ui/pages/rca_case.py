@@ -26,7 +26,9 @@ from ...domain import rca_link as L
 from ...domain import rca_new as N
 from ...domain.defect_list import stage_badges
 from ...domain.js import locale_num
+from ...domain.terms import BALL, ball_text
 from ..acts import ActRunner
+from ..help import TermHint
 from ..rich import badge
 from ..tables import RowTable
 from ..theme import T
@@ -713,7 +715,8 @@ class CaseDialog(ActRunner, QDialog):
             self.stage_btns.append(lab)
         v.addLayout(sr)
         fl = QHBoxLayout()
-        fl.addWidget(QLabel("공"))
+        fl.addWidget(QLabel(BALL))
+        fl.addWidget(TermHint(BALL, "재확인일"))
         ball = _combo(h["ball_opts"], h["ball"], lambda val: self.set("Ball", val), self.ro, self._wheel)
         if h["ballMiss"]:
             ball.setStyleSheet(f"border:1px solid {RED}")
@@ -743,7 +746,7 @@ class CaseDialog(ActRunner, QDialog):
             gv = QVBoxLayout(g)
             gv.addWidget(QLabel(f"<b>{escape(h['gate']['b'])}</b>", textFormat=Qt.RichText))
             for it in h["gate"]["items"]:
-                a = QLabel(f"<a href='#'>{escape(it['t'])}</a>", textFormat=Qt.RichText)
+                a = QLabel(f"<a href='#'>{escape(ball_text(it['t']))}</a>", textFormat=Qt.RichText)
                 a.linkActivated.connect(lambda _=None, it=it: self.goto(it["tab"], it["f"]))
                 gv.addWidget(a)
             v.addWidget(g)
@@ -832,8 +835,15 @@ class CaseDialog(ActRunner, QDialog):
         lab = QLabel(f["label"].replace(" + 위치 추가", ""), objectName="muted")
         if f["miss"]:
             lab.setStyleSheet(f"color:{RED};font-weight:600")
-        lay.addWidget(lab)
         t, key, ro = f.get("type"), f.get("key"), self.ro
+        if key == "Tier":
+            lr = QHBoxLayout()
+            lr.addWidget(lab)
+            lr.addWidget(TermHint("TIER"))
+            lr.addStretch(1)
+            lay.addLayout(lr)
+        else:
+            lay.addWidget(lab)
         inp: QWidget | None = None
         if t == "cttable":
             tb = _CtTable(self, f["ct"], ro)

@@ -138,6 +138,10 @@ class SettingsPage(QWidget):
         self.tab = k
         self.refresh(keep_scroll=False)
 
+    def apply_filter(self, f: dict) -> None:
+        """다른 화면에서: {"tab": 탭 이름}."""
+        self.go_tab(f.get("tab", self.tab))
+
     def refresh(self, keep_scroll: bool = True) -> None:
         y = self.sc.verticalScrollBar().value() if keep_scroll else 0
         for k, b in self.nav_btns.items():

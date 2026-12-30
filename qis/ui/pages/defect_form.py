@@ -28,6 +28,7 @@ from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
 from ..fit import fit_dialog
+from ..help import with_hint
 from ..flow import FlowRow
 from ..grid import FULL, AutoGrid
 from ..widgets import grow_text, need_text
@@ -274,11 +275,12 @@ class DefectForm(QDialog):
         self.tbd = QCheckBox("부품 조사 중 (아직 모름)", checked=f.part_tbd)
         self.tbd.toggled.connect(lambda on: setattr(self.form, "part_tbd", on))
         self.w["partTbd"] = self.tbd
-        g.add(self.lb_pn, pn, self.tbd)
+        g.add(self.lb_pn, pn)
         g.add(self.lb_pm, self._line("partName"))
         g.add(QLabel("협력사"), self._combo("supplierId", labels=sup_lbl))
         lot = QLabel(f"기존 LOT: {f.values.get('lot', '')}", objectName="muted") if f.has_lot else None
         g.add(self.lb_dv, self._date("delivDate"), lot)
+        g.add(self.tbd, span=FULL)
         self.rcv = QComboBox()
         self.rcv.activated.connect(lambda _: self._pick_receipt())
         self.rcv_lbl = QLabel("이 품번의 최근 입고", objectName="muted")
@@ -319,8 +321,8 @@ class DefectForm(QDialog):
         g.add(QLabel("식별 방법 · 메모 (임시조치)"), self._text("containment", 44), span=FULL)
         # 처리 · 귀책
         g = self._group("처리 · 귀책")
-        g.add(QLabel("처리"), self._combo("disposition"))
-        g.add(QLabel("귀책"), self._combo("resp"))
+        g.add(with_hint("처리", "특채"), self._combo("disposition"))
+        g.add(with_hint("귀책", "귀책", "FAR"), self._combo("resp"))
         self.esc_lbl = QLabel("수입검사 검출 판정")
         g.add(self.esc_lbl, self._combo("escJudge", labels={"": "판정 전", **{x: f"{'①②③'[i]} {x}" for i, x in enumerate(F.ESC_JUDGE)}}))
         g.add(QLabel("처리 완료일 (NCR 없는 건)"), self._date("doneDate"))

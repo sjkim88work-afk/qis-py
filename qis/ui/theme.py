@@ -166,6 +166,11 @@ QFrame#navSep {{ background: {T['ctl']}; margin: 0 4px; }}
 QPushButton#navItem[top="true"] {{ text-align: left; padding: 6px 10px; color: {T['ink']}; }}
 QPushButton#navItem[top="true"]:hover {{ background: {T['tool']}; color: {T['ink']}; }}
 QPushButton#navItem[top="true"]:checked {{ background: {T['top_on']}; color: {T['top_on_ink']}; font-weight: 600; }}
+QToolButton#navHelp {{ text-align: left; padding: 8px 12px; border: 0; border-radius: 6px; color: {T['nav_ink']}; background: transparent; }}
+QToolButton#navHelp:hover {{ background: {T['nav_hover']}; color: {T['nav_on_ink']}; }}
+QToolButton#navHelp[top="true"] {{ padding: 6px 10px; color: {T['ink']}; }}
+QToolButton#navHelp[top="true"]:hover {{ background: {T['tool']}; color: {T['ink']}; }}
+QToolButton#termHint {{ border: 0; background: transparent; color: {T['pri']}; font-size: 14px; padding: 0 2px; }}
 QLabel#navFoot {{ color: {T['nav_gh']}; font-size: 11px; padding: 8px 12px; }}
 
 QFrame#panel {{ background: {T['card']}; border: 1px solid {T['line2']}; border-radius: {T['r_panel']}px; }}

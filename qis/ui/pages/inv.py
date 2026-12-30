@@ -26,6 +26,7 @@ from ..widgets import grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from ..help import TermHint
 from ..theme import T
 
 HEAD = ["등록일", "불량", "협력사", "수량", "상태", "FAR 요청", "FAR 회신", "사내 분석", "판정", "검토 기한"]
@@ -106,6 +107,7 @@ class InvView(QWidget):
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())
         bh.addWidget(self.q)
+        bh.addWidget(TermHint("FAR", "귀책", "원인 불명"))
         bh.addStretch(1)
         bh.addWidget(QLabel("두 번 누르면 다음 단계 창 · 오른쪽 단추로 요청 · 회신 · 판정 · 불량", objectName="muted"))
         pv.addWidget(bar)
@@ -200,7 +202,11 @@ class InvDialog(QDialog):
             cells.append(f"<td style='padding:4px 14px 4px 0;color:{col}'>{escape(x['l'])}<br><b>{escape(body)}</b></td>")
         top = QLabel("<table><tr>" + "".join(cells) + "</tr></table>" + (f"<span style='color:{T['ok']}'><b>판정 완료</b></span>"
                                                                          if (d.get("inv") or {}).get("verdict") else ""))
-        outer.addWidget(top)
+        th = QHBoxLayout()
+        th.addWidget(top)
+        th.addWidget(TermHint("FAR", "귀책", "원인 불명"))
+        th.addStretch(1)
+        outer.addLayout(th)
         sv = R.sev_of(db, d)
         outer.addWidget(QLabel(f"<b>{escape(str(or_(d.get('partNo'), d.get('fgNo'), '')))} {escape(str(or_(d.get('partName'), d.get('fgName'), '')))}</b> "
                                f"{badge(sv['grade'] + ' ' + str(sv['score']), 'sv' + sv['grade'])}<br>"

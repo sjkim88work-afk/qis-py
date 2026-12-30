@@ -259,6 +259,7 @@ def test_gate_shown_and_goto(env):
     g = next(x for x in dlg.stage_btns if x.cursor().shape() == Qt.PointingHandCursor)   # 단계 줄의 다음 단계 → 남은 조건
     QTest.mouseClick(g, Qt.LeftButton)
     assert dlg.gate_box is not None and dlg.show_gate
+    dlg.close()                                              # 열어 둔 창이 남으면 뒤에 도는 시험 (함께 쓰기의 새로 읽기) 이 막힘
     dlg = UC.CaseDialog(db, env["writer"], c["id"])
     dlg.show()
     dlg.btns["stageNext"].click()                            # 조건이 남으면 저장하지 않고 게이트를 보임

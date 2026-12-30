@@ -17,6 +17,7 @@ from test_rca_list_golden import GOLD, SETS, W, cells
 from test_write_golden import base_db
 
 from qis.db import Store
+from qis.domain.terms import ball_text
 from qis.domain import Db
 from qis.domain import rca_list as RL
 from qis.paths import db_path
@@ -103,9 +104,10 @@ def test_cases_draw_golden(qapp, name):
         p.refresh()
         assert [(W(b.text()), b.isChecked()) for b in p.seg.values()] == [(s["t"], s["on"]) for s in g["seg"]]
         assert [{"t": W(b.text()), "on": b.isChecked()} for b in p.todo.values()] == g["todo"]
-        assert [[[cb.itemData(i), cb.itemText(i)] for i in range(cb.count())] for cb in p.sel.values()] == [s["opts"] for s in g["sel"]]
+        assert [[[cb.itemData(i), cb.itemText(i)] for i in range(cb.count())] for cb in p.sel.values()] == \
+            [[[v, "처리할 쪽 전체" if t == "공 전체" else t] for v, t in s["opts"]] for s in g["sel"]]          # v6.1 의 '공' 은 '지금 처리할 쪽' 으로 보임
         assert [cb.currentData() for cb in p.sel.values()] == [s["v"] for s in g["sel"]] and p.q.text() == g["q"]
-        assert [p.table.horizontalHeaderItem(i).text() for i in range(13)] == g["head"]
+        assert [p.table.horizontalHeaderItem(i).text() for i in range(13)] == [ball_text(x) for x in g["head"]]
         assert p.start.isVisibleTo(p) == g["start"]
         if "empty" in g["rows"][0]:
             assert p.table.rowCount() == 1 and p.table.item(0, 0).text() == g["rows"][0]["empty"]
