@@ -610,9 +610,11 @@ def del_sup_ask(db: Db, sid: str) -> dict | None:
     nn = sum(1 for n in db.c["ncrs"] if n.get("supplierId") == sid)
     nr = sum(1 for r in db.c["receipts"] if r.get("supplierId") == sid)
     na = sum(1 for a in db.c.get("saudits", []) if a.get("supplierId") == sid)      # 협력사 심사 — 이름은 심사 기록에 남음
-    used = nd + np_ + nn + nr + na
+    nk = sum(1 for a in db.c.get("sapicks", []) if a.get("supplierId") == sid)      # 점검 대상 선정 — 마찬가지
+    used = nd + np_ + nn + nr + na + nk
     items = ([x for x in (nd and f"불량 기록 {nd}건", np_ and f"부품 {np_}개", nn and f"NCR {nn}건", nr and f"월별 입고수량 {nr}건 (함께 삭제)",
-                         na and f"협력사 심사 {na}건 (협력사 이름은 남음)") if x]
+                         na and f"협력사 심사 {na}건 (협력사 이름은 남음)",
+                         nk and f"점검 대상 선정 {nk}건 (협력사 이름은 남음)") if x]
              if used else [f"{_t(sp.get('name'))} {_t(sp.get('code'))} · {_t(sp.get('items'))}"])
     return {"title": f"협력사 '{_u(sp.get('name'))}'을(를) 삭제할까요?",
             "msg": "이 협력사를 참조하는 기록이 있습니다. 삭제하면 아래 기록의 협력사 칸이 비워집니다." if used else "", "items": items,
@@ -635,7 +637,7 @@ def del_sup(db: Db, sid: str, now: str | None = None) -> tuple[list, list, list,
         return [], [], [], [], ""
     colls = _work_copy(db)
     mains = []
-    for coll in ("defects", "parts", "ncrs", "saudits"):
+    for coll in ("defects", "parts", "ncrs", "saudits", "sapicks"):
         if coll not in ("defects", "ncrs"):
             colls[coll] = copy.deepcopy(db.c.get(coll, []))
         for r in colls[coll]:
