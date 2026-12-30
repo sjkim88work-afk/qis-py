@@ -25,6 +25,7 @@ from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
 from ..domain import followup as FU
+from ..domain import supaudit as SA
 from . import nav as prog_nav
 from . import undo
 from .undo import UndoBar
@@ -38,6 +39,7 @@ from .pages.ncrs import NcrPage
 from .pages.prog import HistWindow, ProgPage
 from .pages.rca import RcaPage
 from .pages.sup import SupPage
+from .pages.supaudit import SupAuditPage
 from .pages.followup import FollowupPage
 from .pages.copq import CopqPage
 from .pages.kpi import KpiPage
@@ -51,7 +53,7 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("이슈 관리", [("issue", "이슈")]),
     ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
     ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
-    ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질")]),
+    ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질"), ("saudit", "2자 심사")]),
     ("정기검사 관리", [("insp", "정기검사")]),
     ("분석", [("dash", "대시보드"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
@@ -83,6 +85,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "insp": lambda s, w: InspPage(w.db, w.writer, w.readonly_reason),
     "sup": lambda s, w: SupPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "saudit": lambda s, w: SupAuditPage(w.db, w.writer, w.readonly_reason),
     "copq": lambda s, w: CopqPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
@@ -496,7 +499,7 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
     def refresh_badges(self) -> None:
-        for k, n in {**D.nav_counts(self.db), HOME: FU.badge_n(self.db)}.items():
+        for k, n in {**D.nav_counts(self.db), HOME: FU.badge_n(self.db), "saudit": SA.badge_n(self.db)}.items():
             lab = self.badges.get(k)
             if lab is not None:
                 lab.setText(str(n))

@@ -1,0 +1,200 @@
+"""2자 심사 — 판정 · 번호 · 확인 (도메인) 과 화면 (저장 · 첨부 · 삭제 · 되돌리기). 불량 NCR 과 섞이지 않는지."""
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+from PySide6.QtWidgets import QDialog, QMessageBox
+
+from qis import attach as A
+from qis.db import Store
+from qis.domain import Db
+from qis.domain import followup as F
+from qis.domain import master as M
+from qis.domain import supaudit as S
+from qis.paths import db_path
+from qis.ui import undo
+from qis.ui.pages import issue_form as UI
+from qis.ui.pages import supaudit as U
+from qis.write import Writer
+from test_write_golden import base_db
+
+T = "2026-12-30"
+
+
+def aud(i="a1", **k):
+    return {"id": i, "no": f"SA-26-{i}", "supplierId": "s1", "supplierName": "가나", "kind": "정기 심사", "scope": "공정", "planDate": "2026-12-10",
+            "doneDate": "", "result": "", "reportDocs": [], "findings": [], **k}
+
+
+def fnd(seq=1, **k):
+    return {"id": f"f{seq}", "seq": seq, "level": "경부적합", "text": "토크 기록 없음", "docs": [], **k}
+
+
+def db_of(*audits):
+    recs = [{"coll": "suppliers", "id": i, "data": {"id": i, "name": n}} for i, n in (("s1", "가나"), ("s2", "다라"))]
+    return Db.from_records(recs + [{"coll": "saudits", "id": a["id"], "data": a} for a in audits], today=T)
+
+
+DONE = {"doneDate": "2026-12-20", "result": "적합", "reportDocs": ["r"]}
+
+
+@pytest.mark.parametrize("k, text, key, late", [
+    ({"planDate": "2027-01-09"}, "계획 D-10", "plan", 0),
+    ({"planDate": T}, "계획 D-day", "plan", 0),
+    ({}, "실시 지연 20일", "plan", 20),
+    ({"doneDate": T}, "보고서 없음", "report", 0),
+    ({"doneDate": "2026-12-20"}, "보고서 없음 10일", "report", 10),
+    ({**DONE, "result": ""}, "결과 없음", "report", 0),
+    (DONE, "완료", "done", 0),
+    ({**DONE, "findings": [fnd()]}, "지적 1건 조치 중", "find", 0),
+    ({**DONE, "findings": [fnd(reqDate="2026-12-20", dueDate="2026-12-27")]}, "회신 지연 3일", "find", 3),
+    ({**DONE, "findings": [fnd(reqDate="2026-12-20", replyDate="2026-12-22", okDate="2026-12-23")]}, "완료", "done", 0),
+])
+def test_state(k, text, key, late):
+    db = db_of(aud(**k))
+    st = S.state(db, db.c["saudits"][0])
+    assert (st.t, st.key, st.late) == (text, key, late) and S.badge_n(db) == (1 if late else 0)
+
+
+@pytest.mark.parametrize("k, text", [
+    ({}, "요청 전"), ({"reqDate": T}, "회신 대기"), ({"reqDate": T, "dueDate": "2027-01-04"}, "회신 대기 D-5"),
+    ({"reqDate": T, "replyDate": T}, "확인 필요"), ({"okDate": T}, "종결")])
+def test_finding_state(k, text):
+    assert S.f_state(db_of(), fnd(**k)).t == text
+
+
+def test_late_finding_behind_missing_report():
+    """보고서가 없어도 회신이 늦은 지적은 지연으로 셈."""
+    db = db_of(aud(doneDate=T, findings=[fnd(reqDate="2026-12-20", dueDate="2026-12-27")]))
+    assert S.badge_n(db) == 1 and len(S.pick(db, S.Filter("late"))) == 1 and S.kpis(db)["find"]["s"] == "회신 지연 1건"
+
+
+def test_pick_order_and_filters():
+    db = db_of(aud("done", **DONE), aud("late"), aud("soon", planDate="2027-01-05", supplierId="s2"), aud("far", planDate="2027-05-05"))
+    ids = lambda **k: [a["id"] for a in S.pick(db, S.Filter(**k))]  # noqa: E731
+    assert ids() == ["late", "soon", "far", "done"]
+    assert ids(view="soon") == ["soon"] and ids(view="done") == ["done"] and ids(sup="s2") == ["soon"] and ids(q="다라") == ["soon"]
+    assert ids(frm="2027-01-01", to="2027-01-31") == ["soon"]
+    assert S.kpis(db)["done"]["v"] == "1/2"
+
+
+def test_number_and_checks():
+    db = db_of(aud(no="SA-26-004"))
+    o = {**S.blank(db, "s2"), "planDate": "2026-12-31"}
+    b = S.save(db, None, o)
+    assert b.record["no"] == "SA-26-005" and b.record["supplierName"] == "다라"
+    assert S.save(db, None, {**o, "planDate": "2027-01-10"}).record["no"] == "SA-27-001"
+    err = lambda **k: S.save(db, None, {**o, **k}).error  # noqa: E731
+    assert err(supplierId="") == "협력사를 고르세요" and err(planDate="") == "계획일을 입력하세요"
+    assert err(doneDate="2026-12-31") and err(result="적합") and err(findings=[fnd()])
+    f = lambda **k: err(doneDate=T, findings=[fnd(**k)])  # noqa: E731
+    assert f() == "" and f(text=" ") and f(dueDate=T) and f(reqDate=T, dueDate="2026-12-29") and f(replyDate="2027-01-01")
+    assert f(okDate=T) and f(okDate=T, level="관찰사항") == "" and f(replyDate=T, okDate="2026-12-29")
+    assert S.new_finding({"findings": [fnd(3)]})["seq"] == 4
+
+
+def test_not_mixed_with_defect_ncr():
+    db = db_of(aud(**DONE, findings=[fnd(reqDate="2026-12-20", dueDate="2026-12-27")]))
+    assert F.rows(db) == [] and db.ncrs == [] and F.badge_n(db) == 0
+
+
+def test_supplier_delete_keeps_name():
+    db = db_of(aud(**DONE))
+    assert "2자 심사 1건 (협력사 이름은 남음)" in M.del_sup_ask(db, "s1")["items"]
+    first, mains, *_ = M.del_sup(db, "s1")
+    assert mains == [("saudits", "a1")]
+    r = next(d for k, _i, d in first if k == "saudits")
+    assert r["supplierId"] == "" and S.sup_name(db, r) == "가나" and not S.save(db, "a1", r).error
+
+
+# ---- 화면 ----
+@pytest.fixture
+def env(tmp_path, qapp, monkeypatch):
+    data = tmp_path / "data"
+    base_db(data)
+    w = Writer(data, today=T, backup=False)
+    assert w.sync([{"coll": "suppliers", "id": "s1", "data": {"id": "s1", "name": "가나"}}])["results"][0]["ok"]
+    store = Store(db_path(data))
+    db = Db.from_store(store, today=T)
+    db.data_dir = data
+    boxes, ans = [], {"confirm": True}
+    for kind in ("warning", "critical", "information"):
+        monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda _p, _t, text, *a: boxes.append(text)))
+    monkeypatch.setattr(QDialog, "exec", lambda self: self.result())
+    monkeypatch.setitem(UI.UI_ASK, "confirm", lambda title, body: boxes.append(title) or ans["confirm"])
+    yield {"data": data, "db": db, "w": w, "boxes": boxes, "ans": ans}
+    w.close()
+    store.close()
+
+
+def test_save_report_finding_delete_undo(env, qapp):
+    db, w = env["db"], env["w"]
+    d = U.AuditDialog(db, w)
+    assert not d.save() and env["boxes"] == ["협력사를 고르세요"]
+    d.sup.setCurrentIndex(d.sup.findData("s1"))
+    d.d_plan.set_iso("2026-12-28")
+    d.d_done.set_iso("2026-12-29")
+    d.report.add_sources([A.Source.from_bytes("보고서.pdf", b"%PDF-1.4 x")])
+    c = d.add_finding()
+    c.text.setPlainText("토크 기록 없음")
+    c.d["reqDate"].set_iso("2026-12-29")
+    assert c.d["dueDate"].iso() == S.due_for(db, "2026-12-29") == "2027-01-05"
+    c.docs.add_sources([A.Source.from_bytes("증빙.pdf", b"%PDF-1.4 y")])
+    assert d.save() and d.saved_any
+    a = Db.from_store(Store(db_path(env["data"])), today=T).c["saudits"][0]            # 다시 열어도 그대로
+    assert a["no"] == "SA-26-001" and len(a["reportDocs"]) == 1 and a["findings"][0]["docs"]
+    fid = a["findings"][0]["docs"][0]
+    assert (env["data"] / "files" / fid[:2] / f"{fid}.json").exists()
+    con = sqlite3.connect(env["data"] / "qis.db")
+    assert con.execute("SELECT label FROM audit WHERE coll='saudits'").fetchall() == [("SA-26-001 가나",)]
+    con.close()
+
+    p = U.SupAuditPage(db, w)
+    assert p.table.rowCount() == 1 and p.table.item(0, 0).text() == "지적 1건 조치 중"
+    p.kpis["find"].on_click()
+    assert p.mode == "find" and p.table.item(0, 1).text() == "SA-26-001-1"
+    p._go(0)
+    d = U.AuditDialog(db, w, a["id"])
+    d.cards[0].text.setPlainText("바꿈")
+    env["ans"]["confirm"] = False
+    d.reject()                                                                        # 쓰던 것이 있으면 물음
+    assert env["boxes"][-1] == "저장하지 않고 닫을까요?"
+    env["ans"]["confirm"] = True
+    d.drop_finding(d.cards[0])                                                        # 지적을 지우면 그 첨부도 휴지통으로
+    assert d.save() and db.c["saudits"][0]["findings"] == []
+    assert not (env["data"] / "files" / fid[:2] / f"{fid}.json").exists()
+    d = U.AuditDialog(db, w, a["id"])
+    assert d.delete() and db.c["saudits"] == []
+    assert undo.LAST[0].run()[0] and db.c["saudits"][0]["no"] == "SA-26-001"
+
+
+def test_readonly_and_empty(env):
+    db = env["db"]
+    p = U.SupAuditPage(db)
+    assert p.b_new.isHidden() and "2자 심사 기록이 없습니다" in p.empty.text() and p.open(None) is None
+    db.put("saudits", aud(**DONE, findings=[fnd()]))
+    d = U.AuditDialog(db, None, "a1")
+    assert d.b_save.isHidden() and d.b_add.isHidden() and not d.sup.isEnabled() and not d.cards[0].text.isEnabled()
+
+
+def test_new_ncr_has_no_audit_basis(env):
+    from qis.ui.pages.ncr_form import NcrDialog
+    db = env["db"]
+    has = lambda f: f.w["basis"].findData("공정 감사") >= 0  # noqa: E731
+    assert not has(NcrDialog(db, env["w"], None))
+    db.put("ncrs", {"id": "n9", "no": "NCR-9", "basis": "공정 감사", "supplierId": "s1", "issueDate": T})
+    assert has(NcrDialog(db, env["w"], "n9"))
+
+
+def test_wheel_does_not_change_combo(env):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+    d = U.AuditDialog(env["db"], env["w"])
+    c = d.add_finding()
+    for w in (d.kind, c.level):
+        i = w.currentIndex()
+        QApplication.sendEvent(w, QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
+                                              Qt.NoScrollPhase, False))
+        assert w.currentIndex() == i

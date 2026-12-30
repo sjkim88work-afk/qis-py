@@ -17,6 +17,7 @@ NUMBERED = {
     "ncrs": ("ncrFormat", "ncrReset", "NCR-{YY}{MM}-{SEQ3}", "no", "issueDate"),
     "issues": ("issFormat", "issReset", "ISS-{YY}{MM}-{SEQ3}", "no", "at"),
     "qrqcs": ("qrqcFormat", "qrqcReset", "QRQC-{YY}-{MM}-{SEQ2}", "no", "date"),
+    "saudits": ("sauditFormat", "sauditReset", "SA-{YY}-{SEQ3}", "no", "planDate"),   # 2자 심사 (v6.1 에 없음)
 }
 TOKEN = re.compile(r"\{(YYYY|YYY|YY|MM|DD|SEQ[0-9])\}")
 SEQ = re.compile(r"\{SEQ([0-9])\}")

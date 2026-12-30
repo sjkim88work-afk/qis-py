@@ -22,7 +22,7 @@ from . import checks, docno
 from .relational import REL_VERSION, Relational
 from ..paths import DB_NAME, ConfigError, db_path as _db_path, read_qis_json
 
-COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
+COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits")
 DOCS = ("settings", "bom")
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
@@ -30,7 +30,8 @@ MODES = ("warn", "enforce", "off")
 SOLO_USER = "local"
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
-             "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "doc": "설정"}
+             "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
+             "saudits": "2자 심사", "doc": "설정"}
 
 
 class WriteError(Exception):
@@ -68,6 +69,8 @@ def label_of(coll: str, rid: str, d: dict | None) -> str:
         return g("no", "part")
     if coll == "inspections":
         return g("date", "partNo", "result")
+    if coll == "saudits":
+        return g("no", "supplierName")
     return rid
 
 
@@ -204,6 +207,7 @@ class Writer:
               "cases": ("CaseNo", "case.no.duplicate", "RCA 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "issues": ("no", "issue.no.duplicate", "이슈 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "qrqcs": ("no", "qrqc.no.duplicate", "신속대응 번호 중복 — {} 은(는) 이미 사용 중입니다"),
+              "saudits": ("no", "saudit.no.duplicate", "2자 심사 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "suppliers": ("name", "supplier.name.duplicate", "같은 이름의 협력사가 이미 있습니다 ({})"),
               "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
 

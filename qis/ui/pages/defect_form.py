@@ -44,7 +44,7 @@ SEV_LABELS = {
 
 
 COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA 조치", "suppliers": "협력사", "parts": "부품", "issues": "이슈",
-           "qrqcs": "신속대응", "inspections": "정기검사", "doc": "설정"}
+           "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "2자 심사", "doc": "설정"}
 
 
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files=None) -> tuple[bool, str, list[str]]:

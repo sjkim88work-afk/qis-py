@@ -359,7 +359,7 @@ def link_defect(db: Db, b: Built, iid: str, now: str | None = None, now_min: str
         iss_log(i, "분류", f"불량 등록 — {d.get('partNo') or '품번 미정'} {locale_num(num(d.get('qty')))}EA · 귀책 {d.get('resp') or '-'}", me(db), now, now_min, new_id)
         _touch(i, now)
         ch.append(("issues", iid, i))
-    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "doc"]
+    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "doc"]
     ch.sort(key=lambda x: order.index(x[0]) if x[0] in order else 99)
     offer = act = ""
     from .defect_form import _Scratch
