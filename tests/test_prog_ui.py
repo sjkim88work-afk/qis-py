@@ -196,8 +196,11 @@ def test_menu_and_late_filter_go_here(env):
     kpi = w.page("kpi")
     prog = w.page("prog")
     assert isinstance(prog, UP.ProgPage)
-    prog.f = PG.ProgFilter(kind="ncr", q="zz")
-    kpi.run(("dashGo", "late"))
-    assert w.stack.currentWidget() is prog and prog.f.late == "1" and prog.f.kind == "" and prog.f.q == ""
+    kpi.run(("dashGo", "late"))                # 진행 현황 메뉴는 없음 (2026-12-31) — 지연은 첫 화면의 '기한 지난 것' 으로
+    fu = w.stack.currentWidget()
+    assert w.current == "fu" and "prog" not in w.buttons and fu.view == "late" and fu.show_.currentData() == "late"
+    assert fu.model.rows and all(r.late for r in fu.model.rows)
+    w.go("prog")                               # 예전 길 → 내부 탭
+    assert w.current == "fu" and fu.tab == "in" and fu.view == ""
     assert not [x for x in w.findChildren(QLabel) if "진행 현황 — 파이썬판에서 아직" in x.text()]
     w.close()

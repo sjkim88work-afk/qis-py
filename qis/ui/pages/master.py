@@ -516,7 +516,8 @@ class MasterPage(QWidget):
         self.sup_tog = QPushButton("협력사", checkable=True, autoExclusive=True)
         self.part_tog = QPushButton("부품", checkable=True, autoExclusive=True)
         self.bom_tog = QPushButton("BOM 구성현황", checkable=True, autoExclusive=True)
-        self.tabs = {"sup": self.sup_tog, "part": self.part_tog, "bom": self.bom_tog}
+        self.cert_tog = QPushButton("인증 현황", checkable=True, autoExclusive=True)
+        self.tabs = {"sup": self.sup_tog, "part": self.part_tog, "bom": self.bom_tog, "cert": self.cert_tog}
         segment(sub, list(self.tabs.values()))
         sub.addStretch(1)
         v.addLayout(sub)
@@ -598,6 +599,10 @@ class MasterPage(QWidget):
         from .master_imp import BomCard
         self.bom_card = BomCard(self)
         self.views.addWidget(self.bom_card)
+        # 인증 현황 (v6.1 에 없음 — 협력사마다 품질 인증과 만료일, qis/ui/pages/cert.py)
+        from .cert import CertPanel
+        self.cert_panel = CertPanel(self)
+        self.views.addWidget(self.cert_panel)
         for k, b in self.tabs.items():
             b.clicked.connect(lambda _=False, k=k: self.show_view(k))
         self.sup_tog.setChecked(True)
@@ -612,7 +617,7 @@ class MasterPage(QWidget):
         self.status_msg.setVisible(bool(m))
 
     def view(self) -> str:
-        """지금 보는 세부 메뉴: sup (협력사) · part (부품) · bom (BOM 구성현황)."""
+        """지금 보는 세부 메뉴: sup (협력사) · part (부품) · bom (BOM 구성현황) · cert (인증 현황)."""
         return tuple(self.tabs)[self.views.currentIndex()]
 
     def show_view(self, k: str) -> None:
@@ -635,6 +640,7 @@ class MasterPage(QWidget):
         self.fill_sup()
         self.fill_part()
         self.bom_card.refresh()
+        self.cert_panel.refresh()
 
     # ---- 협력사 표 ----
     def _sup_q(self, t: str) -> None:

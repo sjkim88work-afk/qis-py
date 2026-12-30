@@ -301,7 +301,6 @@ def test_main_window_menu_opens_rca(env):
         assert w.current == "case" and isinstance(w.stack.currentWidget(), UR.RcaPage)
         pg = w.stack.currentWidget()
         assert pg.db is w.db and pg.writer is env["writer"]
-        w.go("prog")
         w.page("prog").run(("go", "case"))
         assert w.current == "case"
     finally:

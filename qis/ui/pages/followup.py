@@ -1,4 +1,6 @@
-"""협력사 F/U — 첫 화면. 끝나지 않은 협력사 부적합을 한 줄에 한 건씩: 단계 · 일정 · 지금 할 일 · 빠진 것 · 단추.
+"""협력사 F/U — 첫 화면. 끝나지 않은 건을 한 줄에 한 건씩: 단계 · 일정 · 지금 할 일 · 빠진 것 · 단추.
+
+탭: 협력사 (협력사 부적합) · 내부 (RCA · 정기검사 · 사내 불량 — 예전 진행 현황) · 끝난 건. 줄의 '이력' 단추 = 전체 이력 창 (A3 보고서도 거기서).
 
 판정과 글은 qis/domain/followup.py. 단추를 누르면 바로 그 일 (독촉 · 통보 완료 · 평가 …), 줄을 누르면 그 단계의 창이 열림.
 """
@@ -22,11 +24,18 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
 from ..start_card import StartCard
 from ..theme import T
-from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
+from ..widgets import NoteLabel, add_title, list_panel, page, segment, toolbar
 from .issues import Kpi
+from .todo import TodoBox
 
-HEAD = ["협력사 · 부적합", "어디까지 진행되었나", "일정", "지금 할 일", "빠진 것", ""]
-C_CASE, C_STEPS, C_DUE, C_DO, C_MISS, C_BTN = range(len(HEAD))
+HEAD = ["협력사 · 부적합", "어디까지 진행되었나", "일정", "지금 할 일", "빠진 것", "", ""]
+C_CASE, C_STEPS, C_DUE, C_DO, C_MISS, C_BTN, C_HIST = range(len(HEAD))
+HEAD_TAB = {"in": {C_CASE: "건"}, "done": {C_CASE: "건", C_DUE: "끝난 날", C_DO: "결과"}}
+HIST = "이력"
+SHOW = {"sup": (("", "전체"), ("sup", "협력사에 요청할 것"), ("me", "내가 처리할 것"), ("late", "기한 지난 것"), ("soon", "7일 안에 기한"),
+                ("miss", "빠진 정보 · 자료")),
+        "in": (("", "전체"), ("late", "기한 지난 것"), ("soon", "7일 안에 기한")), "done": (("", "전체"),)}
+EMPTY = {"sup": "끝나지 않은 협력사 부적합이 없습니다.", "in": "끝나지 않은 내부 건이 없습니다.", "done": "끝난 건이 없습니다."}
 ROW_ROLE = Qt.UserRole + 40
 STEP_W = 58            # 단계 한 칸의 너비
 MISS_MAX = 3
@@ -38,6 +47,7 @@ class FuModel(QAbstractTableModel):
         super().__init__()
         self.rows: list[F.Row] = []
         self.can_write = True
+        self.tab = "sup"
 
     def set_rows(self, rows: list[F.Row]) -> None:
         self.beginResetModel()
@@ -51,7 +61,9 @@ class FuModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(HEAD)
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        return tr(HEAD[section]) if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+        if orientation != Qt.Horizontal or role != Qt.DisplayRole:
+            return None
+        return tr(HEAD_TAB.get(self.tab, {}).get(section, HEAD[section]))
 
     def button(self, r: F.Row) -> tuple[str, tuple]:
         """단추 (글, 할 일). 보기 전용이면 저장하는 단추 대신 열기."""
@@ -59,7 +71,7 @@ class FuModel(QAbstractTableModel):
 
     def html(self, r: F.Row, c: int) -> str | None:
         if c == C_CASE:
-            tag = f" {badge(r.tag, 'warn')}" if r.tag else ""
+            tag = f" {badge(r.tag, 'warn' if self.tab == 'sup' else 'mut')}" if r.tag else ""
             return f"<b>{escape(r.sup)}</b> {muted(r.no)}{tag}<br>{escape(' · '.join(x for x in (r.part, r.what) if x))}"
         if c == C_DUE:
             return badge(*F.due_badge(r))
@@ -91,6 +103,8 @@ class FuModel(QAbstractTableModel):
                 return ", ".join(f"{x['l']} {x['t']}" for x in r.steps)
             if c == C_BTN:
                 return self.button(r)[0]
+            if c == C_HIST:
+                return HIST
         return None
 
 
@@ -107,7 +121,8 @@ class StepsDelegate(QStyledItemDelegate):
     """단계 칸 — 동그라미 (끝남 ✓ · 지남 ! · 지금 ● · 남음 ○) 와 이름 · 날짜."""
 
     def sizeHint(self, option, index):
-        return QSize(STEP_W * len(F.STEPS) + 12, 64)
+        r = index.data(ROW_ROLE)
+        return QSize(STEP_W * (len(r.steps) if r is not None else len(F.STEPS)) + 12, 64)
 
     def paint(self, p: QPainter, option, index):
         r = index.data(ROW_ROLE)
@@ -163,16 +178,19 @@ class ButtonDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         from PySide6.QtGui import QFontMetrics
         r = index.data(ROW_ROLE)
-        t = index.model().button(r)[0] if r is not None else ""
+        t = self.label(index, r) if r is not None else ""
         return QSize(QFontMetrics(self._font(option)).horizontalAdvance(tr(t)) + 44, 40)
+
+    def label(self, index, r: F.Row) -> str:
+        return HIST if index.column() == C_HIST else index.model().button(r)[0]
 
     def paint(self, p: QPainter, option, index):
         r = index.data(ROW_ROLE)
         _back(self, p, option, index)
         if r is None:
             return
-        lab, _act = index.model().button(r)
-        strong = r.who == "sup" and lab != F.OPEN
+        lab = self.label(index, r)
+        strong = r.who == "sup" and lab not in (F.OPEN, HIST)
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         p.setFont(self._font(option))
@@ -207,7 +225,7 @@ class FollowupPage(QWidget, ActRunner):
         super().__init__(objectName="page")
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.nav = nav or (lambda key, filt=None: None)
-        self.view = ""
+        self.view, self.tab, self.ro = "", "sup", writer is None
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
@@ -226,15 +244,28 @@ class FollowupPage(QWidget, ActRunner):
         v.addWidget(self.status_msg)
         self.start = StartCard(db, self.nav, lambda: self.run(("editDefect",)), ro=writer is None, admin=admin)
         v.addWidget(self.start)
+        tr_ = QHBoxLayout()                 # 협력사 / 내부 / 끝난 건 (2026-12-31 — 진행 현황 메뉴를 이 화면으로 합침)
+        self.tabs = {k: QPushButton(lab, checkable=True, autoExclusive=True) for k, lab in F.TABS}
+        for k, b in self.tabs.items():
+            b.clicked.connect(lambda _=False, k=k: self.set_tab(k))
+        self.tabs["sup"].setChecked(True)
+        segment(tr_, list(self.tabs.values()))
+        tr_.addStretch(1)
+        v.addLayout(tr_)
+        self.todo = TodoBox(self)           # 이슈 · 신속대응 · 정기검사 등 오늘 챙길 일 — 내부 탭에서만
+        v.addWidget(self.todo)
         kr = QHBoxLayout()
         self.kpis = {k: Kpi(lambda k=k: self.set_view("" if self.view == k else k), compact=True) for k in F.VIEWS}
         for k in self.kpis.values():
             kr.addWidget(k, 1)
-        v.addLayout(kr)
+        self.kpi_row = QWidget()
+        kr.setContentsMargins(0, 0, 0, 0)
+        self.kpi_row.setLayout(kr)
+        v.addWidget(self.kpi_row)
         box, pv = list_panel()
         bar, bh = toolbar()
         self.show_ = QComboBox()
-        for val, lab in (("", "전체"), ("sup", "협력사에 요청할 것"), ("me", "내가 처리할 것"), ("soon", "7일 안에 기한"), ("miss", "빠진 정보 · 자료")):
+        for val, lab in SHOW["sup"]:
             self.show_.addItem(lab, val)
         self.show_.currentIndexChanged.connect(lambda _: self.set_view(self.show_.currentData()))
         self.sup, self.owner = QComboBox(), QComboBox()
@@ -259,6 +290,7 @@ class FollowupPage(QWidget, ActRunner):
         t.setItemDelegate(HtmlDelegate(t))
         t.setItemDelegateForColumn(C_STEPS, StepsDelegate(t))
         t.setItemDelegateForColumn(C_BTN, ButtonDelegate(t))
+        t.setItemDelegateForColumn(C_HIST, ButtonDelegate(t))
         t.setMouseTracking(True)
         t.setShowGrid(False)
         t.setWordWrap(False)
@@ -290,7 +322,33 @@ class FollowupPage(QWidget, ActRunner):
         self.show_.blockSignals(False)
         self._fill()
 
+    def set_tab(self, tab: str, view: str = "") -> None:
+        """협력사 / 내부 / 끝난 건. 탭을 바꾸면 보기 거르기는 풀림 (탭마다 고를 것이 다름)."""
+        self.tab = self.model.tab = tab if tab in self.tabs else "sup"
+        self.tabs[self.tab].setChecked(True)
+        self.show_.blockSignals(True)
+        self.show_.clear()
+        for val, lab in SHOW[self.tab]:
+            self.show_.addItem(lab, val)
+        self.show_.blockSignals(False)
+        self.show_.setVisible(self.tab != "done")
+        self.kpi_row.setVisible(self.tab == "sup")
+        self.table.setColumnHidden(C_MISS, self.tab != "sup")
+        self.table.setColumnHidden(C_BTN, self.tab == "done")
+        self.table.setColumnHidden(C_STEPS, self.tab == "done")     # 끝난 건은 단계가 없음 — 끝난 날과 결과만
+        self.model.headerDataChanged.emit(Qt.Horizontal, 0, len(HEAD) - 1)
+        self.refresh_opts()
+        self._todo_show()
+        self.set_view(view)
+
+    def _todo_show(self) -> None:
+        self.todo.setVisible(self.tab == "in" and bool(self.todo.rows))
+
     def apply_filter(self, f: dict) -> None:
+        late = bool(f.get("late"))        # 예전 진행 현황의 '지연만' — 협력사 탭에 지난 건이 있으면 거기, 없으면 내부 탭
+        tab = f.get("tab") or ("in" if late and not any(r.late for r in F.rows(self.db)) else "sup")
+        if tab != self.tab:
+            self.set_tab(tab)
         for wdg in (self.sup, self.owner, self.q):
             wdg.blockSignals(True)
         self.refresh_opts()
@@ -299,11 +357,11 @@ class FollowupPage(QWidget, ActRunner):
         self.q.setText("")
         for wdg in (self.sup, self.owner, self.q):
             wdg.blockSignals(False)
-        self.set_view(f.get("view", ""))
+        self.set_view("late" if late else f.get("view", ""))
 
     def refresh_opts(self) -> None:
         """협력사 · 담당 고르기 — 지금 목록에 있는 것만. 고른 것은 그대로."""
-        rs = F.rows(self.db)
+        rs = F.rows(self.db) if self.tab == "sup" else F.in_rows(self.db) if self.tab == "in" else []    # 끝난 건은 검색으로
         for cb, first, items in ((self.sup, "전체 협력사", sorted({(r.sup, r.sup_id) for r in rs if r.sup_id})),
                                  (self.owner, "전체 담당", sorted({(r.owner, r.owner) for r in rs if r.owner}))):
             cur = cb.currentData()
@@ -317,13 +375,18 @@ class FollowupPage(QWidget, ActRunner):
 
     def refresh(self) -> None:
         self.start.refresh()
+        self.todo.refresh()
+        self._todo_show()
         self.refresh_opts()
         self._fill()
 
     def _fill(self) -> None:
-        every = F.rows(self.db)
-        base = F.pick(self.db, "", self.sup.currentData() or "", self.owner.currentData() or "", self.q.text())
-        for k, x in F.kpis(base).items():
+        every = F.tab_rows(self.db, self.tab)
+        base = F.pick(self.db, "", self.sup.currentData() or "", self.owner.currentData() or "", self.q.text(), self.tab)
+        n = F.tab_counts(self.db)
+        for k, lab in F.TABS:
+            self.tabs[k].setText(f"{tr(lab)} {n[k]}" if k in n else tr(lab))
+        for k, x in (F.kpis(base).items() if self.tab == "sup" else ()):
             self.kpis[k].set(x)
             on = self.view == k                       # 고른 칸 표시
             if bool(self.kpis[k].property("on")) != on:
@@ -332,11 +395,13 @@ class FollowupPage(QWidget, ActRunner):
                 self.kpis[k].style().polish(self.kpis[k])
         rs = [r for r in base if F.in_view(r, self.view)]
         self.model.set_rows(rs)
-        self.count.setText(f"{self.db.today} · 끝나지 않은 협력사 부적합 {len(every)}건"
-                           + (f" 중 {len(rs)}건 보임" if len(rs) != len(every) else ""))
+        more = f" 중 {len(rs)}건 보임" if len(rs) != len(every) else ""
+        day, n = self.db.today, len(every)
+        self.count.setText(f"{day} · 끝나지 않은 협력사 부적합 {n}건{more}" if self.tab == "sup"
+                           else f"{day} · 끝나지 않은 내부 건 {n}건{more}" if self.tab == "in" else f"{day} · 끝난 건 {n}건{more}")
         self.table.setVisible(bool(rs))
         self.empty.setVisible(not rs)
-        self.empty.setText("끝나지 않은 협력사 부적합이 없습니다." if not every else "조건에 맞는 건이 없습니다. 위의 거르기를 바꿔 보세요.")
+        self.empty.setText(EMPTY[self.tab] if not every else "조건에 맞는 건이 없습니다. 위의 거르기를 바꿔 보세요.")
         if rs:
             fit_columns(self.table, C_DO, ((C_CASE, 300), (C_MISS, 190)), ((C_CASE, 200), (C_DO, 240)))
             fit_rows(self.table)
@@ -346,12 +411,15 @@ class FollowupPage(QWidget, ActRunner):
         r = ix.data(ROW_ROLE)
         if r is None:
             return None
+        if ix.column() == C_HIST:
+            return self._history(r)
         return self.run(self.model.button(r)[1] if ix.column() == C_BTN else r.go)
 
     def menu_items(self, r: F.Row) -> list[tuple[str, object]]:
         """오른쪽 단추 차림표."""
         if r.kind != "ncr":
-            return [("열기", lambda: self.run(r.go)), ("진행 기록", lambda: self.run(("openLog", r.id)))]
+            return ([("열기", lambda: self.run(r.go))] + ([("진행 기록", lambda: self.run(("openLog", r.id)))] if r.kind == "defect" else [])
+                    + [("전체 이력 · A3 보고서", lambda: self._history(r))])
         from ...domain import ncr_list as N
         n = self.db.by_id("ncrs", r.id)
         out = [("열기", lambda: self.run(r.go))]
@@ -364,13 +432,13 @@ class FollowupPage(QWidget, ActRunner):
                     out.append((x, lambda: self.run(("ncrQuickReply", r.id))))
             if r.ask:
                 out.append(("독촉 기록", lambda: self.run(("ncrNudge", r.id))))
-        out.append(("전체 이력 · A3 보고서", lambda: self._history(r.id)))
+        out.append(("전체 이력 · A3 보고서", lambda: self._history(r)))
         return out
 
-    def _history(self, nid: str) -> None:
+    def _history(self, r: F.Row) -> bool:
+        """전체 이력 창 (이슈부터 RCA 까지 한 줄로 · A3 보고서) — 주 창이 엶 (qis/ui/nav.py)."""
         from .. import nav as prog_nav
-        for f in prog_nav.PROG_OPEN[:1]:
-            f("ncr", nid)
+        return bool(r.hist) and prog_nav.prog_open(*r.hist)
 
     def _menu(self, pos) -> None:
         from PySide6.QtGui import QCursor

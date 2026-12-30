@@ -256,8 +256,10 @@ def test_main_window_badges_and_filters(env):
     db = win.db
     want = D.nav_counts(db)
     assert any(want.values())
+    assert "prog" not in win.badges                          # 진행 현황 메뉴는 없음 — 그 숫자는 첫 화면 (협력사 F/U) 에
     for k, n in want.items():
-        assert win.badges[k].isVisibleTo(win) == bool(n) and (not n or win.badges[k].text() == str(n))
+        if k in win.badges:
+            assert win.badges[k].isVisibleTo(win) == bool(n) and (not n or win.badges[k].text() == str(n))
     kpi = win.page("kpi")
     dp = win.page("defect")
     dp.v_inv.click()
@@ -316,7 +318,8 @@ def test_badges_refresh_after_any_save(env, monkeypatch):
     assert prog.run(("ncrQuickNotify", "n1"))
     assert win.current == "fu"                                # 옮기지 않았는데도
     for k, n in D.nav_counts(win.db).items():
-        assert win.badges[k].text() == str(n) and win.badges[k].isVisibleTo(win) == bool(n)
+        if k in win.badges:
+            assert win.badges[k].text() == str(n) and win.badges[k].isVisibleTo(win) == bool(n)
     for lab in win.badges.values():
         lab.setText("999")
     from qis.ui.pages.defect_form import save_changes         # 저장이 거부되면 (아무것도 저장 안 됨) 다시 세지 않음
