@@ -32,7 +32,7 @@ from typing import Callable
 from .db import SUPPORTED_SCHEMA
 from .write.relational import REL_VERSION
 
-COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits")
+COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "sapicks")
 NEED_TABLES = ("meta", "records", "users", "record_versions", "audit")
 
 

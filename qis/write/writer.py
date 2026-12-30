@@ -22,7 +22,7 @@ from . import checks, docno
 from .relational import REL_VERSION, Relational
 from ..paths import DB_NAME, ConfigError, db_path as _db_path, read_qis_json
 
-COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits")
+COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "sapicks")
 DOCS = ("settings", "bom")
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
@@ -31,7 +31,7 @@ SOLO_USER = "local"
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
              "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
-             "saudits": "협력사 심사", "doc": "설정"}
+             "saudits": "협력사 심사", "sapicks": "점검 대상 선정", "doc": "설정"}
 
 
 class WriteError(Exception):
@@ -71,6 +71,8 @@ def label_of(coll: str, rid: str, d: dict | None) -> str:
         return g("date", "partNo", "result")
     if coll == "saudits":
         return g("no", "supplierName")
+    if coll == "sapicks":
+        return g("year", "supplierName")
     return rid
 
 

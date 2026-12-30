@@ -27,6 +27,7 @@ from ..domain import Db
 from ..domain import dash as D
 from ..domain import followup as FU
 from ..domain import supaudit as SA
+from ..domain import supcheck as SK
 from ..domain.terms import PAGE_TERMS
 from . import nav as prog_nav
 from . import undo
@@ -540,7 +541,7 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
     def refresh_badges(self) -> None:
-        for k, n in {**D.nav_counts(self.db), HOME: FU.badge_n(self.db), "saudit": SA.badge_n(self.db)}.items():
+        for k, n in {**D.nav_counts(self.db), HOME: FU.badge_n(self.db), "saudit": SA.badge_n(self.db) + SK.late_n(self.db)}.items():
             lab = self.badges.get(k)
             if lab is not None:
                 lab.setText(str(n))

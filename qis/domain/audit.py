@@ -14,7 +14,7 @@ ACT = {"create": "등록", "update": "수정", "delete": "삭제", "restore": "�
        "user.reset_password": "비밀번호 초기화", "user.change_password": "비밀번호 변경", "backup": "백업", "export": "내보내기",
        "import": "가져오기", "telegram": "텔레그램 요약 전송", "telegram.update": "알림 설정 변경"}
 COLL = {"defects": "불량", "ncrs": "NCR", "suppliers": "협력사", "parts": "부품", "receipts": "입고", "reviews": "월간 검토",
-        "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "협력사 심사", "cases": "RCA", "actions": "RCA 조치", "doc": "설정·BOM",
+        "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "협력사 심사", "sapicks": "점검 대상 선정", "cases": "RCA", "actions": "RCA 조치", "doc": "설정·BOM",
         "files": "첨부", "users": "사용자", "photos": "사진·첨부", "photos_meta_only": "사진 정보만(내용 없음)"}
 PAGE = 200                      # 한 번에 읽는 줄 (v6 limit 200 · '더 보기')
 HEAD = ["시각", "사용자", "동작", "종류", "대상", "변경 내용"]

@@ -1,6 +1,6 @@
 """협력사 심사 (내가 협력사에 가서 하는 2자 심사) — 협력사별 심사 계획 · 실시 결과 · 보고서 첨부와 지적 사항 (불량 NCR 과 따로).
 
-판정 · 번호 · 저장 전 확인은 qis/domain/supaudit.py. 보기 세 가지: 심사 (한 줄 = 심사 한 번) · 지적 사항 (한 줄 = 지적 하나) ·
+판정 · 번호 · 저장 전 확인은 qis/domain/supaudit.py. 보기 네 가지: 점검 대상 선정 (qis/ui/pages/supcheck.py) · 심사 (한 줄 = 심사 한 번) · 지적 사항 (한 줄 = 지적 하나) ·
 연간 계획 · 실적 (협력사마다 두 줄, 열은 1~12월 — 계획서와 실적을 PDF 로 내고 결재본을 붙임).
 줄을 누르면 심사 창이 열린다. 계획을 등록할 때는 계획 칸만, 심사한 뒤 (계획일이 됐거나 '심사 실적 입력') 에 결과 · 보고서 · 지적 카드가 나온다. 첨부는 창의 '저장' 때 기록과 함께 저장한다.
 """
@@ -11,7 +11,7 @@ from html import escape
 
 from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import attach as A
@@ -31,7 +31,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..period import PeriodPick
 from ..picker import Picker
-from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..rich import HTML_ROLE, badge, muted
 from ..rowfit import fit_rows
 from ..theme import T
 from ..undo import Track
@@ -40,6 +40,8 @@ from .defect_form import save_changes
 from .issue_form import _confirm
 from .issues import Kpi
 from .ncr_print import save_report
+from .supcheck import CheckView
+from .supcheck import html_table as _table
 
 HEAD = {"audit": ["상태", "협력사", "심사", "계획일", "실시일", "결과", "보고서", "지적", "지금 할 일"],
         "find": ["상태", "지적 번호", "협력사", "등급", "지적 내용", "개선 요청일", "회신 기한", "회신일", "종결일"]}
@@ -81,7 +83,7 @@ class SupAuditPage(QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         self.b_mode = {}
-        for key, lab in (("audit", "심사"), ("find", "지적 사항"), ("year", "연간 계획 · 실적")):
+        for key, lab in (("pick", "점검 대상 선정"), ("audit", "심사"), ("find", "지적 사항"), ("year", "연간 계획 · 실적")):
             b = self.b_mode[key] = QPushButton(lab, checkable=True, autoExclusive=True)
             b.setChecked(key == self.mode)
             b.clicked.connect(lambda _=False, key=key: self.set_mode(key))
@@ -121,6 +123,9 @@ class SupAuditPage(QWidget):
         self.empty = QLabel(objectName="muted", alignment=Qt.AlignCenter, wordWrap=True)
         self.empty.setMinimumHeight(120)
         pv.addWidget(self.empty, 1)
+        self.check = CheckView(db, writer, self.status_msg.setText)
+        self.check.changed.connect(self.refresh)
+        pv.addWidget(self.check, 1)
         v.addWidget(box, 1)
         self._opening = False
         self.refresh()
@@ -199,10 +204,18 @@ class SupAuditPage(QWidget):
         self.b_move.setVisible(bool(ns))
         for k, x in SA.kpis(db).items():
             self.kpis[k].set(x)
-        yr = self.mode == "year"
+        yr, pk = self.mode == "year", self.mode == "pick"
         for w in (self.status, self.period):
-            w.setVisible(not yr)
+            w.setVisible(not yr and not pk)
+        self.sup.setVisible(not pk)
         self.ybar.setVisible(yr)
+        self.check.setVisible(pk)
+        if pk:
+            for w in (self.table, self.ytable, self.empty):
+                w.hide()
+            self.check.q = self.q.text()
+            self.check.refresh()
+            return
         if yr:
             self.table.hide()
             self._fill_year()
@@ -372,18 +385,6 @@ class SupAuditPage(QWidget):
         if dlg.saved_any or dlg.replied:
             self.refresh()
         return dlg
-
-
-def _table(cols: int) -> QTableWidget:
-    t = QTableWidget(0, cols)
-    t.verticalHeader().hide()
-    t.setEditTriggers(QTableWidget.NoEditTriggers)
-    t.setSelectionMode(QTableWidget.SingleSelection)
-    t.setShowGrid(False)
-    t.setWordWrap(True)
-    t.setItemDelegate(HtmlDelegate(t))
-    t.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
-    return t
 
 
 class PlanDialog(QDialog):
