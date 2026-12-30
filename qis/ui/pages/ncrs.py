@@ -24,9 +24,10 @@ from ..colfit import fit_columns
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
+from ..period import PeriodPick
 from ..widgets import list_panel, page, toolbar
 from ..theme import T
-from .defects import ID_ROLE, SORT_ROLE, DateBox, SortProxy
+from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
 C_NO, C_DATE, C_SUP, C_PART, C_MODEL, C_TITLE, C_ST, C_NOTIFY, C_DUE, C_REPLY, C_VERIFY, C_LINKS, C_OWNER = range(len(N.HEAD))
 LATE_BG = QColor(T["red_bg"])
@@ -137,7 +138,8 @@ class NcrPage(QWidget):
         self.typ.addItem("전체 유형", "")
         for t in N.REQ_TYPES:
             self.typ.addItem(t, t)
-        self.d_from, self.d_to = DateBox(), DateBox()
+        self.period = PeriodPick(lambda: db.today)
+        self.d_from, self.d_to = self.period.d_from, self.period.d_to
         self.q = QLineEdit(placeholderText="검색 (번호 · 제목 · 부품 · 협력사 · 담당 · 차종)")
         self.q.setMinimumWidth(240)
         self.q.setMaximumWidth(420)
@@ -145,11 +147,8 @@ class NcrPage(QWidget):
             bh.addWidget(wdg)
             wdg.currentIndexChanged.connect(lambda _: self.refresh())
         bh.addWidget(QLabel("발행일", objectName="muted"))
-        bh.addWidget(self.d_from)
-        bh.addWidget(QLabel("~"))
-        bh.addWidget(self.d_to)
-        for dbx in (self.d_from, self.d_to):
-            dbx.dateChanged.connect(lambda _: self.refresh())
+        bh.addWidget(self.period)
+        self.period.changed.connect(self.refresh)
         self._deb = QTimer(self, singleShot=True, interval=200)
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())
@@ -187,15 +186,14 @@ class NcrPage(QWidget):
     def apply_filter(self, f: dict) -> None:
         """대시보드 숫자를 눌렀을 때 (v6 dashGo): 협력사 · 유형 · 기간 · 검색을 풀고 상태만 건 NCR 목록.
         NCR 대응 현황에서 오면 협력사(sup) · 발행일(from, to) 도 검."""
-        for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
+        for wdg in (self.status, self.sup, self.typ, self.q):
             wdg.blockSignals(True)
         self.status.setCurrentIndex(max(0, self.status.findData(f.get("status", ""))))
         self.sup.setCurrentIndex(max(0, self.sup.findData(f["sup"])) if f.get("sup") else 0)
         self.typ.setCurrentIndex(0)
-        self.d_from.set_iso(f.get("from", ""))
-        self.d_to.set_iso(f.get("to", ""))
+        self.period.set_range(f.get("from", ""), f.get("to", ""))
         self.q.setText("")
-        for wdg in (self.status, self.sup, self.typ, self.d_from, self.d_to, self.q):
+        for wdg in (self.status, self.sup, self.typ, self.q):
             wdg.blockSignals(False)
         self.refresh()
 
@@ -204,6 +202,7 @@ class NcrPage(QWidget):
                            type=self.typ.currentData() or "", frm=self.d_from.iso(), to=self.d_to.iso())
 
     def refresh(self) -> None:
+        self.period.set_years(n.get("issueDate") for n in self.db.ncrs)
         rows = N.filter_ncrs(self.db, self.current_filter())
         self.proxy.sort(-1)      # 규칙의 순서(발행일 최근 순)로 되돌림
         self.model.set_rows(rows)
