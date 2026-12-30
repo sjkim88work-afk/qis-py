@@ -21,7 +21,7 @@ from qis.ui import acts
 from qis.ui.main_window import MainWindow
 from qis.ui.pages import settings as US
 from qis.write import Writer
-from test_settings_golden import GOLD, SETS, records, strict
+from test_settings_golden import GOLD, SETS, moved, records, strict
 from test_write_golden import base_db
 
 TODAY = GOLD["today"]
@@ -100,7 +100,7 @@ def test_tabs_match_golden(env):
     p = _page(env)
     for tab in GOLD["tabs"]:
         p.nav_btns[tab].click()
-        g = next(v["view"] for v in SETS[env["name"]]["out"]["views"] if v["tab"] == tab)
+        g = moved(next(v["view"] for v in SETS[env["name"]]["out"]["views"] if v["tab"] == tab))
         assert p.title.text() == f"<h2>{g['title']}</h2>" and p.nav_btns[tab].isChecked()
         assert p.view["groups"] == g["groups"]
         want = [c for gr in g["groups"] for r in gr["rows"] for c in _ctls(r["c"], [])]
