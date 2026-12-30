@@ -377,6 +377,10 @@ class IssueDialog(QDialog):
             self.follow_btns.append(b)
         if not d["follow"]:
             self.fv.addWidget(QLabel("아직 없습니다 — 처리 방향을 정하면 여기에 이어집니다.", objectName="muted", wordWrap=True))
+        self.b_link = QPushButton("등록된 불량 연결")
+        self.b_link.setVisible(not ro)
+        self.b_link.clicked.connect(lambda _=False: self.link_defects())
+        self.fv.addWidget(self.b_link)
         if d["note"]:
             self.note = QLabel(d["note"], objectName="muted", wordWrap=True)
             self.fv.addWidget(self.note)
@@ -433,6 +437,15 @@ class IssueDialog(QDialog):
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))
         return dlg
+
+    def link_defects(self) -> bool:
+        """이미 등록한 불량을 골라 이 이슈의 후속 건으로 연결."""
+        from .link_def import link_defects
+        ok = link_defects(self, self.db, self.writer, "issue", self.iid, notify=self.notify)
+        if ok:
+            self.changed = True
+            self.refresh()
+        return ok
 
     def add_qrqc(self):
         """신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 그 신속대응 창을 엶 (v6 issRoute 'qrqc' · saveQrqc → qqOpen)."""

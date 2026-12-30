@@ -684,8 +684,65 @@ def part_fx_hint(db: Db, cur: str, price: str) -> str:
     return f"≈ {won(num(price) * r)}원 (1 {cur} = {_ko_num(r, 3)}원)" if truthy(r) else f"{cur} 환율 미설정 — 설정에서 입력"
 
 
-def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str] | None = None) -> Built:
-    """v6 editPart 저장 — 오류는 Built.error, 환율이 없을 때의 알림은 Built.offer."""
+# 품번 글자로 부품과 이어지는 기록의 칸 (RCA 는 부품 id 로 이어져 바꿀 것이 없음)
+PART_REFS = {"defects": ("partNo", "fgNo"), "ncrs": ("partNo",), "receipts": ("partNo",), "issues": ("partNo",), "qrqcs": ("partNo",),
+             "inspections": ("partNo",), "saudits": ("partNo",)}
+REF_KO = {"defects": "불량", "ncrs": "NCR", "receipts": "입고 내역", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
+          "saudits": "협력사 심사"}
+
+
+def _ref_hit(v, old: str) -> bool:
+    return isinstance(v, str) and js_trim(v) == old
+
+
+def _bom_renamed(db: Db, old: str, new: str) -> dict | None:
+    """BOM 의 옛 품번을 새 품번으로 바꾼 것. 바꿀 줄이 없거나, BOM 에 새 품번이 이미 있으면 (BOM 을 먼저 새로 올린 경우 — 구성이 겹침) None."""
+    o, n = mkey(old), mkey(new)
+    fg = db.bom.get("fg") if isinstance(db.bom.get("fg"), dict) else {}
+    have = {mkey(k) for k in fg} | {mkey(r.get(k)) for r in db.bom["rows"] for k in ("fgNo", "partNo", "parentNo")}
+    if not o or o not in have or (n != o and n in have):
+        return None
+    out = copy.deepcopy(db.bom)
+    if fg:
+        out["fg"] = {(new if mkey(k) == o else k): v for k, v in out["fg"].items()}
+    for r in out["rows"]:
+        for k in ("fgNo", "partNo", "parentNo"):
+            if truthy(r.get(k)) and mkey(r[k]) == o:
+                r[k] = new
+    return out
+
+
+def renamed(db: Db, f: PartForm) -> tuple[str, str] | None:
+    """부품 창에서 품번을 고쳤으면 (옛 품번, 새 품번)."""
+    p = db.by_id("parts", f.pid) if f.pid else None
+    old, new = js_trim(js_str(p.get("partNo"))) if p and truthy(p.get("partNo")) else "", js_trim(f.vals.get("partNo") or "")
+    return (old, new) if old and new and old != new else None
+
+
+def part_refs(db: Db, old: str, new: str) -> dict:
+    """옛 품번으로 남을 기록 {종류: [id]} — 'doc' 은 BOM."""
+    out = {}
+    for coll, keys in PART_REFS.items():
+        ids = [x.get("id") for x in db.c.get(coll, []) if any(_ref_hit(x.get(k), old) for k in keys)]
+        if ids:
+            out[coll] = ids
+    if _bom_renamed(db, old, new) is not None:
+        out["doc"] = ["bom"]
+    return out
+
+
+def move_ask(old: str, new: str, refs: dict) -> dict:
+    """품번을 고칠 때의 물음 — 이어진 기록도 새 품번으로 바꿀지."""
+    n = [f"{REF_KO[k]} {len(v)}건" for k, v in refs.items() if k in REF_KO] + (["BOM"] if "doc" in refs else [])
+    return {"title": "이어진 기록의 품번도 바꿀까요?",
+            "body": f"{old} → {new}\n옛 품번으로 저장된 기록: {' · '.join(n)}\n\n"
+                    "함께 바꾸면 검사 이력과 불량 이력이 새 품번으로 이어집니다.\n부품만 바꾸면 이 기록은 옛 품번에 남습니다.",
+            "all": "함께 바꾸기", "one": "부품만 바꾸기"}
+
+
+def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str] | None = None, move: bool = False) -> Built:
+    """v6 editPart 저장 — 오류는 Built.error, 환율이 없을 때의 알림은 Built.offer.
+    move: 품번을 고쳤을 때 옛 품번으로 저장된 기록도 새 품번으로 바꿈 (v6.1 에는 없음 — 기록이 옛 품번에 남아 이력이 끊김)."""
     now, ids = now or now_iso(), _ids(ids)
     o = {k: js_trim(f.vals.get(k) or "") for k in PART_FIELDS}
     o["price"] = _html_num(f.vals.get("price") or "")            # 숫자 칸: 숫자 모양이 아니면 빈 값 (브라우저가 그렇게 바꾼 뒤 gather 가 앞뒤 공백을 뺌)
@@ -701,8 +758,12 @@ def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str
     o["inspCycle"] = num(o["inspCycle"]) if num(o["inspCycle"]) > 0 else ""
     if o["currency"] == "KRW":
         del o["currency"]
+    ren = renamed(db, f) if move else None
     colls = _work_copy(db)
     colls["parts"] = copy.deepcopy(db.c["parts"])
+    if ren:
+        for coll, keys in PART_REFS.items():
+            colls[coll] = [{**x, **{k: ren[1] for k in keys if _ref_hit(x.get(k), ren[0])}} for x in colls.get(coll, [])]
     if f.pid:
         r = next((x for x in colls["parts"] if x.get("id") == f.pid), None)
         if r is None:
@@ -714,7 +775,11 @@ def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str
         colls["parts"].append(r)
     _touch(r, now)
     _after_save(db, colls, db.today, now)
-    return Built(changes=_changed(db, colls), record=r, offer=warn)
+    changes = _changed(db, colls)
+    bom = _bom_renamed(db, *ren) if ren else None
+    if bom is not None:
+        changes.append(("doc", "bom", bom))
+    return Built(changes=changes, record=r, offer=warn)
 
 
 def del_part_ask(db: Db, pid: str) -> dict | None:
