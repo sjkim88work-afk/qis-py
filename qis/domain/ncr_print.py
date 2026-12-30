@@ -79,6 +79,10 @@ def _ths(*names: str) -> str:
     return "<tr>" + "".join(f"<th>{_lab(x)}</th>" for x in names) + "</tr>"
 
 
+def _ths_ko(*names: str) -> str:
+    return "<tr>" + "".join(f"<th>{x}</th>" for x in names) + "</tr>"
+
+
 def _t(ko: str, en: str) -> str:
     """문장 조각 — 병기할 때만 en 을 씀."""
     return en if BILINGUAL else ko
@@ -144,13 +148,14 @@ def ct_print_html(rows) -> str:
                       f"<td>{esc(x['done'])}</td></tr>" for x in r) + "</table>")
 
 
-def vf_lots_print(rows) -> str:
+def vf_lots_print(rows, en: bool = True) -> str:
+    """en=False: 한국어만 (사내 대책서)."""
     rows = rows if isinstance(rows, list) else []
     if not rows:
         return ""
-    return ("<table class=\"sm\">" + _ths("검증 LOT", "입고일", "검사 (EA)", "불량 (EA)", "판정")
+    return ("<table class=\"sm\">" + (_ths if en else _ths_ko)("검증 LOT", "입고일", "검사 (EA)", "불량 (EA)", "판정")
             + "".join(f"<tr><td>{esc(r.get('lot'))}</td><td>{esc(r.get('date'))}</td><td>{esc(r.get('insp'))}</td><td>{esc(r.get('ng'))}</td>"
-                      f"<td>{_val(vlot_verdict(r))}</td></tr>" for r in rows) + "</table>")
+                      f"<td>{_val(vlot_verdict(r)) if en else esc(vlot_verdict(r))}</td></tr>" for r in rows) + "</table>")
 
 
 # ---------------- 부적합 통보서 (printNotice) ----------------

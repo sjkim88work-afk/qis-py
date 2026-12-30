@@ -216,6 +216,7 @@ def test_defect_links_qrqc_and_issue_then_far(env, monkeypatch):
     def fill(self):
         assert self.qrqc_id == "w1"
         self._set("type", "누락/결품")
+        self._set("qty", "1")
         self.save()
         return self.result()
     monkeypatch.setattr(UD.DefectForm, "exec", fill)
@@ -254,6 +255,7 @@ def test_defect_fails_when_qrqc_or_issue_refused(env):
     for coll in ("qrqcs", "issues"):
         f = UD.DefectForm(db, _Refuse(w, coll), None, preset=QF.defect_preset(db, "w1"), qrqc_id="w1")
         f._set("type", "누락/결품")
+        f._set("qty", "1")
         assert not f.save() and f.saved_id is None, coll
         assert env["boxes"][-1][0] == "critical" and "규칙에 맞지 않습니다" in env["boxes"][-1][2]
 
@@ -326,6 +328,7 @@ def test_defect_from_qrqc_retry_after_partial_refusal(env, monkeypatch):
     def fill(self):
         forms.append(self)
         self._set("type", "누락/결품")
+        self._set("qty", "1")
         self.save()
         self.save()
         return self.result()
@@ -365,6 +368,7 @@ def test_defect_from_qrqc_retry_when_issue_refused(env, monkeypatch):
     n0 = _n(data, "defects")
     f = UD.DefectForm(db, _Refuse(w, "issues"), None, preset=QF.defect_preset(db, "w1"), qrqc_id="w1")
     f._set("type", "누락/결품")
+    f._set("qty", "1")
     assert not f.save() and not f.save() and f.saved_any
     did = f._new_id
     f.writer = w

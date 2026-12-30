@@ -109,3 +109,19 @@ def test_readonly(qapp, data_dir):
     dlg = UI.InvDialog(db, None, "d5", readonly_reason="시험")
     assert not dlg.save_btn.isVisible() and not dlg.w["farReq"].isEnabled() and not dlg.save()
     s.close()
+
+
+def test_print_far_saves_then_pdf(env, monkeypatch, tmp_path):
+    """'저장 후 FAR 요청서 출력' — 고친 값을 저장하고, 저장한 값으로 PDF."""
+    from qis.ui.pages import ncr_print as NP
+    out, html = tmp_path / "far.pdf", []
+    monkeypatch.setattr(NP, "ask_path", lambda parent, default: str(out) if default.name.startswith("FAR요청_") and default.suffix == ".pdf" else "")
+    monkeypatch.setattr(NP, "ask_open", lambda parent, path: False)
+    monkeypatch.setattr(NP, "html_to_pdf", lambda h, path, *a, **k: (html.append(h) or out.write_bytes(b"%PDF") and True, ""))
+    dlg = UI.InvDialog(env["db"], env["writer"], "d5", stage="req")
+    assert dlg.print_btn.text() == "저장 후 FAR 요청서 출력"
+    dlg.w["farReq"].set_iso("2026-12-11")
+    assert dlg.print_far() == str(out) and out.exists()
+    assert _rec(env["data"], "d5")["inv"]["farReq"] == "2026-12-11" and "2026-12-18" in html[0]
+    ro = UI.InvDialog(env["db"], None, "d5", stage="req")          # 보기 전용: 저장 없이 출력
+    assert ro.print_btn.text() == "FAR 요청서 출력" and ro.print_far() == str(out) and len(html) == 2

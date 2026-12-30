@@ -25,7 +25,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import list_panel, page, toolbar
+from ..widgets import EmptyBox, list_panel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
@@ -99,8 +99,9 @@ class NcrModel(QAbstractTableModel):
 
 
 class NcrPage(QWidget):
-    def __init__(self, db: Db, writer=None, readonly_reason: str = ""):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav: Callable[[str, dict | None], object] | None = None):
         super().__init__(objectName="page")
+        self.nav = nav or (lambda key, filt=None: None)
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -177,6 +178,8 @@ class NcrPage(QWidget):
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         pv.addWidget(self.table, 1)
+        self.empty = EmptyBox(self.table)
+        pv.addWidget(self.empty, 1)
         v.addWidget(box, 1)
         from .ncr_actions import Actions
         self.actions = Actions(self, db, writer, self.status_msg.setText, self.refresh, open_form=lambda nid, mode: self.open_form(nid, mode),
@@ -209,6 +212,20 @@ class NcrPage(QWidget):
         fit_columns(self.table, C_TITLE, ((C_TITLE, 260), (C_SUP, 160), (C_PART, 200)))   # 남는 너비는 제목 (마감 2)
         fit_rows(self.table)
         self.count.setText(f"{len(rows)}/{len(self.db.ncrs)}건")
+        self.empty.show_for(None if rows else self._empty_what())
+
+    def _empty_what(self) -> tuple:
+        """빈 목록의 안내와 다음에 할 일."""
+        if self.db.ncrs:
+            return "조건에 맞는 NCR이 없습니다.", "조건 모두 지우기", lambda: self.apply_filter({})
+        if self.writer is None:
+            return "발행한 NCR이 없습니다.", "", None
+        if not self.db.c["suppliers"]:
+            return "발행한 NCR이 없습니다.\nNCR을 보낼 협력사를 먼저 등록하세요.", "협력사 등록", lambda: self.nav("master", {"tab": "sup"})
+        if not self.db.defects:
+            return "발행한 NCR이 없습니다.\n불량을 먼저 등록하고, 불량 목록에서 ‘NCR 발행’을 누르세요.", "불량 관리 열기", lambda: self.nav("defect", None)
+        return ("발행한 NCR이 없습니다.\n불량 목록에서 ‘NCR 발행’을 누르면 불량 내용이 채워집니다. 공정 감사나 PPM 초과는 여기서 바로 발행합니다.",
+                "불량 관리 열기", lambda: self.nav("defect", None))
 
     def _clicked(self, index: QModelIndex):
         """상태 칸 → 진행 기록, 통보 칸의 '통보 완료' · 회신일 칸의 '회신 접수' · '재회신 접수' (v6 칸 안의 단추)."""

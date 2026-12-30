@@ -595,6 +595,9 @@ class MasterPage(QWidget):
     def apply_filter(self, f: dict | None) -> None:
         if f and "psup" in f:
             self.show_sup_parts(f["psup"])
+        elif f and "tab" in f:                             # 대시보드 '시작하기' — 그 세부 메뉴로
+            self.refresh()
+            self.show_view(f["tab"])
 
     def refresh(self) -> None:
         if self.pf.sup and not self.db.by_id("suppliers", self.pf.sup):

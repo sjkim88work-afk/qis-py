@@ -20,6 +20,7 @@ from ..colfit import fit_columns
 from ..flow import FlowRow
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
+from ..start_card import StartCard
 from ..theme import T
 from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
 from .issues import Kpi
@@ -202,7 +203,7 @@ class FuTable(QTableView):
 
 
 class FollowupPage(QWidget, ActRunner):
-    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None, admin: bool = True):
         super().__init__(objectName="page")
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.nav = nav or (lambda key, filt=None: None)
@@ -223,6 +224,8 @@ class FollowupPage(QWidget, ActRunner):
         v.addLayout(top)
         self.status_msg = NoteLabel()
         v.addWidget(self.status_msg)
+        self.start = StartCard(db, self.nav, lambda: self.run(("editDefect",)), ro=writer is None, admin=admin)
+        v.addWidget(self.start)
         kr = QHBoxLayout()
         self.kpis = {k: Kpi(lambda k=k: self.set_view("" if self.view == k else k), compact=True) for k in F.VIEWS}
         for k in self.kpis.values():
@@ -313,6 +316,7 @@ class FollowupPage(QWidget, ActRunner):
             cb.blockSignals(False)
 
     def refresh(self) -> None:
+        self.start.refresh()
         self.refresh_opts()
         self._fill()
 

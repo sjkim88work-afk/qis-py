@@ -1,6 +1,8 @@
 """공통 화면 부품 — 패널(흰 칸) · 도구 줄 · 세로선. 여러 화면이 같이 쓴다."""
 from __future__ import annotations
 
+from typing import Callable
+
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -50,6 +52,40 @@ def add_title(row, text: str) -> QLabel | None:
     lab = QLabel(f"<b style='font-size:20px'>{text}</b>")
     row.addWidget(lab)
     return lab
+
+
+def need_text(names: list[str]) -> str:
+    """빠진 필수 칸 알림 글 — 한 줄에 하나."""
+    return "아래 칸을 채운 뒤 저장하세요.\n\n" + "\n".join(f"· {tr(x)}" for x in names)
+
+
+class EmptyBox(QWidget):
+    """빈 목록 자리의 안내: 지금 상태 한 줄 + 다음에 할 일 단추. 목록 표와 번갈아 보임 (show_for)."""
+
+    def __init__(self, table: QWidget):
+        super().__init__()
+        self.table, self._fn = table, None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 48, 24, 48)
+        v.setSpacing(12)
+        self.lab = QLabel(wordWrap=True, alignment=Qt.AlignCenter)
+        self.btn = QPushButton(objectName="primary")
+        self.btn.clicked.connect(lambda: self._fn and self._fn())
+        v.addStretch(1)
+        v.addWidget(self.lab)
+        v.addWidget(self.btn, 0, Qt.AlignCenter)
+        v.addStretch(2)
+        self.hide()
+
+    def show_for(self, what: tuple[str, str, Callable] | None) -> None:
+        """what: (안내, 단추 글 — 없으면 '', 할 일). None 이면 표를 보임."""
+        self.table.setVisible(what is None)
+        self.setVisible(what is not None)
+        if what:
+            self.lab.setText(what[0])
+            self.btn.setText(what[1])
+            self.btn.setVisible(bool(what[1]))
+            self._fn = what[2]
 
 
 class NoteLabel(QLabel):
