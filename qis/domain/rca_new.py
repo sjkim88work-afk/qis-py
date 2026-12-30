@@ -22,6 +22,7 @@ from .model import Db
 from .ncr_form import _doc_per, _doc_regex, _fmt_no, lot_of
 from .ncr_print import esc, logo_head, report_frame
 from .progress import sup_name
+from .qrqc_rca import case_of, qrqcs_of, release
 from .rca_ana import tool_of
 from .rca_case import OPT, Done, me, tier_auto
 from .rca_list import cz_part
@@ -238,6 +239,9 @@ def defect_plan(db: Db, did: str) -> dict:
     n = db.by_id("ncrs", d["ncrId"]) if truthy(d.get("ncrId")) else None
     if n and truthy(n.get("caseId")) and _case(db, n["caseId"]):
         return {"kind": "attach", "case": _case(db, n["caseId"])}
+    q = case_of(db, db.by_id("qrqcs", d["qrqcId"])) if truthy(d.get("qrqcId")) else None      # 신속대응을 넘긴 RCA (v6 에 없음)
+    if q:
+        return {"kind": "attach", "case": q}
     ds = [x for x in (db.by_id("defects", i) for i in (n.get("defectIds") or [])) if x and not truthy(x.get("caseId"))] if n else [d]
     o, g = build_from(db, ds or [d], n)
     items = [f"불량 {len(ds) or 1}건" + (f" · {_tp(n.get('no'))} 함께 연결" if n else ""),
@@ -388,7 +392,8 @@ def del_ask(db: Db, cid: str) -> dict | None:
     n_acts = sum(1 for a in db.c["actions"] if a.get("CaseId") == cid)
     return {"title": f"{_tp(c.get('CaseNo'))} RCA를 삭제할까요?",
             "items": [js_str(c["Title"]) if c.get("Title") is not None else "", f"조치 {n_acts}건 함께 삭제",
-                      f"연결된 불량 {len(c.get('DefectIds') or [])}건 · NCR은 유지 (연결만 해제)"],
+                      f"연결된 불량 {len(c.get('DefectIds') or [])}건 · NCR은 유지 (연결만 해제)",
+                      *[f"신속대응 {_tp(r.get('no'))}은(는) 유지 — RCA로 넘긴 항목을 다시 신속대응에서 적습니다" for r in qrqcs_of(db, cid)]],
             "msg": "", "note": DEL_NOTE, "ok": ""}
 
 
@@ -407,6 +412,7 @@ def delete_case(db: Db, cid: str, now: str | None = None) -> Done:
         if n.get("caseId") == cid:
             n["caseId"] = ""
             _touch(n, now)
+    release(colls, cid, lambda r: _touch(r, now))
     gone = [("actions", a.get("id")) for a in colls["actions"] if a.get("CaseId") == cid] + [("cases", cid)]
     colls["actions"] = [a for a in colls["actions"] if a.get("CaseId") != cid]
     colls["cases"] = [x for x in colls["cases"] if x.get("id") != cid]

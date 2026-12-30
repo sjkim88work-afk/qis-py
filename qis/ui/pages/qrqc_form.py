@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
+from ...domain import qrqc_rca as QR
 from ... import attach as A
 from ...i18n import on
 from ...write.attach import FileOps
@@ -192,7 +193,8 @@ class CritCard(QPushButton):
 
     def set(self, c: dict, on: bool) -> None:
         self.setChecked(on)
-        bits = [f"<b>{escape(c['title'])}</b> &nbsp; {badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])}",
+        rca = badge("RCA", "inf") if c["rca"] else ""
+        bits = [f"<b>{escape(c['title'])}</b> &nbsp; {badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])} {rca}",
                 f"<span style='color:{T['sub']};font-size:12px'>계획 {escape(c['plan'])}"
                 + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + (f" · 완료 {escape(c['done'])}" if c["done"] else "") + "</span>",
                 escape(c["note"]) if c["note"] else f"<span style='color:{T['sub']}'>상세내용 없음</span>",
@@ -228,6 +230,9 @@ class QrqcDialog(QDialog):
         self.b_issue = QPushButton()
         self.b_issue.clicked.connect(self.open_issue)
         links.addWidget(self.b_issue)
+        self.b_case = QPushButton()           # 넘긴 RCA (v6 에 없음)
+        self.b_case.clicked.connect(lambda: self.open_case())
+        links.addWidget(self.b_case)
         self.def_box = QHBoxLayout()
         links.addLayout(self.def_box)
         links.addStretch(1)
@@ -257,6 +262,8 @@ class QrqcDialog(QDialog):
         self.b_next.clicked.connect(lambda: self.go(self._d.get("next")))
         self.b_def = QPushButton("불량 등록")
         self.b_def.clicked.connect(self.add_defect)
+        self.b_rca = QPushButton("RCA로 넘기기", toolTip="적은 내용을 RCA로 옮기고, 원인 · 대책 · 검증은 RCA에서 이어서 적습니다")
+        self.b_rca.clicked.connect(self.to_rca)
         self.b_edit = QPushButton("기본 정보 수정")
         self.b_edit.clicked.connect(self.edit)
         self.b_close = QPushButton("닫기")
@@ -274,7 +281,7 @@ class QrqcDialog(QDialog):
         for b in (self.b_del, self.b_prev, self.b_next):
             bar.addWidget(b)
         bar.addStretch(1)
-        for b in (self.offer_msg, self.b_offer, self.b_def, self.b_edit, self.b_close, self.b_save):
+        for b in (self.offer_msg, self.b_offer, self.b_def, self.b_rca, self.b_edit, self.b_close, self.b_save):
             bar.addWidget(b)
         v.addLayout(bar)
         self._d: dict = {}
@@ -288,6 +295,8 @@ class QrqcDialog(QDialog):
         v = QVBoxLayout(f)
         self.ed_title = QLabel(textFormat=Qt.RichText)
         v.addWidget(self.ed_title)
+        self.ed_rca = QLabel(objectName="muted", wordWrap=True)      # RCA 로 넘긴 항목의 안내
+        v.addWidget(self.ed_rca)
         sb = QHBoxLayout()
         self.sbtn = {}
         for st in Q.QQ_ST:
@@ -323,8 +332,11 @@ class QrqcDialog(QDialog):
         self.ed_fold.clicked.connect(lambda: self.pick(self.draft.k) if self.draft else None)
         self.ed_save = QPushButton("항목 저장", objectName="primary")
         self.ed_save.clicked.connect(lambda: self.crit_save())
+        self.ed_go = QPushButton("RCA에서 적기", objectName="primary")
+        self.ed_go.clicked.connect(lambda: self.open_case(QR.TAB.get(self.draft.k, "")) if self.draft else None)
         bar.addWidget(self.ed_fold)
         bar.addWidget(self.ed_save)
+        bar.addWidget(self.ed_go)
         v.addLayout(bar)
         f.hide()
         return f
@@ -341,29 +353,35 @@ class QrqcDialog(QDialog):
         cc = Q.QQ_CK[d.k]
         self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:{T['sub']};font-size:12px'>계획일 "
                               f"{escape(Q.qq_plan(r, cc))}" + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + "</span>")
+        lk = c["rca"]
+        ro = self.ro or lk                     # RCA 로 넘긴 항목은 RCA 에서만 적음
+        if lk:
+            self.ed_rca.setText(f"이 항목은 {self._d['case']['no']} RCA에서 적습니다. 상태와 완료일자는 RCA를 따릅니다. 아래는 신속대응에 적었던 내용입니다.")
+        self.ed_rca.setVisible(lk)
         self._loading = True
         for st, b in self.sbtn.items():
             b.setChecked(d.s == st)
             b.setStyleSheet(f"color:{_SBTN[st]};font-weight:600" if d.s == st else "")
-            b.setEnabled(not self.ro)
+            b.setEnabled(not ro)
         self.ed_done.set_iso(d.done)
         self.ed_checker.setText(d.checker)
         if self.ed_note.toPlainText() != d.note:
             self.ed_note.setPlainText(d.note)
         for w in (self.ed_done, self.ed_checker, self.ed_note):
-            w.setEnabled(not self.ro)
+            w.setEnabled(not ro)
         self._loading = False
         if self._files_of is not d:            # 항목을 새로 열 때만 다시 만듦 (붙인 새 파일은 항목 저장까지 상자에)
             if self.ed_files is not None:
                 self.ed_files.setParent(None)
                 gone(self.ed_files)
-            self.ed_files = AttachBox(self.db, d.photos, editable=not self.ro, mode="chip", accept=A.QQ_ACCEPT, empty="첨부 없음",
+            self.ed_files = AttachBox(self.db, d.photos, editable=not ro, mode="chip", accept=A.QQ_ACCEPT, empty="첨부 없음",
                                       notify=lambda m: QMessageBox.information(self, "첨부", m))
             self.ed_files.changed.connect(self._files_changed)
             self.ed_host.addWidget(self.ed_files)
             self._files_of = d
         self.ed_fold.setVisible(not self.ro)
-        self.ed_save.setVisible(not self.ro)
+        self.ed_save.setVisible(not ro)
+        self.ed_go.setVisible(lk)
 
     def _files_changed(self) -> None:
         """v6 qqAddFiles · qqRmFile — 항목의 첨부가 바뀜 (저장은 '항목 저장')."""
@@ -381,7 +399,7 @@ class QrqcDialog(QDialog):
 
     def cset(self, key: str, v, quiet: bool = False) -> None:
         """v6 qqSet — 완료(G)로 바꾸면 비어 있는 완료일자 · 확인자를 채움."""
-        if self.draft is None or self.ro:
+        if self.draft is None or self.ro or self.draft.k in QR.keys_of(self.db, self.db.by_id("qrqcs", self.rid)):
             return
         QF.crit_set(self.db, self.draft, key, v)
         if not quiet:
@@ -443,6 +461,9 @@ class QrqcDialog(QDialog):
         self.b_issue.setVisible(iss is not None)
         if iss:
             self.b_issue.setText(f"이슈 {iss[1]} 열기")
+        self.b_case.setVisible(d["case"] is not None)
+        if d["case"]:
+            self.b_case.setText(f"{d['case']['no']} 열기")
         while self.def_box.count():
             it = self.def_box.takeAt(0)
             if it.widget():
@@ -471,6 +492,7 @@ class QrqcDialog(QDialog):
         w_ok = not self.ro
         for b in (self.b_del, self.b_def, self.b_edit, self.b_save):
             b.setVisible(w_ok)
+        self.b_rca.setVisible(w_ok and d["case"] is None and not d["done"])
         self.b_prev.setVisible(bool(d["prev"]))
         self.b_next.setVisible(bool(d["next"]))
 
@@ -548,6 +570,34 @@ class QrqcDialog(QDialog):
                 did = dlg.saved_id
                 self.offer(*dlg.offer, lambda: self.open_inv(did))
         return dlg
+
+    def to_rca(self) -> bool:
+        """'RCA로 넘기기' — 묻고, 저장하고, RCA 창을 엶."""
+        from .rca_new import from_qrqc
+        if self._dirty():
+            QMessageBox.information(self, "RCA로 넘기기", "쓰던 항목이나 기록을 먼저 저장하거나 취소하세요. 저장한 내용만 RCA로 넘어갑니다.")
+            return False
+        if not from_qrqc(self, self.db, self.writer, self.rid, notify=self.notify, readonly_reason=self.readonly_reason):
+            return False
+        self._case_changed()
+        return True
+
+    def open_case(self, tab: str = ""):
+        """넘긴 RCA 를 엶 (tab: 그 항목을 적는 탭)."""
+        from .rca_case import open_case_window
+        c = QR.case_of(self.db, self.db.by_id("qrqcs", self.rid))
+        if not c:
+            return None
+        dlg = open_case_window(self, self.db, self.writer, c["id"], tab=tab, notify=self.notify, readonly_reason=self.readonly_reason)
+        if dlg is not None and dlg.changed:
+            self._case_changed()
+        return dlg
+
+    def _case_changed(self) -> None:
+        self.changed = True
+        if self.draft is not None and not self.draft.dirty:       # 열어 둔 항목의 상태도 RCA 를 따라 바뀜
+            self.draft = QF.crit_draft(self.db, self.rid, self.draft.k)
+        self.refresh()
 
     def offer(self, text: str, label: str, fn) -> None:
         self.offer_msg.setText(text)
