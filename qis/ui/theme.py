@@ -296,7 +296,7 @@ QPushButton#primary:disabled {{ background: {T['pri_off']}; color: {T['on_pri']}
 QPushButton#qqCard, QPushButton#qqCard:hover, QPushButton#qqCard:focus, QPushButton#qqCard:checked {{ background: {T['card']}; border: 1px solid {T['line']};
   border-left: 4px solid {T['mute3']}; border-radius: 8px; padding: 0; }}
 QPushButton#qqCard[lk="true"] {{ border-left: 4px solid {T['pri']}; }}
-QPushButton#qqCard:checked, QPushButton#qqCard:focus {{ border-color: {T['pri']}; }}
+QPushButton#qqCard:checked, QPushButton#qqCard:focus {{ border-top-color: {T['pri']}; border-right-color: {T['pri']}; border-bottom-color: {T['pri']}; }}
 QPushButton#danger {{ color: {T['bad']}; }}
 QPushButton:flat {{ background: transparent; }}
 

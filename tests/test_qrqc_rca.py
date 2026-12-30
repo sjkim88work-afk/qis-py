@@ -171,13 +171,14 @@ def test_window_handover_saves_and_reopens(env, monkeypatch):
     assert not dlg.b_rca.isVisibleTo(dlg) and dlg.b_case.isVisibleTo(dlg)
     k = r["rcaKeys"][0]
     dlg.pick(k)
-    assert not dlg.ed_note.isEnabled() and not dlg.ed_save.isVisibleTo(dlg) and dlg.ed_go.isVisibleTo(dlg) and dlg.ed_rca.isVisibleTo(dlg)
+    assert not dlg.ed_note.isEnabled() and not dlg.ed_save.isVisibleTo(dlg.editor) and dlg.ed_go.isVisibleTo(dlg.editor) and dlg.ed_rca.isVisibleTo(dlg.editor)
     dlg.cset("s", "G")
     assert not dlg.draft.dirty
     dlg.ed_go.click()
+    assert dlg.draft is None
     assert seen[-1] == (r["caseId"], QR.TAB[k])
     dlg.pick("cont")
-    assert dlg.ed_note.isEnabled() and dlg.ed_save.isVisibleTo(dlg) and not dlg.ed_go.isVisibleTo(dlg)
+    assert dlg.ed_note.isEnabled() and dlg.ed_save.isVisibleTo(dlg.editor) and not dlg.ed_go.isVisibleTo(dlg.editor)
     no = db.by_id("cases", r["caseId"])["CaseNo"]
     page = UP.QrqcPage(db, env["writer"])
     page.set_filter("", "")
