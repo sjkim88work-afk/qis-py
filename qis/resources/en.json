@@ -4012,7 +4012,6 @@
 "월별 불량": "Defects by month",
 "협력사 F/U에 없는 것만 보입니다": "Shows only items that are not in Supplier F/U",
 "오늘 챙길 일 {}건": "To do today: {}",
-"협력사 평가": "Supplier evaluation",
 "고객사 · 기타 요구 사항": "Customer · other requirements",
 "확인 전": "Not checked",
 "확인함": "Checked",
@@ -4080,5 +4079,7 @@
 "협력사 심사 기준 문서": "Second-party audit criteria document",
 "종류 · 주기 · 범위를 정한 문서를 직접 확인": "Check manually the document that sets the type, frequency and scope of audits",
 "협력사 심사원 자격": "Second-party auditor competency",
-"심사원의 자격 기록을 직접 확인": "Check the auditor competency records manually"
+"심사원의 자격 기록을 직접 확인": "Check the auditor competency records manually",
+"협력사 심사 · 평가": "Supplier audits · evaluation",
+"협력사 품질 등급": "Supplier quality grade"
 }

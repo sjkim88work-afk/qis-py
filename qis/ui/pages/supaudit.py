@@ -53,7 +53,7 @@ class SupAuditPage(QWidget):
         w, v = page()
         outer.addWidget(w)
         top = FlowRow()
-        add_title(top, "협력사 심사")
+        add_title(top, "협력사 심사 · 평가")
         top.addWidget(QLabel("협력사 심사 계획 · 보고서 · 지적 사항 — 지적은 불량 NCR 과 따로 관리합니다", objectName="muted", wordWrap=True), 1)
         self.b_new = QPushButton("+ 심사 계획 등록", objectName="primary")
         self.b_new.clicked.connect(lambda: self.open(None))

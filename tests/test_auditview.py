@@ -159,7 +159,7 @@ def test_page_draws_filters_and_opens(env):
     navs = []
     p = UV.AuditViewPage(env["db"], env["w"], nav=lambda k, f=None: navs.append(k))
     heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
-    assert heads == ["협력사 심사", "협력사 평가"]                              # 불량 NCR 은 없음
+    assert heads == ["협력사 심사 · 평가"]                              # 불량 NCR 은 없음
     i = _row(p, "plan")
     assert p.table.item(i, 0).text() == "보완 필요 1건" and p.table.item(i, 4).text() == "1 / 3" and "SA-26-002" in p.table.item(i, 5).text()
     p.set_view("ok")
