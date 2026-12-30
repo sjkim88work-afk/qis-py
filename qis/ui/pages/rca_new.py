@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLa
                                QVBoxLayout)
 
 from ...domain import Db
+from ...domain import qrqc_rca as QR
 from ...domain import rca_case as C
 from ...domain import rca_new as N
 from ..fit import fit_dialog
@@ -105,6 +106,30 @@ def from_issue(parent, db: Db, writer, iid: str, notify: Callable[[str], None] =
     if not d.changes or not d.ret:
         return False
     ok, err, side = save_changes(db, writer, d.changes, main=[("cases", d.ret), ("issues", iid)])
+    if not ok:
+        QMessageBox.warning(parent, "저장하지 못했습니다", err)
+        return bool(db.by_id("cases", d.ret))
+    db.case_seq = max(seq0(db), d.seq)
+    notify(" · ".join(x for x in (d.toast, *side) if x))
+    _open(parent, db, writer, d.ret, notify)
+    return True
+
+
+def from_qrqc(parent, db: Db, writer, rid: str, notify: Callable[[str], None] = lambda m: None, readonly_reason: str = "") -> bool:
+    """신속대응의 'RCA로 넘기기' (v6 에 없음). 이미 넘겼으면 그 RCA 를 엶. 돌려줌: 저장한 것이 있음."""
+    p = QR.plan(db, rid)
+    if p["kind"] == "open":
+        dlg = _open(parent, db, writer, p["case"]["id"], notify, readonly_reason)
+        return bool(dlg is not None and dlg.changed)
+    if not p["kind"]:
+        return False
+    if writer is None:
+        QMessageBox.information(parent, "RCA", readonly_reason or RO_MSG)
+        return False
+    if not ask(parent, p["ask"]):
+        return False
+    d = QR.handover(db, rid, seq0=seq0(db))
+    ok, err, side = save_changes(db, writer, d.changes, main=[("cases", d.ret), ("qrqcs", rid)])
     if not ok:
         QMessageBox.warning(parent, "저장하지 못했습니다", err)
         return bool(db.by_id("cases", d.ret))

@@ -174,6 +174,8 @@ QToolButton#termHint {{ border: 0; background: transparent; color: {T['pri']}; f
 QLabel#navFoot {{ color: {T['nav_gh']}; font-size: 11px; padding: 8px 12px; }}
 
 QFrame#panel {{ background: {T['card']}; border: 1px solid {T['line2']}; border-radius: {T['r_panel']}px; }}
+QFrame#qqCol, QFrame#qqNow {{ background: {T['bg']}; border: 0; border-radius: {T['r_group']}px; }}
+QFrame#qqCol[late="true"], QFrame#qqNow[late="true"] {{ background: {T['red_bg']}; }}
 QWidget#toolbar {{ background: {T['tool']}; border-bottom: 1px solid {T['line2']}; }}
 QLabel#title {{ font-size: 20px; font-weight: 700; }}
 QLabel#muted {{ color: {T['sub']}; font-size: 12px; }}
@@ -291,6 +293,10 @@ QPushButton:checked {{ background: {T['card']}; border: 1px solid {T['line2']}; 
 QPushButton#primary {{ background: {T['pri']}; color: {T['on_pri']}; border: 0; font-weight: 600; }}
 QPushButton#primary:hover {{ background: {T['pri_h']}; }}
 QPushButton#primary:disabled {{ background: {T['pri_off']}; color: {T['on_pri']}; }}
+QPushButton#qqCard, QPushButton#qqCard:hover, QPushButton#qqCard:focus, QPushButton#qqCard:checked {{ background: {T['card']}; border: 1px solid {T['line']};
+  border-left: 4px solid {T['mute3']}; border-radius: 8px; padding: 0; }}
+QPushButton#qqCard[lk="true"] {{ border-left: 4px solid {T['pri']}; }}
+QPushButton#qqCard:checked, QPushButton#qqCard:focus {{ border-top-color: {T['pri']}; border-right-color: {T['pri']}; border-bottom-color: {T['pri']}; }}
 QPushButton#danger {{ color: {T['bad']}; }}
 QPushButton:flat {{ background: transparent; }}
 

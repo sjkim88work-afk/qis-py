@@ -110,3 +110,5 @@ def cz_sync_all(colls: dict, today: str, now: str) -> None:
         nby.setdefault(n.get("id"), n)
     for c in colls.get("cases", []):
         cz_sync_case(c, dby.get, nby.get, today, now)
+    from .qrqc_rca import sync_all            # 순환 import 를 피하려고 여기서
+    sync_all(colls, today, now)               # RCA 로 넘긴 신속대응의 항목 상태 (v6 에 없음)

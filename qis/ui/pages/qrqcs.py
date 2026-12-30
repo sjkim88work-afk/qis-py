@@ -39,7 +39,8 @@ def cell_html(row: dict, c: int) -> str:
     if c == C_OV:
         return badge(Q.qq_sn(row["ov"]), Q.QQ_SCLS[row["ov"]])
     if c == C_NO:
-        return f"<b>{escape(row['no'])}</b>" + ("<br>" + badge("재발", "bad") if row["recur"] else "")
+        return f"<b>{escape(row['no'])}</b>" + ("<br>" + badge("재발", "bad") if row["recur"] else "") + (
+            "<br>" + muted(row["rca"]) if row["rca"] else "")
     if c == C_DATE:
         return escape(row["date"])
     if c == C_PART:
