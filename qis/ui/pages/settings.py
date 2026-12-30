@@ -30,7 +30,7 @@ from .defect_form import save_changes
 from ..gone import gone
 from ..widgets import NoteLabel, grow_text
 
-LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
+LATER = "이 버전에서는 쓸 수 없습니다"
 
 
 def _pick_image(parent, title: str) -> str:

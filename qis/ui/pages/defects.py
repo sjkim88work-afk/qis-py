@@ -442,7 +442,7 @@ class DefectsPage(QWidget):
             act.triggered.connect(lambda: self.new_case(rid))
         else:
             act.setEnabled(False)
-            act.setText(act.text() + "  (준비 중 — v6.1 에서)")
+            act.setText(act.text() + "  (이 버전에 없음)")
 
     def open_inv(self, did: str, stage: str = ""):
         from .inv import InvDialog

@@ -91,7 +91,7 @@ class Placeholder(QWidget):
     def __init__(self, label: str, text: str = ""):
         super().__init__(objectName="page")
         v = QVBoxLayout(self)
-        msg = QLabel(f"{label} — {text or '파이썬판에서 아직 만들지 않은 화면입니다. 지금은 v6.1 에서 쓰세요.'}", objectName="muted",
+        msg = QLabel(f"{label} — {text or '이 버전에 없는 화면입니다.'}", objectName="muted",
                      wordWrap=True)
         v.addWidget(msg, 0, Qt.AlignCenter)
 
