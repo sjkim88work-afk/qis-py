@@ -4097,5 +4097,6 @@
 "요구 사항을 저장했습니다": "Requirement saved",
 "요구 사항을 삭제할까요?": "Delete the requirement?",
 "'{}' 과 확인한 상태를 모두 지웁니다.": "This deletes '{}' and its checked status.",
-"요구 사항을 삭제했습니다": "Requirement deleted"
+"요구 사항을 삭제했습니다": "Requirement deleted",
+"등록한 회사 로고가 없습니다. 설정 › 로고 · 서명에서 등록하면 요청서 위쪽에 들어갑니다.": "No company logo registered. Add it in Settings › Logo · signatures to show it at the top of the request."
 }

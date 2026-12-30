@@ -316,6 +316,10 @@ class InvDialog(QDialog):
         self.print_btn.setToolTip("협력사에 보낼 요청서를 PDF 파일로 저장합니다")
         self.print_btn.clicked.connect(self.print_far)
         g.addWidget(self.print_btn, 9, 0)
+        self.logo_note = QLabel("등록한 회사 로고가 없습니다. 설정 › 로고 · 서명에서 등록하면 요청서 위쪽에 들어갑니다.", objectName="muted", wordWrap=True)
+        g.addWidget(self.logo_note, 9, 1, 1, 2)
+        if S.get("logo"):
+            self.logo_note.hide()
         # 회신
         g = self._sec("FAR 회신", "협력사 분석 결과와 당사 검토", "reply")
         if not iv.get("farReq"):

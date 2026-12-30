@@ -1,6 +1,8 @@
 """불량에서 뽑는 출력 — FAR 요청서 (협력사로 보냄) · 사내 대책서. v6.1 이 만드는 HTML 을 글자 그대로 만든다.
 
 v6.1: defect/15d-ica.js printFar · printIca. 결과가 v6.1 과 같은지는 tests/test_def_print_golden.py (HTML 글자 비교).
+FAR 요청서는 협력사로 보내므로 한글 · 영문 병기 (사용자 요청 2026-12-30, v6.1 에 없음 — NCR 통보서처럼 ncr_print.BILINGUAL 로 켬, 골든 시험에서만 끔).
+사용자가 쓴 글 (불량 현상 · 조치 메모 · 품명) 은 옮기지 않고 그대로. 사내 대책서는 한국어만.
 첨부는 photos(ids) 로 받음 (ncr_print.py 와 같음). PDF 로 바꾸는 일은 화면 쪽 (qis/ui/pages/ncr_print.py save_report).
 """
 from __future__ import annotations
@@ -8,17 +10,26 @@ from __future__ import annotations
 import re
 
 from . import contain as K
+from . import ncr_print as NP
 from . import rules as R
 from .js import add_biz, js_str, locale_num, num, or_, truthy
 from .master import primary_of
 from .model import Db
 from .ncr_form import D8, lot_of
-from .ncr_print import REPORT_MARGIN_MM, Photos, _sup, esc, logo_head, nl, report_frame, vf_lots_print
+from .ncr_print import REPORT_MARGIN_MM, Photos, _sup, _t, _val, esc, logo_head, nl, report_frame, vf_lots_print
 from .progress import def_label
 
 FAR_PH_MAX = 6          # FAR 요청서에 들어가는 사진 수
 ICA_PH_MAX = 4
 SIMPLE = {"d4": "원인 (발생 · 유출)", "d5": "대책 내용", "d6": "적용일 · 효과 확인"}
+FAR_EN = {                     # FAR 요청서의 항목 이름
+    "수신": "To", "발신": "From", "요청일": "Request date", "회신 기한": "Reply due", "발생일 / 발생처": "Occurred / Found at",
+    "발견 품목 (완성품)": "Affected product", "대상 부품 (추정)": "Suspected part", "불량 유형 / 수량": "Defect type / Qty", "LOT / 납품일자": "Lot / Delivery date",
+    "불량 현상": "Defect description", "당사 임시조치": "Containment at our site", "요청 목적": "Purpose of request", "요청 분석 항목": "Requested analysis",
+    "불량 샘플": "Defect samples", "요청 사항": "Requests", "불량 사진": "Defect photos",
+}
+FAR_EN_CSS = "th,td{padding:4px 8px}.req{margin:6px 0}.sig{margin-top:8px}th{word-break:keep-all}.en{font-size:10px;font-weight:normal;color:#444}.req .en,.ntc .en{display:block}.ntc .en{color:#7a1414}"
+_SUM = [("대상 ", "대상 (Target) "), ("선별 ", "선별 (Sorted) "), ("불량 ", "불량 (NG) "), ("남음 ", "남음 (Left) ")]
 FAR_CSS = """
   body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24px;color:#111}h1{font-size:19px;margin:6px 0 2px;text-align:center;letter-spacing:2px}
   .sub{text-align:center;color:#555;margin-bottom:14px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #555;padding:6px 8px;vertical-align:top;text-align:left}
@@ -47,6 +58,27 @@ def _j(*parts) -> str:
     return " · ".join(js_str(x) for x in parts if truthy(x))
 
 
+def _lab(ko: str, sep: str = "<br>") -> str:
+    return ko + _t("", f'{sep}<span class="en">{FAR_EN[ko]}</span>')
+
+
+def _two(ko: str, en: str) -> str:
+    """요청 문장: 한국어 아래에 영문 한 줄."""
+    return ko + _t("", f'<span class="en">{en}</span>')
+
+
+def _contain(db: Db, d: dict) -> str:
+    """임시조치: 표 요약 줄의 이름만 병기하고 메모는 그대로."""
+    t = K.def_contain_text(db, d)
+    head = K.ct_sum_text(K.def_contain(db, d)["rows"])
+    if not NP.BILINGUAL or not head:
+        return t
+    en = head
+    for a, b in _SUM:
+        en = en.replace(a, b)
+    return en + t[len(head):]
+
+
 def far_html(db: Db, did: str, photos: Photos) -> dict | None:
     """FAR 요청서. 돌려줌: {html, fname, margin_mm}. 없는 불량이면 None."""
     d = db.by_id("defects", did)
@@ -61,39 +93,47 @@ def far_html(db: Db, did: str, photos: Photos) -> dict | None:
     due = or_(iv.get("farDue"), add_biz(or_(iv.get("farReq"), db.today), or_(num(S.get("farDays")), 5)))
 
     def row(k, v):
-        return f"<tr><th>{k}</th><td>{v or '-'}</td></tr>"
+        return f"<tr><th>{_lab(k)}</th><td>{v or '-'}</td></tr>"
     fg = truthy(d.get("fgNo")) or truthy(d.get("fgName"))
     fgq = d.get("fgQty")
     part = truthy(d.get("partNo")) or truthy(d.get("partName"))
-    sample = _j(iv.get("sample"), "발송 " + js_str(iv["farShipDate"]) if truthy(iv.get("farShipDate")) else "", iv.get("farShipRef"))
+    sample = _j(iv.get("sample"), _t("발송 ", "발송 (Shipped) ") + js_str(iv["farShipDate"]) if truthy(iv.get("farShipDate")) else "", iv.get("farShipRef"))
     html = report_frame(
-        f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>FAR 요청 — {esc(def_label(d))}</title><style>{FAR_CSS}</style></head><body>\n'
-        f'  {logo_head(db)}<h1>불량 원인 분석 요청서</h1><div class="sub">Failure Analysis Report (FAR) Request</div>\n'
-        f'  <table class="two"><tr><th>수신</th><td>{esc(or_((sp or {}).get("name"), "-"))}{" · " + esc(att.get("name")) if att else ""}</td>\n'
-        f'    <th>발신</th><td>{esc(S.get("company"))} {esc(S.get("dept"))} · {esc(or_(d.get("owner"), ""))}</td></tr>\n'
-        f'  <tr><th>요청일</th><td>{esc(or_(iv.get("farReq"), db.today))}</td><th>회신 기한</th><td><b style="color:#b42318">{esc(due)}</b></td></tr></table>\n'
-        f'  <table>{row("발생일 / 발생처", f"{esc(d.get("date"))} / {esc(d.get("source"))}")}\n  '
+        f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>FAR 요청 — {esc(def_label(d))}</title><style>{FAR_CSS}{_t("", FAR_EN_CSS)}</style></head><body>\n'
+        f'  {logo_head(db, en=True)}<h1>불량 원인 분석 요청서</h1><div class="sub">Failure Analysis Report (FAR) Request</div>\n'
+        f'  <table class="two"><tr><th>{_lab("수신")}</th><td>{esc(or_((sp or {}).get("name"), "-"))}{" · " + esc(att.get("name")) if att else ""}</td>\n'
+        f'    <th>{_lab("발신")}</th><td>{esc(S.get("company"))} {esc(S.get("dept"))} · {esc(or_(d.get("owner"), ""))}</td></tr>\n'
+        f'  <tr><th>{_lab("요청일")}</th><td>{esc(or_(iv.get("farReq"), db.today))}</td><th>{_lab("회신 기한")}</th><td><b style="color:#b42318">{esc(due)}</b></td></tr></table>\n'
+        f'  <table>{row("발생일 / 발생처", f"{esc(d.get("date"))} / {_val(d.get("source"))}")}\n  '
         + (row("발견 품목 (완성품)", f"{esc(d.get('fgNo'))} {esc(d.get('fgName'))}" + (f" · {locale_num(num(fgq))} EA" if fgq not in ("", None) else "")) if fg else "")
-        + f'\n  {row("대상 부품 (추정)", f"{esc(d.get("partNo"))} {esc(d.get("partName"))}" if part else "조사 중")}\n  '
-        + row("불량 유형 / 수량", f"{esc(d.get('type'))} / {locale_num(num(d.get('qty')))} EA"
-              + (f" (로트 {locale_num(num(d['inspQty']))} EA 중)" if truthy(d.get("inspQty")) else ""))
-        + f'\n  {row("LOT / 납품일자", esc(lot_of(d)))}\n  {row("불량 현상", nl(d.get("desc")))}\n  {row("당사 임시조치", nl(K.def_contain_text(db, d)))}\n  '
-        + (row("요청 목적", esc(iv["farPurpose"])) if truthy(iv.get("farPurpose")) else "") + "\n  "
-        + (row("요청 분석 항목", esc(" / ".join(js_str(x) for x in iv["farItems"]))) if truthy(iv.get("farItems")) and len(iv["farItems"]) else "") + "\n  "
+        + f'\n  {row("대상 부품 (추정)", f"{esc(d.get("partNo"))} {esc(d.get("partName"))}" if part else _t("조사 중", "조사 중 (Under investigation)"))}\n  '
+        + row("불량 유형 / 수량", f"{_val(d.get('type'))} / {locale_num(num(d.get('qty')))} EA"
+              + (f" (로트 {locale_num(num(d['inspQty']))} EA 중" + _t(")", f" · of {locale_num(num(d['inspQty']))} EA lot)") if truthy(d.get("inspQty")) else ""))
+        + f'\n  {row("LOT / 납품일자", esc(lot_of(d)))}\n  {row("불량 현상", nl(d.get("desc")))}\n  {row("당사 임시조치", nl(_contain(db, d)))}\n  '
+        + (row("요청 목적", _val(iv["farPurpose"])) if truthy(iv.get("farPurpose")) else "") + "\n  "
+        + (row("요청 분석 항목", " / ".join(_val(x) for x in iv["farItems"])) if truthy(iv.get("farItems")) and len(iv["farItems"]) else "") + "\n  "
         + (row("불량 샘플", esc(sample)) if sample else "")
-        + '</table>\n  <b>요청 사항</b><ol class="req">\n'
-        f'    <li>불량 원인 분석 보고서(FAR)를 <b>{esc(due)}</b>까지 회신 바랍니다 — 발생 원인 · 유출 원인, 분석 근거(측정 데이터 · 시험 결과 · 사진) 포함.</li>\n'
-        '    <li>동일 LOT 및 의심 LOT의 재고(사내 · 운송 중)를 즉시 확인 · 격리하고 결과를 함께 회신 바랍니다.</li>\n'
-        '    <li>분석 방법 · 조건과 측정 데이터 원본을 첨부하고, 분석 후 시료 반환 여부를 알려 주시기 바랍니다.</li>\n'
-        '    <li>분석 결과 귀사 부품의 문제로 확인될 경우, 별도 부적합 통보(NCR)에 따라 대책서를 요청드립니다.</li></ol>\n  '
-        + ('<div class="ntc">※ 본 건의 원인이 귀사 부품으로 확인될 경우, 선별 · 재작업 · 폐기 · 물류 등 당사에 발생한 비용을 청구할 수 있음을 알려드립니다. '
-           '비용 내역은 원인 확정 후 별도 통보드립니다.</div>' if truthy(iv.get("costNotice")) else "") + "\n  "
-        + ('<b>불량 사진</b><div class="pg">' + "".join(
+        + f'</table>\n  <b>{_lab("요청 사항", " ")}</b><ol class="req">\n'
+        + "    <li>" + _two(f"불량 원인 분석 보고서(FAR)를 <b>{esc(due)}</b>까지 회신 바랍니다 — 발생 원인 · 유출 원인, 분석 근거(측정 데이터 · 시험 결과 · 사진) 포함.",
+                           f"Please send the failure analysis report (FAR) by <b>{esc(due)}</b>. Include the occurrence cause, the escape cause and the evidence "
+                           "(measurement data, test results, photos).") + "</li>\n"
+        + "    <li>" + _two("동일 LOT 및 의심 LOT의 재고(사내 · 운송 중)를 즉시 확인 · 격리하고 결과를 함께 회신 바랍니다.",
+                           "Check and isolate the stock of the same lot and suspected lots at once (in-house and in transit), and include the result in your reply.") + "</li>\n"
+        + "    <li>" + _two("분석 방법 · 조건과 측정 데이터 원본을 첨부하고, 분석 후 시료 반환 여부를 알려 주시기 바랍니다.",
+                           "Attach the analysis method, the conditions and the original measurement data, and tell us if you will return the samples after the analysis.") + "</li>\n"
+        + "    <li>" + _two("분석 결과 귀사 부품의 문제로 확인될 경우, 별도 부적합 통보(NCR)에 따라 대책서를 요청드립니다.",
+                           "If the analysis confirms a problem in your part, we will request a corrective action report through a separate NCR.") + "</li></ol>\n  "
+        + ('<div class="ntc">' + _two(
+            "※ 본 건의 원인이 귀사 부품으로 확인될 경우, 선별 · 재작업 · 폐기 · 물류 등 당사에 발생한 비용을 청구할 수 있음을 알려드립니다. "
+            "비용 내역은 원인 확정 후 별도 통보드립니다.",
+            "If the cause is confirmed to be your part, we may charge you for the costs incurred at our site, such as sorting, rework, scrap and logistics. "
+            "We will send the cost details separately after the cause is confirmed.") + "</div>" if truthy(iv.get("costNotice")) else "") + "\n  "
+        + (f'<b>{_lab("불량 사진", " ")}</b><div class="pg">' + "".join(
             f'<figure><img src="{p.get("data")}">' + (f"<figcaption>{esc(p.get('caption'))}</figcaption>" if truthy(p.get("caption")) else "") + "</figure>"
             for p in phs) + "</div>" if phs else "")
         + f'\n  <div class="sig"><span>{esc("Tel. " + js_str(S["issuerPhone"]) if truthy(S.get("issuerPhone")) else "")} '
         + f'{esc("E-mail. " + js_str(S["issuerEmail"]) if truthy(S.get("issuerEmail")) else "")}</span>'
-        f'<span>{esc(S.get("company"))} 품질 담당 {esc(or_(d.get("owner"), ""))}</span></div>\n  </body></html>')
+        f'<span>{esc(S.get("company"))} {_t("품질 담당", "품질 담당 (Quality)")} {esc(or_(d.get("owner"), ""))}</span></div>\n  </body></html>')
     no = re.sub(r"[^0-9A-Za-z_가-힣-]", "", js_str(or_(d.get("partNo"), d.get("fgNo"), "")))
     return {"html": html, "fname": f"FAR요청_{js_str(d.get('date'))}_{no}.html", "margin_mm": REPORT_MARGIN_MM}
 
