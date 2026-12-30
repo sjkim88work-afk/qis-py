@@ -82,29 +82,32 @@ def prog_open_reset():
 
 
 @pytest.fixture(autouse=True)
-def log_popup_cleanup():
-    """시험이 열어 둔 진행 기록 팝업을 닫고 그 창을 지움 — 다음 시험의 붙여넣기에 끼지 않게, 부모 없는 창이 파이썬이 꺼질 때까지 남지 않게
-    (남으면 Qt 가 죽는 일이 있음. 프로그램에서는 주 창이 부모라 해당 없음)."""
-    yield
+def log_popup_cleanup(monkeypatch):
+    """시험이 만든 진행 기록 팝업을 닫고 그 창을 지움 — 다음 시험의 붙여넣기에 끼지 않게, 부모 없는 창이 파이썬이 꺼질 때까지 남지 않게
+    (남으면 Qt 가 죽는 일이 있음. 프로그램에서는 주 창이 부모라 해당 없음).
+    app.topLevelWidgets() 로 찾지 않음 — 반쯤 지워진 다른 창까지 건드려 Qt 가 죽음."""
     lb = sys.modules.get("qis.ui.pages.logbook")
     if lb is None:
+        yield
         return
+    made, init = [], lb._FormPopup.__init__
+
+    def keep(self, *a, **k):
+        init(self, *a, **k)
+        made.append(self)
+    monkeypatch.setattr(lb._FormPopup, "__init__", keep)
+    yield
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication, QDialog
-    app = QApplication.instance()
-    if app is None:
-        return
-    roots = []
-    for x in app.topLevelWidgets():
-        if isinstance(x, lb._FormPopup):
-            x.hide()
-            r = x.parentWidget().window() if x.parentWidget() is not None else None
-            if isinstance(r, QDialog):
-                roots.append(r)
-    for r in roots:
-        r.deleteLater()
-    if roots:
-        app.sendPostedEvents(None, QEvent.DeferredDelete)
+    from shiboken6 import isValid
+    for x in made:
+        if not isValid(x):
+            continue
+        x.hide()
+        r = x.parentWidget().window() if x.parentWidget() is not None else None
+        if isinstance(r, QDialog):
+            r.deleteLater()
+            QApplication.instance().sendPostedEvents(r, QEvent.DeferredDelete)
 
 
 @pytest.fixture()
