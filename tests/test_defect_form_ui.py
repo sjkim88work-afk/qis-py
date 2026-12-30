@@ -58,6 +58,7 @@ def test_new_defect_saved(env):
     assert f.w["partName"].text() == "SPRING CLIP" and f.w["supplierId"].currentData() == "s3"
     f.w["qty"].setText("5")
     f._set("qty", "5")
+    f._set("type", "치수")
     f.w["desc"].setPlainText("치수 OUT")
     assert f.form.values["resp"] == "미정"            # 공정 → 귀책 미정 (직접 고치기 전)
     assert f.save()
@@ -113,9 +114,60 @@ def test_saved_order_matches_reopen(env):
 def test_check_messages_block_save(env):
     db, w = env["db"], env["writer"]
     f = UF.DefectForm(db, w, None)
-    f._set("date", "2026-12-20")
+    for k, v in (("partNo", "QP-10299"), ("type", "치수"), ("qty", "5"), ("date", "2026-12-20")):
+        f._set(k, v)
     assert not f.save()
     assert env["boxes"][-1] == ("warning", "저장 전 확인", "발생일이 오늘보다 뒤입니다 — 날짜를 확인하세요")
+
+
+def test_empty_defect_is_blocked(env):
+    """필수 칸 (부품 · 유형 · 수량) 이 비면 저장하지 않고 빠진 칸을 한 번에 알림."""
+    db, w = env["db"], env["writer"]
+    n0 = len(db.defects)
+    f = UF.DefectForm(db, w, None)
+    assert f.form.values["type"] == "" and f.w["type"].currentText() == "— 고르세요 —"      # 미리 골라 두지 않음
+    assert not f.save()
+    msg = env["boxes"][-1][2]
+    assert msg.count("·  ") == 0 and [x in msg for x in ("부품 —", "불량유형", "불량수량", "발생일")] == [True, True, True, False]
+    f._set("type", "치수")
+    f._set("qty", "0")                                    # 0개도 빈 것과 같음
+    f._set("partName", "SPRING")
+    assert not f.save() and env["boxes"][-1][2].endswith("· 불량수량 (1 이상)")
+    assert len(db.defects) == n0
+
+
+def test_part_under_investigation_can_be_saved(env):
+    """부품을 모르면 '부품 조사 중' 으로 저장. 나중에 부품을 넣으면 표시가 빠짐."""
+    from qis.ui.pages.defects import part_html
+    db, w = env["db"], env["writer"]
+    f = UF.DefectForm(db, w, None)
+    f._set("type", "치수")
+    f._set("qty", "2")
+    f._set("resp", "고객")
+    assert not f.save()
+    f.w["partTbd"].click()
+    assert f.save()
+    d, _, _ = _rec(env["data"], f.saved_id)
+    assert d["partTbd"] is True and "원인 부품 조사 중" in part_html(db, d)
+    g = UF.DefectForm(db, w, f.saved_id)
+    assert g.w["partTbd"].isChecked()
+    g._set("partNo", "QP-10299")
+    assert g.save()
+    assert "partTbd" not in _rec(env["data"], f.saved_id)[0]
+
+
+def test_old_empty_record_can_still_be_edited(env):
+    """예전에 부품 · 수량 없이 저장된 기록은 다른 칸을 고칠 수 있음. 있던 값을 새로 비우면 막음."""
+    db, w = env["db"], env["writer"]
+    old = {"id": "old1", "date": "2026-12-01", "source": "공정", "type": "치수", "qty": 0, "resp": "사내"}
+    assert w.save("defects", "old1", old)["ok"]
+    db.put("defects", old)
+    f = UF.DefectForm(db, w, "old1")
+    f.w["desc"].setPlainText("고침")
+    assert f.save()
+    g = UF.DefectForm(db, w, "d1")
+    g._set("qty", "")
+    assert not g.save() and env["boxes"][-1][2].endswith("· 불량수량 (1 이상)")
 
 
 class _FakeWriter:

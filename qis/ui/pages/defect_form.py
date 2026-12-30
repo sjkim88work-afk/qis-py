@@ -28,9 +28,10 @@ from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
 from ..fit import fit_dialog
+from ..help import with_hint
 from ..flow import FlowRow
 from ..grid import FULL, AutoGrid
-from ..widgets import grow_text
+from ..widgets import grow_text, need_text
 from ..dates import DateField
 from ..picker import part_picker
 from ..theme import T
@@ -142,6 +143,7 @@ class DefectForm(QDialog):
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.form = F.open_form(db, rid, preset if not rid else None)
+        F.ask_type(self.form, preset)
         if rcv_id and not rid:
             F.from_receipt(db, self.form, rcv_id)
         self.issue_id = issue_id if not rid else None
@@ -166,6 +168,7 @@ class DefectForm(QDialog):
             self.banner.setWordWrap(True)
             outer.addWidget(self.banner)
         sc = QScrollArea(widgetResizable=True)
+        self.scroll = sc
         sc.setObjectName("cardScroll")          # 새 스타일: 회색 바탕 위 칸 묶음 흰 카드 (v6.1 은 이 이름을 안 씀)
         body = QWidget()
         self.v = QVBoxLayout(body)
@@ -269,18 +272,22 @@ class DefectForm(QDialog):
         pn = self._line("partNo")
         self.pn_pick = part_picker(pn, db, "dparts", fg=lambda: self.form.values.get("fgNo", ""))   # 품번 · 품명 · 차종 · 협력사로 찾음, 완성품 구성품 먼저
         self.pn_pick.picked.connect(lambda t: self._set("partNo", t))
+        self.tbd = QCheckBox("부품 조사 중 (아직 모름)", checked=f.part_tbd)
+        self.tbd.toggled.connect(lambda on: setattr(self.form, "part_tbd", on))
+        self.w["partTbd"] = self.tbd
         g.add(self.lb_pn, pn)
         g.add(self.lb_pm, self._line("partName"))
         g.add(QLabel("협력사"), self._combo("supplierId", labels=sup_lbl))
         lot = QLabel(f"기존 LOT: {f.values.get('lot', '')}", objectName="muted") if f.has_lot else None
         g.add(self.lb_dv, self._date("delivDate"), lot)
+        g.add(self.tbd, span=FULL)
         self.rcv = QComboBox()
         self.rcv.activated.connect(lambda _: self._pick_receipt())
         self.rcv_lbl = QLabel("이 품번의 최근 입고", objectName="muted")
         g.add(self.rcv_lbl, self.rcv, span=2)
         # 불량
         g = self._group("불량", fg4=True)
-        g.add(QLabel("불량유형"), self._combo("type"))
+        g.add(QLabel("불량유형 *"), self._combo("type", labels={"": "— 고르세요 —"}))
         self.lb_qty, self.lb_insp = QLabel(), QLabel()
         g.add(self.lb_qty, self._line("qty", num=True))
         g.add(self.lb_insp, self._line("inspQty", num=True))
@@ -314,8 +321,8 @@ class DefectForm(QDialog):
         g.add(QLabel("식별 방법 · 메모 (임시조치)"), self._text("containment", 44), span=FULL)
         # 처리 · 귀책
         g = self._group("처리 · 귀책")
-        g.add(QLabel("처리"), self._combo("disposition"))
-        g.add(QLabel("귀책"), self._combo("resp"))
+        g.add(with_hint("처리", "특채"), self._combo("disposition"))
+        g.add(with_hint("귀책", "귀책", "FAR"), self._combo("resp"))
         self.esc_lbl = QLabel("수입검사 검출 판정")
         g.add(self.esc_lbl, self._combo("escJudge", labels={"": "판정 전", **{x: f"{'①②③'[i]} {x}" for i, x in enumerate(F.ESC_JUDGE)}}))
         g.add(QLabel("처리 완료일 (NCR 없는 건)"), self._date("doneDate"))
@@ -471,11 +478,11 @@ class DefectForm(QDialog):
         has_fg = bool(v.get("fgNo", "").strip() or v.get("fgName", "").strip())
         self.fg_box.setVisible(not (inc and not has_fg))
         self.part_box.setTitle("입고 부품 (불량 부품)  —  수입검사 — 검사한 부품이 곧 불량 부품입니다" if inc else
-                               "원인 · 의심 부품  —  확인 전이면 의심 부품을 넣거나 비워 두면 ‘조사 중’")
-        self.lb_pn.setText("품번" if inc else "원인·의심 품번")
+                               "원인 · 의심 부품  —  확인 전이면 의심 부품을 넣거나 ‘부품 조사 중’ 을 체크하세요")
+        self.lb_pn.setText("품번 *" if inc else "원인·의심 품번 *")
         self.lb_pm.setText("품명" if inc else "원인·의심 품명")
         self.lb_dv.setText("입고(납품)일자" if inc else "원인 부품 납품일자")
-        self.lb_qty.setText("불량수량" if inc else "불량수량 (원인 부품 기준)")
+        self.lb_qty.setText("불량수량 *" if inc else "불량수량 (원인 부품 기준) *")
         self.lb_insp.setText(F.insp_label(self.form))
         show_esc = R.esc_ask({"source": v.get("source"), "resp": v.get("resp")})
         self.esc_lbl.setVisible(show_esc)
@@ -494,7 +501,7 @@ class DefectForm(QDialog):
                 self.sev_btn[k].blockSignals(False)
             self.sev_val[k].setText(f"<b>{val}</b>")
         S = db.settings
-        self.sev_note["impact"].setText("직접 선택" if f.touched.get("impact") else f"유형 ‘{d['type']}’ 기본값")
+        self.sev_note["impact"].setText("직접 선택" if f.touched.get("impact") else f"유형 ‘{d['type']}’ 기본값" if d["type"] else "불량유형을 고르면 정해집니다")
         self.sev_note["stage"].setText(f"발생처 ‘{d['source']}’ 기준 (자동)")
         self.sev_note["scope"].setText("직접 선택" if f.touched.get("scope") else "수량·비율 기준 자동")
         self.sev_note["repeat"].setText(f"동일 협력사·유형 {S.get('repeatWindow')}일 내 {sv['rp']['n']}회"
@@ -519,10 +526,21 @@ class DefectForm(QDialog):
         if isinstance(o, QComboBox):
             self.form.values["owner"] = o.currentText()
 
+    def _show_missing(self, lack: list[str]) -> None:
+        """빠진 필수 칸을 한 번에 알리고 첫 칸으로."""
+        QMessageBox.warning(self, "저장 전 확인", need_text([F.NEED_DEFECT[k] for k in lack]))
+        w = self.w["partNo" if lack[0] == "part" else lack[0]]
+        self.scroll.ensureWidgetVisible(w, 40, 80)
+        w.setFocus()
+
     def save(self) -> bool:
         if self.ro:
             return False
         self._collect_texts()
+        lack = F.missing(self.db, self.form)
+        if lack:
+            self._show_missing(lack)
+            return False
         self.form.photos = self.photos.ids()
         b = F.build(self.db, self.form, new_id=self._new_id)
         if b.error:

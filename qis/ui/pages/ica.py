@@ -1,7 +1,7 @@
 """사내 대책 창 — v6.1 editIca (수준 · 기한 · 완료일 · 유효성 검증 · 8D / 간이 대책 글 칸 · 표준화 문서 · 검증 LOT · 재대책).
 
 판정 · 저장할 기록은 qis/domain/ica.py 가 만든다 (v6.1 과 같음 — tests/test_ica_golden.py).
-아직 없는 것: 사내 대책서 출력 (출력은 뒤 단계에서 한꺼번에).
+사내 대책서는 저장한 뒤 PDF 로 (양식: qis/domain/def_print.py).
 """
 from __future__ import annotations
 
@@ -61,6 +61,11 @@ class IcaDialog(QDialog):
             outer.addWidget(sc, 1)
             self._build(d)
         bar = QHBoxLayout()
+        self.print_btn = QPushButton("사내 대책서 출력" if self.ro else "저장 후 사내 대책서 출력")
+        self.print_btn.setToolTip("사내 대책서를 PDF 파일로 저장합니다")
+        self.print_btn.setVisible(self.f is not None and self.f.case is None)       # RCA 로 관리하는 건은 RCA 보고서
+        self.print_btn.clicked.connect(self.print_ica)
+        bar.addWidget(self.print_btn)
         bar.addStretch(1)
         c = QPushButton("닫기" if self.ro else "취소")
         c.clicked.connect(self.reject)
@@ -141,7 +146,6 @@ class IcaDialog(QDialog):
         na.textEdited.connect(lambda t: f.values.__setitem__("docNA", t))
         self.w["docNA"] = na
         sl.addWidget(na, 5, 1, 1, 3)
-        sl.addWidget(QLabel("사내 대책서 출력은 뒤 단계에서 넣습니다 (지금은 v6.1 에서 출력).", objectName="muted"), 6, 0, 1, 4)
         self.v.addWidget(self.std)
         # 검증 LOT · 재대책
         self.vf = QGroupBox("검증 LOT  —  대책 적용 뒤의 LOT 별 결과 (LOT 가 없으면 비워 둠)")
@@ -197,6 +201,13 @@ class IcaDialog(QDialog):
         if warns:
             QMessageBox.information(self, "저장 알림", "\n".join(warns))
         return True
+
+    def print_ica(self) -> str:
+        """저장한 뒤 사내 대책서 PDF (v6 '저장 후 출력'). 보기 전용이면 저장 없이."""
+        from . import ncr_print
+        if ncr_print.busy() or not (self.ro or self.save()):
+            return ""
+        return ncr_print.save_defect_pdf(self.parentWidget() or self, self.db, "ica", self.f.did, self.notify)
 
     def save(self) -> bool:
         if self.ro:

@@ -505,6 +505,8 @@ def test_log_evidence_new_ncr_waits_for_save(env):
     from qis.ui.pages import ncr_form as UN
     db, w, data, tmp = env["db"], env["writer"], env["data"], env["tmp"]
     dlg = UN.NcrDialog(db, w, None)
+    dlg.set("supplierId", "s3")
+    dlg.set("basis", "기타")
     lw = dlg.logw
     assert lw.deferred and lw.mode == ("add",)
     lw.e_text.setPlainText("현장 확인")

@@ -77,6 +77,14 @@ def _save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None]
     return _write(parent, r, notify)
 
 
+def save_defect_pdf(parent, db: Db, kind: str, did: str, notify: Callable[[str], None] = lambda m: None) -> str:
+    """불량의 출력 — kind: 'far' (FAR 요청서) · 'ica' (사내 대책서). 돌려줌: 저장한 경로 ('' = 취소 · 실패)."""
+    from ...domain import def_print as DP
+    from ...files import reader
+    build = DP.far_html if kind == "far" else DP.ica_html
+    return save_report(parent, lambda: build(db, did, reader(db.data_dir)), notify) if db.by_id("defects", did) else ""
+
+
 def save_report(parent, build: Callable[[], dict], notify: Callable[[str], None] = lambda m: None) -> str:
     """다른 보고 (대시보드 주간 · 월간 보고 등): build() → {html, fname, margin_mm} 를 같은 방법으로 PDF 로. 돌려줌: 저장한 경로 ('' = 취소 · 실패)."""
     if _busy[0]:

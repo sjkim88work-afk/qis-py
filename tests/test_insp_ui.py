@@ -171,6 +171,7 @@ def test_fail_asks_then_defect_linked(env, monkeypatch):
     def dfill(self):
         seen.append((self.insp_id, self.form.values["source"], self.form.values["partNo"], self.form.values["desc"]))
         self._set("type", "누락/결품")
+        self._set("qty", "1")
         self.save()
         return self.result()
     monkeypatch.setattr(UD.DefectForm, "exec", dfill)
@@ -299,6 +300,7 @@ def test_defect_link_refused_reports_failure(env):
     db, w, data = env["db"], env["writer"], env["data"]
     f = UD.DefectForm(db, _Refuse(w, "inspections"), None, preset=IN.defect_preset(db, "x3"), insp_id="x3")
     f._set("type", "누락/결품")
+    f._set("qty", "1")
     assert not f.save() and f.saved_id is None and env["boxes"][-1][0] == "critical"
     did = f._new_id
     f.writer = w

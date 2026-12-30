@@ -21,6 +21,7 @@ from ...domain import Db
 from ...domain import a3 as A
 from ...domain import prog as PG
 from ...domain import prog_view as PV
+from ...domain.terms import ball_text
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
@@ -37,6 +38,11 @@ def _due_html(due: dict) -> str:
     if due.get("cls"):
         return badge(due["t"], due["cls"])
     return muted(due["t"]) if due["t"] == "-" else f"<span style='font-family:monospace'>{escape(due['t'])}</span>"
+
+
+def _cells(db: Db, c: dict) -> dict:
+    x = PG.row_cells(db, c)
+    return {**x, "st": ball_text(x["st"])}
 
 
 class HistWindow(QDialog):
@@ -215,7 +221,7 @@ class ProgPage(ActRunner, QWidget):
         self.help.setText((L.help, more + PV.HELP_BOARD, more + PV.HELP_TIME)[i])
         if i == 0:
             return
-        cells = [PG.row_cells(db, c) for c in L.rows]
+        cells = [_cells(db, c) for c in L.rows]
         if i == 1:
             self.board.draw(PV.board(db, L.rows, self.f.kind, self.f.done), cells, L.rows, [_due_html(x["due"]) for x in cells], L.sel, L.empty)
         else:
@@ -321,7 +327,7 @@ class ProgPage(ActRunner, QWidget):
             t.setRowCount(len(L.rows))
         selc = L.sel
         for i, c in enumerate(L.rows):
-            x = PG.row_cells(db, c)
+            x = _cells(db, c)
             for col, txt in enumerate((x["name"], x["sup"], x["st"])):
                 it = QTableWidgetItem(txt)
                 it.setToolTip(x["title"])

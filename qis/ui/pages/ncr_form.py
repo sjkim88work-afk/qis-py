@@ -34,7 +34,7 @@ from .defect_form import DateField, save_changes
 from .ncr_eval import EvalBox
 from ..fit import fit_dialog
 from ..grid import AutoGrid
-from ..widgets import grow_text
+from ..widgets import grow_text, need_text
 from ..picker import part_picker
 from ..theme import T
 from ..gone import gone
@@ -174,7 +174,7 @@ class NcrDialog(QDialog):
 
     def _build_a(self):
         g = self._grid("a")
-        for i, (lab, key) in enumerate([("NCR 번호 (비우면 저장 때 자동)", "no"), ("발행일 *", "issueDate"), ("협력사", "supplierId"), ("담당자", "owner"),
+        for i, (lab, key) in enumerate([("NCR 번호 (비우면 저장 때 자동)", "no"), ("발행일 *", "issueDate"), ("협력사 *", "supplierId"), ("담당자", "owner"),
                                         ("품번", "partNo"), ("품명", "partName")]):
             self._put(g, i // 3, i % 3, lab, key)
         self._put(g, 2, 0, "제목", "title", 3)
@@ -217,7 +217,7 @@ class NcrDialog(QDialog):
         self._put(g2, 3, 0, "대책 요청일", "requestDate")
         self._put(g2, 3, 1, "회신 기한", "dueDate")
         lay = self._page("a")
-        lay.addWidget(QLabel("<b>연결된 불량</b>"))
+        lay.addWidget(QLabel("<b>연결된 불량</b>  —  발행 근거가 ‘불량’이면 1건 이상 필요합니다"))
         self.links = QTableWidget(0, 6)
         self.links.setHorizontalHeaderLabels(["발생일", "부품", "유형", "수량", "심각도", ""])
         self.links.verticalHeader().hide()
@@ -748,6 +748,12 @@ class NcrDialog(QDialog):
     # ---- 저장 ----
     def save(self) -> bool:
         if self.ro:
+            return False
+        lack = F.missing(self.db, self.f)
+        if lack:
+            self.go_tab("a")
+            QMessageBox.warning(self, "저장 전 확인", need_text([F.NEED_NCR[k] for k in lack]))
+            (self.cand if lack[0] == "links" else self.w[lack[0]]).setFocus()
             return False
         draft = self.logw.draft() if self.logw is not None else None      # 진행 기록에 쓰던 내용도 함께 — 한 번에 저장 (v6 tlPushDraft · 내용이 있을 때만)
         boxes = [self.docbox[k] for k in ("concDocs", "noticeDocs", "replyDocs")]       # v6 concCommit · dkCommit 순서
