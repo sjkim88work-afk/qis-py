@@ -23,6 +23,8 @@ from qis.domain import qrqc_form as QF
 from qis.domain.js import js_str
 from qis.write.writer import diff
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
 GOLD = json.loads((Path(__file__).parent / "golden" / "qrqc_v61.json").read_text(encoding="utf-8"))
 BY = {c["name"]: c for c in GOLD["cases"]}
 BASE = {(r["coll"], r["id"]): r["data"] for r in GOLD["base"]}

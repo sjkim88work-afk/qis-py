@@ -205,7 +205,7 @@ class CritCard(QPushButton):
             restyle(self)
         bits = [f"{badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])} <b>{escape(c['name'])}</b>",
                 f"<span style='color:{T['sub']}'>{escape(c['note']) if c['note'] else '상세내용 없음'}</span>"]
-        meta = " · ".join(x for x in (f"완료 {c['done']}" if c["done"] else "", c["meta"]) if x)
+        meta = " · ".join(x for x in (f"기한 {c['plan']}" if c["plan"] != c["base"] else "", f"완료 {c['done']}" if c["done"] else "", c["meta"]) if x)
         if meta:
             bits.append(f"<span style='color:{T['sub']};font-size:12px'>{escape(meta)}</span>")
         self.lab.setText("<br>".join(bits))
@@ -273,7 +273,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         links.addStretch(1)
         bv.addLayout(links)
         bv.addWidget(QLabel(f"<b>Exit Criteria</b> <span style='color:{T['sub']};font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 창이 "
-                            "열립니다. 계획일은 발견일자 기준입니다.</span>", wordWrap=True))
+                            "열립니다. 기한은 발견일자를 기준으로 정해지고, 항목마다 바꿀 수 있습니다.</span>", wordWrap=True))
         self.legend = QLabel(textFormat=Qt.RichText)
         bv.addWidget(self.legend)
         grid = AutoGrid(min_w=170, hgap=8, vgap=8, fill=True)    # 기한 순 (24HR → 14D) — v6.1 의 카드 9개와 일부러 다름
@@ -356,6 +356,8 @@ class QrqcDialog(LinkedDefects, QDialog):
         sb.addStretch(1)
         v.addLayout(sb)
         g = AutoGrid()                                   # v6 .fg (완료일자 · 확인자 · 상세내용 한 줄 전체)
+        self.ed_due = DateField("")
+        self.ed_due.dateChanged.connect(lambda _: self._loading or self.cset("due", self.ed_due.iso()))
         self.ed_done = DateField("")
         self.ed_done.dateChanged.connect(lambda _: self._loading or self.cset("done", self.ed_done.iso()))
         self.ed_checker = QLineEdit()
@@ -364,6 +366,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         self.ed_note.setPlaceholderText("무엇을 · 어떻게 했는지, 확인한 결과")
         grow_text(self.ed_note, 96)          # 글에 맞춰 자람 (마감 2)
         self.ed_note.textChanged.connect(lambda: self._loading or self.cset("note", self.ed_note.toPlainText(), quiet=True))
+        g.add(QLabel("기한"), self.ed_due)
         g.add(QLabel("완료일자"), self.ed_done)
         g.add(QLabel("확인자"), self.ed_checker)
         g.add(QLabel("상세내용"), self.ed_note, span=FULL)
@@ -421,8 +424,8 @@ class QrqcDialog(LinkedDefects, QDialog):
         r = self.db.by_id("qrqcs", self.rid) or {}
         cc = Q.QQ_CK[d.k]
         self.editor.setWindowTitle(c["title"])
-        self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:{T['sub']};font-size:12px'>계획일 "
-                              f"{escape(Q.qq_plan(r, cc))}" + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + "</span>")
+        self.ed_title.setText(f"<b style='font-size:15px'>{escape(c['title'])}</b> &nbsp; <span style='color:{T['sub']};font-size:12px'>정해진 기한 "
+                              f"{escape(Q.qq_base(r, cc))}" + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + "</span>")
         lk = c["rca"]
         ro = self.ro or lk                     # RCA 로 넘긴 항목은 RCA 에서만 적음
         if lk:
@@ -433,11 +436,12 @@ class QrqcDialog(LinkedDefects, QDialog):
             b.setChecked(d.s == st)
             b.setStyleSheet(f"color:{_SBTN[st]};font-weight:600" if d.s == st else "")
             b.setEnabled(not ro)
+        self.ed_due.set_iso(d.due)
         self.ed_done.set_iso(d.done)
         self.ed_checker.setText(d.checker)
         if self.ed_note.toPlainText() != d.note:
             self.ed_note.setPlainText(d.note)
-        for w in (self.ed_done, self.ed_checker, self.ed_note):
+        for w in (self.ed_due, self.ed_done, self.ed_checker, self.ed_note):
             w.setEnabled(not ro)
         self._loading = False
         if self._files_of is not d:            # 항목을 새로 열 때만 다시 만듦 (붙인 새 파일은 항목 저장까지 상자에)
@@ -468,10 +472,10 @@ class QrqcDialog(LinkedDefects, QDialog):
         return FileOps(put=[{**r, "defectId": rid} for r in b.new_recs()], drop=list(b.removed))
 
     def cset(self, key: str, v, quiet: bool = False) -> None:
-        """v6 qqSet — 완료(G)로 바꾸면 비어 있는 완료일자 · 확인자를 채움."""
+        """v6 qqSet — 완료(G)로 바꾸면 비어 있는 완료일자 · 확인자를 채움. 완료일자를 넣으면 완료로 바꿈 (QF.crit_edit)."""
         if self.draft is None or self.ro or self.draft.k in QR.keys_of(self.db, self.db.by_id("qrqcs", self.rid)):
             return
-        QF.crit_set(self.db, self.draft, key, v)
+        QF.crit_edit(self.db, self.draft, key, v)
         if not quiet:
             self._fill_editor()
 
@@ -574,7 +578,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         if n:
             late = n["days"] < 0
             t = f"{n['l']} {-n['days']}일 늦음" if late else f"다음: {n['l']} · 오늘까지" if n["days"] == 0 else f"다음: {n['l']} · {n['days']}일 남음"
-            sub = f"계획 {n['plan']}" + (f" · 늦은 항목 {n['more']}개 더 있음" if n["more"] else "")
+            sub = f"기한 {n['plan']}" + (f" · 늦은 항목 {n['more']}개 더 있음" if n["more"] else "")
             col = T["red"] if late else T["ink"]
             self.now_t.setText(f"<b style='color:{col}'>{escape(t)}</b> &nbsp; <span style='color:{T['sub']}'>{escape(sub)}</span>")
             self.b_now.setText("RCA에서 적기" if n["rca"] else "항목 적기")
@@ -587,7 +591,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         for g, (f, hd) in self.cols.items():
             L = [by[c["k"]] for c in Q.QQ_CRIT if c["g"] == g]
             late = not d["done"] and any(c["over"] for c in L)
-            hd.setText(f"<b>{g}</b> <span style='color:{T['red'] if late else T['sub']}'>{escape(L[0]['plan'])}{' · 초과' if late else ''}</span>")
+            hd.setText(f"<b>{g}</b> <span style='color:{T['red'] if late else T['sub']}'>{escape(L[0]['base'])}{' · 초과' if late else ''}</span>")
             f.setProperty("late", late)
             restyle(f)
 

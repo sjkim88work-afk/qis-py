@@ -4,7 +4,7 @@
 기록은 v6 처럼 할 때마다 바로 저장한다. 순서 · 저장할 기록은 qis/domain/logs.py (v6.1 과 같음 — tests/test_costlog_golden.py).
 증빙 첨부 (사진 · 문서 — 파일 선택 · 끌어다 놓기 · 쓰는 칸에서 Ctrl+V): 기록을 저장할 때 함께 저장 (qis/ui/attach_box.py).
 고른 기록의 증빙은 표 아래에 (누르면 크게 보기 · 열기). 기록에서 빼도 파일은 지우지 않음 (v6 과 같음).
-이슈는 쓰는 칸을 팝업으로 띄움 (_FormPopup), 다른 창은 표 아래에.
+이슈 · 신속대응은 쓰는 칸을 팝업으로 띄움 (_FormPopup), 다른 창은 표 아래에.
 아직 없는 것: 기록 출력.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ _HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class _FormPopup(QDialog):
-    """쓰는 칸을 담는 팝업 (이슈 — 2026-12-29 사용자). Esc · ✕ 도 '취소' 와 같은 길로 닫음 (쓰던 것이 있으면 물음).
+    """쓰는 칸을 담는 팝업 (이슈 · 신속대응 — 2026-12-29 · 30 사용자). Esc · ✕ 도 '취소' 와 같은 길로 닫음 (쓰던 것이 있으면 물음).
     한 줄 칸의 Enter 로 저장 · 닫기 단추가 눌리지 않음."""
 
     def __init__(self, parent: QWidget, on_cancel: Callable[[], None]):
@@ -132,8 +132,8 @@ class LogDialog(QDialog):
         v.addLayout(self.sel_ev)
         self._sel_box: AttachBox | None = None
         self.pending: dict[str, dict] = {}    # 붙였지만 아직 저장하지 않은 증빙 (새 건 — 창을 저장할 때 함께)
-        # 쓰는 칸 (새 기록 · 수정 · 취소 사유) — 이슈는 팝업으로 띄움, 다른 창은 표 아래에
-        self.pop = _FormPopup(self, self._cancel) if kind == "issue" and not self.ro else None
+        # 쓰는 칸 (새 기록 · 수정 · 취소 사유) — 이슈 · 신속대응은 팝업으로 띄움, 다른 창은 표 아래에
+        self.pop = _FormPopup(self, self._cancel) if kind in ("issue", "qrqc") and not self.ro else None
         self._snap: tuple | None = None       # 팝업을 열 때의 값 (닫을 때 쓰던 것이 있는지)
         self._fsc = self._sc                  # 쓰는 칸을 품은 굴림 영역 (커서 따라가기)
         self.form = QGroupBox() if self.pop is None else QWidget()      # 팝업은 제목 줄이 있어 묶음 상자가 필요 없음

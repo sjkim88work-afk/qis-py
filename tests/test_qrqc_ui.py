@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMessageBox
 
@@ -51,6 +51,11 @@ def env(tmp_path, qapp, monkeypatch):
     yield {"data": data, "db": db, "writer": w, "boxes": boxes, "asked": asked, "answers": answers}
     w.close()
     store.close()
+    # 시험이 만든 창은 여기서 지움 — 부모 없는 창이 끝까지 남으면 파이썬이 꺼질 때 Qt 가 죽는 일이 있음 (프로그램에서는 주 창이 부모라 해당 없음)
+    for x in qapp.topLevelWidgets():
+        if isinstance(x, UQ.QrqcDialog):
+            x.deleteLater()
+    qapp.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def _rec(data, coll, rid):
@@ -192,6 +197,53 @@ def test_crit_opens_as_popup(env, qapp):
     assert d2.editor.isVisible()
     d2.editor.reject()
     d2.close()
+
+
+def test_done_date_completes_due_and_auto_log(env):
+    """완료일자를 넣으면 완료, 기한은 항목마다 바꿈, 저장하면 바뀐 내용이 진행 기록에 저절로 (2026-12-31 사용자)."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    dlg.pick("rca")
+    base = Q.qq_base(db.by_id("qrqcs", "w3"), Q.QQ_CK["rca"])
+    assert dlg.ed_due.iso() == base
+    dlg.sbtn["R"].click()
+    dlg.ed_done.set_iso(TODAY)                                             # 완료일자 → 완료 · 확인자
+    assert dlg.draft.s == "G" and dlg.sbtn["G"].isChecked() and dlg.draft.checker
+    dlg.sbtn["Y"].click()                                                  # 되돌리면 완료일자를 비움
+    assert dlg.draft.done == "" and not dlg.ed_done.iso()
+    dlg.ed_due.set_iso("2099-01-05")
+    dlg.ed_note.setPlainText("금형 점검")
+    n = len(_rec(data, "qrqcs", "w3")["logs"])
+    assert dlg.crit_save()
+    r = _rec(data, "qrqcs", "w3")
+    assert r["crit"]["rca"]["due"] == "2099-01-05" and Q.qq_plan(r, Q.QQ_CK["rca"]) == "2099-01-05" and not Q.qq_over(db, r, Q.QQ_CK["rca"])
+    assert len(r["logs"]) == n + 1 and r["logs"][-1]["sys"] and "상세내용: 금형 점검" in r["logs"][-1]["text"] and f"기한 {base} → 2099-01-05" in r["logs"][-1]["text"]
+    dlg.pick("rca")                                                        # 상태가 그대로여도 바뀐 내용은 남음
+    dlg.ed_note.setPlainText("금형 점검 · 교체")
+    assert dlg.crit_save()
+    x = _rec(data, "qrqcs", "w3")["logs"]
+    assert len(x) == n + 2 and x[-1]["kind"] == "항목 기록" and x[-1]["text"] == "2D 원인분석\n상세내용: 금형 점검 · 교체"
+    dlg.pick("rca")
+    assert dlg.crit_save() and len(_rec(data, "qrqcs", "w3")["logs"]) == n + 2      # 바뀐 것이 없으면 남기지 않음
+    dlg.pick("rca")
+    dlg.ed_due.set_iso(base)                                               # 정해진 기한으로 되돌리면 따로 적지 않음
+    assert dlg.crit_save() and "due" not in _rec(data, "qrqcs", "w3")["crit"]["rca"]
+
+
+def test_log_form_opens_as_popup(env, qapp):
+    """'+ 조치 · 진행 기록 남기기' 는 팝업 — 기록이 없는 건도 저절로 뜨지 않고, 저장하면 닫힘."""
+    db, w = env["db"], env["writer"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    dlg.show()
+    qapp.processEvents()
+    lw = dlg.logw
+    assert lw.mode is None and not lw.pop.isVisible() and lw.btn["add"].isEnabled()
+    lw.btn["add"].click()
+    assert lw.pop.isVisible() and lw.pop.isModal() and lw.e_text.window() is lw.pop and lw.b_save.window() is lw.pop
+    lw.e_text.setPlainText("라인 점검")
+    lw.b_save.click()
+    assert not lw.pop.isVisible() and dlg.isVisible() and _rec(env["data"], "qrqcs", "w3")["logs"][-1]["text"] == "라인 점검"
+    dlg.close()
 
 
 def test_save_all_saves_draft_and_log(env):
