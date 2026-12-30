@@ -125,3 +125,11 @@ def test_print_far_saves_then_pdf(env, monkeypatch, tmp_path):
     assert _rec(env["data"], "d5")["inv"]["farReq"] == "2026-12-11" and "2026-12-18" in html[0]
     ro = UI.InvDialog(env["db"], None, "d5", stage="req")          # 보기 전용: 저장 없이 출력
     assert ro.print_btn.text() == "FAR 요청서 출력" and ro.print_far() == str(out) and len(html) == 2
+
+
+def test_logo_note(env):
+    """로고가 없으면 FAR 요청 칸에 등록할 곳을 알리고, 있으면 숨김."""
+    from def_print_cases import PNG
+    assert not UI.InvDialog(env["db"], env["writer"], "d5", stage="req").logo_note.isHidden()
+    env["db"].settings["logo"] = PNG
+    assert UI.InvDialog(env["db"], env["writer"], "d5", stage="req").logo_note.isHidden()
