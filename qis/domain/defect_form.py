@@ -103,6 +103,7 @@ class Form:
     contain: list = field(default_factory=list)   # 봉쇄 · 재고 처리 표의 줄 (v6 curContain) — NCR 이 있으면 보기만
     contain_ro: bool = False
     photos: list | None = None    # 사진 칸의 첨부 id (v6 curPhotos 순서). None 이면 있던 것 그대로 (새 불량은 [])
+    part_tbd: bool = False        # ‘부품 조사 중’ — 부품을 아직 모른 채 등록 (기록의 partTbd). v6.1 에 없음
     nosel: set = field(default_factory=set)   # 목록에 없는 값을 넣어 아무것도 고르지 않은 선택 상자 — 저장할 때 그 칸은 빠짐 (브라우저 FormData)
 
 
@@ -142,7 +143,7 @@ def open_form(db: Db, rid: str | None = None, preset: dict | None = None) -> For
                 closed=truthy(cl), has_lot=truthy(d.get("lot")) and not truthy(d.get("delivDate")),
                 rcv_id=str(or_(d.get("rcvId"), "")), lists=lists,
                 contain=[K.ct_row(r) for r in rows if isinstance(r, dict)] if not dct["ro"] else list(dct["rows"]),
-                contain_ro=bool(dct["ro"]))
+                contain_ro=bool(dct["ro"]), part_tbd=truthy(d.get("partTbd")))
 
 
 # ---- 자동 채움 (칸을 고칠 때) ----
@@ -283,6 +284,46 @@ def sev_draft(db: Db, f: Form) -> dict:
 def insp_label(f: Form) -> str:
     inc = "수입" in f.values.get("source", "")
     return "입고수량 (로트)" if inc or f.rcv_id else "입고(로트) · 생산수량"
+
+
+# ---- 필수 칸 (2026-12-30 사용자: 빈 기록은 막고 '조사 중' 은 허용 — v6.1 에 없는 확인이라 build 밖에 둠) ----
+PART_KEYS = ("partNo", "partName", "fgNo", "fgName")
+NEED_DEFECT = {"date": "발생일", "part": "부품 — 품번 · 품명 · 완성품 중 하나 (모르면 ‘부품 조사 중’ 체크)", "type": "불량유형", "qty": "불량수량 (1 이상)"}
+
+
+def _has_part(v: dict) -> bool:
+    return any(js_trim(_html_text(v.get(k))) for k in PART_KEYS)
+
+
+def _empty(v: dict, tbd: bool) -> list[str]:
+    out = [] if v.get("date") else ["date"]
+    if not _has_part(v) and not tbd:
+        out.append("part")
+    if not js_trim(_html_text(v.get("type"))):
+        out.append("type")
+    if not num(v.get("qty")) > 0:
+        out.append("qty")
+    return out
+
+
+def missing(db: Db, f: Form) -> list[str]:
+    """저장을 막을 빈 칸 (NEED_DEFECT 의 열쇠, 화면 순서). 이미 있던 기록은 이번에 새로 비운 칸만 —
+    예전에 빈 채 저장된 기록도 다른 칸을 고칠 수 있게."""
+    now = _empty(f.values, f.part_tbd)
+    if not any(f.lists.get("type") or []):               # 설정의 불량유형 목록이 비어 있으면 고를 수 없으므로 묻지 않음
+        now = [k for k in now if k != "type"]
+    old = db.by_id("defects", f.rid) if f.rid else None
+    if not old:
+        return now
+    had = _empty(old, truthy(old.get("partTbd")))
+    return [k for k in now if k not in had]
+
+
+def ask_type(f: Form, preset: dict | None = None) -> None:
+    """새 불량: 불량유형을 미리 골라 두지 않음 (v6.1 은 목록의 첫 유형이 골라져 있어 그대로 저장되기 쉬움)."""
+    if not f.rid and not truthy((preset or {}).get("type")):
+        f.lists["type"] = [""] + [x for x in f.lists["type"] if x]
+        f.values["type"] = ""
 
 
 # ---- 비용 · 구상 (창에 칸이 없어도 저장할 때 v6 과 같이 정리) ----
@@ -453,6 +494,10 @@ def build(db: Db, f: Form, now: str | None = None, new_id: str | None = None) ->
         d.pop("sevLock", None)
     else:
         d = {"id": new_id or uid(), **o, "ncrId": "", "photos": []}
+    if f.part_tbd and not _has_part(d):           # 부품을 넣으면 ‘조사 중’ 표시는 저절로 빠짐
+        d["partTbd"] = True
+    else:
+        d.pop("partTbd", None)
     d["photos"] = list(f.photos) if f.photos is not None else list(d.get("photos") or []) if rid else []
     d = _drop_undef(d)
     d["updatedAt"] = now

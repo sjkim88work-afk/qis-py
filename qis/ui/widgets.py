@@ -52,6 +52,11 @@ def add_title(row, text: str) -> QLabel | None:
     return lab
 
 
+def need_text(names: list[str]) -> str:
+    """빠진 필수 칸 알림 글 — 한 줄에 하나."""
+    return "아래 칸을 채운 뒤 저장하세요.\n\n" + "\n".join(f"· {tr(x)}" for x in names)
+
+
 class NoteLabel(QLabel):
     """화면 안 알림 줄 (저장 결과 등). 새 스타일: 글이 없으면 숨겨 빈 줄을 남기지 않음. v6.1: 늘 자리를 둠 (전과 같음)."""
 

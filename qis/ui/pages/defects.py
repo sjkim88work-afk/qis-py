@@ -47,7 +47,7 @@ def sev_html(db: Db, d: dict) -> tuple[str, str]:
 def part_html(db: Db, d: dict) -> str:
     if truthy(d.get("partNo")) or truthy(d.get("partName")):
         h = f"<b>{escape(str(or_(d.get('partNo'), '')))}</b><br>{muted(str(or_(d.get('partName'), '')))}"
-    elif R.inv_open(db, d):
+    elif truthy(d.get("partTbd")) or R.inv_open(db, d):
         h = badge("원인 부품 조사 중", "warn")
     else:
         h = muted("원인 부품 없음")

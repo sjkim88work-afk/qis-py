@@ -214,6 +214,7 @@ def test_new_ncr_logs_wait_for_issue(env):
     dlg = UF.NcrDialog(db, w, None)
     lw = dlg.logw
     assert lw.deferred and lw.mode == ("add",) and not dlg.f.other
+    dlg.f.values["basis"] = "기타"                                                # 연결된 불량 없이 발행
     lw.e_text.setPlainText("현장 확인")
     assert lw.commit() and w.calls == 0 and dlg.f.other                          # 저장하지 않고 창에 둠
     assert [x["text"] for x in dlg.f.book.own] == ["현장 확인"] and any(x.get("text") == "현장 확인" for x in lw.rows)
@@ -230,9 +231,27 @@ def test_renumbered_ncr_notice_shows_saved_number(env):
     w = _Count(env["writer"], renumber="NCR-9999-001")
     dlg = UF.NcrDialog(db, w, None, notify=seen.append)
     dlg.set("supplierId", "s3")
+    dlg.set("basis", "기타")
     assert dlg.save()
     assert db.by_id("ncrs", dlg.saved_id)["no"] == "NCR-9999-001"
     assert seen[-1].startswith("NCR-9999-001 저장됨") and "NCR-9999-001(으)로 정해졌습니다" in seen[-1]
+
+
+def test_empty_ncr_is_blocked(env):
+    """협력사 · 연결된 불량 없이 발행하지 않음. 공정 감사 등 다른 근거는 불량 없이 발행."""
+    db, w = env["db"], _Count(env["writer"])
+    dlg = UF.NcrDialog(db, w, None)
+    assert not dlg.save() and w.calls == 0
+    msg = env["boxes"][-1][2]
+    assert "· 협력사" in msg and "· 연결된 불량" in msg
+    dlg.set("supplierId", "s3")
+    assert not dlg.save() and "협력사" not in env["boxes"][-1][2]
+    dlg.set("basis", "공정 감사")
+    assert dlg.save() and w.calls == 1
+    # 있던 NCR: 협력사를 새로 비우면 막음
+    e = UF.NcrDialog(db, w, dlg.saved_id)
+    e.set("supplierId", "")
+    assert not e.save() and w.calls == 1
 
 
 def test_window_delete_rework_rca(env):

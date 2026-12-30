@@ -3735,5 +3735,19 @@
 "1년 전체": "Whole year",
 "직접 지정": "Custom dates",
 "{}년": "{}",
-"{}월": "{}"
+"{}월": "{}",
+"부품 — 품번 · 품명 · 완성품 중 하나 (모르면 ‘부품 조사 중’ 체크)": "Part — one of part no. · part name · finished product (if unknown, tick ‘Part under investigation’)",
+"불량수량 (1 이상)": "Defect qty (1 or more)",
+"연결된 불량 1건 이상 (발행 근거가 ‘불량’일 때)": "One or more linked defects (when the basis of issue is ‘Defect’)",
+"부품 조사 중 (아직 모름)": "Part under investigation (not known yet)",
+"불량유형 *": "Defect type *",
+"— 고르세요 —": "— Select —",
+"원인 · 의심 부품  —  확인 전이면 의심 부품을 넣거나 ‘부품 조사 중’ 을 체크하세요": "Cause · suspect part  —  if not confirmed, enter the suspect part or tick ‘Part under investigation’",
+"원인·의심 품번 *": "Cause·suspect part no. *",
+"불량수량 *": "Defect qty *",
+"불량수량 (원인 부품 기준) *": "Defect quantity (cause part) *",
+"불량유형을 고르면 정해집니다": "Set when you select the defect type",
+"협력사 *": "Supplier *",
+"—  발행 근거가 ‘불량’이면 1건 이상 필요합니다": "—  at least one is necessary if the basis of issue is ‘Defect’",
+"아래 칸을 채운 뒤 저장하세요.": "Fill in the fields below, then save."
 }
