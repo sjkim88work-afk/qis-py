@@ -328,7 +328,7 @@ class RcaPage(ActRunner, QWidget):
 
     def _draw_acts(self) -> None:
         """조치 표 — RCA 창의 조치 탭과 같은 칸 (v6 czActRow). 칸을 고치면 바로 저장, RCA 번호를 누르면 그 RCA 의 조치 탭."""
-        from .rca_case import _Wheel, act_table, focus_restore, focus_state, retire
+        from .rca_case import act_table, focus_restore, focus_state, retire
         if hasattr(self, "later"):
             self.later.pending = False
         db = self.db
@@ -337,9 +337,7 @@ class RcaPage(ActRunner, QWidget):
         self.act_note.setText(RL.act_note(db, self.act_f))
         L = self.acts = RL.act_rows(db, self.act_f)
         rows = [{**C.act_row(db, db.by_id("actions", r["id"])), "case": r["case"], "case_id": r["case_id"]} for r in L] or [{"empty": RL.ACT_EMPTY}]
-        if not hasattr(self, "_wheel"):
-            self._wheel = _Wheel(self)
-        t = act_table(self, rows, True, self.ro, self._wheel, self.act_set, self.del_act, lambda *a: None,
+        t = act_table(self, rows, True, self.ro, self.act_set, self.del_act, lambda *a: None,
                       lambda cid: self.run(("czOpenCase", cid, "actions")))
         st = focus_state(self.atable)
         self._drawing = True

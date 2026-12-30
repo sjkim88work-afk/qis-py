@@ -28,7 +28,7 @@ from ..flow import FlowRow
 from .. import lazycells
 from ..rich import badge, muted
 from ..undo import Track
-from ..widgets import grow_text, list_panel, page, segment, toolbar
+from ..widgets import Combo, grow_text, list_panel, page, segment, toolbar
 from ..theme import T
 from .defect_form import save_changes
 from .issue_form import UI_ASK, _confirm
@@ -86,7 +86,7 @@ class SupDialog(QDialog):
         self.ed["country"].setCompleter(comp)
         self.ed["country"].setToolTip(" · ".join(f"{k} {n}" for k, n in M.COUNTRY.items()))
         self.ed["country"].textEdited.connect(self._country)
-        self.region = QComboBox()
+        self.region = Combo()
         rv = self.f.vals["region"]
         for x in M.REGIONS + ([rv] if rv and rv not in M.REGIONS else []):     # v6 opts — 목록에 없는 값도 보임
             self.region.addItem(x)
@@ -192,7 +192,7 @@ class SupDialog(QDialog):
             self.ct.setCellWidget(r, 0, self._center(rb))
         else:
             self.ct.setCellWidget(r, 0, QWidget())
-        role = QComboBox()
+        role = Combo()
         rv = c.get("role")
         roles = M.ROLES + ([M._js(rv)] if M.truthy(rv) and rv not in M.ROLES else [])
         role.addItems(roles)
@@ -274,7 +274,7 @@ class SupDialog(QDialog):
     def _replace_box(self) -> QGroupBox:
         gb = QGroupBox("담당자 교체")
         g = QGridLayout(gb)
-        self.rp_old = QComboBox()
+        self.rp_old = Combo()
         self.rp_date = QLineEdit(placeholderText="YYYY-MM-DD")
         self.rp_name, self.rp_dept, self.rp_phone, self.rp_mobile, self.rp_email = (QLineEdit() for _ in range(5))
         self.rp_keep = QCheckBox("기존 담당자를 다른 역할로 유지")
@@ -402,7 +402,7 @@ class PartDialog(QDialog):
         g.addWidget(SupDialog._lab("품번 *", self.ed["partNo"]), 0, 0)
         g.addWidget(SupDialog._lab("품명", self.ed["name"]), 0, 1)
         g.addWidget(SupDialog._lab("차종", self.ed["model"]), 1, 0)
-        self.sup = QComboBox()
+        self.sup = Combo()
         self.sup.addItem("-", "")
         for sid, t in M.sup_opts(db):
             self.sup.addItem(t, sid)
@@ -414,7 +414,7 @@ class PartDialog(QDialog):
         ph.setContentsMargins(0, 0, 0, 0)
         self.price = QLineEdit(self.f.vals["price"])
         self.price.setValidator(QRegularExpressionValidator(_NUM_RX, self.price))
-        self.cur = QComboBox()
+        self.cur = Combo()
         self.cur.addItems(M.CURS)
         self.cur.setCurrentText(self.f.vals["currency"])
         ph.addWidget(self.price, 1)
@@ -423,7 +423,7 @@ class PartDialog(QDialog):
         pw = SupDialog._lab("단가", pr)
         pw.layout().addWidget(self.fx)
         g.addWidget(pw, 2, 0)
-        self.safety = QComboBox()
+        self.safety = Combo()
         so = M.safety_opts(self.f)
         self.safety.addItems(so)
         self.safety.setCurrentText(self.f.vals["safety"])

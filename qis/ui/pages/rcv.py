@@ -30,6 +30,7 @@ from .defect_form import save_changes
 from .issue_form import _confirm
 from .sup import _fit, _item, _table
 from ..gone import gone
+from ..widgets import Combo
 
 UI_FILE: dict[str, Callable] = {}     # 시험에서 파일 고르기를 바꿔 끼움: 'open'() → 경로 | None · 'save'(이름) → 경로 | None
 _MONTH = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
@@ -134,7 +135,7 @@ class _Base(QDialog):
 
     def _sheet_box(self, row: QHBoxLayout | FlowRow) -> None:
         self.sheet_lab = QLabel("시트")
-        self.sheet_box = QComboBox()
+        self.sheet_box = Combo()
         self.sheet_box.currentIndexChanged.connect(self._sheet)
         row.addWidget(self.sheet_lab)
         row.addWidget(self.sheet_box)
@@ -225,7 +226,7 @@ class RlImportDialog(_Base):
             bl = QVBoxLayout(box)
             bl.setContentsMargins(0, 0, 0, 0)
             bl.addWidget(QLabel(lab + (" *" if req else ""), objectName="muted"))
-            cb = QComboBox()
+            cb = Combo()
             cb.currentIndexChanged.connect(lambda _i, k=k: self._mapped(k))
             bl.addWidget(cb)
             self.combos[k] = cb
@@ -443,7 +444,7 @@ class RiImportDialog(_Base):
             bl = QVBoxLayout(box)
             bl.setContentsMargins(0, 0, 0, 0)
             bl.addWidget(QLabel(escape(col["head"]), objectName="muted"))
-            cb = QComboBox()
+            cb = Combo()
             cb.addItem("무시", "")
             for k, lab, _ in R.RCV_FIELDS:
                 cb.addItem(lab, k)

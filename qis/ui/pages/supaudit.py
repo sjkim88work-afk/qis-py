@@ -35,12 +35,11 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
 from ..theme import T
 from ..undo import Track
-from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, segment, toolbar
+from ..widgets import Combo, NoteLabel, add_title, grow_text, list_panel, page, segment, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
 from .issues import Kpi
 from .ncr_print import save_report
-from .rca_case import _Wheel
 
 HEAD = {"audit": ["상태", "협력사", "심사", "계획일", "실시일", "결과", "보고서", "지적", "지금 할 일"],
         "find": ["상태", "지적 번호", "협력사", "등급", "지적 내용", "개선 요청일", "회신 기한", "회신일", "종결일"]}
@@ -552,11 +551,10 @@ class FindingCard(QFrame):
         self.b_del.clicked.connect(lambda: dlg.drop_finding(self))
         h.addWidget(self.b_del)
         g.addLayout(h, 0, 0, 1, 6)
-        self.level = QComboBox()
+        self.level = Combo()
         for x in dict.fromkeys([*SA.LEVELS, f.get("level") or SA.LEVELS[1]]):
             self.level.addItem(x, x)
         self.level.setCurrentIndex(max(0, self.level.findData(f.get("level"))))
-        dlg._no_wheel(self.level)
         self.text = QPlainTextEdit(f.get("text") or "")
         self.text.setPlaceholderText("무엇이 요구 사항과 다른지 (예: 작업표준서와 실제 토크 값이 다름)")
         grow_text(self.text, 56)
@@ -727,7 +725,6 @@ class AuditDialog(QDialog):
         self.db, self.writer, self.rid = db, writer, rid
         self.ro = writer is None
         self.notify = notify or (lambda m: None)
-        self.wheel = _Wheel(self)                    # 창을 내리다 고르기 상자의 값이 바뀌지 않게
         self.a = copy.deepcopy(db.by_id(SA.COLL, rid)) if rid else SA.blank(db, sup, plan)
         a = self.a
         self.saved_any = False
@@ -751,7 +748,7 @@ class AuditDialog(QDialog):
         for c in (1, 3, 5):
             g.setColumnStretch(c, 1)
         b.addLayout(g)
-        self.sup = QComboBox()
+        self.sup = Combo()
         sups = sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or ""))
         self.sup.addItem(f"{a.get('supplierName')} (기준정보에 없음)" if a.get("supplierName") and not db.by_id("suppliers", a.get("supplierId"))
                          else "협력사를 고르세요", a.get("supplierId") if not db.by_id("suppliers", a.get("supplierId")) else "")
@@ -762,7 +759,7 @@ class AuditDialog(QDialog):
                                               (("kind", SA.KINDS), ("scope", SA.SCOPES), ("result", SA.RESULTS)))
         self.d_plan, self.d_done = DateField(a.get("planDate") or ""), DateField(a.get("doneDate") or "")
         self.d_done.setMaximumDate(QDate.fromString(db.today, "yyyy-MM-dd"))
-        self.auditor = QComboBox(editable=True)
+        self.auditor = Combo(editable=True)
         self.auditor.addItems([x for x in dict.fromkeys([*(db.settings.get("owners") or []), *(x.get("auditor") for x in SA.audits(db))]) if x])
         self.auditor.setEditText(a.get("auditor") or "")
         self.note = QPlainTextEdit(a.get("note") or "")
@@ -770,7 +767,7 @@ class AuditDialog(QDialog):
         grow_text(self.note, 56)
         self.part_no = QLineEdit(a.get("partNo") or "", placeholderText="품번 · 품명 · 차종으로 검색")
         self.part_name = QLineEdit(a.get("partName") or "")
-        self.model = QComboBox(editable=True)
+        self.model = Combo(editable=True)
         self.model.addItems(MS.models(db))
         self.model.setEditText(a.get("model") or "")
         self.pick = Picker(self.part_no, lambda: PK.parts(db, self.sup.currentData() or ""))
@@ -786,8 +783,6 @@ class AuditDialog(QDialog):
             w.setEnabled(not self.ro)
             if r == 1:
                 self.prod += [lb, w]
-        for w in (self.sup, self.kind, self.scope, self.res, self.auditor, self.model):
-            self._no_wheel(w)
         self.scope.currentIndexChanged.connect(lambda _: self._scope())
         self._scope()
         if a.get("planDate0"):
@@ -850,15 +845,11 @@ class AuditDialog(QDialog):
 
     @staticmethod
     def _combo(opts: list, cur) -> QComboBox:
-        w = QComboBox()
+        w = Combo()
         for x in dict.fromkeys([*opts, cur or opts[0]]):
             w.addItem(x or "-", x)
         w.setCurrentIndex(max(0, w.findData(cur or opts[0])))
         return w
-
-    def _no_wheel(self, w: QComboBox) -> None:
-        w.setFocusPolicy(Qt.StrongFocus)
-        w.installEventFilter(self.wheel)
 
     def info(self, m: str) -> None:
         QMessageBox.information(self, "첨부", m)

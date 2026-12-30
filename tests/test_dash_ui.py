@@ -147,7 +147,7 @@ def test_kpi_month(env, monkeypatch):
 
     def tiles():
         return [(t.l.text(), t.s.text()) for t in p.mon_tiles]
-    assert tiles() == [(k["l"], k["s"]) for k in D.top(db, "2026-12")[-1]["kpis"]]
+    assert tiles() == [(k["l"], k["s"]) for k in D.month_kpis(db, "2026-12")]
     for i in range(4):
         QTest.mouseClick(p.mon_tiles[i], Qt.LeftButton)
     m12 = {"from": "2026-12-01", "to": "2026-12-31"}
@@ -156,7 +156,7 @@ def test_kpi_month(env, monkeypatch):
     p.month.setDate(QDate(2026, 11, 1))
     assert p._mon_shown == "2026-12"
     p.month.editingFinished.emit()
-    assert p.m() == p._mon_shown == "2026-11" and tiles() == [(k["l"], k["s"]) for k in D.top(db, "2026-11")[-1]["kpis"]]
+    assert p.m() == p._mon_shown == "2026-11" and tiles() == [(k["l"], k["s"]) for k in D.month_kpis(db, "2026-11")]
 
 
 def test_run_targets(env, monkeypatch):

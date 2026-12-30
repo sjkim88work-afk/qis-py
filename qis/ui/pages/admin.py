@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLab
 
 from ... import shared as S
 from ..gone import gone
+from ..widgets import Combo
 
 IDLE_MS = 600_000             # 이만큼 쓰지 않으면 로그아웃
 TRIES, WAIT_S = 5, 60         # 잇달아 틀리면 잠시 기다림
@@ -79,7 +80,7 @@ class AdminPage(QWidget):
         box = QFrame(objectName="panel", maximumWidth=460)
         g = QVBoxLayout(box)
         g.addWidget(QLabel("<b>관리자 로그인</b>"))
-        self.who = QComboBox()
+        self.who = Combo()
         me = self.host.user["username"].casefold()
         for u in S.members(self.host.store.con):
             if u["role"] == "admin" and u["state"] == "on":
@@ -128,7 +129,7 @@ class AdminPage(QWidget):
         for c, t in enumerate(("PC 계정", "이름", "권한", "상태", "")):
             grid.addWidget(QLabel(t, objectName="muted"), 0, c)
         for i, u in enumerate(S.members(self.session.db.conn), 1):
-            name, role = QLineEdit(u["name"]), QComboBox()
+            name, role = QLineEdit(u["name"]), Combo()
             for k, lb in S.ROLES.items():
                 role.addItem(lb, k)
             role.setCurrentIndex(role.findData(u["role"]))

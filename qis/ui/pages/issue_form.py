@@ -12,7 +12,7 @@ from __future__ import annotations
 from html import escape
 from typing import Callable
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
@@ -25,9 +25,10 @@ from ..rich import badge
 from ..picker import part_picker
 from ..undo import Track
 from .defect_form import DateField, save_changes
+from .linked import LinkedDefects
 from .logbook import BANDS, LogDialog
 from ..fit import fit_dialog
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 from ..gone import gone
 
@@ -85,7 +86,7 @@ class IssueFormDialog(QDialog):
         g.addWidget(QLabel("무엇이 (제목) *"), 0, 0)
         g.addWidget(self.w["title"], 0, 1, 1, 3)
         self.d_date = DateField(val["date"])
-        self.d_band = QComboBox()
+        self.d_band = Combo()
         for k, lab in BANDS:
             self.d_band.addItem(lab, k)
         self.d_band.setCurrentIndex(max(0, self.d_band.findData(val["band"])))
@@ -99,7 +100,7 @@ class IssueFormDialog(QDialog):
         row.addStretch(1)
         g.addWidget(QLabel("언제 * (날짜는 필수 · 시간은 선택)"), 1, 0)
         g.addLayout(row, 1, 1, 1, 3)
-        self.w["source"] = QComboBox()
+        self.w["source"] = Combo()
         for x in self.f.lists["source"]:
             self.w["source"].addItem(x, x)
         self.w["source"].setCurrentIndex(max(0, self.w["source"].findData(val["source"])))
@@ -108,7 +109,7 @@ class IssueFormDialog(QDialog):
         self.w["partNo"] = QLineEdit(val["partNo"], placeholderText="품번 · 품명 · 차종 · 협력사로 검색 (모르면 비워 두기)")
         self.pick = part_picker(self.w["partNo"], db)
         self.w["qty"] = QLineEdit(val["qty"])
-        self.w["urg"] = QComboBox()
+        self.w["urg"] = Combo()
         for x in self.f.lists["urg"]:
             self.w["urg"].addItem(x, x)
         self.w["urg"].setCurrentIndex(max(0, self.w["urg"].findData(val["urg"])))
@@ -233,7 +234,7 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
     return True
 
 
-class IssueDialog(QDialog):
+class IssueDialog(LinkedDefects, QDialog):
     """이슈 상세 창 (v6 issShow)."""
 
     def __init__(self, db: Db, writer, iid: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
@@ -294,14 +295,7 @@ class IssueDialog(QDialog):
         self.b_close.clicked.connect(self.reject)
         self.b_save = QPushButton("저장", objectName="primary")
         self.b_save.clicked.connect(self.save_all)
-        self.b_offer = QPushButton()          # 안내 단추 (v6 offerAction — 이슈에서 등록한 귀책 미정 불량의 'FAR 요청', 12초 뒤 숨김)
-        self.b_offer.hide()
-        self.b_offer.clicked.connect(self._offer_go)
-        self._offer_fn = None
-        self._offer_timer = QTimer(self, singleShot=True, interval=12000)
-        self._offer_timer.timeout.connect(lambda: (self.b_offer.hide(), self.offer_msg.hide()))
-        self.offer_msg = QLabel(objectName="muted", wordWrap=True)
-        self.offer_msg.hide()
+        self._make_offer()
         for b in (self.b_del, self.b_reopen):
             bar.addWidget(b)
         bar.addStretch(1)
@@ -395,11 +389,6 @@ class IssueDialog(QDialog):
         self.route = k
         self.refresh()
 
-    def _log_saved(self, msg: str) -> None:
-        self.changed = True
-        self.notify(msg)
-        self.refresh()
-
     # ---- 처리 방향 ----
     def go_route(self) -> str:
         k = self.route
@@ -425,27 +414,11 @@ class IssueDialog(QDialog):
 
     def add_defect(self):
         """불량 등록 창을 이슈 내용으로 채워 엶 — 저장하면 이슈의 후속 건으로 연결 (v6 issRoute 'defect' · issAfterDefect)."""
-        from .defect_form import DefectForm
-        dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=IF.defect_preset(self.db, self.iid),
-                         issue_id=self.iid)
-        dlg.exec()
-        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
-            self.changed = True
-            self.refresh()
-        if dlg.saved_id:
-            if dlg.offer:
-                did = dlg.saved_id
-                self.offer(*dlg.offer, lambda: self.open_inv(did))
-        return dlg
+        return self._new_defect(preset=IF.defect_preset(self.db, self.iid), issue_id=self.iid)
 
     def link_defects(self) -> bool:
         """이미 등록한 불량을 골라 이 이슈의 후속 건으로 연결."""
-        from .link_def import link_defects
-        ok = link_defects(self, self.db, self.writer, "issue", self.iid, notify=self.notify)
-        if ok:
-            self.changed = True
-            self.refresh()
-        return ok
+        return self._link_defects("issue", self.iid)
 
     def add_qrqc(self):
         """신속대응 등록 창을 이슈 내용으로 채워 엶 — 저장하면 그 신속대응 창을 엶 (v6 issRoute 'qrqc' · saveQrqc → qqOpen)."""
@@ -458,32 +431,6 @@ class IssueDialog(QDialog):
             self.refresh()
         if dlg.saved_id:
             open_qrqc(self, self.db, self.writer, dlg.saved_id, notify=self.notify, readonly_reason=self.readonly_reason)
-            self.refresh()
-        return dlg
-
-    def offer(self, text: str, label: str, fn: Callable[[], object]) -> None:
-        self.offer_msg.setText(text)
-        self.offer_msg.show()
-        self.b_offer.setText(label)
-        self._offer_fn = fn
-        self.b_offer.show()
-        self._offer_timer.start()
-
-    def _offer_go(self):
-        fn, self._offer_fn = self._offer_fn, None
-        self.b_offer.hide()
-        self.offer_msg.hide()
-        self._offer_timer.stop()
-        return fn() if fn else None
-
-    def open_inv(self, did: str):
-        """FAR 요청 (v6 editInv(id, 'inv_farReq'))."""
-        from .inv import InvDialog
-        if not self.db.by_id("defects", did):
-            return None
-        dlg = InvDialog(self.db, self.writer, did, focus="inv_farReq", parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
-        if dlg.exec():
-            self.changed = True
             self.refresh()
         return dlg
 

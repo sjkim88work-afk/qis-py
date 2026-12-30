@@ -31,7 +31,7 @@ from ..fit import fit_dialog
 from ..help import with_hint
 from ..flow import FlowRow
 from ..grid import FULL, AutoGrid
-from ..widgets import grow_text, need_text
+from ..widgets import Combo, grow_text, need_text
 from ..dates import DateField
 from ..picker import part_picker
 from ..theme import T
@@ -224,7 +224,7 @@ class DefectForm(QDialog):
         return e
 
     def _combo(self, key: str, labels: dict | None = None, editable: bool = False) -> QComboBox:
-        c = QComboBox(editable=editable)
+        c = Combo(editable=editable)
         for x in self.form.lists.get(key, []):
             c.addItem((labels or {}).get(x, x), x)
         i = c.findData(self.form.values.get(key, ""))
@@ -281,7 +281,7 @@ class DefectForm(QDialog):
         lot = QLabel(f"기존 LOT: {f.values.get('lot', '')}", objectName="muted") if f.has_lot else None
         g.add(self.lb_dv, self._date("delivDate"), lot)
         g.add(self.tbd, span=FULL)
-        self.rcv = QComboBox()
+        self.rcv = Combo()
         self.rcv.activated.connect(lambda _: self._pick_receipt())
         self.rcv_lbl = QLabel("이 품번의 최근 입고", objectName="muted")
         g.add(self.rcv_lbl, self.rcv, span=2)
@@ -375,7 +375,7 @@ class DefectForm(QDialog):
         self.sev_sum = QLabel()
         h.addWidget(self.sev_sum, 1)
         h.addWidget(QLabel("수동 조정"))
-        self.override = QComboBox()
+        self.override = Combo()
         for x, lab in (("", "자동 판정 사용"), ("A", "A"), ("B", "B"), ("C", "C")):
             self.override.addItem(lab, x)
         self.override.setCurrentIndex(max(0, self.override.findData(f.sev.get("override") or "")))

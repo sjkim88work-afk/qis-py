@@ -17,11 +17,12 @@ from typing import Callable
 
 from PySide6.QtCore import QEventLoop, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                QVBoxLayout, QWidget)
 
 from ...domain import a3 as A
 from ..fit import fit_dialog
+from ..widgets import Combo
 
 PAGE_MM = 400               # .pg 너비 (A3 가로 420mm − 여백) — 창 너비에 맞춰 줄이고 늘림
 SIZES = [("small", "작게"), ("mid", "보통"), ("large", "크게")]
@@ -84,7 +85,7 @@ class A3Preview(QDialog):
         side.addWidget(self.ph, 1)
         row = QHBoxLayout()
         row.addWidget(QLabel("사진 크기"))
-        self.size = QComboBox()
+        self.size = Combo()
         for k, lab in SIZES:
             self.size.addItem(lab, k)
         self.size.setCurrentIndex(1)

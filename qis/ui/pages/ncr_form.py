@@ -34,7 +34,7 @@ from .defect_form import DateField, save_changes
 from .ncr_eval import EvalBox
 from ..fit import fit_dialog
 from ..grid import AutoGrid
-from ..widgets import grow_text, need_text
+from ..widgets import Combo, grow_text, need_text
 from ..picker import part_picker
 from ..theme import T
 from ..gone import gone
@@ -139,7 +139,7 @@ class NcrDialog(QDialog):
     def _field(self, key: str) -> QWidget:
         kind = F.KINDS[key]
         if kind == "select":
-            w = QComboBox()
+            w = Combo()
             for val in self.f.lists[key]:
                 if key == "basis" and val == "공정 감사" and self.f.values[key] != val:
                     continue                     # 심사 지적은 '협력사 심사 · 평가' 메뉴에 따로 기록 (이미 이 근거로 발행한 NCR 은 그대로 보임)
@@ -225,7 +225,7 @@ class NcrDialog(QDialog):
         self.links.setFixedHeight(150)
         lay.addWidget(self.links)
         row = QHBoxLayout()
-        self.cand = QComboBox()
+        self.cand = Combo()
         row.addWidget(self.cand, 1)
         self.add_btn = QPushButton("추가")
         self.add_btn.clicked.connect(self._add_link)

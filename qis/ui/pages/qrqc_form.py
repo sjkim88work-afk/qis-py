@@ -30,10 +30,11 @@ from ..picker import part_picker
 from ..undo import Track
 from .defect_form import DateField, save_changes
 from .issue_form import _confirm
+from .linked import LinkedDefects
 from .logbook import LogDialog
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 from ..theme import T
 from ..gone import gone
 
@@ -66,7 +67,7 @@ class QrqcFormDialog(QDialog):
             return e
 
         def combo(k, items, editable=False):
-            c = QComboBox(editable=editable)
+            c = Combo(editable=editable)
             for x in items:
                 c.addItem(x, x)
             if editable:
@@ -102,7 +103,7 @@ class QrqcFormDialog(QDialog):
             self.w[k] = t
             g.add(QLabel(lab), t, span=FULL)
         cells = [("예상 완료일자", date("fc")), ("실제 완료일자", date("ac")), ("고객 완료일자", date("cc"))]
-        ic = QComboBox()
+        ic = Combo()
         for iid, lab in L["issues"]:
             ic.addItem(lab, iid)
         ic.setCurrentIndex(max(0, ic.findData(val["issueId"])))
@@ -227,7 +228,7 @@ class CritPopup(QDialog):
             self.owner.pick(d.k)               # 같은 항목 = 닫기 (_fill_editor 가 창을 숨김)
 
 
-class QrqcDialog(QDialog):
+class QrqcDialog(LinkedDefects, QDialog):
     """신속대응 상세 창 (v6 qqShow)."""
 
     def __init__(self, db: Db, writer, rid: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
@@ -317,14 +318,7 @@ class QrqcDialog(QDialog):
         self.b_close.clicked.connect(self.reject)
         self.b_save = QPushButton("저장", objectName="primary")
         self.b_save.clicked.connect(self.save_all)
-        self.offer_msg = QLabel(objectName="muted", wordWrap=True)
-        self.b_offer = QPushButton()          # 안내 단추 (v6 offerAction — 귀책 미정 불량의 'FAR 요청', 12초 뒤 숨김)
-        self._offer_fn = None
-        self._offer_timer = QTimer(self, singleShot=True, interval=12000)
-        self._offer_timer.timeout.connect(lambda: (self.b_offer.hide(), self.offer_msg.hide()))
-        self.b_offer.clicked.connect(self._offer_go)
-        self.b_offer.hide()
-        self.offer_msg.hide()
+        self._make_offer()
         for b in (self.b_del, self.b_prev, self.b_next):
             bar.addWidget(b)
         bar.addStretch(1)
@@ -607,11 +601,6 @@ class QrqcDialog(QDialog):
         elif self.draft is None or self.draft.k != n["k"]:
             self.pick(n["k"])
 
-    def _log_saved(self, msg: str) -> None:
-        self.changed = True
-        self.notify(msg)
-        self.refresh()
-
     def _dirty(self) -> bool:
         lw = self.logw
         return (self.draft is not None and self.draft.dirty) or (lw is not None and (lw.editing() or lw.draft() is not None))
@@ -670,17 +659,7 @@ class QrqcDialog(QDialog):
 
     def add_defect(self):
         """불량 등록 창을 신속대응 내용으로 채워 엶 — 저장하면 서로 연결 (관련 이슈가 있으면 이슈에도) (v6 qqToDefect · qqAfterDefect)."""
-        from .defect_form import DefectForm
-        dlg = DefectForm(self.db, self.writer, None, parent=self, notify=self.notify, preset=QF.defect_preset(self.db, self.rid), qrqc_id=self.rid)
-        dlg.exec()
-        if dlg.saved_any:                 # 연결이 거부돼도 불량은 저장됐을 수 있음 — 다시 그림
-            self.changed = True
-            self.refresh()
-        if dlg.saved_id:
-            if dlg.offer:
-                did = dlg.saved_id
-                self.offer(*dlg.offer, lambda: self.open_inv(did))
-        return dlg
+        return self._new_defect(preset=QF.defect_preset(self.db, self.rid), qrqc_id=self.rid)
 
     def to_rca(self) -> bool:
         """'RCA로 넘기기' — 묻고, 저장하고, RCA 창을 엶."""
@@ -690,7 +669,7 @@ class QrqcDialog(QDialog):
             return False
         if not from_qrqc(self, self.db, self.writer, self.rid, notify=self.notify, readonly_reason=self.readonly_reason):
             return False
-        self._case_changed()
+        self._touched()
         return True
 
     def open_case(self, tab: str = ""):
@@ -701,46 +680,12 @@ class QrqcDialog(QDialog):
             return None
         dlg = open_case_window(self, self.db, self.writer, c["id"], tab=tab, notify=self.notify, readonly_reason=self.readonly_reason)
         if dlg is not None and dlg.changed:
-            self._case_changed()
+            self._touched()
         return dlg
-
-    def _case_changed(self) -> None:
-        self.changed = True
-        self.refresh()
 
     def link_defects(self) -> bool:
         """이미 등록한 불량을 골라 이 신속대응에 연결."""
-        from .link_def import link_defects
-        ok = link_defects(self, self.db, self.writer, "qrqc", self.rid, notify=self.notify)
-        if ok:
-            self.changed = True
-            self.refresh()
-        return ok
-
-    def offer(self, text: str, label: str, fn) -> None:
-        self.offer_msg.setText(text)
-        self.offer_msg.show()
-        self.b_offer.setText(label)
-        self._offer_fn = fn
-        self.b_offer.show()
-        self._offer_timer.start()
-
-    def _offer_go(self):
-        fn, self._offer_fn = self._offer_fn, None
-        self.b_offer.hide()
-        self.offer_msg.hide()
-        self._offer_timer.stop()
-        return fn() if fn else None
-
-    def open_inv(self, did: str):
-        from .inv import InvDialog
-        if not self.db.by_id("defects", did):
-            return None
-        dlg = InvDialog(self.db, self.writer, did, focus="inv_farReq", parent=self, notify=self.notify, readonly_reason=self.readonly_reason)
-        if dlg.exec():
-            self.changed = True
-            self.refresh()
-        return dlg
+        return self._link_defects("qrqc", self.rid)
 
     def open_issue(self):
         from .issue_form import open_issue

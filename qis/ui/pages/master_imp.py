@@ -24,7 +24,7 @@ from ...domain import xlsx as X
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
-from ..widgets import panel, toolbar
+from ..widgets import Combo, panel, toolbar
 from ..theme import T
 from .defect_form import save_changes
 from .issue_form import _confirm
@@ -41,7 +41,7 @@ def _combo_grid(fields, combos: dict, cols: int, on_change) -> QGridLayout:
         bl = QVBoxLayout(box)
         bl.setContentsMargins(0, 0, 0, 0)
         bl.addWidget(QLabel(lab + (" *" if req else ""), objectName="muted"))
-        cb = QComboBox()
+        cb = Combo()
         cb.currentIndexChanged.connect(lambda _i, k=k: on_change(k))
         bl.addWidget(cb)
         combos[k] = cb
@@ -355,7 +355,7 @@ class BomImportDialog(_Base):
         self.bv.addWidget(self.grid_w)
         mrow = QHBoxLayout()
         mrow.addWidget(QLabel("등록 방식", objectName="muted"))
-        self.mode = QComboBox()
+        self.mode = Combo()
         for k, lab in B.MODES:
             self.mode.addItem(lab, k)
         self.mode.currentIndexChanged.connect(self._mode)

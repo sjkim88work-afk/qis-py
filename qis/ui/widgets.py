@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..i18n import on, tr
 from . import theme
@@ -13,6 +13,20 @@ from .flow import FlowRow
 
 def _new() -> bool:
     return theme.CURRENT[0] == "new"
+
+
+class Combo(QComboBox):
+    """입력 창의 고르기 상자. 바퀴로 값이 바뀌지 않음 (날짜 칸은 dates.NoWheelDate).
+
+    Qt 의 고르기 상자는 초점이 없어도 바퀴를 받아 값을 바꾸고 activated 도 보냄 — 창을 내리다 모르고 저장하게 됨.
+    바퀴는 바깥 창이 받아 그대로 내려감. 펼친 목록 안의 바퀴는 목록이 받으므로 그대로."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.setFocusPolicy(Qt.StrongFocus)          # 바퀴만 굴려도 초점이 옮겨 오지 않게
+
+    def wheelEvent(self, e) -> None:  # noqa: N802 (Qt 이름)
+        e.ignore()
 
 
 def page() -> tuple[QWidget, QVBoxLayout]:

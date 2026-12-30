@@ -8,13 +8,13 @@ from typing import Callable
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QVBoxLayout)
 
 from ...domain import Db
 from ...domain import logs as G
 from ...domain import ncr_actions as A
-from ..widgets import grow_text
+from ..widgets import Combo, grow_text
 
 
 def ask_box(parent, title: str, body: str, ok: str, alt: str = ""):
@@ -196,7 +196,7 @@ class ForceDialog(QDialog):
         v = QVBoxLayout(self)
         v.addWidget(QLabel(d["facts"], wordWrap=True))
         f = QFormLayout()
-        self.reason = QComboBox()
+        self.reason = Combo()
         self.reason.addItems(A.FORCE_REASONS)
         self.reason.setCurrentText(d["reason"])
         self.text = QPlainTextEdit(placeholderText="예: 3회 독촉했으나 회신 없음")
@@ -232,7 +232,7 @@ class NudgeDialog(QDialog):
         self.setWindowTitle(f"{n.get('no')} 회신 독촉")
         v = QVBoxLayout(self)
         f = QFormLayout()
-        self.method = QComboBox()
+        self.method = Combo()
         for m in G.LOG_METHODS:
             self.method.addItem(m, m)
         self.method.setCurrentIndex(max(0, self.method.findData(d["method"])))
