@@ -37,7 +37,7 @@ class TodoBox(QFrame):
         self.fold.setStyleSheet("QToolButton{font-weight:600;font-size:14px;border:0}")
         self.fold.toggled.connect(self._fold)
         head.addWidget(self.fold)
-        head.addWidget(QLabel("협력사 F/U에 없는 것만 보입니다", objectName="muted"))
+        head.addWidget(QLabel("협력사 탭에 없는 것만 보입니다", objectName="muted"))
         head.addStretch(1)
         v.addLayout(head)
         self.table = QTableWidget(0, 4)

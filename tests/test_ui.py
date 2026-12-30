@@ -16,7 +16,7 @@ def test_menu_groups(qapp, data_dir):
     assert [g for g, _ in MENU] == ["현황", "이슈 관리", "부적합 관리", "내부 공정", "협력사", "정기검사 관리", "분석", "관리"]
     assert [k for k, _ in dict(MENU)["내부 공정"]] == ["qrqc", "case"] and [k for k, _ in dict(MENU)["협력사"]] == ["ncr", "sup", "saudit"]
     keys = [k for _, items in MENU for k, _ in items]
-    assert keys[:9] == ["fu", "aview", "issue", "defect", "prog", "qrqc", "case", "ncr", "sup"] and len(keys) == 16
+    assert keys[:8] == ["fu", "aview", "issue", "defect", "qrqc", "case", "ncr", "sup"] and len(keys) == 15    # 진행 현황은 협력사 F/U 의 탭으로 (2026-12-31)
     assert [k for k, _ in dict(MENU)["분석"]] == ["report", "copq", "kpi"]
     assert w.current == "fu"                     # 첫 화면 = 협력사 F/U (2026-12-30)
     w.go("defect")
@@ -63,7 +63,7 @@ def test_selftest_command(qapp, data_dir, tmp_path):
     out = tmp_path / "st.json"
     assert main(["--data", str(data_dir), "--selftest", str(out)]) == 0
     r = json.loads(out.read_text(encoding="utf-8"))
-    assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 16
+    assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 15
     assert "share" not in r                                 # 공유본은 뺐음 (2026-12-17)
     assert "Pretendard" in r["fonts"]                      # 새 스타일 글꼴 (디자인-1)
 

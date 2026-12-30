@@ -231,7 +231,7 @@ def test_inner_window_says_where_progress_went(env, opened):
         boxes.clear()
         d.b_hist.click()
         assert opened == [("defect", did)] and d.result() == QDialog.Accepted
-        assert boxes == [("information", "진행 현황", nav.OUTER_NOTE)] and "이 창을 닫으면 보입니다" in nav.OUTER_NOTE
+        assert boxes == [("information", "전체 이력", nav.OUTER_NOTE)] and "이 창을 닫으면 보입니다" in nav.OUTER_NOTE
     finally:
         outer.close()
     boxes.clear()
@@ -250,6 +250,6 @@ def test_main_window_prog_open(env):
     nid = mw.db.ncrs[0]["id"]
     assert nav.prog_open("ncr", nid)
     prog = mw.page("prog")
-    assert mw.stack.currentWidget() is prog and prog.f.sel == ("ncr", nid) and prog.hbody.isVisibleTo(prog)
+    assert mw.current == "fu" and prog.f.sel == ("ncr", nid) and prog.win.isVisible()    # 화면은 그대로, 전체 이력 창만 뜸 (진행 현황 메뉴 없음)
     mw.close()
     assert not nav.available()                          # 닫은 뒤에는 창에 단추가 나오지 않음

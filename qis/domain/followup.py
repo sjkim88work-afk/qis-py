@@ -1,7 +1,10 @@
 """협력사 F/U (첫 화면, v6.1 에 없음 — 2026-12-30 사용자 요청) — 끝나지 않은 협력사 부적합마다
 어디까지 진행되었나 · 일정 · 지금 할 일 · 빠진 것 · 누를 단추를 만든다.
 
-한 줄 = 끝나지 않은 NCR, 또는 아직 NCR 이 없는 협력사 불량 (NCR 발행 필요 · 귀책 조사 중).
+탭 (2026-12-31 사용자 결정 — 진행 현황 메뉴를 없애고 여기로 합침): sup 협력사 · in 내부 · done 끝난 건.
+협력사 탭의 한 줄 = 끝나지 않은 NCR, 또는 아직 NCR 이 없는 협력사 불량 (NCR 발행 필요 · 귀책 조사 중).
+내부 탭의 한 줄 = 진행 현황에 있던 건 가운데 협력사 탭에 없는 것 (RCA · 정기검사 · 그 밖의 불량) — in_rows.
+끝난 건 탭 = 진행 현황의 '끝난 건' (prog.prog_done_cases) — done_rows.
 RCA 로 관리하는 NCR 도 협력사에 받을 것이 남아 있으므로 넣는다 (진행 현황 · 대시보드는 RCA 로만 보임).
 who: sup = 협력사에 요청할 것 (기한이 지남) · me = 우리가 할 것 · wait = 기한 전이라 기다리는 것.
 """
@@ -24,6 +27,11 @@ STEPS = ["발행", "통보", "D3 봉쇄", "대책서", "승인", "검증", "종�
 SOON = 7                         # '7일 안에 기한'
 VIEWS = ("sup", "me", "soon", "miss")
 OPEN = "열기"
+TABS = [("sup", "협력사"), ("in", "내부"), ("done", "끝난 건")]
+KIND_KO = {"rca": "RCA", "insp": "정기검사", "defect": "불량", "ncr": "NCR"}
+DEF_STEPS = ["등록", "처리", "대책", "검증", "종결"]
+INSP_STEPS = ["예정", "검사", "합격"]
+DONE_MAX = 300                   # 끝난 건은 최근 것부터 이만큼
 
 
 @dataclass
@@ -50,6 +58,9 @@ class Row:
     btn: str = OPEN
     act: tuple = ()              # 단추 (acts.ActRunner)
     go: tuple = ()               # 줄을 눌렀을 때
+    hist: tuple = ()             # (종류, id) — 전체 이력 창 (qis/ui/nav.py prog_open)
+    done: bool = False           # 끝난 건
+    end: str = ""                # 끝난 날
 
     @property
     def late(self) -> bool:
@@ -176,7 +187,7 @@ def ncr_row(db: Db, n: dict) -> Row:
             s(or_(n.get("partName"), n.get("partNo"), n.get("title"), "")),
             " · ".join(x for x in (types[0] if types else "", f"{locale_num(qty)}개" if qty else "") if x),
             s(or_(n.get("owner"), "")), s(or_(n.get("issueDate"), "")), ncr_track(db, n), "me", "", ask=bool(kinds),
-            missing=_missing(db, n, st, kinds), go=edit(N.mode_default(n)))
+            missing=_missing(db, n, st, kinds), go=edit(N.mode_default(n)), hist=("ncr", nid))
     r.tag = {"공정 감사": "감사 지적", "PPM 초과": "PPM 초과"}.get(n.get("basis"), "")
     r.act = r.go
     more: list[str] = []
@@ -260,7 +271,7 @@ def defect_row(db: Db, d: dict) -> Row | None:
             " · ".join(x for x in (s(or_(d.get("type"), "")), f"{locale_num(num(d.get('qty')))}개" if num(d.get("qty")) else "") if x),
             s(or_(d.get("owner"), "")), s(or_(d.get("date"), "")),
             [{"l": x, "t": "–", "st": "cur" if i == 0 else "todo"} for i, x in enumerate(STEPS)], "me", "",
-            detail=f"발생 {_md(d.get('date'))}")
+            detail=f"발생 {_md(d.get('date'))}", hist=("defect", did))
     if need:
         r.do, r.btn, r.act = "NCR을 발행하세요", "NCR 발행", ("ncrFromDefect", did)
         r.go = ("editDefect", did)
@@ -307,13 +318,95 @@ def rows(db: Db) -> list[Row]:
     return memo["rows"]
 
 
+# ---- 내부 탭 · 끝난 건 탭 (진행 현황에 있던 건) ----
+def _steps(names: list[str], cur: int, late: bool, t: str) -> list[dict]:
+    return [{"l": x, "t": "" if i < cur else t if i == cur else "–", "st": "done" if i < cur else ("late" if late else "cur") if i == cur else "todo"}
+            for i, x in enumerate(names)]
+
+
+def _open_of(kind: str, o: dict, rid) -> tuple:
+    return {"rca": ("czOpenCase", rid), "ncr": ("editNcr", rid), "insp": ("inspHistory", s(or_(o.get("partNo"), "")))}.get(kind, ("openLog", rid))
+
+
+def _sup_id(c: dict) -> str:
+    o = c["obj"]
+    return s(or_(o.get("SupplierId") if c["kind"] == "rca" else o.get("supplierId"), ""))
+
+
+def case_row(db: Db, c: dict) -> Row:
+    """진행 현황의 건 하나 (progress.prog_cases) 를 이 화면의 줄로 — 단계 · 일정 · 지금 할 일."""
+    kind, o, rid = c["kind"], c["obj"], c["id"]
+    late, nx = c.get("late") or [], c.get("next") or {}
+    lab, due = (late[0]["l"], s(late[0]["d"])) if late else (s(or_(nx.get("next"), "")), s(or_(nx.get("nextDate"), "")))
+    dn = _dn(db, due) if due else "–"
+    more = [f"{lab} {_md(due)}" if due else lab] if lab else []
+    if kind == "rca":
+        from .rca_case import CZ_STAGES, path
+        st = s(or_(o.get("Stage"), ""))
+        names = [x for x in CZ_STAGES if x in path(o) or x == st]        # 지금 단계가 그 등급의 길에 없어도 (등급을 나중에 바꿈) 보이게
+        steps = _steps(names, names.index(st) if st in names else 0, bool(late), dn)
+        do = "보류 중 — 다시 시작할지 확인하세요" if o.get("Status") == "보류" else f"{st} 단계를 끝내세요"
+        more.append(f"지금 처리할 쪽 {or_(o.get('Ball'), '-')}")
+    elif kind == "insp":
+        st = P.insp_state(db, o)
+        ng = st == "ng"
+        steps = _steps(INSP_STEPS, 2 if ng else 1, ng or st == "late", "재검사" if ng else dn)
+        do = "불합격 — 재검사하세요" if ng else "첫 정기검사를 실시하세요" if st == "none" else "정기검사를 실시하세요"
+    else:
+        iv = R.ica_verify(db, o)
+        cur = 1 if not truthy(o.get("disposition")) else 3 if R.is_done(db, o) and iv and iv.get("k") in ("wait", "late", "ng") else 2
+        steps = _steps(DEF_STEPS, cur, bool(late), dn)
+        do = s(c.get("status") or "")
+    r = Row(kind, rid, _sup_id(c), s(or_(c.get("sup"), "")), s(or_(c.get("title"), "")),
+            s(or_(c.get("sub"), "")), "", s(or_(c.get("owner"), "")), s(or_(c.get("last"), "")), steps, "me", do,
+            detail=" · ".join(more), due=due, tag=KIND_KO[kind], go=_open_of(kind, o, rid), hist=(kind, rid))
+    r.act = r.go
+    if not late and due and due < db.today:      # 지난 재확인일 등 — 규칙의 지연 (late_info) 은 아님: 날짜는 글로만, 일정은 '바로 처리'
+        r.due = ""
+    _days(db, r)
+    return r
+
+
+def in_rows(db: Db) -> list[Row]:
+    memo = db.memo("followup")
+    if "in" not in memo:
+        mine = {(r.kind, r.id) for r in rows(db)}
+        memo["in"] = sorted((case_row(db, c) for c in P.prog_cases(db) if c["kind"] != "ncr" and (c["kind"], c["id"]) not in mine), key=_rank)
+    return memo["in"]
+
+
+def done_rows(db: Db) -> list[Row]:
+    memo = db.memo("followup")
+    if "done" not in memo:
+        from .prog import prog_done_cases
+        out = []
+        for c in prog_done_cases(db)[:DONE_MAX]:
+            kind, rid, end = c["kind"], c["id"], s(or_(c.get("end"), ""))
+            r = Row(kind, rid, _sup_id(c), s(or_(c.get("sup"), "")), s(or_(c.get("title"), "")), s(or_(c.get("sub"), "")), "",
+                    s(or_(c.get("owner"), "")), end, [{"l": "종결", "t": _md(end) if end else "–", "st": "done"}], "wait", s(or_(c.get("status"), "")),
+                    tag=KIND_KO[kind], go=_open_of(kind, c["obj"], rid), hist=(kind, rid), done=True, end=end)
+            r.act = r.go
+            out.append(r)
+        memo["done"] = out
+    return memo["done"]
+
+
+def tab_rows(db: Db, tab: str = "sup") -> list[Row]:
+    return {"in": in_rows, "done": done_rows}.get(tab, rows)(db)
+
+
+def tab_counts(db: Db) -> dict:
+    """탭 옆 숫자. 끝난 건은 세지 않음 (눌렀을 때만 계산)."""
+    return {"sup": len(rows(db)), "in": len(in_rows(db))}
+
+
 def in_view(r: Row, view: str) -> bool:
-    return {"sup": r.ask, "me": r.who == "me", "soon": r.soon, "miss": bool(r.missing)}.get(view, True)
+    return {"sup": r.ask, "me": r.who == "me", "soon": r.soon, "miss": bool(r.missing), "late": r.late}.get(view, True)
 
 
-def pick(db: Db, view: str = "", sup: str = "", owner: str = "", q: str = "") -> list[Row]:
+def pick(db: Db, view: str = "", sup: str = "", owner: str = "", q: str = "", tab: str = "sup") -> list[Row]:
     q = js_trim(q).lower()
-    return [r for r in rows(db) if in_view(r, view) and (not sup or r.sup_id == sup) and (not owner or r.owner == owner)
+    return [r for r in tab_rows(db, tab) if in_view(r, view) and (not sup or r.sup_id == sup) and (not owner or r.owner == owner)
             and (not q or q in " ".join((r.sup, r.tag, r.no, r.part, r.what, r.owner, r.do, *r.missing)).lower())]
 
 
@@ -330,6 +423,8 @@ def kpis(rs: list[Row]) -> dict:
 
 def due_badge(r: Row) -> tuple[str, str]:
     """일정 칸 (글, 색)."""
+    if r.done:
+        return r.end or "-", "mut"
     if r.late:
         return (f"우리 지연 {r.days}일" if r.who == "me" else f"지연 {r.days}일"), "bad"
     if r.days is None:
@@ -338,5 +433,5 @@ def due_badge(r: Row) -> tuple[str, str]:
 
 
 def badge_n(db: Db) -> int:
-    """메뉴 옆 숫자 — 기한이 지난 건."""
-    return sum(1 for r in rows(db) if r.late or r.ask)
+    """메뉴 옆 숫자 — 기한이 지난 건 (협력사 + 내부)."""
+    return sum(1 for r in rows(db) if r.late or r.ask) + sum(1 for r in in_rows(db) if r.late)

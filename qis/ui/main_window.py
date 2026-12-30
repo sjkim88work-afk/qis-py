@@ -55,13 +55,14 @@ from .gone import gone
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
     ("현황", [("fu", "협력사 F/U"), ("aview", "심사 현황")]),         # 첫 화면 (2026-12-30 사용자 요청) — v6.1 대시보드의 기능은 보고서 · KPI · 진행 현황으로 나눠 옮김
     ("이슈 관리", [("issue", "이슈")]),
-    ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
+    ("부적합 관리", [("defect", "불량 관리")]),
     ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
     ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질"), ("saudit", "협력사 심사 · 평가")]),
     ("정기검사 관리", [("insp", "정기검사")]),
     ("분석", [("report", "보고서"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
+HIDDEN = {"prog": "진행 이력"}     # 메뉴에 없는 화면 — 전체 이력 창 · A3 의 주인 (2026-12-31: 진행 현황 메뉴는 협력사 F/U 의 탭으로 합침)
 ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
@@ -164,6 +165,8 @@ class MainWindow(QMainWindow):
                 # 화면은 처음 열 때 만듦 (page) — 켤 때 13개 화면을 모두 만들고 계산하지 않게 (큰 DB 에서 켜기가 느렸음)
                 page = QWidget() if key in PAGES else Placeholder(label)
                 self.index[key] = self.stack.addWidget(page)
+        for key in HIDDEN:
+            self.index[key] = self.stack.addWidget(QWidget())
         nv.addStretch(1)
         self.help_btn = QToolButton(objectName="navHelp", cursor=Qt.PointingHandCursor)
         self.help_btn.setText("용어 · 도움말")
@@ -273,6 +276,7 @@ class MainWindow(QMainWindow):
             if hasattr(page, "refresh") and self.current != ADMIN[0]:     # 관리자 화면은 기록을 보이지 않음 — 고치던 권한만 지워짐
                 page.refresh()
             self.refresh_badges()
+            self._hist_refresh()
         return True
 
     def changeEvent(self, e) -> None:  # noqa: N802
@@ -434,7 +438,7 @@ class MainWindow(QMainWindow):
         i = self.index[key]
         if key in PAGES and key not in self.made:
             self.made.add(key)
-            label = next(lb for _, items in self.menu for k, lb in items if k == key)
+            label = HIDDEN.get(key) or next(lb for _, items in self.menu for k, lb in items if k == key)
             try:
                 new = PAGES[key](self.store, self)
             except Exception as e:  # noqa: BLE001 — 어떤 실패든 알리고 나머지 화면은 씀
@@ -450,6 +454,8 @@ class MainWindow(QMainWindow):
 
     def go(self, key: str, filt: dict | None = None) -> None:
         """메뉴 이동 (v6 go). filt: 다른 화면에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
+        if key in HIDDEN:                   # 예전 '진행 현황' 으로 가는 길 → 첫 화면의 내부 탭 (지연만이면 그 거르기로)
+            key, filt = HOME, {"late": True} if (filt or {}).get("late") else {"tab": "in"}
         if key not in self.index:           # 'home' (예전 '메인') 포함
             key = HOME
         # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
@@ -496,16 +502,24 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, _painted)
 
     def _prog_open(self, kind: str, rid) -> None:
-        """다른 창에서 진행 현황의 그 건 전체 이력 열기 (v6 progOpen — 거르기를 풀고 고름, 끝난 건이면 '끝난 건' 보기)."""
+        """그 건의 전체 이력 창 열기 (v6 progOpen). 창의 주인은 메뉴에 없는 진행 이력 화면 — 화면은 옮기지 않음."""
         page = self.page("prog")
-        page.open_case(kind, rid)
-        self.go("prog")
+        if hasattr(page, "open_case"):
+            page.open_case(kind, rid)
+            page._show_win()
 
     def _saved(self, colls: set) -> None:
         """저장 뒤: 메뉴 숫자를 다시 셈. 월간 검토 의견 (reviews) 만 저장했으면 숫자와 상관없으니 건너뜀 (입력 중 0.5초마다 저장 — 큰 DB 에서 멈칫하지 않게)."""
         if colls and colls <= NO_BADGE_COLLS:
             return
         self.refresh_badges()
+        self._hist_refresh()
+
+    def _hist_refresh(self) -> None:
+        """열려 있는 전체 이력 창을 새 기록으로 (주인 화면이 메뉴에 없어 스스로 다시 그리지 않음)."""
+        prog = self.built("prog")
+        if prog is not None and hasattr(prog, "win") and prog.win.isVisible():
+            prog.refresh()
 
     def closeEvent(self, e) -> None:
         """닫기 전에 보고서에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""

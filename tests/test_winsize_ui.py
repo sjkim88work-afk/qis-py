@@ -156,7 +156,7 @@ def test_pages_fit_1024(env):
         if m.y() > p.add_btn.y() + p.add_btn.height():                # 다음 줄이면 줄 너비 전체
             assert m.width() >= room - 10
     w.resize(1920, 1000)                                              # 넓은 창: 검색칸이 남는 너비를 가짐 (예전 고정 260 · 220 이 아님)
-    for k in ("case", "prog"):
+    for k in ("case",):
         w.go(k)
         QApplication.processEvents()
         assert w.stack.width() == 1440, w.stack.width()               # 본문은 v6 main{max-width:1440px} (마감 2)
