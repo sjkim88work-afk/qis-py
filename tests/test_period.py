@@ -90,3 +90,61 @@ def test_new_year_appears(page):
     p.db.defects[1]["date"] = "2023-05-01"
     p.refresh()
     assert w.year.findData(2023) > 0 and w.year.currentData() == 2024 and _dates(p) == ["2024-02-29"]
+
+
+def test_match_this_year_until_today():
+    assert U.match("2026-01-01", "2026-12-15", "2026-12-15") == (2026, 0)
+    assert U.match("2026-01-01", "2026-12-14", "2026-12-15") is None and U.match("2026-02-01", "2026-12-15", "2026-12-15") is None
+    assert U.match("2026-01-01", "2026-01-31", "2026-01-31") == (2026, 1)        # 1월 31일에 받은 1월은 1월
+
+
+def _db(data_dir, today="2026-12-15"):
+    s = Store(db_path(data_dir))
+    return s, Db.from_store(s, today=today)
+
+
+def test_ncr_page(qapp, data_dir):
+    from qis.ui.pages.ncrs import NcrPage
+    s, db = _db(data_dir)
+    for i, n in enumerate(db.ncrs):
+        n["issueDate"] = "2025-03-05" if i == 0 else "2026-10-05"
+    p = NcrPage(db)
+    p.status.setCurrentIndex(p.status.findData(""))
+    everything = len(p.model.rows)
+    w = p.period
+    _pick(w.year, 2025)
+    assert [n["issueDate"] for n in p.model.rows] == ["2025-03-05"]
+    _pick(w.month, 4)
+    assert p.model.rows == []
+    _pick(w.year, U.ALL)
+    assert len(p.model.rows) == everything == len(db.ncrs)
+    p.apply_filter({"from": "2026-01-01", "to": "2026-12-15"})             # 협력사 품질의 '올해' 에서 옴
+    assert _state(p) == (2026, 0, "2026-01-01", "2026-12-31")
+    p.apply_filter({"from": "2026-01-15", "to": "2026-12-15"})
+    assert _state(p) == (U.CUSTOM, 0, "2026-01-15", "2026-12-15")
+    s.close()
+
+
+def test_supplier_page(qapp, data_dir):
+    from qis.domain import sup as SU
+    from qis.ui.pages.sup import SupPage
+    s, db = _db(data_dir)
+    db.defects[0]["date"] = "2024-02-29"
+    went = []
+    p = SupPage(db, nav=lambda k, f=None: went.append(f))
+    w = p.period
+    cnt = lambda: sum(x["cnt"] for x in p.xs)  # noqa: E731
+    want = lambda a, b: sum(x["cnt"] for x in SU.sup_stats(db, a, b))  # noqa: E731
+    assert _state(p) == (2026, 0, "2026-01-01", "2026-12-15") and (p.f.frm, p.f.to) == ("2026-01-01", "2026-12-15")
+    _pick(w.year, U.ALL)                                                   # 전체 기간 — 0 이 아니라 모두 셈
+    assert (p.f.frm, p.f.to) == ("", "2026-12-15") and cnt() == want("0000", "9999") > 0
+    _pick(w.year, 2024)
+    assert (p.f.frm, p.f.to) == ("2024-01-01", "2024-12-31") and cnt() == want("2024-01-01", "2024-12-31")
+    _pick(w.year, 2026)
+    _pick(w.month, 10)
+    assert (p.f.frm, p.f.to) == ("2026-10-01", "2026-10-31")
+    _pick(w.month, 0)
+    db._today = "2027-01-02"                                               # 켜 둔 채 해가 바뀜
+    p.refresh()
+    assert p.f.to == "2026-12-31" and w.year.findData(2027) > 0
+    s.close()

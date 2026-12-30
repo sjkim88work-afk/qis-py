@@ -196,7 +196,7 @@ def test_detail_and_contact_cards(env):
     none = next(x["id"] for x in SETS["협력사"]["out"]["contact"] if x["contacts"] is None)
     p.d_to.set_iso("")
     dlg = p.open_detail(none)
-    assert dlg.contacts is None and len(dlg.charts) == 1
+    assert dlg.contacts is None and len(dlg.charts) == 2         # 끝을 비우면 오늘까지 (v6 은 집계가 모두 0 · 그림이 깨짐)
     assert US.ContactDialog(env["db"], none).table is None
 
 
