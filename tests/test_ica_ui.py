@@ -181,3 +181,21 @@ def test_contain_table_in_defect_form(env):
     assert db.by_id("defects", "d1")["contain"] == rows
     g = UF.DefectForm(db, w, "d3")                        # NCR 이 있는 불량: NCR 의 표를 보기만
     assert g.form.contain_ro and not g.contain.add_btn.isVisibleTo(g)
+
+
+def test_print_ica_saves_then_pdf(env, monkeypatch, tmp_path):
+    """'저장 후 사내 대책서 출력' — 저장이 막히면 출력하지 않고, RCA 로 관리하는 건은 단추가 없음."""
+    from qis.ui.pages import ncr_print as NP
+    out, html = tmp_path / "ica.pdf", []
+    monkeypatch.setattr(NP, "ask_path", lambda parent, default: str(out))
+    monkeypatch.setattr(NP, "ask_open", lambda parent, path: False)
+    monkeypatch.setattr(NP, "html_to_pdf", lambda h, path, *a, **k: (html.append(h) or True, ""))
+    db, w = env["db"], env["writer"]
+    dlg = UI.IcaDialog(db, w, "x1")
+    dlg.w["d4"].setPlainText("지그 유격 확인")
+    assert dlg.print_ica() == str(out) and "지그 유격 확인" in html[0]
+    assert _rec(env["data"], "x1")["ica"]["d4"] == "지그 유격 확인"
+    bad = UI.IcaDialog(db, w, "x1")
+    bad.w["doneDate"].set_iso("2026-12-10")                       # 표준화 문서 없이 완료 → 저장이 막힘
+    assert bad.print_ica() == "" and len(html) == 1
+    assert UI.IcaDialog(db, w, "x3").print_btn.isHidden()

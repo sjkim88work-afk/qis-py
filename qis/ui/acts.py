@@ -19,7 +19,7 @@ class ActRunner:
             self.refresh()
 
     def _not_yet(self, what: str) -> None:
-        QMessageBox.information(self, what, f"{what} 화면은 파이썬판에 아직 없습니다 — v6.1 에서 여세요.")
+        QMessageBox.information(self, what, f"{what} 화면은 이 버전에 없습니다.")
 
     def run(self, a) -> object:
         """Act (함수 이름, 인자…) 를 이 프로그램의 창 · 화면으로."""

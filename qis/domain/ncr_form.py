@@ -622,6 +622,20 @@ class Saved(Built):
     follow: tuple | None = None       # 안내의 단추 (v6 offerAction): ('defect' · 'issue', id, 단추 글)
 
 
+NEED_NCR = {"issueDate": "발행일", "supplierId": "협력사", "links": "연결된 불량 1건 이상 (발행 근거가 ‘불량’일 때)"}
+
+
+def missing(db: Db, f: NcrForm) -> list[str]:
+    """저장을 막을 빈 칸 (2026-12-30 사용자 — v6.1 에 없는 확인이라 save_ncr 밖에 둠). 이미 있던 NCR 은 이번에 새로 비운 칸만,
+    연결된 불량은 새로 발행할 때만 봄 (발행한 뒤 잘못 연결한 불량을 풀 수 있게)."""
+    old = db.by_id("ncrs", f.nid) if f.nid else None
+    out = [k for k in (("issueDate", "supplierId") if old is None else ("supplierId",))      # 있던 NCR 의 발행일은 save_ncr 이 봄
+           if not js_trim(f.values.get(k) or "") and (old is None or truthy(old.get(k)))]
+    if old is None and f.values.get("basis") == "불량" and not any(db.by_id("defects", i) for i in f.links):
+        out.append("links")
+    return out
+
+
 def _err(msg: str, tab: str) -> Saved:
     return Saved(error=msg, tab=tab)
 

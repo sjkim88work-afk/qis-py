@@ -9,6 +9,7 @@ from datetime import timezone
 import pytest
 from PySide6.QtWidgets import QLabel, QPushButton
 
+from qis.domain.terms import ball_text
 from qis.domain import Db
 from qis.domain import dash_report as DR
 from qis.domain import prog as PG
@@ -55,7 +56,7 @@ def test_list_and_hist_draw_golden(qapp, name):
         if "empty" in g["rows"][0]:
             assert p.table.rowCount() == 1 and p.table.item(0, 0).text() == g["rows"][0]["empty"]
             continue
-        assert _rows(p) == [[r["name"], r["sup"], r["st"]] for r in g["rows"]], g["f"]
+        assert _rows(p) == [[r["name"], r["sup"], ball_text(r["st"])] for r in g["rows"]], g["f"]      # v6.1 의 '공' 은 '지금 처리할 쪽' 으로 보임
         assert [W(p.table.item(i, 3).data(UP.HTML_ROLE)) != "" for i in range(len(g["rows"]))] == [True] * len(g["rows"])
         assert [p.table.item(i, 0).toolTip() for i in range(len(g["rows"]))] == [r["title"] for r in g["rows"]]
         sel = [i for i, r in enumerate(g["rows"]) if r["sel"]]

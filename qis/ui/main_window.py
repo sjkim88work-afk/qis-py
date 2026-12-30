@@ -14,7 +14,8 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
-                               QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTextEdit, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from .. import __version__, timing
 from .. import backup as B
@@ -24,9 +25,11 @@ from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
+from ..domain.terms import PAGE_TERMS
 from . import nav as prog_nav
 from . import undo
 from .undo import UndoBar
+from .help import HelpWindow, TermHint
 from .pages.admin import AdminPage
 from .pages.dashboard import DashboardPage
 from .pages.defects import DefectsPage
@@ -70,11 +73,11 @@ CLOSE_ASK = _close_ask            # 시험에서 바꿔 끼움
 
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
-    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go, admin=w.user is None or w.user["role"] == "admin"),
     "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
-    "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason),
+    "ncr": lambda s, w: NcrPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "case": lambda s, w: RcaPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "prog": lambda s, w: ProgPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "insp": lambda s, w: InspPage(w.db, w.writer, w.readonly_reason),
@@ -91,7 +94,7 @@ class Placeholder(QWidget):
     def __init__(self, label: str, text: str = ""):
         super().__init__(objectName="page")
         v = QVBoxLayout(self)
-        msg = QLabel(f"{label} — {text or '파이썬판에서 아직 만들지 않은 화면입니다. 지금은 v6.1 에서 쓰세요.'}", objectName="muted",
+        msg = QLabel(f"{label} — {text or '이 버전에 없는 화면입니다.'}", objectName="muted",
                      wordWrap=True)
         v.addWidget(msg, 0, Qt.AlignCenter)
 
@@ -153,6 +156,11 @@ class MainWindow(QMainWindow):
                 page = QWidget() if key in PAGES else Placeholder(label)
                 self.index[key] = self.stack.addWidget(page)
         nv.addStretch(1)
+        self.help_btn = QToolButton(objectName="navHelp", cursor=Qt.PointingHandCursor)
+        self.help_btn.setText("용어 · 도움말")
+        self.help_btn.clicked.connect(self.open_help)
+        self.help_win: HelpWindow | None = None
+        nv.addWidget(self.help_btn, 0, Qt.AlignLeft)
         nv.addWidget(QLabel(f"© 2026 kimseonjung\nver {__version__}", objectName="navFoot"))
         scroll = QScrollArea(objectName="navScroll")
         scroll.setWidget(nav)
@@ -188,7 +196,9 @@ class MainWindow(QMainWindow):
             hh.setSpacing(10)
             self.head_group = QLabel(objectName="headGroup")
             self.head_title = QLabel(objectName="headTitle")
+            self.head_hint = TermHint()
             hh.addWidget(self.head_title, 0, Qt.AlignBaseline)
+            hh.addWidget(self.head_hint, 0, Qt.AlignVCenter)
             hh.addWidget(self.head_group, 0, Qt.AlignBaseline)
             hh.addStretch(1)
             rv.addWidget(self.head)
@@ -227,7 +237,7 @@ class MainWindow(QMainWindow):
 
     def _form_open(self) -> bool:
         """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
-        return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, HistWindow) for w in QApplication.topLevelWidgets())
+        return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, (HistWindow, HelpWindow)) for w in QApplication.topLevelWidgets())
 
     def pull(self, refresh: bool = True) -> bool:
         """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
@@ -355,6 +365,15 @@ class MainWindow(QMainWindow):
             bar.place()
         self.set_nav_top(self.width() < SIDE_MIN)
 
+    def open_help(self) -> HelpWindow:
+        """'용어 · 도움말' 창 — 하나만 만들고, 열려 있으면 앞으로."""
+        if self.help_win is None:
+            self.help_win = HelpWindow(self)
+        self.help_win.show()
+        self.help_win.raise_()
+        self.help_win.activateWindow()
+        return self.help_win
+
     def set_nav_top(self, top: bool) -> None:
         """메뉴 자리: 왼쪽 (넓은 창) ↔ 위쪽 가로 탭 (1400 미만). 단추를 옮기기만 함 — 화면 · 입력은 그대로."""
         if top == self.nav_top:
@@ -363,6 +382,7 @@ class MainWindow(QMainWindow):
         order = [k for _, items in self.menu for k, _ in items]
         if top:
             self._side_at = {k: self.nav_v.indexOf(self.buttons[k]) for k in order}
+            self._help_at = self.nav_v.indexOf(self.help_btn)
             gi = 0
             for gn, (_, items) in enumerate(self.menu):
                 if gn:
@@ -371,12 +391,15 @@ class MainWindow(QMainWindow):
                 for k, _ in items:
                     self.nav_v.removeWidget(self.buttons[k])
                     self.top_row.addWidget(self.buttons[k])
+            self.nav_v.removeWidget(self.help_btn)
+            self.top_row.addWidget(self.help_btn)
         else:
             while self.top_row.count():
                 self.top_row.takeAt(0)
             for k in sorted(order, key=lambda k: self._side_at[k]):     # 원래 자리 (묶음 머리글 사이) 로
                 self.nav_v.insertWidget(self._side_at[k], self.buttons[k])
-        for b in self.buttons.values():
+            self.nav_v.insertWidget(self._help_at, self.help_btn, 0, Qt.AlignLeft)
+        for b in (*self.buttons.values(), self.help_btn):
             b.setProperty("top", top)
             b.style().unpolish(b)
             b.style().polish(b)
@@ -438,6 +461,8 @@ class MainWindow(QMainWindow):
                 group, label = next((g, lb) for g, items in self.menu for k, lb in items if k == key)
                 self.head_group.setText(group)
                 self.head_title.setText(label)
+                self.head_hint.set_terms(PAGE_TERMS.get(key, []))
+                self.head_hint.setVisible(key in PAGE_TERMS)
             page.setUpdatesEnabled(False)
             try:
                 t1 = time.perf_counter()

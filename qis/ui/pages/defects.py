@@ -22,7 +22,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import list_panel, page, segment, toolbar
+from ..widgets import EmptyBox, list_panel, page, segment, toolbar
 from ..theme import T
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -46,7 +46,7 @@ def sev_html(db: Db, d: dict) -> tuple[str, str]:
 def part_html(db: Db, d: dict) -> str:
     if truthy(d.get("partNo")) or truthy(d.get("partName")):
         h = f"<b>{escape(str(or_(d.get('partNo'), '')))}</b><br>{muted(str(or_(d.get('partName'), '')))}"
-    elif R.inv_open(db, d):
+    elif truthy(d.get("partTbd")) or R.inv_open(db, d):
         h = badge("원인 부품 조사 중", "warn")
     else:
         h = muted("원인 부품 없음")
@@ -291,6 +291,8 @@ class DefectsPage(QWidget):
         self.table.doubleClicked.connect(self._open)
         self.table.clicked.connect(self._clicked)
         pv.addWidget(self.table, 1)
+        self.empty = EmptyBox(self.table)
+        pv.addWidget(self.empty, 1)
         from PySide6.QtWidgets import QStackedWidget
         from .inv import InvView
         self.stack = QStackedWidget()
@@ -347,6 +349,7 @@ class DefectsPage(QWidget):
         self.model.set_rows(rows)
         fit_columns(self.table, C_ACT, ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)))   # 남는 너비는 '진행 · 다음 할 일' (마감 2)
         fit_rows(self.table)
+        self.empty.show_for(None if rows else self._empty_what())
         gc = {"A": 0, "B": 0, "C": 0}
         for d in rows:
             gc[R.sev_of(db, d)["grade"]] += 1
@@ -363,6 +366,15 @@ class DefectsPage(QWidget):
         self.v_inv.setText(f"귀책 조사 중 {inv_open:,}" + (f" · 지연 {late}" if late else ""))
         if self.stack.currentIndex() == 1:
             self.inv_view.refresh()
+
+    def _empty_what(self) -> tuple:
+        """빈 목록의 안내와 다음에 할 일."""
+        if self.db.defects:
+            return "조건에 맞는 불량이 없습니다.", "조건 모두 지우기", lambda: self.apply_filter({})
+        if self.writer is None:
+            return "등록한 불량이 없습니다.", "", None
+        return ("등록한 불량이 없습니다.\n불량을 등록하면 여기에서 귀책 판정, NCR 발행, 비용을 이어서 처리합니다.",
+                "+ 불량 등록", lambda: self.open_form(None))
 
     # ---- 등록 · 수정 창 ----
     def _open(self, index: QModelIndex):
@@ -420,7 +432,7 @@ class DefectsPage(QWidget):
             act.triggered.connect(lambda: self.new_case(rid))
         else:
             act.setEnabled(False)
-            act.setText(act.text() + "  (준비 중 — v6.1 에서)")
+            act.setText(act.text() + "  (이 버전에 없음)")
 
     def open_inv(self, did: str, stage: str = ""):
         from .inv import InvDialog

@@ -30,7 +30,7 @@ from .defect_form import save_changes
 from ..gone import gone
 from ..widgets import NoteLabel, grow_text
 
-LATER = "파이썬판에는 아직 없습니다 (지금은 v6.1 에서 하세요)"
+LATER = "이 버전에서는 쓸 수 없습니다"
 
 
 def _pick_image(parent, title: str) -> str:
@@ -137,6 +137,10 @@ class SettingsPage(QWidget):
     def go_tab(self, k: str) -> None:
         self.tab = k
         self.refresh(keep_scroll=False)
+
+    def apply_filter(self, f: dict) -> None:
+        """다른 화면에서: {"tab": 탭 이름}."""
+        self.go_tab(f.get("tab", self.tab))
 
     def refresh(self, keep_scroll: bool = True) -> None:
         y = self.sc.verticalScrollBar().value() if keep_scroll else 0
