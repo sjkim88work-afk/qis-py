@@ -12,7 +12,6 @@ from qis.domain import auditview as AV
 from qis.paths import db_path
 from qis.ui.main_window import MainWindow
 from qis.ui.pages import auditview as UV
-from qis.ui.pages.ncr_form import NcrDialog
 from qis.ui.pages.supaudit import AuditDialog
 from qis.write import Writer
 from test_write_golden import base_db
@@ -60,35 +59,19 @@ def _st(items):
     return {x.who: x.st for x in items}
 
 
-def test_ncr_counts():
-    db = _db()
-    assert _st(AV.cause(db, "2026")) == {"NCR-late": "gap", "NCR-wait": "wait", "NCR-nofile": "gap", "NCR-done": "ok", "NCR-vlate": "ok"}
-    assert _st(AV.contain(db, "2026")) == {"NCR-late": "gap", "NCR-done": "ok"}
-    assert _st(AV.effect(db, "2026")) == {"NCR-done": "ok", "NCR-vlate": "gap"}
-    assert _st(AV.cause(db, "2025")) == {"NCR-old": "gap"}
+def test_claim_counts_only_customer_defects():
+    c = AV.claim(_db(), "2026")
+    assert [(x.go, x.st) for x in c] == [(("openLog", "d4"), "wait")]
 
 
-def test_unnotified_ncr_is_counted():
-    db = _db([RECS[0], _ncr("n", notifyDate="", requestDate="", dueDate=""), _ncr("m", notifyDate="", requestDate="", dueDate="", issueDate=DAY)])
-    assert _st(AV.cause(db, "2026")) == {"NCR-n": "gap", "NCR-m": "wait"} and AV.contain(db, "2026") == []
-
-
-def test_defect_and_claim_counts():
-    db = _db()
-    d = {x.go[1]: x for x in AV.disp(db, "2026")}
-    assert {k: x.st for k, x in d.items()} == {"d1": "ok", "d2": "gap", "d4": "wait"} and d["d2"].why == "없음: 처리 방법"      # 사내 귀책은 뺌
-    assert [x.go for x in AV.claim(db, "2026")] == [("openLog", "d4")]
-
-
-def test_concession_and_prevention_counts():
-    ev = lambda v: [{"type": "8D 보고서", "sc": {**{f"d{i}": 1 for i in range(1, 9)}, "d7": v}}]      # noqa: E731
-    db = _db([RECS[0], _ncr("c1", concession="특채 승인", concDocs=["f"], defectIds=["x1"]), _ncr("c2", concession="특채 승인"),
-              _ncr("c3", concession="특채 진행"), _ncr("c4", concession="없음"),
-              _def("x1", disposition="특채"), _def("x2", disposition="특채"), _def("x3", disposition="특채", closed=True),
-              _ncr("p1", approvedDate="2026-11-06", evals=ev(1)), _ncr("p2", approvedDate="2026-11-06", evals=ev(0.5)), _ncr("p3", evals=ev(1)),
-              _ncr("p4", approvedDate="2026-11-06", evals=[{"type": "간이 대책서", "sc": {f"s{i}": 1 for i in range(1, 5)}}])])
-    assert [(x.go[1], x.st) for x in AV.conc(db, "2026")] == [("c1", "ok"), ("c2", "gap"), ("c3", "wait"), ("x2", "wait"), ("x3", "gap")]
-    assert _st(AV.prevent(db, "2026")) == {"NCR-p1": "ok", "NCR-p2": "gap"}           # 간이 대책서에는 D7 이 없어 세지 않음
+def test_no_defect_ncr_here():
+    """불량 NCR 은 이 화면에 없음 — NCR 만 달라져도 2자 심사와 고객 영향 숫자는 그대로 (사용자 결정)."""
+    assert "ncr" not in {g for g, _ in AV.GROUPS} | {x[1] for x in AV.AUTO}
+    assert not any("NCR" in x[2] + x[4] for x in AV.AUTO)
+    no_ncr = _db([r for r in RECS if r[0] != "ncrs"])
+    for y in ("2026", "2025"):
+        a, b = ({r.key: _st(r.items) for r in AV.reqs(db, y) if r.key != "grade"} for db in (_db(), no_ncr))
+        assert a == b
 
 
 def test_second_party_audit_counts():
@@ -108,26 +91,26 @@ def test_grade_needs_receipts():
 def test_reqs_state_and_kpis():
     db = _db()
     rs = {r.key: r for r in AV.reqs(db, "2026")}
-    assert rs["cause"].state == "gap" and rs["cause"].badge == ("보완 필요 2건", "bad")
+    assert rs["plan"].state == "gap" and rs["plan"].badge == ("보완 필요 1건", "bad")
     assert rs["report"].state == "ok" and rs["ppm"].state == "none" and rs["deliv"].badge == ("확인 전", "mut")
     k = AV.kpis(list(rs.values()))
     assert sum(k[v]["v"] for v in AV.VIEWS) == len(rs) == len(AV.AUTO)
     assert [r.group for r in AV.reqs(db, "2026")] == sorted((r.group for r in rs.values()), key=[g for g, _ in AV.GROUPS].index)
     empty = AV.reqs(_db([]), "2026")
     assert {r.state for r in empty} == {"none"} and all(r.src for r in empty)
-    assert AV.years(db) == ["2026", "2025"]
+    assert AV.years(db) == ["2026"]
 
 
 def test_save_override_custom_delete():
     db = _db()
     before = {k: v for k, v in db.settings.items()}
-    ch, err, key = AV.save(db, "cause", {"title": "원인 분석과 시정조치", "src": "고객사 3.1", "note": "메모"}, "2026")
-    assert not err and key == "cause" and ch[0][:2] == ("doc", "settings")
+    ch, err, key = AV.save(db, "finding", {"title": "2자 심사 지적 개선", "src": "고객사 3.1", "note": "메모"}, "2026")
+    assert not err and key == "finding" and ch[0][:2] == ("doc", "settings")
     st = ch[0][2]
-    assert st[AV.KEY]["cause"] == {"src": "고객사 3.1", "note": "메모", "hide": False}        # 고치지 않은 제목은 두지 않음
+    assert st[AV.KEY]["finding"] == {"src": "고객사 3.1", "note": "메모", "hide": False}        # 고치지 않은 제목은 두지 않음
     assert {k: v for k, v in st.items() if k != AV.KEY} == {k: v for k, v in before.items() if k != AV.KEY}
     db = _db(settings=st)
-    assert next(r for r in AV.reqs(db, "2026") if r.key == "cause").src == "고객사 3.1"
+    assert next(r for r in AV.reqs(db, "2026") if r.key == "finding").src == "고객사 3.1"
     assert AV.save(db, None, {"title": "  "}, "2026")[1]
     ch, _, key = AV.save(db, None, {"title": "변경점 승인", "src": "", "note": "", "status": "ok"}, "2026", new_id="1")
     db = _db(settings=ch[0][2])
@@ -140,7 +123,7 @@ def test_save_override_custom_delete():
     assert "deliv" not in {r.key for r in AV.reqs(db, "2026")} and "deliv" in {r.key for r in AV.reqs(db, "2026", hidden=True)}
 
 
-@pytest.mark.parametrize("bad", ["x", [], {"cause": 3, "c_1": {"title": None, "status": "ok"}, "deliv": {"status": {"2026": "?"}}}])
+@pytest.mark.parametrize("bad", ["x", [], {"finding": 3, "c_1": {"title": None, "status": "ok"}, "deliv": {"status": {"2026": "?"}}}])
 def test_broken_setting_does_not_stop(bad):
     rs = AV.reqs(_db(settings={AV.KEY: bad}), "2026")
     assert len(rs) >= len(AV.AUTO) and next(r for r in rs if r.key == "deliv").state == "none"
@@ -176,20 +159,15 @@ def test_page_draws_filters_and_opens(env):
     navs = []
     p = UV.AuditViewPage(env["db"], env["w"], nav=lambda k, f=None: navs.append(k))
     heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
-    assert p.tab == "sa" and heads == [] and {r.group for r in p.rs} == {"sa"}       # 처음은 2자 심사만 — 불량 NCR 과 섞지 않음
-    f = p.open("finding").items[0].go
-    p.b_tab["ncr"].click()
-    heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
-    assert heads == ["불량 NCR", "협력사 평가"] and {r.group for r in p.rs} == {"ncr", "sup"}
-    i = _row(p, "cause")
-    assert p.table.item(i, 0).text() == "보완 필요 2건" and p.table.item(i, 4).text() == "2 / 5" and "NCR-" in p.table.item(i, 5).text()
+    assert heads == ["2자 심사", "협력사 평가"]                              # 불량 NCR 은 없음
+    i = _row(p, "plan")
+    assert p.table.item(i, 0).text() == "보완 필요 1건" and p.table.item(i, 4).text() == "1 / 3" and "SA-26-002" in p.table.item(i, 5).text()
     p.set_view("ok")
     assert {p.table.item(i, 0).data(UV.KEY_ROLE) for i in range(p.table.rowCount())} - {None} == {r.key for r in p.rs if r.state == "ok"}
     p.set_view("")
-    dlg = p.open("cause")
-    assert dlg.items[0].st == "gap" and dlg.items[-1].st == "ok" and dlg.table.rowCount() == 5
-    assert isinstance(p.run(dlg.items[0].go), NcrDialog)
-    a = p.run(f)
+    dlg = p.open("finding")
+    assert dlg.items[0].st == "gap" and dlg.items[-1].st == "ok" and dlg.table.rowCount() == 2
+    a = p.run(dlg.items[0].go)
     assert isinstance(a, AuditDialog) and a.rid == "a1"
     assert p.run(("saOpen", "없음")) is None
     g = p.open("grade")
@@ -199,15 +177,12 @@ def test_page_draws_filters_and_opens(env):
 
 def test_page_add_edit_delete(env, monkeypatch):
     p = UV.AuditViewPage(env["db"], env["w"])
-    p.set_tab("etc")
-    assert p.rs == [] and not p.empty.isHidden()
     d = UV.ReqDialog(p, None)
     assert not d.save()                                        # 제목 없음
     d.title.setText("변경점 승인")
     d.status.setCurrentIndex(d.status.findData("gap"))
     assert d.save()
-    p.set_tab("etc")
-    assert p.empty.isHidden()
+    p.refresh()
     key = p.rs[-1].key
     assert p.table.item(_row(p, key), 0).text() == "보완 필요"
     assert Db.from_store(env["store"], today=DAY).settings[AV.KEY][key]["title"] == "변경점 승인"      # 파일에 저장됨
@@ -215,7 +190,6 @@ def test_page_add_edit_delete(env, monkeypatch):
     assert UV.ReqDialog(p, key).remove()
     p.refresh()
     assert key not in {r.key for r in p.rs}
-    p.set_tab("sa")
     d = UV.ReqDialog(p, "report")
     assert not d.manual
     d.hide_.setChecked(True)
@@ -228,7 +202,7 @@ def test_page_add_edit_delete(env, monkeypatch):
 
 def test_readonly_and_menu(env):
     p = UV.AuditViewPage(env["db"], None, "보기 전용")
-    assert not p.b_new.isVisibleTo(p) and p.edit("cause") is None and p.open("crit") is None
+    assert not p.b_new.isVisibleTo(p) and p.edit("plan") is None and p.open("deliv") is None
     w = MainWindow(env["store"], env["w"])
     w.go("aview")
     assert w.current == "aview" and isinstance(w.stack.currentWidget(), UV.AuditViewPage)
