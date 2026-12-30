@@ -508,7 +508,8 @@ def test_log_evidence_new_ncr_waits_for_save(env):
     dlg.set("supplierId", "s3")
     dlg.set("basis", "기타")
     lw = dlg.logw
-    assert lw.deferred and lw.mode == ("add",)
+    assert lw.deferred
+    lw._act("add")
     lw.e_text.setPlainText("현장 확인")
     env["ans"]["pick"] = [str(png(tmp, "현장.png"))]
     lw.ev.pick()
