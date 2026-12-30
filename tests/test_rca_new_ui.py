@@ -164,15 +164,15 @@ def test_from_defect_readonly(env, monkeypatch):
     assert not dlg.register() and dlg.msg.text() == UN.RO_MSG
 
 
-def test_dashboard_and_defect_list_request_rca(env, monkeypatch):
-    """대시보드 'RCA 권고' 의 RCA 요청 (v6 czFromDefect) 과 불량 목록의 '진행 · 다음 할 일' 메뉴."""
+def test_todo_and_defect_list_request_rca(env, monkeypatch):
+    """진행 현황 'RCA 권고' 의 RCA 요청 (v6 czFromDefect) 과 불량 목록의 '진행 · 다음 할 일' 메뉴."""
     from qis.ui.pages import defects as UD
-    from qis.ui.pages.dashboard import DashboardPage
+    from qis.ui.pages.prog import ProgPage
     db = env["db"]
     seen = _opened(monkeypatch)
     _yes(env)
     d = _new_defect(db)
-    p = DashboardPage(db, env["writer"])
+    p = ProgPage(db, env["writer"])
     assert p.run(("czFromDefect", d["id"])) and db.by_id("defects", d["id"])["caseId"] == seen[-1]
     d2 = _new_defect(db)
     lp = UD.DefectsPage(db, env["writer"])

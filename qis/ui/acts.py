@@ -149,6 +149,14 @@ class ActRunner:
             ch = from_defect(self, db, w, args[0], notify=note, readonly_reason=rr)
             self._done(ch)
             return ch
+        if fn == "saOpen":                  # 협력사 심사 (심사 현황에서)
+            from .pages.supaudit import AuditDialog
+            if not db.by_id("saudits", args[0]):
+                return None
+            dlg = AuditDialog(db, w, args[0], parent=self, focus=args[1] if len(args) > 1 else "", notify=note, readonly_reason=rr)
+            dlg.exec()
+            self._done(dlg.saved_any)
+            return dlg
         if fn == "inspHistory":
             from .pages.insp import open_history
             dlg = open_history(self, db, w, args[0] if args else None, notify=note, readonly_reason=rr)

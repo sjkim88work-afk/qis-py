@@ -141,16 +141,16 @@ def test_view_matches_golden(env):
 
 
 def test_dash_year_and_menu(env, monkeypatch):
-    """대시보드 'COPQ' 숫자 → COPQ 화면 (기준월의 연도), 메뉴 → 그 연도 그대로 · 다시 셈. 보기만 하면 qis.db 그대로."""
+    """KPI '실패비용' 숫자 → COPQ 화면 (기준월의 연도), 메뉴 → 그 연도 그대로 · 다시 셈. 보기만 하면 qis.db 그대로."""
     h0 = _hash(env["data"])
     win = MainWindow(env["store"], env["writer"])
-    dash = win.page("dash")
+    dash = win.page("kpi")
     monkeypatch.setattr(dash, "m", lambda: "2025-07")
     dash.run(("dashGo", "copq"))
     cp = win.stack.currentWidget()
     assert win.current == "copq" and isinstance(cp, UC.CopqPage) and cp.year == "2025" and cp.year_box.currentText() == "2025"
     assert not env["boxes"]
-    win.go("dash")
+    win.go("kpi")
     win.go("copq")
     assert cp.year == "2025" and win.stack.currentWidget() is cp
     assert _hash(env["data"]) == h0

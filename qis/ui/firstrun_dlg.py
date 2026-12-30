@@ -17,7 +17,7 @@ T_IMPORT = ("쓰던 컴퓨터에서 QIS 를 끄고 데이터 폴더(QIS)를 통�
 T_NEW = "협력사 · 부품 · 불량이 하나도 없는 빈 데이터로 시작합니다."
 T_JOIN = "회사 네트워크의 공유 폴더에서 다른 사람과 같은 데이터를 함께 씁니다."
 T_COLL = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고", "cases": "RCA",
-          "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사"}
+          "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "협력사 심사"}
 
 
 # 시험에서 바꿔 끼움

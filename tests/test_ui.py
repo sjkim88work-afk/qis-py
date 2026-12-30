@@ -14,10 +14,10 @@ def test_menu_groups(qapp, data_dir):
     """메뉴 묶음 · 순서 — 신속대응 · RCA 는 내부 공정, NCR · 협력사 품질은 협력사 (v6.1 과 일부러 다름)."""
     w = MainWindow(Store(db_path(data_dir)))
     assert [g for g, _ in MENU] == ["현황", "이슈 관리", "부적합 관리", "내부 공정", "협력사", "정기검사 관리", "분석", "관리"]
-    assert [k for k, _ in dict(MENU)["내부 공정"]] == ["qrqc", "case"] and [k for k, _ in dict(MENU)["협력사"]] == ["ncr", "sup"]
+    assert [k for k, _ in dict(MENU)["내부 공정"]] == ["qrqc", "case"] and [k for k, _ in dict(MENU)["협력사"]] == ["ncr", "sup", "saudit"]
     keys = [k for _, items in MENU for k, _ in items]
-    assert keys[:8] == ["fu", "issue", "defect", "prog", "qrqc", "case", "ncr", "sup"] and len(keys) == 14
-    assert [k for k, _ in dict(MENU)["분석"]] == ["dash", "copq", "kpi"]
+    assert keys[:9] == ["fu", "aview", "issue", "defect", "prog", "qrqc", "case", "ncr", "sup"] and len(keys) == 16
+    assert [k for k, _ in dict(MENU)["분석"]] == ["report", "copq", "kpi"]
     assert w.current == "fu"                     # 첫 화면 = 협력사 F/U (2026-12-30)
     w.go("defect")
     assert w.current == "defect" and w.buttons["defect"].isChecked()
@@ -63,7 +63,7 @@ def test_selftest_command(qapp, data_dir, tmp_path):
     out = tmp_path / "st.json"
     assert main(["--data", str(data_dir), "--selftest", str(out)]) == 0
     r = json.loads(out.read_text(encoding="utf-8"))
-    assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 14
+    assert r["ok"] and r["schema"] == 4 and r["counts"]["defects"] == 5 and len(r["pages"]) == 16
     assert "share" not in r                                 # 공유본은 뺐음 (2026-12-17)
     assert "Pretendard" in r["fonts"]                      # 새 스타일 글꼴 (디자인-1)
 
@@ -73,7 +73,7 @@ def test_shot_with_new_theme_does_not_remember(qapp, data_dir, tmp_path):
     from qis.ui import theme
     try:
         assert main(["--data", str(data_dir), "--shot", str(tmp_path / "shot"), "--theme", "new"]) == 0
-        assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "dash.png").exists()
+        assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "report.png").exists()
         assert theme.saved() == "v61"                          # 시험의 이 PC 설정 (conftest) 그대로
     finally:
         qapp.setStyleSheet(theme.use("v61"))

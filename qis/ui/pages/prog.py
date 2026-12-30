@@ -30,6 +30,7 @@ from ..fit import fit_dialog
 from ..widgets import add_title, page, panel, segment, toolbar
 from ..gone import gone
 from .prog_views import BoardView, TimelineView
+from .todo import TodoBox
 
 DONE_COL = {True: T["sub"], False: T["pri"]}
 
@@ -85,6 +86,8 @@ class ProgPage(ActRunner, QWidget):
         self.status_msg = QLabel(objectName="muted", wordWrap=True)
         top.addWidget(self.status_msg, 1)
         v.addLayout(top)
+        self.todo = TodoBox(self)       # 이슈 · 신속대응 · 정기검사 등 — v6.1 대시보드의 할 일 (2026-12-30 옮김)
+        v.addWidget(self.todo)
 
         tb, th = toolbar()
         self.views: list[QPushButton] = []
@@ -232,7 +235,7 @@ class ProgPage(ActRunner, QWidget):
     # ---- 거르기 ----
     def _set(self, **kw) -> None:
         self.f = replace(self.f, **kw)
-        self.refresh()
+        self._list()
 
     def chip(self, i: int) -> None:
         """진행 중 · 지연 · 정체 · 끝난 건 (v6 chip onclick)."""
@@ -245,10 +248,10 @@ class ProgPage(ActRunner, QWidget):
             self.f = replace(f, stale="" if f.stale else "14", late="", done=False)
         else:
             self.f = replace(f, done=not f.done, late="", stale="", sel=None)
-        self.refresh()
+        self._list()
 
     def apply_filter(self, filt: dict) -> None:
-        """대시보드에서 (v6 dashGo('late')) — 지연 건만."""
+        """다른 화면에서 (v6 dashGo('late')) — 지연 건만."""
         if filt.get("late"):
             self.f = PG.late_filter(self.f)
         self.refresh()
@@ -298,6 +301,10 @@ class ProgPage(ActRunner, QWidget):
 
     # ---- 그리기 ----
     def refresh(self) -> None:
+        self.todo.refresh()
+        self._list()
+
+    def _list(self) -> None:
         db, f = self.db, self.f
         L = self.lst = PG.prog_list(db, f)
         for b, (t, n, on) in zip(self.chips, L.chips):

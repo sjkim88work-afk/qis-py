@@ -558,7 +558,7 @@ def _diff(old, new) -> dict:
 def _changed(db: Db, colls: dict) -> list:
     """저장된 내용(db.stored — v6 srvShadow)과 달라진 기록 (v6 srvCollect 와 같은 순서: 종류 순 · 목록 순).
     읽을 때의 정리 · 동기화로 바뀌었지만 아직 저장하지 않은 기록도 들어감 (v6 도 다음 저장 때 같이 보냄)."""
-    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
+    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits"]
     out = []
     for k in order:
         old = db.stored.get(k, {})

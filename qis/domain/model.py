@@ -13,7 +13,8 @@ from datetime import date
 
 from .js import add_days, is_finite_number, js_str, js_string, js_trim, number, num, or_, truthy
 
-COLLS = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections"]
+COLLS = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections",
+         "saudits"]          # saudits = 협력사 심사 (v6.1 에 없음 — qis/domain/supaudit.py)
 
 DEFAULT_SETTINGS: dict = {
     "defectTypes": ["치수", "외관(스크래치)", "외관(찍힘/변형)", "이물", "녹/부식", "기능불량", "소음/NVH", "오삽/혼입", "누락/결품",

@@ -1,4 +1,4 @@
-"""대시보드 (첫 화면) — v6.1 (qis-desktop 6fe15b7) 14a-home.js (dashAreaCards) · 14-dashboard.js (renderDash 의 윗줄 · 오늘 챙길 일 · dashGo) ·
+"""오늘 챙길 일 (진행 현황) · 이번 달 발생 (KPI) · 메뉴 옆 숫자 — v6.1 대시보드 (qis-desktop 6fe15b7) 14a-home.js (dashAreaCards) · 14-dashboard.js (renderDash 의 윗줄 · 오늘 챙길 일 · dashGo) ·
 13-progress.js (todoCard · todoCell) · 06-render.js (메뉴 옆 숫자) 와 그 안에서 부르는 항목들 (11-issue · 12-qrqc · 12a-insp ·
 27e-rca-dash-report · 03-judgement routeOf) 에서 옮김.
 
@@ -229,15 +229,16 @@ def rca_req(db: Db, d: dict) -> dict | None:
 
 
 # ---- 오늘 챙길 일 (v6 renderDash 의 actions) ----
-def today_items(db: Db, ro: bool = False) -> list[Row]:
+def today_items(db: Db, ro: bool = False, skip: set = frozenset()) -> list[Row]:
+    """skip: 다른 화면 (협력사 F/U) 이 이미 보이는 NCR · 불량 id — 통보 · 회신 · 검증 · FAR · NCR 권고 줄에서 뺌. 비우면 v6.1 과 같음."""
     t = db.today
     sup = lambda sid: P.sup_name(db, sid)  # noqa: E731
     dl = P.def_label
-    op = [n for n in db.ncrs if R.ncr_status(n) != "종결"]
+    op = [n for n in db.ncrs if R.ncr_status(n) != "종결" and n.get("id") not in skip]
     fl = [(n, R.ncr_flags(db, n)) for n in op]
     own = lambda n: not P.cz_owns(db, n, "ncr")  # noqa: E731
     ownd = lambda d: not P.cz_owns(db, d, "defect")  # noqa: E731
-    invs = [d for d in db.defects if R.inv_open(db, d)]
+    invs = [d for d in db.defects if R.inv_open(db, d) and d.get("id") not in skip]
     out = iss_items(db) + qq_items(db) + insp_items(db, ro) + cz_items(db)
 
     def notify(n):
@@ -253,7 +254,7 @@ def today_items(db: Db, ro: bool = False) -> list[Row]:
                lambda n: _row(_bg("bad", "D3 봉쇄 지연"), _e(n.get("no")), ("editNcr", n.get("id")),
                               [f" {sup(n.get('supplierId'))} — 봉쇄 회신 기한 {js_str(n.get('d3Due'))}"]))
     esc_n = num(db.settings.get("escCount")) or 2
-    out += _li([n for n in op if R.ncr_esc(db, n) and own(n)],
+    out += _li([n for n in db.ncrs if R.ncr_status(n) != "종결" and R.ncr_esc(db, n) and own(n)],      # F/U 에 없는 표시 — skip 과 상관없이
                lambda n: _row(_bg("bad", f"에스컬레이션 {R.ncr_rejects(db, n)}회", f"대책서 보완요청·반려 및 검증 무효 횟수 (기준 {js_str(esc_n)}회)"),
                               _e(n.get("no")), ("editNcr", n.get("id")), [f" {sup(n.get('supplierId'))} — 현장 감사·상위 보고 검토"]))
 
@@ -277,7 +278,7 @@ def today_items(db: Db, ro: bool = False) -> list[Row]:
                lambda d: _row(_bg("warn", "FAR 미요청"), dl(d), ("editInv", d.get("id"), "", "req"), [f" {sup(d.get('supplierId'))} — 귀책 미정"]))
     out += _li([d for d in invs if R.inv_info(db, d)["k"] == "judge" and ownd(d)],
                lambda d: _row(_bg("inf", "귀책 판정 대기"), dl(d), ("editInv", d.get("id"), "", "judge"), [f" FAR 회신 {_e(iv(d).get('farRecv'))}"]))
-    out += _li([d for d in invs if truthy(d.get("date")) and t > R.ntf_due(db, d) and ownd(d)],
+    out += _li([d for d in db.defects if R.inv_open(db, d) and truthy(d.get("date")) and t > R.ntf_due(db, d) and ownd(d)],      # 〃
                lambda d: _row(_bg("warn", "원인 불명 검토"), dl(d), ("editInv", d.get("id"), "", "judge"),
                               [f" — 조사 기한 {R.ntf_due(db, d)} 경과 · 판정 또는 원인 불명 종결"]))
     ica = lambda d: d.get("ica") or {}  # noqa: E731
@@ -320,7 +321,7 @@ def today_items(db: Db, ro: bool = False) -> list[Row]:
                               [("NCR(8D) 발행", ("ppmScarIssue", r["s"].get("id")))], tag="b"))
 
     def rec_ok(d):
-        if truthy(d.get("ncrId")) or not truthy(d.get("date")):
+        if d.get("id") in skip or truthy(d.get("ncrId")) or not truthy(d.get("date")):
             return False
         x = _dd(d["date"], t)
         return x is not None and x <= 90 and bool(R.ncr_reasons(db, d))

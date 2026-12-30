@@ -330,7 +330,7 @@ def link_defect(db: Db, b: Built, rid: str, now: str | None = None, now_min: str
         _touch(r, now)
         ch = [(c, k, d if (c, k) == ("defects", d["id"]) else x) for c, k, x in b.changes if (c, k) != ("qrqcs", rid)]
         ch.append(("qrqcs", rid, r))
-    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "doc"]
+    order = ["suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "doc"]
     ch.sort(key=lambda x: order.index(x[0]) if x[0] in order else 99)
     msg = b.message + f" · 신속대응 {js_str(r.get('no'))}에 연결" if b.message else f"저장됨 · 신속대응 {js_str(r.get('no'))}에 연결"
     out = Built(changes=ch, record=d, message=msg, action=b.action, offer=b.offer)

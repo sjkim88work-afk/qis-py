@@ -250,7 +250,7 @@ class NudgeDialog(QDialog):
             v.addWidget(self.mail)
         else:
             v.addWidget(QLabel("협력사 기준정보에 담당자 메일이 없어 메일 초안은 열지 않습니다.", objectName="muted"))
-        v.addWidget(QLabel("진행 기록에 ‘협력사 연락’으로 남고, 대시보드에 독촉 횟수가 표시됩니다.", objectName="muted"))
+        v.addWidget(QLabel("진행 기록에 ‘협력사 연락’으로 남고, 협력사 F/U에 독촉 횟수가 표시됩니다.", objectName="muted"))
         bb = QDialogButtonBox()
         bb.addButton("독촉 기록", QDialogButtonBox.AcceptRole)
         bb.addButton("취소", QDialogButtonBox.RejectRole)

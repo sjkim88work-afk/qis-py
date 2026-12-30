@@ -1,0 +1,655 @@
+"""협력사 심사 (내가 협력사에 가서 하는 2자 심사) — 협력사별 심사 계획 · 실시 결과 · 보고서 첨부와 지적 사항 (불량 NCR 과 따로).
+
+판정 · 번호 · 저장 전 확인은 qis/domain/supaudit.py. 보기 세 가지: 심사 (한 줄 = 심사 한 번) · 지적 사항 (한 줄 = 지적 하나) ·
+연간 계획 · 실적 (협력사마다 두 줄, 열은 1~12월 — 계획서와 실적을 PDF 로 내고 결재본을 붙임).
+줄을 누르면 심사 창 (계획 · 결과 · 보고서 · 지적 카드) 이 열린다. 첨부는 창의 '저장' 때 기록과 함께 저장한다.
+"""
+from __future__ import annotations
+
+import copy
+from html import escape
+
+from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtGui import QColor, QCursor
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ... import attach as A
+from ...domain import Db
+from ...domain import supaudit as SA
+from ...domain import supaudit_print as SP
+from ...write.attach import FileOps
+from ..attach_box import AttachBox, head
+from ..colfit import fit_columns
+from ..dates import DateField
+from ..fit import fit_dialog
+from ..flow import FlowRow
+from ..period import PeriodPick
+from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..rowfit import fit_rows
+from ..theme import T
+from ..undo import Track
+from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, segment, toolbar
+from .defect_form import save_changes
+from .issue_form import _confirm
+from .issues import Kpi
+from .ncr_print import save_report
+from .rca_case import _Wheel
+
+HEAD = {"audit": ["상태", "협력사", "심사", "계획일", "실시일", "결과", "보고서", "지적", "지금 할 일"],
+        "find": ["상태", "지적 번호", "협력사", "등급", "지적 내용", "개선 요청일", "회신 기한", "회신일", "종결일"]}
+WIDE = {"audit": 8, "find": 4}
+ID_ROLE = Qt.UserRole + 50
+RES_CLS = {"적합": "ok", "조건부 적합": "warn", "부적합": "bad"}
+LV_CLS = {"중부적합": "bad", "경부적합": "warn", "관찰사항": "mut"}
+EMPTY = "협력사 심사 기록이 없습니다. '+ 심사 계획 등록' 을 눌러 협력사와 계획일을 넣으세요."
+
+
+class SupAuditPage(QWidget):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = ""):
+        super().__init__(objectName="page")
+        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.ro = writer is None
+        self.view, self.mode = "", "audit"
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        w, v = page()
+        outer.addWidget(w)
+        top = FlowRow()
+        add_title(top, "협력사 심사 · 평가")
+        top.addWidget(QLabel("협력사 심사 계획 · 보고서 · 지적 사항 — 지적은 불량 NCR 과 따로 관리합니다", objectName="muted", wordWrap=True), 1)
+        self.b_new = QPushButton("+ 심사 계획 등록", objectName="primary")
+        self.b_new.clicked.connect(lambda: self.open(None))
+        self.b_new.setVisible(not self.ro)
+        top.addWidget(self.b_new)
+        v.addLayout(top)
+        self.status_msg = NoteLabel()
+        v.addWidget(self.status_msg)
+        kr = QHBoxLayout()
+        self.kpis = {k: Kpi(lambda k=k: self.kpi_go(k), compact=True) for k in SA.VIEWS}
+        for k in self.kpis.values():
+            kr.addWidget(k, 1)
+        v.addLayout(kr)
+        box, pv = list_panel()
+        bar, bh = toolbar()
+        self.b_mode = {}
+        for key, lab in (("audit", "심사"), ("find", "지적 사항"), ("year", "연간 계획 · 실적")):
+            b = self.b_mode[key] = QPushButton(lab, checkable=True, autoExclusive=True)
+            b.setChecked(key == self.mode)
+            b.clicked.connect(lambda _=False, key=key: self.set_mode(key))
+        segment(bh, list(self.b_mode.values()))
+        self.status = QComboBox()
+        for val, lab in SA.STATUS_OPTS:
+            self.status.addItem(lab, val)
+        self.status.currentIndexChanged.connect(lambda _: self.set_view(self.status.currentData()))
+        bh.addWidget(self.status)
+        self.sup = QComboBox()
+        self.sup.currentIndexChanged.connect(lambda _: self._fill())
+        bh.addWidget(self.sup)
+        self.period = PeriodPick(lambda: self.db.today)
+        self.period.changed.connect(self._fill)
+        bh.addWidget(self.period)
+        self.q = QLineEdit(placeholderText="검색 (협력사 · 번호 · 심사자 · 지적 내용)")
+        self.q.setMinimumWidth(220)
+        self._deb = QTimer(self, singleShot=True, interval=200)
+        self._deb.timeout.connect(self._fill)
+        self.q.textChanged.connect(lambda _: self._deb.start())
+        bh.addWidget(self.q, 1)
+        pv.addWidget(bar)
+        self.ybar = self._year_bar()
+        pv.addWidget(self.ybar)
+        t = self.table = _table(9)
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.cellClicked.connect(lambda r, _c: self._go(r))
+        t.cellActivated.connect(lambda r, _c: self._go(r))          # Enter
+        pv.addWidget(t, 1)
+        y = self.ytable = _table(16)
+        y.setSelectionBehavior(QTableWidget.SelectItems)
+        y.setShowGrid(True)
+        y.setHorizontalHeaderLabels(["협력사", "구분", *(f"{m}월" for m in range(1, 13)), "합계", "실시율"])
+        y.cellClicked.connect(self._year_go)
+        y.cellActivated.connect(self._year_go)
+        pv.addWidget(y, 1)
+        self.empty = QLabel(objectName="muted", alignment=Qt.AlignCenter, wordWrap=True)
+        self.empty.setMinimumHeight(120)
+        pv.addWidget(self.empty, 1)
+        v.addWidget(box, 1)
+        self._opening = False
+        self.refresh()
+
+    def _year_bar(self) -> QWidget:
+        bar, h = toolbar()
+        self.year = QComboBox()
+        self.year.currentIndexChanged.connect(lambda _: self._fill())
+        h.addWidget(self.year)
+        self.only = QCheckBox("계획이 있는 협력사만")
+        self.only.toggled.connect(lambda _: self._fill())
+        h.addWidget(self.only)
+        self.plan_msg = QLabel(textFormat=Qt.RichText, wordWrap=True)
+        h.addWidget(self.plan_msg, 1)
+        self.b_doc = QPushButton("결재본 첨부")
+        self.b_doc.clicked.connect(self.open_plan)
+        self.b_plan, self.b_real = QPushButton("계획서 출력"), QPushButton("실적 출력")
+        self.b_plan.clicked.connect(lambda: self.print_year(False))
+        self.b_real.clicked.connect(lambda: self.print_year(True))
+        for b in (self.b_plan, self.b_doc, self.b_real):
+            h.addWidget(b)
+        return bar
+
+    # ---- 거르기 ----
+    def set_view(self, view: str) -> None:
+        self.view = view or ""
+        self.status.blockSignals(True)
+        self.status.setCurrentIndex(max(0, self.status.findData(self.view)))
+        self.status.blockSignals(False)
+        self._fill()
+
+    def set_mode(self, mode: str) -> None:
+        self.mode = mode
+        self.b_mode[mode].setChecked(True)
+        self._fill()
+
+    def kpi_go(self, k: str) -> None:
+        if k == "done":                              # 올해 계획 대비 실시 — 올해의 달마다 계획과 실적
+            self.year.setCurrentIndex(max(0, self.year.findData(self.db.today[:4])))
+            self.set_mode("year")
+            return
+        self.mode = "find" if k == "find" else "audit"
+        self.b_mode[self.mode].setChecked(True)
+        self.set_view(k)
+
+    def apply_filter(self, f: dict) -> None:
+        self.mode = f.get("mode") or "audit"
+        self.b_mode[self.mode].setChecked(True)
+        self.set_view(f.get("view", ""))
+
+    def refresh(self) -> None:
+        cur = self.sup.currentData()
+        have = sorted({(SA.sup_name(self.db, a), a.get("supplierId")) for a in SA.audits(self.db) if a.get("supplierId")})
+        self.sup.blockSignals(True)
+        self.sup.clear()
+        self.sup.addItem("전체 협력사", "")
+        for name, sid in have:
+            self.sup.addItem(name, sid)
+        self.sup.setCurrentIndex(max(0, self.sup.findData(cur)))
+        self.sup.blockSignals(False)
+        self.period.set_years(SA.day_of(a) for a in SA.audits(self.db))
+        y = self.y()
+        self.year.blockSignals(True)
+        self.year.clear()
+        for x in SA.plan_years(self.db):
+            self.year.addItem(x + "년", x)
+        self.year.setCurrentIndex(max(0, self.year.findData(y)))
+        self.year.blockSignals(False)
+        self._fill()
+
+    def _fill(self) -> None:
+        db = self.db
+        for k, x in SA.kpis(db).items():
+            self.kpis[k].set(x)
+        yr = self.mode == "year"
+        for w in (self.status, self.period):
+            w.setVisible(not yr)
+        self.ybar.setVisible(yr)
+        if yr:
+            self.table.hide()
+            self._fill_year()
+            return
+        self.ytable.hide()
+        frm, to = self.period.bounds()
+        f = SA.Filter(self.view, self.sup.currentData() or "", self.q.text(), frm, to)
+        rows = ([self._audit_row(a) for a in SA.pick(db, f)] if self.mode == "audit"
+                else [self._find_row(a, x) for a, x in SA.pick_findings(db, f)])
+        t = self.table
+        t.setRowCount(0)
+        t.setHorizontalHeaderLabels(HEAD[self.mode])
+        t.setRowCount(len(rows))
+        for i, (ids, late, cells) in enumerate(rows):
+            for c, (text, html) in enumerate(cells):
+                it = QTableWidgetItem(text)
+                it.setData(HTML_ROLE, html)
+                it.setData(ID_ROLE, ids)
+                if late:
+                    it.setBackground(QColor(T["red_bg"]))
+                t.setItem(i, c, it)
+        t.setVisible(bool(rows))
+        self.empty.setVisible(not rows)
+        self.empty.setText(EMPTY if not SA.audits(db) else "조건에 맞는 기록이 없습니다. 위의 거르기를 바꿔 보세요.")
+        if rows:
+            w = WIDE[self.mode]
+            fit_columns(t, w, ((1, 220), (2, 240)), ((w, 260),))
+            fit_rows(t)
+
+    def _audit_row(self, a: dict) -> tuple:
+        st = SA.state(self.db, a)
+        fs, op, n = SA.findings(a), SA.open_findings(a), len(a.get("reportDocs") or [])
+        rep = ("", "") if not a.get("doneDate") and not n else (f"첨부 {n}개", badge(f"첨부 {n}개", "ok")) if n else ("없음", badge("없음", "bad"))
+        find = (f"{len(op)}/{len(fs)}", badge(f"{len(op)}건 남음 / {len(fs)}건", "warn") if op else badge(f"{len(fs)}건 종결", "ok")) if fs else ("", "")
+        kind = " · ".join(x for x in (a.get("kind"), a.get("scope")) if x)
+        res = a.get("result") or ""
+        return (a["id"], ""), SA._late(self.db, a), [
+            (st.t, badge(st.t, st.cls)), (SA.sup_name(self.db, a), f"<b>{escape(SA.sup_name(self.db, a))}</b>"),
+            (str(a.get("no")), f"{escape(kind)}<br>" + muted(" · ".join(x for x in (a.get("no"), a.get("auditor")) if x))),
+            *((d, escape(d)) for d in (a.get("planDate") or "", a.get("doneDate") or "")),
+            (res, badge(res, RES_CLS.get(res, "mut")) if res else ""), rep, find, (st.do, escape(st.do))]
+
+    def _find_row(self, a: dict, f: dict) -> tuple:
+        st = SA.f_state(self.db, f)
+        no, lv = SA.f_no(a, f), f.get("level") or ""
+        return (a["id"], f.get("id")), bool(st.late), [
+            (st.t, badge(st.t, st.cls)), (no, escape(no)), (SA.sup_name(self.db, a), f"<b>{escape(SA.sup_name(self.db, a))}</b>"),
+            (lv, badge(lv, LV_CLS.get(lv, "mut"))), (f.get("text") or "", escape(f.get("text") or "").replace("\n", "<br>")),
+            *((d, escape(d)) for d in (f.get(k) or "" for k in ("reqDate", "dueDate", "replyDate", "okDate")))]
+
+    # ---- 연간 계획 · 실적 ----
+    def y(self) -> str:
+        return self.year.currentData() or self.db.today[:4]
+
+    def _fill_year(self) -> None:
+        db, y = self.db, self.y()
+        k, rec = SA.year_sum(db, y), SA.plan_rec(db, y)
+        ok = badge(f"결재 {rec['okDate']}", "ok") if rec["okDate"] else badge("결재 전", "warn") if k["plan"] else ""
+        self.plan_msg.setText(" ".join(x for x in (
+            ok, badge(f"첨부 {len(rec['docs'])}개", "mut") if rec["docs"] else "",
+            escape(f"계획 {k['plan']}건 · 실시 {k['done']}건 · 실시율 {k['rate']} · 지연 {k['late']}건")) if x)
+            + ("" if self.ro else "<br>" + muted("계획 줄의 빈칸을 누르면 그 달의 심사 계획을 넣습니다")))
+        for b in (self.b_plan, self.b_real):
+            b.setEnabled(bool(k["plan"]))
+        self.b_doc.setText("결재본 보기" if self.ro else "결재본 첨부")
+        self.b_doc.setEnabled(not self.ro or bool(rec["docs"]))
+        sup, q = self.sup.currentData() or "", self.q.text().strip().lower()
+        self.yrows = [r for r in SA.year_rows(db, y, not self.only.isChecked()) if (not sup or r.sid == sup) and q in r.name.lower()]
+        t = self.ytable
+        t.clearSpans()
+        t.setRowCount(0)
+        t.setRowCount(len(self.yrows) * 2)
+        for i, r in enumerate(self.yrows):
+            n = len(r.items)
+            plan = [[SA.plan_txt(a, y) for a in r.plan.get(m, [])] for m in range(1, 13)]
+            real = [[(SA.real_txt(a, y), "ok" if a.get("doneDate") else "bad") for a in r.real.get(m, [])] for m in range(1, 13)]
+            rows = ([(r.name, f"<b>{escape(r.name)}</b>"), ("계획", muted("계획")), *(("\n".join(c), escape("\n".join(c)).replace("\n", "<br>")) for c in plan),
+                     (str(n), str(n)), (SA.rate(r.done, n), f"<b>{SA.rate(r.done, n)}</b>")],
+                    [("", ""), ("실적", muted("실적")), *(("\n".join(x for x, _ in c), "<br>".join(badge(x, cl) for x, cl in c)) for c in real),
+                     (str(r.done), str(r.done)), ("", "")])
+            for j, cells in enumerate(rows):
+                for c, (text, html) in enumerate(cells):
+                    it = QTableWidgetItem(text)
+                    it.setData(HTML_ROLE, html)
+                    t.setItem(i * 2 + j, c, it)
+            t.setSpan(i * 2, 0, 2, 1)
+            t.setSpan(i * 2, 15, 2, 1)
+        t.setVisible(bool(self.yrows))
+        self.empty.setVisible(not self.yrows)
+        self.empty.setText("이 해에 보일 협력사가 없습니다. 위의 거르기를 바꿔 보세요.")
+        if self.yrows:
+            fit_columns(t, 0, ((0, 200),), ((0, 110), *((c, 56) for c in range(2, 14))))
+            fit_rows(t)
+
+    def _year_go(self, row: int, c: int) -> None:
+        """기록이 있는 칸 → 그 심사. 비어 있는 계획 칸 → 그 협력사 · 그 달의 계획 등록."""
+        if not 2 <= c <= 13 or not 0 <= row // 2 < len(self.yrows):
+            return
+        r, m = self.yrows[row // 2], c - 1
+        hit = (r.real if row % 2 else r.plan).get(m, [])
+        if len(hit) > 1:
+            menu = QMenu(self)
+            for a in hit:
+                menu.addAction(f"{a.get('no')} · {SA.base_day(a)}", lambda a=a: self.open(a["id"]))
+            menu.exec(QCursor.pos())
+        elif hit:
+            self.open(hit[0]["id"])
+        elif not row % 2 and r.sid:
+            self.open(None, sup=r.sid, plan=f"{self.y()}-{m:02d}-01")
+
+    def print_year(self, real: bool) -> str:
+        return save_report(self, lambda: SP.year_html(self.db, self.y(), real), self.status_msg.setText)
+
+    def open_plan(self) -> "PlanDialog":
+        dlg = PlanDialog(self.db, self.writer, self.y(), self, self.status_msg.setText)
+        dlg.exec()
+        if dlg.saved:
+            self._fill()
+        return dlg
+
+    # ---- 창 ----
+    def _go(self, r: int) -> None:
+        it = self.table.item(r, 0)
+        if it is not None:
+            self.open(*it.data(ID_ROLE))
+
+    def open(self, rid: str | None, fid: str = "", sup: str = "", plan: str = "") -> "AuditDialog | None":
+        if self._opening or (self.ro and not rid):          # 두 번 눌러도 창은 하나
+            return None
+        self._opening = True
+        try:
+            dlg = AuditDialog(self.db, self.writer, rid, parent=self, focus=fid, notify=self.status_msg.setText,
+                              readonly_reason=self.readonly_reason, sup=sup, plan=plan)
+            dlg.exec()
+        finally:
+            self._opening = False
+        if dlg.saved_any:
+            self.refresh()
+        return dlg
+
+
+def _table(cols: int) -> QTableWidget:
+    t = QTableWidget(0, cols)
+    t.verticalHeader().hide()
+    t.setEditTriggers(QTableWidget.NoEditTriggers)
+    t.setSelectionMode(QTableWidget.SingleSelection)
+    t.setShowGrid(False)
+    t.setWordWrap(True)
+    t.setItemDelegate(HtmlDelegate(t))
+    t.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+    return t
+
+
+class PlanDialog(QDialog):
+    """그 해 계획서 — 결재일과 결재본 (또는 따로 만든 계획서 파일)."""
+
+    def __init__(self, db: Db, writer, y: str, parent=None, notify=None):
+        super().__init__(parent)
+        self.db, self.writer, self.year_, self.saved = db, writer, y, False
+        self.notify = notify or (lambda m: None)
+        ro, rec = writer is None, SA.plan_rec(db, y)
+        self.setWindowTitle(f"{y}년 협력사 심사 계획서 — 결재본")
+        fit_dialog(self, 620, 420, "supaudit_plan")
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel("계획서를 출력해 결재를 받은 뒤, 결재본을 여기에 첨부하세요. 결재일을 넣으면 그 뒤에 계획일을 바꿔도 결재받은 날짜가 계획으로 남습니다.",
+                           objectName="muted", wordWrap=True))
+        f = QFormLayout()
+        v.addLayout(f)
+        self.day = DateField(rec["okDate"])
+        self.day.setMaximumDate(QDate.fromString(db.today, "yyyy-MM-dd"))
+        self.note = grow_text(QPlainTextEdit(rec["note"]), 56)
+        f.addRow("결재일", self.day)
+        f.addRow("메모", self.note)
+        for w in (self.day, self.note):
+            w.setEnabled(not ro)
+        self.docs = AttachBox(db, rec["docs"], editable=not ro, mode="doc", add_label="+ 결재본 첨부", notify=lambda m: QMessageBox.information(self, "첨부", m))
+        v.addWidget(self.docs)
+        v.addStretch(1)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        x = QPushButton("닫기" if ro else "취소")
+        x.clicked.connect(self.reject)
+        h.addWidget(x)
+        self.b_save = QPushButton("저장", objectName="primary")
+        self.b_save.setVisible(not ro)
+        self.b_save.clicked.connect(self.save)
+        h.addWidget(self.b_save)
+        v.addLayout(h)
+        self._first = self.value()
+
+    def value(self) -> dict:
+        return {"okDate": self.day.iso(), "note": self.note.toPlainText(), "docs": self.docs.ids()}
+
+    def save(self) -> bool:
+        changes, err = SA.save_plan(self.db, self.year_, self.value())
+        warns: list = []
+        if not err:
+            ok, err, warns = save_changes(self.db, self.writer, changes, main=("doc", "settings"),
+                                          files=FileOps(put=self.docs.new_recs(), drop=list(self.docs.removed)))
+            err = "" if ok else err
+        if err:
+            QMessageBox.warning(self, "저장하지 못했습니다", err)
+            return False
+        self.saved = True
+        self.notify(" · ".join([f"{self.year_}년 계획서 결재본을 저장했습니다", *warns]))
+        self.accept()
+        return True
+
+    def reject(self) -> None:
+        if self.writer is not None and self.value() != self._first and not _confirm(self, "저장하지 않고 닫을까요?", "바꾼 내용은 사라집니다.", ok="닫기"):
+            return
+        super().reject()
+
+
+# ---- 지적 카드 ----
+class FindingCard(QFrame):
+    """지적 하나 — 내용 · 개선 요청 · 회신 · 종결. 번호는 심사 번호-순번."""
+
+    def __init__(self, dlg: "AuditDialog", f: dict):
+        super().__init__(objectName="attachDoc")
+        self.dlg, self.f = dlg, f
+        db, ro = dlg.db, dlg.ro
+        g = QGridLayout(self)
+        g.setContentsMargins(14, 10, 14, 12)
+        g.setHorizontalSpacing(10)
+        for c in (1, 3, 5):
+            g.setColumnStretch(c, 1)
+        h = QHBoxLayout()
+        self.title = QLabel(textFormat=Qt.RichText)
+        h.addWidget(self.title)
+        h.addStretch(1)
+        self.b_del = QPushButton("지적 삭제", objectName="danger")
+        self.b_del.setVisible(not ro)
+        self.b_del.clicked.connect(lambda: dlg.drop_finding(self))
+        h.addWidget(self.b_del)
+        g.addLayout(h, 0, 0, 1, 6)
+        self.level = QComboBox()
+        for x in dict.fromkeys([*SA.LEVELS, f.get("level") or SA.LEVELS[1]]):
+            self.level.addItem(x, x)
+        self.level.setCurrentIndex(max(0, self.level.findData(f.get("level"))))
+        dlg._no_wheel(self.level)
+        self.text = QPlainTextEdit(f.get("text") or "")
+        self.text.setPlaceholderText("무엇이 요구 사항과 다른지 (예: 작업표준서와 실제 토크 값이 다름)")
+        self.action = QPlainTextEdit(f.get("action") or "")
+        self.action.setPlaceholderText("협력사가 회신한 원인과 개선 내용, 확인한 방법")
+        for e in (self.text, self.action):
+            grow_text(e, 56)
+        self.d = {k: DateField(f.get(k) or "") for k in ("reqDate", "dueDate", "replyDate", "okDate")}
+        for k in ("replyDate", "okDate"):
+            self.d[k].setMaximumDate(QDate.fromString(db.today, "yyyy-MM-dd"))
+        self.ok_by = QLineEdit(f.get("okBy") or "")
+        self.docs = AttachBox(db, f.get("docs") or [], editable=not ro, mode="chip", accept=A.INSP_ACCEPT, notify=dlg.info)
+        cells = [("등급", self.level, 1, 0), ("개선 요청일", self.d["reqDate"], 1, 2), ("회신 기한", self.d["dueDate"], 1, 4),
+                 ("지적 내용 *", self.text, 2, 0), ("개선 결과", self.action, 3, 0), ("개선 증빙", self.docs, 4, 0),
+                 ("회신일", self.d["replyDate"], 5, 0), ("종결일", self.d["okDate"], 5, 2), ("확인한 사람", self.ok_by, 5, 4)]
+        for lab, w, r, c in cells:
+            g.addWidget(QLabel(lab, objectName="muted"), r, c)
+            g.addWidget(w, r, c + 1, 1, 5 if r in (2, 3, 4) else 1)
+            if w is not self.docs:
+                w.setEnabled(not ro)
+        self.d["reqDate"].dateChanged.connect(lambda _: self._req())
+        for d in self.d.values():
+            d.dateChanged.connect(lambda _: self.head())
+        self.level.currentIndexChanged.connect(lambda _: self.head())
+        self._auto = self.d["dueDate"].iso() == SA.due_for(db, self.d["reqDate"].iso())      # 기한을 직접 고치지 않았는지
+        self.head()
+
+    def _req(self) -> None:
+        """개선 요청일을 넣으면 회신 기한을 채움 (직접 고친 기한은 그대로)."""
+        if self._auto or not self.d["dueDate"].iso():
+            self.d["dueDate"].set_iso(SA.due_for(self.dlg.db, self.d["reqDate"].iso()))
+            self._auto = True
+
+    def value(self) -> dict:
+        return {**self.f, "level": self.level.currentData(), "text": self.text.toPlainText(), "action": self.action.toPlainText(),
+                "okBy": self.ok_by.text(), "docs": self.docs.ids(), **{k: d.iso() for k, d in self.d.items()}}
+
+    def head(self) -> None:
+        self._auto = self._auto and self.d["dueDate"].iso() == SA.due_for(self.dlg.db, self.d["reqDate"].iso())
+        v = self.value()
+        st = SA.f_state(self.dlg.db, v)
+        no = self.dlg.a.get("no")
+        self.title.setText(f"<b>{escape(SA.f_no(self.dlg.a, v) if no else '지적 ' + str(v.get('seq')))}</b> {badge(st.t, st.cls)} {muted(st.do)}")
+
+
+# ---- 심사 창 ----
+class AuditDialog(QDialog):
+    def __init__(self, db: Db, writer, rid: str | None = None, parent=None, focus: str = "", notify=None, readonly_reason: str = "",
+                 sup: str = "", plan: str = ""):
+        super().__init__(parent)
+        self.db, self.writer, self.rid = db, writer, rid
+        self.ro = writer is None
+        self.notify = notify or (lambda m: None)
+        self.wheel = _Wheel(self)                    # 창을 내리다 고르기 상자의 값이 바뀌지 않게
+        self.a = copy.deepcopy(db.by_id(SA.COLL, rid)) if rid else SA.blank(db, sup, plan)
+        a = self.a
+        self.saved_any = False
+        self._new_id: str | None = None              # 저장되지 못한 뒤 다시 저장할 때 같은 id 로
+        self._gone: list[str] = []                   # 지운 지적에 있던 첨부
+        self.setWindowTitle(f"협력사 심사 {a.get('no')}" if rid else "협력사 심사 계획 등록")
+        fit_dialog(self, 960, 760, "supaudit_form")
+        v = QVBoxLayout(self)
+        if self.ro:
+            v.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted", wordWrap=True))
+        self.scroll = QScrollArea(widgetResizable=True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        b = QVBoxLayout(body)
+        b.setContentsMargins(0, 0, 8, 0)
+        self.scroll.setWidget(body)
+        v.addWidget(self.scroll, 1)
+        g = QGridLayout()
+        g.setHorizontalSpacing(10)
+        for c in (1, 3, 5):
+            g.setColumnStretch(c, 1)
+        b.addLayout(g)
+        self.sup = QComboBox()
+        sups = sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or ""))
+        self.sup.addItem(f"{a.get('supplierName')} (기준정보에 없음)" if a.get("supplierName") and not db.by_id("suppliers", a.get("supplierId"))
+                         else "협력사를 고르세요", a.get("supplierId") if not db.by_id("suppliers", a.get("supplierId")) else "")
+        for sp in sups:
+            self.sup.addItem(str(sp.get("name") or ""), sp.get("id"))
+        self.sup.setCurrentIndex(max(0, self.sup.findData(a.get("supplierId") or "")))
+        self.kind, self.scope, self.res = (self._combo(o, a.get(k)) for k, o in
+                                              (("kind", SA.KINDS), ("scope", SA.SCOPES), ("result", SA.RESULTS)))
+        self.d_plan, self.d_done = DateField(a.get("planDate") or ""), DateField(a.get("doneDate") or "")
+        self.d_done.setMaximumDate(QDate.fromString(db.today, "yyyy-MM-dd"))
+        self.auditor = QComboBox(editable=True)
+        self.auditor.addItems([x for x in dict.fromkeys([*(db.settings.get("owners") or []), *(x.get("auditor") for x in SA.audits(db))]) if x])
+        self.auditor.setEditText(a.get("auditor") or "")
+        self.note = QPlainTextEdit(a.get("note") or "")
+        self.note.setPlaceholderText("심사 범위 · 심사한 라인과 제품 · 점수 등")
+        grow_text(self.note, 56)
+        for i, (lab, w) in enumerate((("협력사 *", self.sup), ("심사 종류", self.kind), ("심사 대상", self.scope), ("계획일 *", self.d_plan),
+                                      ("실시일", self.d_done), ("결과", self.res), ("심사자", self.auditor), ("메모", self.note))):
+            g.addWidget(QLabel(lab, objectName="muted"), i // 3, i % 3 * 2)
+            g.addWidget(w, i // 3, i % 3 * 2 + 1, 1, 3 if w is self.note else 1)
+            w.setEnabled(not self.ro)
+        for w in (self.sup, self.kind, self.scope, self.res, self.auditor):
+            self._no_wheel(w)
+        if a.get("planDate0"):
+            b.addWidget(QLabel(f"결재받은 계획일은 {a['planDate0']} 입니다. 계획 대비 실적은 이 날짜로 셉니다.", objectName="muted", wordWrap=True))
+        b.addWidget(head("심사 보고서", "PDF · 엑셀 · 워드 · 한글 · 그림 파일. 끌어다 놓아도 됩니다"))
+        self.report = AttachBox(db, a.get("reportDocs") or [], editable=not self.ro, mode="doc", add_label="+ 보고서 첨부", notify=self.info)
+        b.addWidget(self.report)
+        fr = QHBoxLayout()
+        fr.addWidget(head("지적 사항", "불량 NCR 과 따로 관리합니다. NCR 건수 · 회신율 · PPM 에 들어가지 않습니다"), 1)
+        self.b_add = QPushButton("+ 지적 추가")
+        self.b_add.setVisible(not self.ro)
+        self.b_add.clicked.connect(lambda: self.add_finding())
+        fr.addWidget(self.b_add)
+        b.addLayout(fr)
+        self.cards: list[FindingCard] = []
+        self.card_box = QVBoxLayout()
+        b.addLayout(self.card_box)
+        for f in SA.findings(a):
+            self._card(f)
+        b.addStretch(1)
+        bar = QHBoxLayout()
+        self.b_del = QPushButton("심사 삭제", objectName="danger")
+        self.b_del.setVisible(bool(rid) and not self.ro)
+        self.b_del.clicked.connect(self.delete)
+        bar.addWidget(self.b_del)
+        bar.addStretch(1)
+        x = QPushButton("닫기" if self.ro else "취소")
+        x.clicked.connect(self.reject)
+        bar.addWidget(x)
+        self.b_save = QPushButton("저장", objectName="primary")
+        self.b_save.setVisible(not self.ro)
+        self.b_save.clicked.connect(self.save)
+        bar.addWidget(self.b_save)
+        v.addLayout(bar)
+        self._first = self.value()
+        hit = next((c for c in self.cards if focus and c.f.get("id") == focus), None)
+        if hit is not None:
+            QTimer.singleShot(0, self, lambda: self.scroll.ensureWidgetVisible(hit))
+
+    @staticmethod
+    def _combo(opts: list, cur) -> QComboBox:
+        w = QComboBox()
+        for x in dict.fromkeys([*opts, cur or opts[0]]):
+            w.addItem(x or "-", x)
+        w.setCurrentIndex(max(0, w.findData(cur or opts[0])))
+        return w
+
+    def _no_wheel(self, w: QComboBox) -> None:
+        w.setFocusPolicy(Qt.StrongFocus)
+        w.installEventFilter(self.wheel)
+
+    def info(self, m: str) -> None:
+        QMessageBox.information(self, "첨부", m)
+
+    # ---- 지적 ----
+    def _card(self, f: dict) -> FindingCard:
+        c = FindingCard(self, f)
+        self.cards.append(c)
+        self.card_box.addWidget(c)
+        return c
+
+    def add_finding(self) -> FindingCard:
+        c = self._card(SA.new_finding({"findings": [x.f for x in self.cards]}))
+        c.text.setFocus()
+        QTimer.singleShot(0, c, lambda: self.scroll.ensureWidgetVisible(c))
+        return c
+
+    def drop_finding(self, c: FindingCard) -> None:
+        if (c.text.toPlainText().strip() or c.docs.ids()) and not _confirm(self, "이 지적을 삭제할까요?", c.text.toPlainText().strip(), ok="삭제"):
+            return
+        self._gone += [i for i in [*c.docs.ids(), *c.docs.removed] if i not in {r["id"] for r in c.docs.new_recs()}]
+        self.cards.remove(c)
+        self.card_box.removeWidget(c)
+        c.hide()
+        c.deleteLater()
+
+    # ---- 저장 ----
+    def value(self) -> dict:
+        return {"supplierId": self.sup.currentData() or "", "supplierName": self.a.get("supplierName") or "" if self.sup.currentIndex() == 0 else "",
+                "kind": self.kind.currentData(), "scope": self.scope.currentData(), "planDate": self.d_plan.iso(),
+                "auditor": self.auditor.currentText(), "doneDate": self.d_done.iso(), "result": self.res.currentData(),
+                "note": self.note.toPlainText(), "reportDocs": self.report.ids(), "findings": [c.value() for c in self.cards]}
+
+    def save(self) -> bool:
+        b = SA.save(self.db, self.rid, self.value(), new_id=self._new_id)
+        if b.error:
+            QMessageBox.warning(self, "저장 전 확인", b.error)
+            return False
+        boxes = [self.report, *(c.docs for c in self.cards)]
+        files = FileOps(put=[r for x in boxes for r in x.new_recs()], drop=[*(i for x in boxes for i in x.removed), *self._gone])
+        rid = b.record["id"]
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=(SA.COLL, rid), files=files)
+        if not ok:
+            if not self.rid:
+                self._new_id = rid
+            QMessageBox.critical(self, "저장하지 못했습니다", err)
+            return False
+        self.saved_any = True
+        self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        if warns:
+            QMessageBox.information(self, "저장 알림", "\n".join(warns))
+        self.accept()
+        return True
+
+    def reject(self) -> None:
+        """쓰던 것이 있으면 묻고 닫음."""
+        if not self.ro and self.value() != self._first and not _confirm(self, "저장하지 않고 닫을까요?", "바꾼 내용은 사라집니다.", ok="닫기"):
+            return
+        super().reject()
+
+    def delete(self) -> bool:
+        if self.ro or not self.rid or not _confirm(self, *SA.delete_ask(self.db, self.rid), ok="삭제"):
+            return False
+        b = SA.delete(self.db, self.rid)
+        t = Track(self.db, self.writer)
+        ok, err, warns = t.save(b.changes, main=(SA.COLL, self.rid)) if not b.error else (False, b.error, [])
+        if not ok:
+            QMessageBox.critical(self, "삭제하지 못했습니다", err)
+            return False
+        self.notify(" · ".join(x for x in (b.message, *warns) if x))
+        t.offer(b.message)                           # 10초 안에 되돌리기
+        self.saved_any = True
+        super().accept()
+        return True
