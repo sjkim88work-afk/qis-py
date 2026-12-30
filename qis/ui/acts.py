@@ -98,6 +98,13 @@ class ActRunner:
             dlg.exec()
             self._done(dlg.changed)
             return dlg
+        if fn == "supCert":
+            from .pages.cert import CertDialog
+            if not db.by_id("suppliers", args[0]):
+                return None
+            dlg = CertDialog(db, w, args[0], parent=self, notify=note, readonly_reason=rr)
+            self._done(bool(dlg.exec()))
+            return dlg
         if fn == "issOpen":
             from .pages.issue_form import open_issue
             dlg = open_issue(self, db, w, args[0], notify=note, readonly_reason=rr)

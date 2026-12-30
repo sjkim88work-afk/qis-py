@@ -670,7 +670,7 @@ class CaseDialog(ActRunner, QDialog):
                   "reopen": lambda: self.reopen(""), "stageNext": self.stage_next}[b["act"]]
             q.clicked.connect(lambda _=False, fn=fn: fn())
             if b["act"] == "prog":
-                q.setToolTip("진행 현황에서 이 건의 전체 이력을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다")
+                q.setToolTip("이 건의 전체 이력 창을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다")
                 from .. import nav
                 if not (nav.available()):
                     q.hide()          # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸
@@ -725,7 +725,7 @@ class CaseDialog(ActRunner, QDialog):
         self.w["NextAction"] = na
         fl.addWidget(na, 1)
         rl = QLabel("재확인일")
-        rl.setToolTip("이 날이 되면 진행 현황의 ‘오늘 챙길 일’과 RCA 목록의 ‘내가 볼 것 · 독촉’ 에 다시 나옵니다")
+        rl.setToolTip("이 날이 되면 협력사 F/U 내부 탭의 ‘오늘 챙길 일’과 RCA 목록의 ‘내가 볼 것 · 독촉’ 에 다시 나옵니다")
         fl.addWidget(rl)
         rd = _date(h["recheck"], lambda val: self.set("RecheckDate", val), self.ro)
         self.w["RecheckDate"] = rd
@@ -1081,7 +1081,7 @@ class CaseDialog(ActRunner, QDialog):
         """이력 탭 (v6 czHistHTML) — RCA 에 남긴 기록 · 날짜로 추정한 줄. 고칠 수 없음."""
         bar = QHBoxLayout()
         bar.addWidget(QLabel(L.HIST_BAR, objectName="muted", wordWrap=True), 1)
-        b = QPushButton("전체 이력 보기", toolTip="이슈 · 불량 · FAR · NCR 기록까지 한 줄로 봅니다 (진행 현황 화면)")
+        b = QPushButton("전체 이력 보기", toolTip="이슈 · 불량 · FAR · NCR 기록까지 한 줄로 봅니다 (전체 이력 창)")
         b.clicked.connect(self.open_prog)
         from .. import nav
         if not nav.available():

@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 PROG_OPEN: list[Callable[[str, str], None]] = []      # [주 창의 열기 함수] (마지막에 만든 주 창)
 LABEL = "전체 이력 · A3 보고서"
-OUTER_NOTE = "진행 현황을 열었습니다 — 이 창을 닫으면 보입니다."
-TIP = "진행 현황에서 이 건의 전체 이력을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다"
+OUTER_NOTE = "전체 이력 창을 열었습니다 — 이 창을 닫으면 보입니다."
+TIP = "이 건의 전체 이력 창을 엽니다. A3 보고서는 건이 종결된 뒤에 거기서 출력합니다"
 
 
 def _leave_ask(parent) -> bool:
@@ -47,5 +47,5 @@ def leave_and_open(dlg, kind: str, rid, dirty: bool, close: Callable[[], None]) 
         return False
     outer = QApplication.activeModalWidget()          # 닫은 창 밖에 아직 떠 있는 창 — 진행 현황을 가림
     if outer is not None and outer is not dlg and outer.isVisible():
-        QMessageBox.information(outer, "진행 현황", OUTER_NOTE)
+        QMessageBox.information(outer, "전체 이력", OUTER_NOTE)
     return True
