@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QAbstractTableModel, QDate, QModelIndex, QSortFilterProxyModel, Qt, QTimer
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
@@ -21,7 +21,6 @@ from ..colfit import fit_columns
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..dates import NoWheelDate, ko_dates
 from ..period import PeriodPick
 from ..widgets import EmptyBox, list_panel, page, segment, toolbar
 from ..theme import T
@@ -201,27 +200,6 @@ class SortProxy(QSortFilterProxyModel):
             return x < y
         except TypeError:
             return str(x) < str(y)
-
-
-class DateBox(NoWheelDate):
-    """빈 값(—)을 가질 수 있는 날짜 칸 — 가장 이른 날짜를 '없음'으로 씀."""
-
-    EMPTY = QDate(2000, 1, 1)
-
-    def __init__(self):
-        super().__init__(calendarPopup=True)
-        self.setDisplayFormat("yyyy-MM-dd")
-        self.setMinimumDate(self.EMPTY)
-        self.setSpecialValueText("—")
-        ko_dates(self, self.EMPTY)
-        self.setDate(self.EMPTY)
-
-    def iso(self) -> str:
-        return "" if self.date() == self.EMPTY else self.date().toString("yyyy-MM-dd")
-
-    def set_iso(self, v: str) -> None:
-        d = QDate.fromString(v or "", "yyyy-MM-dd")
-        self.setDate(d if d.isValid() else self.EMPTY)
 
 
 class DefectsPage(QWidget):

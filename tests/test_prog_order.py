@@ -11,7 +11,6 @@ from qis.domain import ncr_eval as E
 from qis.domain import ncr_form as F
 from qis.domain import prog as PG
 from qis.ui.dates import DateField
-from qis.ui.pages.defects import DateBox
 
 TODAY = "2026-12-29"
 
@@ -24,10 +23,9 @@ def _db(day="2023-12-28", approved=None):
     return Db.from_records([{"coll": "ncrs", "id": "n1", "data": n}], today=TODAY, now=TODAY + "T00:00:00.000Z")
 
 
-@pytest.mark.parametrize("cls", [DateField, DateBox])
 @pytest.mark.parametrize("focus", [False, True])
-def test_wheel_does_not_change_date(qapp, cls, focus):
-    w = cls()
+def test_wheel_does_not_change_date(qapp, focus):
+    w = DateField()
     w.set_iso("2026-12-28")
     w.show()
     if focus:

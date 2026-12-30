@@ -6,7 +6,6 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QCalendarWidget
 
 from qis.ui.pages.defect_form import DateField
-from qis.ui.pages.defects import DateBox
 
 
 def test_calendar_korean_and_buttons(qapp):
@@ -33,7 +32,7 @@ def test_empty_opens_on_today_and_delete_clears(qapp):
     f.lineEdit().selectAll()
     QApplication.sendEvent(f.lineEdit(), QKeyEvent(QEvent.KeyPress, Qt.Key_Delete, Qt.NoModifier))
     assert f.iso() == ""
-    b = DateBox()
+    b = DateField(special="—")
     b.set_iso("2026-02-03")
     b.calendarWidget().clear_btn.click()
     assert b.iso() == ""

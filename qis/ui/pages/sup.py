@@ -27,11 +27,11 @@ from ...domain.js import js_str, locale_num
 from .. import lazycells
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from ..period import PeriodPick
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
 from .dashboard import Chart
-from .defects import DateBox
 
 ID_ROLE = Qt.UserRole + 2
 
@@ -253,14 +253,11 @@ class SupPage(QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("기간", objectName="muted"))
-        self.d_from, self.d_to = DateBox(), DateBox()
-        self.d_from.set_iso(self.f.frm)
-        self.d_to.set_iso(self.f.to)
-        bh.addWidget(self.d_from)
-        bh.addWidget(QLabel("~"))
-        bh.addWidget(self.d_to)
-        for dbx in (self.d_from, self.d_to):
-            dbx.dateChanged.connect(lambda _: self._dates())
+        self.period = PeriodPick(lambda: db.today, until_today=True)
+        self.d_from, self.d_to = self.period.d_from, self.period.d_to
+        self.period.set_range(self.f.frm, self.f.to)
+        bh.addWidget(self.period)
+        self.period.changed.connect(self.refresh)
         ro = readonly_reason or ("" if writer is not None else "이 DB 에는 저장할 수 없습니다")
         self.btn_rl = QPushButton("입고 내역 가져오기 (MES 거래명세서)", objectName="primary")
         self.btn_ri = QPushButton("월별 입고수량 가져오기")
@@ -378,15 +375,7 @@ class SupPage(QWidget):
     # ---- 거르기 ----
     def apply_filter(self, f: dict) -> None:
         """대시보드 '협력사 품질' 단추 (v6 state.supFrom · supTo 를 그 달로 두고 go('sup'))."""
-        self.f.frm, self.f.to = f.get("from", self.f.frm), f.get("to", self.f.to)
-        for dbx, val in ((self.d_from, self.f.frm), (self.d_to, self.f.to)):
-            dbx.blockSignals(True)
-            dbx.set_iso(val)
-            dbx.blockSignals(False)
-        self.refresh()
-
-    def _dates(self) -> None:
-        self.f.frm, self.f.to = self.d_from.iso(), self.d_to.iso()
+        self.period.set_range(f.get("from"), f.get("to"))
         self.refresh()
 
     def sort_by(self, col: int) -> None:
@@ -431,6 +420,10 @@ class SupPage(QWidget):
 
     # ---- 그리기 ----
     def refresh(self) -> None:
+        db = self.db
+        self.period.set_years([*(d.get("date") for d in db.defects), *(n.get("issueDate") for n in db.ncrs), *SU.rcv_years(db)])
+        self.period.renew()
+        self.f.frm, self.f.to = self.period.bounds()
         self.help.setText(SU.help_text(self.db))
         self.fill_list()
         if self.view() == "rcv":
@@ -488,7 +481,7 @@ class SupPage(QWidget):
         """협력사 · 대책 요청 · 미회신 · 강제 종결 → 그 협력사의 같은 기간 NCR 목록."""
         st = NR.HEAD[c][4]
         if self.nav and st is not None and 0 <= r < len(self.nr_rows) and self.nr_rows[r]["sid"] and (c == 0 or self.nr_rows[r][NR.KEYS[c]]):
-            self.nav("ncr", {"status": st, "sup": self.nr_rows[r]["sid"], "from": self.f.frm, "to": self.f.to})
+            self.nav("ncr", {"status": st, "sup": self.nr_rows[r]["sid"], "from": self.d_from.iso(), "to": self.d_to.iso()})
 
     def fill_rcv(self) -> None:
         ys = SU.rcv_years(self.db)
