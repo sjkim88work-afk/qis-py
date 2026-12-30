@@ -91,8 +91,12 @@ def plan(db: Db, now: str | None = None) -> Plan:
         kind, scope = KINDS.get(n.get("auditType"), ("정기 심사", "공정"))
         no = docno.next_no(SA.COLL, db.settings, SA.audits(db) + out.news, day)
         note = " · ".join(x for x in (_t(n.get("auditType")), _t(n.get("auditRef")), f"NCR 에서 옮김 ({db.today})") if x)
+        pn = {_t(x.get("partNo")) for x in ns}               # 대표 제품 — 묶은 NCR 의 품번이 모두 같을 때만
+        one = pn.pop() if len(pn) == 1 and SA.has_product(scope) else ""
+        fill = SA.part_fill(db, one) or {}
+        prod = {"partNo": one, "partName": _t(n.get("partName")) or fill.get("partName", "") if one else "", "model": fill.get("model", "")}
         out.news.append({"id": uid(), "no": no, "supplierId": n["supplierId"], "supplierName": s(db.by_id("suppliers", n["supplierId"]).get("name") or ""),
-                         "kind": kind, "scope": scope, "planDate": "", "auditor": _t(n.get("owner")), "doneDate": day, "result": "", "note": note,
+                         "kind": kind, "scope": scope, **prod, "planDate": "", "auditor": _t(n.get("owner")), "doneDate": day, "result": "", "note": note,
                          "reportDocs": [], "findings": [_finding(db, x, i) for i, x in enumerate(ns, 1)], "fromNcr": True, "createdAt": now, "updatedAt": now})
         out.moved += [(x, no) for x in ns]
     return out

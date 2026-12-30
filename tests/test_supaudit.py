@@ -141,14 +141,18 @@ def test_save_report_finding_delete_undo(env, qapp):
     c.text.setPlainText("토크 기록 없음")
     c.d["reqDate"].set_iso("2026-12-29")
     assert c.d["dueDate"].iso() == S.due_for(db, "2026-12-29") == "2027-01-05"
-    c.docs.add_sources([A.Source.from_bytes("증빙.pdf", b"%PDF-1.4 y")])
+    assert not c.b_reply.isEnabled()                                                  # 저장하기 전에는 개선 결과를 넣을 수 없음
     assert d.save() and d.saved_any
+    a = db.c["saudits"][0]
+    r = U.ReplyDialog(db, w, a["id"], a["findings"][0]["id"])
+    r.docs.add_sources([A.Source.from_bytes("증빙.pdf", b"%PDF-1.4 y")])
+    assert r.save() and r.saved
     a = Db.from_store(Store(db_path(env["data"])), today=T).c["saudits"][0]            # 다시 열어도 그대로
     assert a["no"] == "SA-26-001" and len(a["reportDocs"]) == 1 and a["findings"][0]["docs"]
     fid = a["findings"][0]["docs"][0]
     assert (env["data"] / "files" / fid[:2] / f"{fid}.json").exists()
     con = sqlite3.connect(env["data"] / "qis.db")
-    assert con.execute("SELECT label FROM audit WHERE coll='saudits'").fetchall() == [("SA-26-001 가나",)]
+    assert con.execute("SELECT label FROM audit WHERE coll='saudits'").fetchall() == [("SA-26-001 가나",)] * 2        # 심사 · 개선 결과
     con.close()
 
     p = U.SupAuditPage(db, w)
@@ -168,6 +172,71 @@ def test_save_report_finding_delete_undo(env, qapp):
     d = U.AuditDialog(db, w, a["id"])
     assert d.delete() and db.c["saudits"] == []
     assert undo.LAST[0].run()[0] and db.c["saudits"][0]["no"] == "SA-26-001"
+
+
+def test_plan_window_shows_plan_only(env):
+    db, w = env["db"], env["w"]
+    db.put("parts", {"id": "px", "partNo": "ZX-1", "name": "브래킷", "model": "NX5", "supplierId": "s1"})
+    d = U.AuditDialog(db, w)
+    assert d.done_box.isHidden() and not d.more.isHidden() and d.b_done.isHidden()
+    d._part("ZX-1")
+    d.part_no.setText("ZX-1")
+    assert (d.sup.currentData(), d.part_name.text(), d.model.currentText()) == ("s1", "브래킷", "NX5")
+    assert [x["v"] for x in d.pick.source()] == ["ZX-1"] or all(db_part(db, x["v"]) == "s1" for x in d.pick.source())
+    d.d_plan.set_iso("2027-03-02")
+    assert d.save()
+    a = db.c["saudits"][0]
+    assert S.product(a) == "브래킷 · ZX-1 · NX5" and len(S.pick(db, S.Filter(q="브래킷"))) == 1
+    assert "브래킷 · ZX-1 · NX5" in P.year_html(db, "2027")["html"]
+    p = U.SupAuditPage(db, w)
+    assert "브래킷" in p.table.item(0, 2).data(U.HTML_ROLE)
+    d = U.AuditDialog(db, w, a["id"])                                                 # 아직 계획일 전 — 누르면 실적 칸이 나옴
+    assert d.done_box.isHidden() and not d.b_done.isHidden()
+    d.b_done.click()
+    assert not d.done_box.isHidden() and d.b_done.isHidden()
+    d.scope.setCurrentIndex(d.scope.findData("시스템"))
+    assert d.part_no.isHidden() and d.save() and S.product(db.c["saudits"][0]) == ""
+    db.put("saudits", aud("a9"))
+    assert not U.AuditDialog(db, w, "a9").done_box.isHidden()                         # 계획일이 지났으면 바로
+
+
+def db_part(db, no):
+    return next(p.get("supplierId") for p in db.c["parts"] if p.get("partNo") == no)
+
+
+def test_reply_window_is_separate(env):
+    db, w = env["db"], env["w"]
+    db.put("saudits", aud(**{**DONE, "reportDocs": []}, findings=[fnd(), fnd(2, reqDate="2026-12-20", dueDate="2026-12-27")]))
+    d = U.AuditDialog(db, w, "a1")
+    c = d.cards[1]
+    c.text.setPlainText("쓰던 글")
+    r = U.ReplyDialog(db, w, "a1", "f2")
+    assert "토크" in r.text.text()
+    r.d["okDate"].set_iso("2026-12-29")
+    assert not r.save() and "회신일" in env["boxes"][-1]
+    r.action.setPlainText("체크시트 추가")
+    r.d["replyDate"].set_iso("2026-12-28")
+    U.ReplyDialog.exec, old = lambda self: setattr(self, "saved", r.save()), U.ReplyDialog.exec
+    try:
+        c.open_reply()
+    finally:
+        U.ReplyDialog.exec = old
+    f = db.by_id("saudits", "a1")["findings"]
+    assert (f[1]["action"], f[1]["okDate"], f[1]["text"], f[0]["text"]) == ("체크시트 추가", "2026-12-29", "토크 기록 없음", "토크 기록 없음")
+    assert d.replied and "종결 2026-12-29" in c.sum.text() and c.text.toPlainText() == "쓰던 글"
+    assert d.save()                                                                   # 심사를 저장해도 개선 결과가 되돌아가지 않음
+    f = db.by_id("saudits", "a1")["findings"][1]
+    assert (f["text"], f["action"], f["okDate"]) == ("쓰던 글", "체크시트 추가", "2026-12-29")
+
+    p = U.SupAuditPage(db, w)
+    p.set_mode("find")
+    got = []
+    p.open, p.open_reply = lambda rid, fid="", **k: got.append(("심사", fid)), lambda rid, fid: got.append(("개선", fid))
+    p._go(0)
+    p._go(1)
+    assert got == [("심사", "f1"), ("개선", "f2")]                                      # 요청 전이면 지적을 쓰는 창, 아니면 개선 결과 창
+    ro = U.ReplyDialog(db, None, "a1", "f2")
+    assert ro.b_save.isHidden() and not ro.action.isEnabled()
 
 
 def test_readonly_and_empty(env):

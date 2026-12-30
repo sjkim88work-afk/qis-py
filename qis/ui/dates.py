@@ -3,6 +3,7 @@
 - 한국어 (11월 · 일 월 화 …), 일요일부터, 주 번호 없음, 주말도 같은 글 색 (크롬 한국어 달력과 같음). 머리는 흰 바탕.
 - 달력 아래 '지우기' · '오늘' 단추 (크롬 날짜 칸의 '삭제' · '오늘').
 - 빈 칸에서 달력을 열면 오늘이 있는 달 (전에는 2000년 1월).
+- 빈 칸에서 숫자를 치거나 ↑↓ 를 누르면 오늘부터 (전에는 숫자가 들어가지 않고, ↑ 는 2001-01-01 이 됨).
 - 칸 글을 모두 고른 채 Delete · Backspace 를 누르면 빈 날짜.
 빈 날짜는 각 칸이 정한 '가장 이른 날짜' (EMPTY) 로 나타냄 — 값을 읽는 쪽 (iso()) 은 그대로.
 """
@@ -15,6 +16,8 @@ from PySide6.QtWidgets import (
     QDateEdit,
     QHBoxLayout,
     QPushButton,
+    QStyle,
+    QStyleOptionComboBox,
     QWidget,
 )
 
@@ -81,7 +84,22 @@ class _ClearKeys(QObject):
             if le is not None and (le.selectedText() == le.text() or self.edit.date() == self.empty):
                 self.edit.setDate(self.empty)
                 return True
+        elif e.type() == QEvent.KeyPress and e.text() in ("-", ".", "/") and self._moved():
+            return True                              # 연도 4자를 치면 저절로 월로 넘어감 — 그 뒤의 '-' 가 월을 건너뛰지 않게
+        elif e.type() == QEvent.KeyPress and self.edit.date() == self.empty and not self.edit.isReadOnly():
+            if e.key() in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown) and not e.modifiers() & Qt.AltModifier:
+                self.edit.setDate(QDate.currentDate())
+                return True
+            if len(e.text()) == 1 and e.text() in "0123456789":      # 오늘을 넣고 연도를 고름 — 친 숫자가 연도부터 들어감
+                self.edit.setDate(QDate.currentDate())
+                self.edit.setSelectedSection(QDateEdit.YearSection)
         return False
+
+
+    def _moved(self) -> bool:
+        """월 · 일 칸에 막 들어온 채 (글이 통째로 골라져 있음)."""
+        sec, le = self.edit.currentSection(), self.edit.lineEdit()
+        return sec != QDateEdit.YearSection and le is not None and bool(le.selectedText()) and le.selectedText() == self.edit.sectionText(sec)
 
 
 def ko_dates(edit: QDateEdit, empty: QDate | None = None) -> QDateEdit:
@@ -100,10 +118,25 @@ def ko_dates(edit: QDateEdit, empty: QDate | None = None) -> QDateEdit:
 
 
 class NoWheelDate(QDateEdit):
-    """바퀴로 값이 바뀌지 않는 날짜 칸 — 창을 내리다 연도가 바뀌면 모르고 저장하게 됨 (3칸 = 3년). 바퀴는 바깥 창이 받음."""
+    """바퀴 · 가장자리 누름으로 값이 바뀌지 않는 날짜 칸.
+
+    바퀴: 창을 내리다 연도가 바뀌면 모르고 저장하게 됨 (3칸 = 3년). 바퀴는 바깥 창이 받음.
+    누름: 달력 칸인데도 Qt 는 ▼ 와 글 사이 · 테두리 안쪽을 '늘리기 단추' 로 보고 연도를 1 올림 (빈 칸은 2001-01-01 이 됨)."""
 
     def wheelEvent(self, e) -> None:
         e.ignore()
+
+    def mousePressEvent(self, e) -> None:
+        opt = QStyleOptionComboBox()
+        opt.initFrom(self)
+        opt.editable = True
+        opt.subControls = QStyle.SC_All
+        hit = self.style().hitTestComplexControl(QStyle.CC_ComboBox, opt, e.position().toPoint(), self)
+        if hit == QStyle.SC_ComboBoxArrow:
+            super().mousePressEvent(e)                # 달력 열기
+        else:
+            self.setFocus(Qt.MouseFocusReason)
+            e.accept()
 
 
 class DateField(NoWheelDate):

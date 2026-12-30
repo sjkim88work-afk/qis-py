@@ -3,8 +3,9 @@
 지적 사항은 불량 NCR 과 섞지 않는다: 이 기록 (saudits) 안에만 있고 번호도 따로 (심사 번호-1, -2 …) 이며,
 NCR 건수 · 회신율 · PPM · 협력사 F/U 는 이 묶음을 읽지 않는다.
 기록 한 건 = 심사 한 번:
-{id, no, supplierId, supplierName, kind, scope, planDate, auditor, doneDate, result, note, reportDocs: [첨부 id], findings: [지적]}
+{id, no, supplierId, supplierName, kind, scope, partNo, partName, model, planDate, auditor, doneDate, result, note, reportDocs: [첨부 id], findings: [지적]}
 지적 = {id, seq, level, text, reqDate, dueDate, replyDate, action, docs: [첨부 id], okDate, okBy}
+partNo · partName · model = 심사 대상이 공정 · 제품일 때의 대표 제품 (모두 비워도 됨).
 planDate0 = 결재받은 계획의 계획일 — 그 해 계획서에 결재일이 있을 때 계획일을 바꾸면 남김 (계획 대비 실적은 이 날짜로 셈).
 '공정 감사' NCR 에서 옮긴 심사 (fromNcr, qis/domain/ncr_move.py) 는 계획일이 없을 수 있고, 지적에 원래 번호 (ncrNo) 와 원래 NCR (ncr) 이 있음.
 해마다의 계획서 (결재일 · 결재본 첨부 · 메모) 는 설정 문서의 saPlans {연도: {okDate, docs, note}}.
@@ -19,6 +20,7 @@ from ..write import docno
 from .defect_form import Built, now_iso, uid
 from .js import add_days, diff_days, js_trim, s
 from .model import Db, type_days
+from .progress import insp_models_of
 from .progress import sup_name as _sup_name
 
 COLL = "saudits"
@@ -30,7 +32,8 @@ LEVELS = ["중부적합", "경부적합", "관찰사항"]
 SOON = 30                        # '30일 안 계획'
 VIEWS = ("late", "soon", "find", "done")
 STATUS_OPTS = [("", "전체 상태"), ("late", "지연"), ("soon", "30일 안 심사 계획"), ("find", "종결 안 된 지적"), ("done", "완료")]
-FIELDS = ("supplierId", "kind", "scope", "planDate", "auditor", "doneDate", "result", "note")
+PRODUCT = ("partNo", "partName", "model")          # 대표 제품 — 품번 · 품명 · 차종
+FIELDS = ("supplierId", "kind", "scope", *PRODUCT, "planDate", "auditor", "doneDate", "result", "note")
 F_FIELDS = ("level", "text", "reqDate", "dueDate", "replyDate", "action", "okDate", "okBy")
 
 
@@ -59,6 +62,22 @@ def audits(db: Db) -> list[dict]:
 def sup_name(db: Db, a: dict) -> str:
     """협력사 이름. 기준정보에서 지운 협력사는 저장할 때 적어 둔 이름."""
     return s(_sup_name(db, a.get("supplierId")) or a.get("supplierName") or "")
+
+
+def has_product(scope) -> bool:
+    """대표 제품을 정하는 심사 대상인지 (시스템 심사는 아님)."""
+    return scope != "시스템"
+
+
+def product(a: dict) -> str:
+    """대표 제품 한 줄 — 품명 · 품번 · 차종."""
+    return " · ".join(s(a[k]) for k in ("partName", "partNo", "model") if a.get(k))
+
+
+def part_fill(db: Db, part_no: str) -> dict | None:
+    """기준정보의 품번을 골랐을 때 채울 값 — {supplierId, partName, model}. 없는 품번이면 None."""
+    p = next((x for x in db.c["parts"] if x.get("partNo") == part_no), None) if part_no else None
+    return {"supplierId": s(p.get("supplierId") or ""), "partName": s(p.get("name") or ""), "model": ", ".join(insp_models_of(db, p))} if p else None
 
 
 def f_no(a: dict, f: dict) -> str:
@@ -160,7 +179,7 @@ def _hit(db: Db, a: dict, f: Filter) -> bool:
         return False
     q = f.q.strip().lower()
     if q:
-        words = [sup_name(db, a), *(a.get(k) for k in ("no", "kind", "scope", "auditor", "result", "note")),
+        words = [sup_name(db, a), *(a.get(k) for k in ("no", "kind", "scope", *PRODUCT, "auditor", "result", "note")),
                  *(x.get(k) for x in findings(a) for k in ("text", "action", "level", "ncrNo"))]
         return q in " ".join(s(w or "") for w in words).lower()
     return True
@@ -326,7 +345,7 @@ def next_no(db: Db, day: str) -> str:
 
 def blank(db: Db, supplier_id: str = "", plan: str = "") -> dict:
     owners = db.settings.get("owners") or []
-    return {"supplierId": supplier_id, "kind": KINDS[0], "scope": SCOPES[0], "planDate": plan, "auditor": owners[0] if owners else "",
+    return {"supplierId": supplier_id, "kind": KINDS[0], "scope": SCOPES[0], **dict.fromkeys(PRODUCT, ""), "planDate": plan, "auditor": owners[0] if owners else "",
             "doneDate": "", "result": "", "note": "", "reportDocs": [], "findings": []}
 
 
@@ -378,6 +397,8 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
         return Built(error="이 심사 기록을 찾을 수 없습니다")
     o = {**{k: js_trim(o.get(k) or "") for k in FIELDS}, "reportDocs": list(_arr(o.get("reportDocs"))),
          "findings": [{**f, **{k: js_trim(f.get(k) or "") for k in F_FIELDS}} for f in copy.deepcopy(_arr(o.get("findings")))]}
+    if not has_product(o["scope"]):
+        o.update(dict.fromkeys(PRODUCT, ""))
     name = _sup_name(db, o["supplierId"]) or (old or {}).get("supplierName") or ""
     o["supplierName"] = name
     if (old or {}).get("fromNcr"):
@@ -394,6 +415,21 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
     else:
         r = {"id": new_id or uid(), "no": next_no(db, o["planDate"]), **o, "createdAt": now, "updatedAt": now}
     return Built(changes=[(COLL, r["id"], r)], record=r, message=f"{name} 협력사 심사 {r['no']} 저장됨 — {state(db, r).t}")
+
+
+R_FIELDS = ("action", "docs", "replyDate", "okDate", "okBy")         # 개선 결과 창의 칸 (지적 입력 칸과 따로)
+
+
+def save_reply(db: Db, rid: str, fid: str, v: dict, now: str | None = None) -> Built:
+    """지적 하나의 개선 결과만 저장 — 심사와 다른 지적은 그대로."""
+    a = db.by_id(COLL, rid)
+    if a is None or not any(f.get("id") == fid for f in findings(a)):
+        return Built(error="이 지적을 찾을 수 없습니다")
+    b = save(db, rid, {**a, "findings": [{**f, **{k: v[k] for k in R_FIELDS}} if f.get("id") == fid else f for f in findings(a)]}, now)
+    if not b.error:
+        f = next(x for x in findings(b.record) if x["id"] == fid)
+        b.message = f"지적 {f_no(b.record, f)} 개선 결과 저장됨 — {f_state(db, f).t}"
+    return b
 
 
 # ---- NCR 에서 옮긴 지적 ----
