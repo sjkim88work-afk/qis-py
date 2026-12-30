@@ -264,20 +264,21 @@ class LogDialog(QDialog):
         self.fields = QWidget()
         fv = QVBoxLayout(self.fields)
         fv.setContentsMargins(0, 0, 0, 0)
-        top = AutoGrid(min_w=120, hgap=8, vgap=6)          # 좁은 창에서는 다음 줄로 (마감 2 — 예전 5열 고정이 이슈 창 최소 너비를 키움)
+        top = AutoGrid(min_w=190, hgap=8, vgap=6)          # 구분 · 방법은 옆에 '추가' 단추가 있어 넉넉히. 좁은 창에서는 다음 줄로 (마감 2 — 예전 5열 고정이 이슈 창 최소 너비를 키움)
         fv.addLayout(top)
         for lab, wdg in [("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", _beside(self.e_kind, self.b_kind)),
                          ("방법", _beside(self.e_method, self.b_method))]:
             top.add(QLabel(lab) if lab else None, wdg)
         fg = QGridLayout()
         fg.setContentsMargins(0, 0, 0, 0)
+        fg.setColumnStretch(1, 1)
         fv.addLayout(fg)
         fg.addWidget(QLabel("상대방 · 참석"), 0, 0)
         fg.addWidget(self.e_party, 0, 1, 1, 4)
-        fg.addWidget(QLabel(G.text_label(kind) + " *"), 1, 0, 1, 3)
-        fg.addWidget(QLabel("결과 · 합의 사항"), 1, 3, 1, 2)
-        fg.addWidget(self.e_text, 2, 0, 1, 3, Qt.AlignTop)      # 높이가 다른 두 칸 — 위로 맞춤 (가운데 뜨지 않게)
-        fg.addWidget(self.e_result, 2, 3, 1, 2, Qt.AlignTop)
+        # 실행 내용 아래에 결과 (2026-12-31 사용자 — v6.1 은 나란히). 두 칸 모두 창 너비만큼
+        for r, (lab, e) in enumerate(((G.text_label(kind) + " *", self.e_text), ("결과 · 합의 사항", self.e_result))):
+            fg.addWidget(QLabel(lab), 1 + 2 * r, 0, 1, 5)
+            fg.addWidget(e, 2 + 2 * r, 0, 1, 5)
         self.form_note = QLabel(objectName="muted", wordWrap=True)   # 묶음 제목 옆 설명 — 줄바꿈되게 제목과 따로 (마감 2)
         g.addWidget(self.form_note, 0, 0, 1, 4)
         g.addWidget(self.fields, 1, 0, 1, 4)
@@ -317,7 +318,7 @@ class LogDialog(QDialog):
 
     def _build_pop(self) -> None:
         """팝업: 쓰는 칸 (길어지면 굴림) + 늘 보이는 취소 · 저장."""
-        fit_dialog(self.pop, 760, 440, "log_popup")
+        fit_dialog(self.pop, 760, 540, "log_popup")
         pv = QVBoxLayout(self.pop)
         self._fsc = QScrollArea(widgetResizable=True)
         self._fsc.setFrameShape(QFrame.NoFrame)
