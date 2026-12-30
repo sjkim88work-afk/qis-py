@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from . import rules as R
 from .collate import kcmp_key
+from .far import rounds
 from .js import add_days, add_months, diff_days, has, js_str, js_trim, locale_num, mkey, num, or_, s, truthy
 from .model import Db
 
@@ -269,6 +270,8 @@ def _auto_dates(db: Db, d: dict | None, n: dict | None) -> list:
             out.append(iv["farReq"])
         if truthy(iv.get("farRecv")):
             out.append(iv["farRecv"])
+        if truthy(iv.get("farRounds")):                 # 재요청한 건 — 지난 회차의 날짜도
+            out += [r[k] for r in rounds(iv) for k in ("req", "recv") if r.get(k)]
         if truthy(iv.get("verdict")):
             out.append(iv.get("verdictDate"))
         out += [ic.get("doneDate"), ic.get("verifyDate")]

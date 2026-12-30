@@ -159,17 +159,19 @@ class ListDialog(QDialog):
 class LogDialog(QDialog):
     def __init__(self, db: Db, writer, did: str, parent=None, notify: Callable[[str], None] | None = None, readonly_reason: str = "",
                  kind: str = "defect", book: G.LogBook | None = None, on_deferred: Callable[[], None] | None = None, ro: bool = False,
-                 scroll: bool = True):
+                 scroll: bool = True, far: bool = False):
         """kind: 'defect'(불량) · 'ncr'(NCR) · 'issue'(이슈) · 'qrqc'(신속대응) — 둘은 상세 창 안에 넣어 씀. did = 그 기록의 번호(id).
         ro: 보기만 (종결한 이슈 — v6 tlInit opt.ro: 쓰는 칸 · 수정 단추를 내지 않음).
         book: 아직 저장하지 않은 새 건의 기록 (G.new_book) — 이때는 바로 저장하지 않고 창(새 NCR)을 저장할 때 함께 저장한다.
         on_deferred: 그런 기록을 바꿨을 때 부를 함수 (창에 '저장하지 않은 값' 표시).
         scroll: 내용을 굴림 영역에 넣음 — 긴 글로 쓰는 칸이 커져서 창보다 길어지면 칸이 잘리지 않고 굴려 봄.
-          이미 굴림 영역 안에 넣는 곳 (NCR 창 · 신속대응 창) 은 False."""
+          이미 굴림 영역 안에 넣는 곳 (NCR 창 · 신속대응 창) 은 False.
+        far: FAR 창 안의 '메일 · 연락 기록' — 불량의 진행 기록 중 FAR 로 남긴 것만 보이고, 새 기록은 메일 · 협력사 연락이 처음 값."""
         super().__init__(parent)
         self.db, self.writer, self.notify, self.did, self.kind = db, writer, notify or (lambda m: None), did, kind
         self.coll = G.COLL[kind]
-        self.book = book if book is not None else G.open_book(db, kind, did)
+        self.far = far
+        self.book = book if book is not None else G.open_book(db, kind, did, far=far)
         self.deferred = book is not None and book.obj is not None
         self.on_deferred = on_deferred or (lambda: None)
         self.ro = (writer is None and not self.deferred) or self.book is None or ro
@@ -204,10 +206,10 @@ class LogDialog(QDialog):
         self.hide_auto.toggled.connect(self._hide)
         bar.addWidget(self.hide_auto)
         self.btn = {}
-        for key, lab in (("add", G.cfg(kind)["add"]), ("edit", "수정"), ("void", "취소 처리"), ("del", "삭제"), ("up", "▲"), ("down", "▼")):
+        for key, lab in (("add", "+ 메일 · 연락 기록 남기기" if far else G.cfg(kind)["add"]), ("edit", "수정"), ("void", "취소 처리"), ("del", "삭제"), ("up", "▲"), ("down", "▼")):
             b = QPushButton(lab)
             b.clicked.connect(lambda _=False, k=key: self._act(k))
-            b.setVisible(not self.ro)
+            b.setVisible(not self.ro and not (far and key in ("up", "down")))      # 숨은 기록과 섞여 있어 순서는 불량 창에서
             self.btn[key] = b
             bar.addWidget(b)
         v.addLayout(bar)
@@ -252,7 +254,7 @@ class LogDialog(QDialog):
             b.setAutoDefault(False)
             b.clicked.connect(lambda _=False, w=which: self.edit_list(w))
         self.e_text = QPlainTextEdit()
-        self.e_text.setPlaceholderText(G.cfg(kind)["ph"])
+        self.e_text.setPlaceholderText("주고받은 메일이나 통화 내용 — 예: 경도 성적서 원본을 요청함 / 협력사가 분석 일정 지연을 알려 옴" if far else G.cfg(kind)["ph"])
         self.e_result = QPlainTextEdit()
         self.e_result.setPlaceholderText("예: 불량 4개 추가 검출 / 협력사 귀책 인정, 선별비 부담 합의")
         for e in (self.e_text, self.e_result):
@@ -305,7 +307,7 @@ class LogDialog(QDialog):
         from .. import nav
         self.b_hist = QPushButton(nav.LABEL, toolTip=nav.TIP)      # v6 불량 진행 창: 진행 현황의 전체 이력 (A3 는 거기서)
         self.b_hist.clicked.connect(self.open_hist)
-        self.b_hist.setVisible(kind == "defect" and not self.deferred and nav.available())
+        self.b_hist.setVisible(kind == "defect" and not far and not self.deferred and nav.available())
         close.addWidget(self.b_hist)
         close.addStretch(1)
         cb = self.b_close = QPushButton("닫기")
@@ -393,7 +395,7 @@ class LogDialog(QDialog):
                 f"{escape(str(n.get('partNo') or '-'))} {escape(str(n.get('partName') or ''))}<br>" + " &nbsp;".join(bits))
 
     def _head(self) -> str:
-        if self.kind in ("issue", "qrqc"):        # 이슈 · 신속대응 상세 창이 위에 내용을 보임
+        if self.kind in ("issue", "qrqc") or self.far:        # 이슈 · 신속대응 상세 창이 위에 내용을 보임
             return ""
         if self.kind == "ncr":
             return self._head_ncr()
@@ -438,7 +440,7 @@ class LogDialog(QDialog):
                 t.setItem(r, c, it)
         fit_rows(t)
         n_auto = sum(1 for x in self.rows if x.get("auto"))
-        self.count.setText(G.cfg(self.kind)["count"] + f" — 직접 기록 {len(self.rows) - n_auto}"
+        self.count.setText(("메일 · 연락 기록" if self.far else G.cfg(self.kind)["count"]) + f" — 직접 기록 {len(self.rows) - n_auto}"
                            + (f" · 자동 {n_auto}" if n_auto else ""))
         self._sel()
 
@@ -553,8 +555,8 @@ class LogDialog(QDialog):
             self.to_ncr.setToolTip("체크하면 이 기록을 연결된 NCR 의 진행 기록으로 저장합니다. 불량 창과 NCR 창에 모두 보입니다 (고치기는 NCR 창에서).")
         if kind == "add":
             C = G.cfg(self.kind)
-            self._form_head(C["ch"], f"{C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
-            self._fill(G.draft_defaults(self.db, self.kind), G.kinds_of(self.db, self.kind))
+            self._form_head("메일 · 연락 기록 남기기" if self.far else C["ch"], f"{C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
+            self._fill(G.far_defaults(self.db, self.did) if self.far else G.draft_defaults(self.db, self.kind), G.kinds_of(self.db, self.kind))
         elif kind == "edit":
             x = self.book.own[m[1]]
             self._form_head("기록 수정", "원문은 이력으로 보존됩니다")
@@ -706,5 +708,5 @@ class LogDialog(QDialog):
         if self.deferred:
             self.refresh()
             return
-        self.book = G.open_book(self.db, self.kind, self.did)
+        self.book = G.open_book(self.db, self.kind, self.did, far=self.far)
         self.refresh()

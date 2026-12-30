@@ -12,6 +12,7 @@ import re
 from . import contain as K
 from . import ncr_print as NP
 from . import rules as R
+from .far import rounds
 from .js import add_biz, js_str, locale_num, num, or_, truthy
 from .master import primary_of
 from .model import Db
@@ -28,6 +29,7 @@ FAR_EN = {                     # FAR 요청서의 항목 이름
     "불량 현상": "Defect description", "당사 임시조치": "Containment at our site", "요청 목적": "Purpose of request", "요청 분석 항목": "Requested analysis",
     "불량 샘플": "Defect samples", "요청 사항": "Requests", "불량 사진": "Defect photos",
 }
+FAR_RE_EN = {"재요청 사유": "Reason for re-request", "지난 회신": "Previous reply"}       # 재요청서에만 나오는 이름
 FAR_EN_CSS = "th,td{padding:4px 8px}.req{margin:6px 0}.sig{margin-top:8px}th{word-break:keep-all}.en{font-size:10px;font-weight:normal;color:#444}.req .en,.ntc .en{display:block}.ntc .en{color:#7a1414}"
 _SUM = [("대상 ", "대상 (Target) "), ("선별 ", "선별 (Sorted) "), ("불량 ", "불량 (NG) "), ("남음 ", "남음 (Left) ")]
 FAR_CSS = """
@@ -42,9 +44,10 @@ ICA_CSS = ("body{font-family:'Malgun Gothic',sans-serif;font-size:12px;margin:24
 
 
 def inv_photo_ids(d: dict) -> list:
-    """불량 사진 + 취소되지 않은 진행 기록의 사진 (겹치면 한 번) — v6 invPhotoIds."""
+    """불량 사진 + 취소되지 않은 진행 기록의 사진 (겹치면 한 번) — v6 invPhotoIds.
+    FAR 로 주고받은 메일의 첨부 (x.far) 는 뺌 — 협력사가 보낸 그림이 요청서에 저절로 들어가지 않게."""
     return list(dict.fromkeys([*(d.get("photos") or []),
-                               *(p for x in (d.get("logs") or []) if not truthy(x.get("void")) for p in (x.get("photos") or []))]))
+                               *(p for x in (d.get("logs") or []) if not truthy(x.get("void")) and not truthy(x.get("far")) for p in (x.get("photos") or []))]))
 
 
 def _get(photos: Photos, ids: list, n: int) -> list:
@@ -59,7 +62,7 @@ def _j(*parts) -> str:
 
 
 def _lab(ko: str, sep: str = "<br>") -> str:
-    return ko + _t("", f'{sep}<span class="en">{FAR_EN[ko]}</span>')
+    return ko + _t("", f'{sep}<span class="en">{FAR_EN.get(ko) or FAR_RE_EN[ko]}</span>')
 
 
 def _two(ko: str, en: str) -> str:
@@ -79,6 +82,13 @@ def _contain(db: Db, d: dict) -> str:
     return en + t[len(head):]
 
 
+def _last_reply(r: dict) -> str:
+    """재요청서의 '지난 회신' — 회신일과 협력사가 회신한 요약. 당사 검토 의견 · 비고는 넣지 않음 (내부용)."""
+    if not truthy(r.get("recv")):
+        return _t("회신 없음", "회신 없음 (No reply)") + f" · {esc(r.get('due'))}"
+    return esc(r["recv"]) + (f"<br>{nl(r['result'])}" if truthy(r.get("result")) else "")
+
+
 def far_html(db: Db, did: str, photos: Photos) -> dict | None:
     """FAR 요청서. 돌려줌: {html, fname, margin_mm}. 없는 불량이면 None."""
     d = db.by_id("defects", did)
@@ -92,6 +102,10 @@ def far_html(db: Db, did: str, photos: Photos) -> dict | None:
     phs = _get(photos, [i for i in inv_photo_ids(d) if i not in excl], FAR_PH_MAX)
     due = or_(iv.get("farDue"), add_biz(or_(iv.get("farReq"), db.today), or_(num(S.get("farDays")), 5)))
 
+    rds = rounds(iv)
+    again = len(rds) - 1                  # 재요청 횟수 (v6.1 에 없음 — far.rounds). 있으면 재요청서로 나옴
+    asked = rds[-1]["req"] if again else iv.get("farReq")
+
     def row(k, v):
         return f"<tr><th>{_lab(k)}</th><td>{v or '-'}</td></tr>"
     fg = truthy(d.get("fgNo")) or truthy(d.get("fgName"))
@@ -100,10 +114,11 @@ def far_html(db: Db, did: str, photos: Photos) -> dict | None:
     sample = _j(iv.get("sample"), _t("발송 ", "발송 (Shipped) ") + js_str(iv["farShipDate"]) if truthy(iv.get("farShipDate")) else "", iv.get("farShipRef"))
     html = report_frame(
         f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>FAR 요청 — {esc(def_label(d))}</title><style>{FAR_CSS}{_t("", FAR_EN_CSS)}</style></head><body>\n'
-        f'  {logo_head(db, en=True)}<h1>불량 원인 분석 요청서</h1><div class="sub">Failure Analysis Report (FAR) Request</div>\n'
+        f'  {logo_head(db, en=True)}<h1>불량 원인 분석 {"재요청서" if again else "요청서"}</h1><div class="sub">Failure Analysis Report (FAR) {f"Re-request No. {again}" if again else "Request"}</div>\n'
         f'  <table class="two"><tr><th>{_lab("수신")}</th><td>{esc(or_((sp or {}).get("name"), "-"))}{" · " + esc(att.get("name")) if att else ""}</td>\n'
         f'    <th>{_lab("발신")}</th><td>{esc(S.get("company"))} {esc(S.get("dept"))} · {esc(or_(d.get("owner"), ""))}</td></tr>\n'
-        f'  <tr><th>{_lab("요청일")}</th><td>{esc(or_(iv.get("farReq"), db.today))}</td><th>{_lab("회신 기한")}</th><td><b style="color:#b42318">{esc(due)}</b></td></tr></table>\n'
+        f'  <tr><th>{_lab("요청일")}</th><td>{esc(or_(asked, db.today))}</td><th>{_lab("회신 기한")}</th><td><b style="color:#b42318">{esc(due)}</b></td></tr></table>\n'
+        + (f'  <table>{row("재요청 사유", nl(rds[-1]["why"]))}{row("지난 회신", _last_reply(rds[-2]))}</table>\n' if again else "") +
         f'  <table>{row("발생일 / 발생처", f"{esc(d.get("date"))} / {_val(d.get("source"))}")}\n  '
         + (row("발견 품목 (완성품)", f"{esc(d.get('fgNo'))} {esc(d.get('fgName'))}" + (f" · {locale_num(num(fgq))} EA" if fgq not in ("", None) else "")) if fg else "")
         + f'\n  {row("대상 부품 (추정)", f"{esc(d.get("partNo"))} {esc(d.get("partName"))}" if part else _t("조사 중", "조사 중 (Under investigation)"))}\n  '
