@@ -86,4 +86,5 @@ def v61_rules(monkeypatch):
     from qis.domain import prog, progress
     monkeypatch.setattr(progress, "HAND_CLOSE", False)
     monkeypatch.setattr(progress, "FU_RULES", False)
+    monkeypatch.setattr(progress, "LINKS", False)
     monkeypatch.setattr(prog, "SHOW_YEAR", False)

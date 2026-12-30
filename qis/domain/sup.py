@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from functools import cmp_to_key
 
+from . import progress as P
 from . import rules as R
 from .cost import outstanding
 from .collate import kcmp, ko_key
@@ -336,3 +337,30 @@ def detail(db: Db, sid, frm: str, to: str) -> dict | None:
                                                        js_str(num(d.get("qty"))), e(d.get("disposition")), ncr_no(d)]} for d in ds],
             "ncrs": [{"id": n.get("id"), "cells": [e(n.get("no")), e(n.get("issueDate")), e(n.get("title"))], "st": R.ncr_label(n),
                       "cls": ST_CLS.get(R.ncr_label(n), "mut")} for n in ns]}
+
+
+def detail_more(db: Db, sid) -> dict:
+    """품질 이력 카드의 협력사 심사 · 정기검사 (v6.1 에는 없음). 기간과 관계없이 전체, 최근 먼저. 정기검사는 이 협력사 부품의 것."""
+    from . import supaudit as SA
+    e = lambda v: js_str(v) if v not in (None, "") else ""  # noqa: E731
+    au = sorted((a for a in SA.audits(db) if a.get("supplierId") == sid), key=SA.day_of, reverse=True)
+    audits = []
+    for a in au:
+        st, fs, op = SA.state(db, a), SA.findings(a), SA.open_findings(a)
+        audits.append({"id": a.get("id"), "st": st.t, "cls": st.cls, "cells": [
+            e(a.get("no")), SA.day_of(a), " · ".join(x for x in (e(a.get("kind")), e(a.get("scope"))) if x), e(a.get("result")),
+            "" if not fs else f"{len(fs)}건 · 미종결 {len(op)}건" if op else f"{len(fs)}건"]})
+    insps = []
+    for p in db.c["parts"]:
+        if p.get("supplierId") != sid or not truthy(p.get("partNo")):
+            continue
+        for r in P.insp_of(db, p.get("partNo")):
+            d = db.by_id("defects", r["defectId"]) if truthy(r.get("defectId")) else None
+            ng = r.get("result") == "불합격"
+            insps.append({"id": r.get("id"), "part": p.get("partNo"), "ng": ng, "st": e(r.get("result")), "cls": "bad" if ng else "ok",
+                          "cells": [e(r.get("date")), f"{e(p.get('partNo'))} {e(p.get('name'))}".strip(), e(r.get("inspector")),
+                                    " ".join(e(r.get("note")).split()), P.def_label(d) if d else ""]})
+    insps.sort(key=lambda x: x["cells"][0], reverse=True)
+    ng = sum(1 for x in insps if x["ng"])
+    return {"audits": audits, "insps": insps, "aud_sec": f"협력사 심사 (전체 {len(audits)}건)",
+            "insp_sec": f"정기검사 (전체 {len(insps)}건 · 불합격 {ng}건)"}

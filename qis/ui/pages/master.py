@@ -31,7 +31,7 @@ from ..undo import Track
 from ..widgets import grow_text, list_panel, page, segment, toolbar
 from ..theme import T
 from .defect_form import save_changes
-from .issue_form import _confirm
+from .issue_form import UI_ASK, _confirm
 from .sup import _arrow, _fit, _item, _table
 
 UI_DLG: dict[str, Callable] = {}     # 시험에서 창을 띄우기 전에 손댐: 'sup' · 'part' · 'imp' (가져오기) · 'bom' (BOM 가져오기)
@@ -369,6 +369,19 @@ class SupDialog(QDialog):
 
 
 # ---- 부품 창 (v6 editPart) ----
+def _ask_move(parent, a: dict) -> str:
+    """품번을 고칠 때: 'all' 이어진 기록도 함께 · 'one' 부품만 · '' 취소. 시험은 UI_ASK['move'] 로 바꿔 끼움."""
+    if "move" in UI_ASK:
+        return UI_ASK["move"](a["title"], a["body"])
+    m = QMessageBox(QMessageBox.Question, "확인", f"{a['title']}\n\n{a['body']}", parent=parent)
+    b_all = m.addButton(a["all"], QMessageBox.AcceptRole)
+    b_one = m.addButton(a["one"], QMessageBox.ActionRole)
+    m.addButton("취소", QMessageBox.RejectRole)
+    m.setDefaultButton(b_all)
+    m.exec()
+    return {b_all: "all", b_one: "one"}.get(m.clickedButton(), "")
+
+
 class PartDialog(QDialog):
     def __init__(self, db: Db, writer, pid=None, parent=None, notify=None, readonly_reason: str = "", ids=None):
         super().__init__(parent)
@@ -449,18 +462,32 @@ class PartDialog(QDialog):
             QMessageBox.information(self, "보기 전용", self.ro)
             return False
         self.f.vals = self._vals()
+        ren = M.renamed(self.db, self.f)
+        refs, move = M.part_refs(self.db, *ren) if ren else {}, False
         b = M.save_part(self.db, self.f, ids=self.ids)
+        if refs and not b.error:
+            how = _ask_move(self, M.move_ask(*ren, refs))
+            if not how:
+                return False
+            move = how == "all"
+            if move:
+                b = M.save_part(self.db, self.f, ids=self.ids, move=True)
         self.offer = b.offer or ""
         if b.error:
             QMessageBox.information(self, "저장하지 않았습니다", b.error + (f"\n\n{b.offer}" if b.offer else ""))
             return False
         rid = b.record.get("id")
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("parts", rid))
+        mains = [("parts", rid), *((k, i) for k, v in refs.items() for i in v if move)]
+        tr = Track(self.db, self.writer)
+        ok, err, warns = tr.save(b.changes, main=mains)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved, self.saved_id = True, rid
-        self.notify(" · ".join(x for x in ("저장했습니다", b.offer, *warns) if x))
+        done = f"품번을 {ren[1]}(으)로 바꾸고 이어진 기록 {len(mains) - 1}건도 바꿨습니다" if move else "저장했습니다"
+        self.notify(" · ".join(x for x in (done, b.offer, *warns) if x))
+        if move:
+            tr.offer(done)
         self.done(QDialog.Accepted)
         return True
 

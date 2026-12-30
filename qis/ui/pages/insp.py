@@ -419,11 +419,14 @@ class HistoryDialog(QDialog):
                 b = QPushButton(lab, objectName="link")
                 b.setCursor(Qt.PointingHandCursor)
                 b.clicked.connect(lambda _=False, did=did: self.open_defect(did))
-                t.setCellWidget(i, 5, _btns(b))
+                bs = [b]
+                if not self.ro:
+                    bs.append(self._link_btn(r["id"], "변경"))
+                t.setCellWidget(i, 5, _btns(*bs))
             elif r["to_defect"]:
                 b = QPushButton("불량 등록")
                 b.clicked.connect(lambda _=False, rid=r["id"]: self.to_defect(rid))
-                t.setCellWidget(i, 5, _btns(b))
+                t.setCellWidget(i, 5, _btns(b, self._link_btn(r["id"], "등록된 불량 연결")))
             if not self.ro:
                 be, bd = QPushButton("수정"), QPushButton("삭제", objectName="danger")
                 be.clicked.connect(lambda _=False, rid=r["id"]: self.edit(rid))
@@ -450,6 +453,18 @@ class HistoryDialog(QDialog):
 
     def to_defect(self, rid: str) -> bool:
         ch = to_defect(self, self.db, self.writer, rid, notify=self.notify, readonly_reason=self.readonly_reason)
+        self._after(ch)
+        return ch
+
+    def _link_btn(self, rid: str, text: str) -> QPushButton:
+        b = QPushButton(text, toolTip="이미 등록한 불량을 골라 이 검사에 연결합니다")
+        b.clicked.connect(lambda _=False: self.link_defect(rid))
+        return b
+
+    def link_defect(self, rid: str) -> bool:
+        """이미 등록한 불량을 골라 이 검사에 연결."""
+        from .link_def import link_defects
+        ch = link_defects(self, self.db, self.writer, "insp", rid, notify=self.notify)
         self._after(ch)
         return ch
 

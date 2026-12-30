@@ -382,18 +382,23 @@ def save_insp(db: Db, f: InspForm, now: str | None = None, new_id: str | None = 
     bn = P._insp_ncr_of(db, before) if before and before.get("result") == "불합격" and result == "합격" else None
     if bn and R.ncr_status(bn) != "종결":
         out.offer, out.action, out.ncr_id = f"재검사 합격 — {js_str(bn.get('no'))} 유효성 검증을 입력하세요", "NCR 유효성 검증", bn.get("id")
-    if result == "불합격" and not truthy(r.get("defectId")):
+    if result == "불합격" and not linked(db, r):
         out.ask = {"title": "불량 등록", "msg": "불합격 내용을 불량으로 등록할까요?", "items": [x for x in (part_label(p), fail_text(r)) if x],
                    "ok": "불량 등록"}
     return out
 
 
 # ---- 불량 등록 ----
+def linked(db: Db, r: dict) -> dict | None:
+    """검사에 연결된 불량. 그 불량이 지워졌으면 None (v6.1 은 지워진 번호가 남아 다시 등록할 수 없었음)."""
+    return db.by_id("defects", r["defectId"]) if truthy(r.get("defectId")) else None
+
+
 def defect_preset(db: Db, rid: str) -> dict | None:
     """불합격 검사 → 불량 등록 창에 채울 값 (v6 inspToDefect). 불합격이 아니거나 이미 불량이 있으면 None."""
     r = db.by_id("inspections", rid)
     p = part_by_no(db, r.get("partNo")) if r else None
-    if not r or not p or r.get("result") != "불합격" or truthy(r.get("defectId")):
+    if not r or not p or r.get("result") != "불합격" or linked(db, r):
         return None
     it = items_of(r)
     chem = it["hm"]["s"] == "불합격" or it["mat"]["s"] == "불합격"     # 재질 · 중금속 불합격은 법규 · 안전 영향 — 영향도를 최고로

@@ -14,15 +14,16 @@ from . import rules as R
 from .dash import insp_part_label, nx_badge
 from .dash_report import loc, prog_kind
 from .js import has, js_str, js_trim, locale_num, num, or_, s, truthy
-from .logs import auto_events
+from .logs import auto_events, came_from
 from .model import Db
+from .qrqc import qq_done
 
 LIST_MAX = 300
 HELP = "한 줄은 한 건입니다. 연결된 이슈 · 불량 · FAR · NCR · RCA 를 한 줄로 묶습니다. 줄을 누르면 전체 이력이 나옵니다. A3 보고서는 끝난 건의 전체 이력에서 출력합니다."
 HIST_HELP = "여기서는 보기만 합니다. 기록은 출처의 창 (불량 진행 · NCR · RCA · 이슈) 에서 씁니다."
 NO_SEL = "왼쪽에서 건을 누르면 전체 이력이 여기에 나옵니다."
 KINDS = [("", "RCA + NCR + 불량 + 정기검사"), ("rca", "RCA만"), ("ncr", "NCR만"), ("defect", "불량만 (NCR 없음)"), ("insp", "정기검사만")]
-HK = ["이슈", "불량", "FAR", "NCR", "RCA"]
+HK = ["이슈", "신속대응", "정기검사", "불량", "FAR", "NCR", "RCA"]
 
 
 @dataclass
@@ -165,7 +166,8 @@ def prog_bundle(db: Db, kind: str, rid) -> dict:
             iss = next((x for x in db.c["issues"] if x.get("id") == d["issueId"]), None)
             if iss:
                 break
-    return {"rca": rca, "ncr": ncr, "defs": defs, "iss": iss, "insps": insps}
+    qqs, xs = came_from(db, defs)
+    return {"rca": rca, "ncr": ncr, "defs": defs, "iss": iss, "insps": insps or xs, "qqs": qqs}
 
 
 def cz_hist_rows(db: Db, c: dict) -> list[dict]:
@@ -201,6 +203,8 @@ def prog_events(db: Db, B: dict) -> list[dict]:
     iss = B["iss"]
     if iss:
         man(iss.get("logs"), "이슈", iss.get("no"), ("issOpen", iss.get("id")))
+    for r in B["qqs"]:
+        man(r.get("logs"), "신속대응", r.get("no"), ("qqOpen", r.get("id")))
     for r in B["insps"]:
         E.append({"date": r.get("date"), "time": "", "kind": "정기검사",
                   "text": f"{_tpl(r.get('result'))}{' · ' + js_str(r['inspector']) if truthy(r.get('inspector')) else ''}"
@@ -323,6 +327,12 @@ def hist(db: Db, c: dict, f: ProgFilter) -> Hist:
     steps = []
     if B["iss"]:
         steps.append(("이슈", B["iss"].get("status") == "종결", js_str(B["iss"].get("no"))))
+    if B["qqs"]:
+        steps.append(("신속대응", all(qq_done(r) for r in B["qqs"]), " · ".join(js_str(or_(r.get("no"), "")) for r in B["qqs"])))
+    if B["insps"] and c["kind"] != "insp":
+        last = [P.insp_of(db, r.get("partNo"))[0] for r in B["insps"] if P.insp_of(db, r.get("partNo"))]      # 재검사까지 합격했는지
+        ok = bool(last) and all(x.get("result") == "합격" for x in last)
+        steps.append(("정기검사", ok, "재검사 합격" if ok else "재검사 필요"))
     if defs:
         q = 0
         for d in defs:
@@ -338,7 +348,7 @@ def hist(db: Db, c: dict, f: ProgFilter) -> Hist:
         r = B["rca"]
         steps.append(("RCA", r.get("Status") in ("종결", "취소"), f"{_tpl(r.get('CaseNo'))} · {js_str(or_(r.get('Stage'), ''))}"))
     present = list(dict.fromkeys(e["kind"] for e in E))
-    kinds = [""] + [k for k in HK if k in present]
+    kinds = [""] + [k for k in HK if k in present and (P.LINKS or k != "정기검사")]
     shown = [e for e in E if (not f.hk or e["kind"] == f.hk) and (f.hauto or not e["auto"])]
     nm = prog_name(c)
     return Hist(js_str(nm) if nm is not None else "", f"{js_str(or_(c.get('sup'), ''))} · 전체 이력 {len(E)}건",
