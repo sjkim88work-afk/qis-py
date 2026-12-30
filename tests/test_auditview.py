@@ -80,6 +80,17 @@ def test_defect_and_claim_counts():
     assert [x.go for x in AV.claim(db, "2026")] == [("openLog", "d4")]
 
 
+def test_concession_and_prevention_counts():
+    ev = lambda v: [{"type": "8D 보고서", "sc": {**{f"d{i}": 1 for i in range(1, 9)}, "d7": v}}]      # noqa: E731
+    db = _db([RECS[0], _ncr("c1", concession="특채 승인", concDocs=["f"], defectIds=["x1"]), _ncr("c2", concession="특채 승인"),
+              _ncr("c3", concession="특채 진행"), _ncr("c4", concession="없음"),
+              _def("x1", disposition="특채"), _def("x2", disposition="특채"), _def("x3", disposition="특채", closed=True),
+              _ncr("p1", approvedDate="2026-11-06", evals=ev(1)), _ncr("p2", approvedDate="2026-11-06", evals=ev(0.5)), _ncr("p3", evals=ev(1)),
+              _ncr("p4", approvedDate="2026-11-06", evals=[{"type": "간이 대책서", "sc": {f"s{i}": 1 for i in range(1, 5)}}])])
+    assert [(x.go[1], x.st) for x in AV.conc(db, "2026")] == [("c1", "ok"), ("c2", "gap"), ("c3", "wait"), ("x2", "wait"), ("x3", "gap")]
+    assert _st(AV.prevent(db, "2026")) == {"NCR-p1": "ok", "NCR-p2": "gap"}           # 간이 대책서에는 D7 이 없어 세지 않음
+
+
 def test_second_party_audit_counts():
     db = _db()
     assert _st(AV.plan(db, "2026")) == {"SA-26-001": "ok", "SA-26-002": "gap", "SA-26-003": "wait"}
@@ -103,7 +114,7 @@ def test_reqs_state_and_kpis():
     assert sum(k[v]["v"] for v in AV.VIEWS) == len(rs) == len(AV.AUTO)
     assert [r.group for r in AV.reqs(db, "2026")] == sorted((r.group for r in rs.values()), key=[g for g, _ in AV.GROUPS].index)
     empty = AV.reqs(_db([]), "2026")
-    assert {r.state for r in empty} == {"none"}
+    assert {r.state for r in empty} == {"none"} and all(r.src for r in empty)
     assert AV.years(db) == ["2026", "2025"]
 
 

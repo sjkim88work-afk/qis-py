@@ -4,7 +4,8 @@
 세는 기준: ok (기록이 갖춰짐) · wait (기한 안에서 진행 중) · gap (기한이 지났거나 있어야 할 기록이 없음).
 요구 사항의 제목 · 근거 · 메모 · 숨김과 직접 더한 요구 사항 (고객사 요구 등) 은 설정 문서의 auditReqs 에 둔다:
 {열쇠: {title, src, note, hide, group, status}} — 처음부터 있는 것은 고친 칸만, 더한 것은 'c_…' 열쇠.
-근거 조항은 공개된 요약 자료를 보고 적은 참고 글이라 (표준 원문 확인 못 함) 화면에서 고칠 수 있게 둔다.
+근거 조항은 ISO 9001:2015 · IATF 16949:2016 (보충해석 SI 30, 2025-11 까지) 기준이다 (2026-12-30 대조). 화면에서 고칠 수 있다.
+협력사의 특별 운임은 SI 19 (2020-10) 로 8.4.2.4 에서 빠져 묻지 않는다.
 """
 from __future__ import annotations
 
@@ -146,6 +147,37 @@ def effect(db: Db, y: str) -> list[Item]:
     return out
 
 
+def conc(db: Db, y: str) -> list[Item]:
+    """특채 — NCR 의 특채 승인과 승인 문서, NCR 에 특채 기록이 없는 특채 처리 불량."""
+    out, seen = [], set()
+    for n in _ncrs(db, y):
+        c = n.get("concession")
+        if c not in ("특채 진행", "특채 승인"):
+            continue
+        seen.update(n.get("defectIds") or [])
+        if c == "특채 승인":
+            out.append(_ncr_item(db, n, "ok" if n.get("concDocs") else "gap", "특채 승인 · " + ("승인 문서 있음" if n.get("concDocs") else "승인 문서 없음")))
+        else:
+            out.append(_ncr_item(db, n, "gap" if _ended(db, n) else "wait", "특채 진행 · 고객 승인 전"))
+    for d in _defects(db, y):
+        if d.get("disposition") == "특채" and d.get("id") not in seen:
+            out.append(Item("gap" if R.is_done(db, d) else "wait", def_label(d), s(or_(sup_name(db, d.get("supplierId")), "협력사 미정")),
+                            "NCR 에 특채 승인 기록 없음", ("editDefect", d.get("id"))))
+    return out
+
+
+def prevent(db: Db, y: str) -> list[Item]:
+    """승인한 8D 의 마지막 평가에서 D7 (PFMEA · 관리계획서 개정, 유사 품목 수평전개) 이 충족인지."""
+    out = []
+    for n in _ncrs(db, y):
+        ev = [e for e in (n.get("evals") or []) if isinstance(e, dict) and R.eval_done(e)]
+        if not truthy(n.get("approvedDate")) or not ev or R.ev_items(ev[-1]) is not R.EVAL_ITEMS:
+            continue
+        v = ev[-1]["sc"]["d7"]
+        out.append(_ncr_item(db, n, "ok" if v == 1 else "gap", "D7 재발방지 평가 " + next((lab for x, _, lab in R.EV_LV if x == v), "미흡")))
+    return out
+
+
 def claim(db: Db, y: str) -> list[Item]:
     return [Item("ok" if R.is_done(db, d) else "wait", def_label(d), s(or_(sup_name(db, d.get("supplierId")), "협력사 미정")),
                  s(R.def_stage(db, d).get("label") or ""), ("openLog", d.get("id")))
@@ -206,16 +238,22 @@ def finding(db: Db, y: str) -> list[Item]:
 # 열쇠 · 묶음 · 제목 · 근거 (참고) · 세는 기록 · 세는 함수 (None = 직접 확인)
 AUTO = [
     ("disp", "ncr", "부적합 내용과 처리 결정", "ISO 9001 8.7.2", "협력사 귀책 불량의 유형 · 수량 · 처리 방법", disp),
-    ("contain", "ncr", "부적합품 봉쇄", "ISO 9001 8.7 · IATF 16949 10.2.3", "NCR 의 D3 봉쇄 회신", contain),
-    ("cause", "ncr", "원인 분석과 시정조치", "ISO 9001 10.2.2 · IATF 16949 10.2.3", "NCR 의 대책서 회신과 파일", cause),
-    ("effect", "ncr", "시정조치 효과 확인", "IATF 16949 10.2.3", "승인한 NCR 의 유효성 검증", effect),
-    ("grade", "sup", "협력사 평가", "ISO 9001 8.4.1", "거래한 협력사의 품질 등급", grade),
-    ("ppm", "sup", "납품 품질 지표", "IATF 16949 8.4.2.4", "달마다 입고수량과 PPM", ppm),
-    ("claim", "sup", "고객 영향", "IATF 16949 8.4.2.4", "고객에서 나온 협력사 귀책 불량의 처리", claim),
-    ("deliv", "sup", "납기 준수 · 특별 운임", "IATF 16949 8.4.2.4", "QIS 에 기록이 없어 직접 확인", None),
+    ("contain", "ncr", "부적합품 봉쇄", "ISO 9001 8.7.1 · IATF 16949 10.2.3 b)", "NCR 의 D3 봉쇄 회신", contain),
+    ("conc", "ncr", "특채의 고객 승인", "ISO 9001 8.7.2 c) · IATF 16949 8.7.1.1", "특채로 처리한 불량과 NCR 의 승인 문서", conc),
+    ("notify", "ncr", "출하된 부적합의 고객 통보", "IATF 16949 8.7.1.6", "QIS 에 기록이 없어 직접 확인", None),
+    ("cause", "ncr", "원인 분석과 시정조치", "ISO 9001 10.2.1 · 10.2.2 · IATF 16949 10.2.3 c) d)", "NCR 의 대책서 회신과 파일", cause),
+    ("effect", "ncr", "시정조치 효과 확인", "ISO 9001 10.2.1 d) · IATF 16949 10.2.3 e)", "승인한 NCR 의 유효성 검증", effect),
+    ("prevent", "ncr", "재발 방지 · 문서 개정", "IATF 16949 10.2.3 d) f)", "승인한 8D 의 D7 재발방지 평가", prevent),
+    ("grade", "sup", "협력사 평가", "ISO 9001 8.4.1 · IATF 16949 8.4.2.4", "거래한 협력사의 품질 등급", grade),
+    ("ppm", "sup", "납품 품질 지표", "IATF 16949 8.4.2.4 a)", "달마다 입고수량과 PPM", ppm),
+    ("claim", "sup", "고객 영향", "IATF 16949 8.4.2.4 b)", "고객에서 나온 협력사 귀책 불량의 처리", claim),
+    ("deliv", "sup", "납기 준수", "IATF 16949 8.4.2.4 c)", "QIS 에 기록이 없어 직접 확인", None),
+    ("qms", "sup", "협력사 품질경영시스템 수준", "IATF 16949 8.4.2.3", "협력사마다 인증 현황과 목표 수준을 직접 확인", None),
+    ("crit", "sa", "2자 심사 기준 문서", "IATF 16949 8.4.2.4.1", "종류 · 주기 · 범위를 정한 문서를 직접 확인", None),
+    ("auditor", "sa", "2자 심사원 자격", "IATF 16949 7.2.4", "심사원의 자격 기록을 직접 확인", None),
     ("plan", "sa", "2자 심사 계획과 실시", "IATF 16949 8.4.2.4.1", "그 해 계획한 심사의 실시일", plan),
     ("report", "sa", "2자 심사 보고서 보관", "IATF 16949 8.4.2.4.1", "실시한 심사의 보고서 첨부", report),
-    ("finding", "sa", "2자 심사 지적 개선", "IATF 16949 8.4.2.4.1", "심사 지적의 회신과 종결", finding),
+    ("finding", "sa", "2자 심사 지적 개선", "IATF 16949 8.4.2.5 · 10.2.3 a)", "심사 지적의 회신과 종결", finding),
 ]
 
 

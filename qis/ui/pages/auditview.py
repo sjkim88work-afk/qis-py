@@ -64,7 +64,7 @@ class AuditViewPage(ActRunner, QWidget):
         outer.addWidget(w)
         top = FlowRow()
         add_title(top, "심사 현황")
-        top.addWidget(QLabel("숫자는 QIS 기록에서 자동으로 셉니다. 근거 조항은 참고용이니 심사 기준 문서로 확인하세요.", objectName="muted", wordWrap=True), 1)
+        top.addWidget(QLabel("숫자는 QIS 기록에서 자동으로 셉니다. 근거 조항은 ISO 9001:2015 · IATF 16949:2016 기준입니다.", objectName="muted", wordWrap=True), 1)
         self.b_new = QPushButton("+ 요구 사항 추가", objectName="primary")
         self.b_new.clicked.connect(lambda: self.edit(None))
         self.b_new.setVisible(not self.ro)
@@ -93,7 +93,7 @@ class AuditViewPage(ActRunner, QWidget):
         bh.addWidget(self.hidden)
         bh.addStretch(1)
         pv.addWidget(bar)
-        t = self.table = _table(["상태", "요구 사항", "근거 (참고)", "QIS 기록", "갖춤 / 전체", "먼저 볼 것"])
+        t = self.table = _table(["상태", "요구 사항", "근거 조항", "QIS 기록", "갖춤 / 전체", "먼저 볼 것"])
         t.cellClicked.connect(lambda r, _c: self._go(r))
         t.cellActivated.connect(lambda r, _c: self._go(r))          # Enter
         pv.addWidget(t, 1)
