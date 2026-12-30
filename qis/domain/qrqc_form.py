@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 from . import issue_form as IF
 from . import qrqc_rca as QR
 from .defect_form import Built, _after_save, _changed, _html_date, _html_text, _work_copy, now_iso, uid
-from .js import js_str, js_trim, or_, truthy
+from .js import diff_days, js_str, js_trim, or_, truthy
 from .model import Db
 from .ncr_form import gen_doc_no
 from .progress import def_label, sup_name
-from .qrqc import (QQ_CK, QQ_CRIT, QQ_SYS, _e, _t, qq_c, qq_done, qq_log_n, qq_norm, qq_one_line, qq_over, qq_overall, qq_plan,
+from .qrqc import (QQ_CK, QQ_CRIT, QQ_SYS, _e, _t, qq_c, qq_done, qq_fin, qq_log_n, qq_norm, qq_one_line, qq_over, qq_overall, qq_plan,
                    qq_s, qq_shown, qq_sn, qq_file_ids, qq_title)
 
 TEXT = ["partNo", "part", "model", "line", "dept", "owner", "issue", "action"]
@@ -215,11 +215,17 @@ def detail(db: Db, rid: str, order: list[str] | None = None) -> dict:
         x = qq_c(r, c["k"])
         meta = " · ".join(y for y in (("확인 " + js_str(x["checker"])) if truthy(x.get("checker")) else "",
                                       f"첨부 {len(x['photos'])}" if _arr(x.get("photos")) else "") if y)
-        cards.append({"k": c["k"], "title": f"{c['g']} · {c['l']}", "s": qq_shown(db, r, c), "plan": qq_plan(r, c)[5:], "over": qq_over(db, r, c),
+        cards.append({"k": c["k"], "title": f"{c['g']} · {c['l']}", "name": c["l"], "s": qq_shown(db, r, c), "plan": qq_plan(r, c)[5:], "over": qq_over(db, r, c),
                       "done": _t(x.get("done"))[5:], "meta": meta,
                       "note": QR.crit_note(cs, acts, c["k"]) if c["k"] in linked else qq_one_line(x.get("note")), "rca": c["k"] in linked})
+    left = [c for c in sorted(QQ_CRIT, key=lambda c: c["d"]) if not qq_fin(r, c["k"])] if not qq_done(r) and truthy(r.get("date")) else []
+    late = [c for c in left if qq_over(db, r, c)]
+    now = None                                     # 맨 위 안내: 가장 늦은 항목, 없으면 다음 항목 (v6 에 없음)
+    if left:
+        c = left[0]
+        now = {"k": c["k"], "l": c["l"], "plan": qq_plan(r, c)[5:], "days": diff_days(db.today, qq_plan(r, c)), "more": max(0, len(late) - 1), "rca": c["k"] in linked}
     ov = qq_overall(db, r)
-    return {"title": f"{_e(r.get('no'))} 신속대응" + (f" ({pos + 1} / {len(order)})" if pos >= 0 else ""), "no": _e(r.get("no")), "ov": ov,
+    return {"now": now, "title": f"{_e(r.get('no'))} 신속대응" + (f" ({pos + 1} / {len(order)})" if pos >= 0 else ""), "no": _e(r.get("no")), "ov": ov,
             "recur": r.get("recur") == "재발", "part": _t(r.get("part")), "kv": kv,
             "defects": [(d.get("id"), def_label(d)) for d in ds], "issue": _t(r.get("issue")), "action": _t(r.get("action")),
             "cards": cards, "prev": order[pos - 1] if pos > 0 else None, "next": order[pos + 1] if 0 <= pos < len(order) - 1 else None,

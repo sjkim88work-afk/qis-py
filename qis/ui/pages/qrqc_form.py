@@ -177,13 +177,19 @@ class QrqcFormDialog(QDialog):
         return True
 
 
+def restyle(w: QWidget) -> None:
+    """속성으로 고르는 스타일 (theme 의 [late] · [lk]) 을 다시 입힘."""
+    w.style().unpolish(w)
+    w.style().polish(w)
+
+
 class CritCard(QPushButton):
     """Exit Criteria 항목 하나 (누르면 적는 칸이 열림)."""
 
     def __init__(self, on_click):
-        super().__init__()
+        super().__init__(objectName="qqCard")
         self.setCheckable(True)
-        self.setMinimumHeight(84)
+        self.setMinimumHeight(64)
         self.lab = QLabel(textFormat=Qt.RichText, wordWrap=True)
         self.lab.setAttribute(Qt.WA_TransparentForMouseEvents)
         h = QVBoxLayout(self)
@@ -193,12 +199,14 @@ class CritCard(QPushButton):
 
     def set(self, c: dict, on: bool) -> None:
         self.setChecked(on)
-        rca = badge("RCA", "inf") if c["rca"] else ""
-        bits = [f"<b>{escape(c['title'])}</b> &nbsp; {badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])} {rca}",
-                f"<span style='color:{T['sub']};font-size:12px'>계획 {escape(c['plan'])}"
-                + (f" · <span style='color:{T['red']}'>초과</span>" if c["over"] else "") + (f" · 완료 {escape(c['done'])}" if c["done"] else "") + "</span>",
-                escape(c["note"]) if c["note"] else f"<span style='color:{T['sub']}'>상세내용 없음</span>",
-                f"<span style='color:{T['sub']};font-size:12px'>{escape(c['meta'])}</span>"]
+        if self.property("lk") != c["rca"]:            # 왼쪽 줄 색: RCA 에 적는 항목은 파랑
+            self.setProperty("lk", c["rca"])
+            restyle(self)
+        bits = [f"{badge(Q.qq_sn(c['s']), Q.QQ_SCLS[c['s']])} <b>{escape(c['name'])}</b>",
+                f"<span style='color:{T['sub']}'>{escape(c['note']) if c['note'] else '상세내용 없음'}</span>"]
+        meta = " · ".join(x for x in (f"완료 {c['done']}" if c["done"] else "", c["meta"]) if x)
+        if meta:
+            bits.append(f"<span style='color:{T['sub']};font-size:12px'>{escape(meta)}</span>")
         self.lab.setText("<br>".join(bits))
 
 
@@ -226,6 +234,15 @@ class QrqcDialog(QDialog):
         v.addWidget(sc, 1)
         self.head = QLabel(wordWrap=True, textFormat=Qt.RichText)
         bv.addWidget(self.head)
+        self.now = QFrame(objectName="qqNow")           # 가장 늦은 항목 (없으면 다음 항목) 과 바로 가는 단추
+        nh = QHBoxLayout(self.now)
+        nh.setContentsMargins(12, 8, 12, 8)
+        self.now_t = QLabel(textFormat=Qt.RichText, wordWrap=True)
+        nh.addWidget(self.now_t, 1)
+        self.b_now = QPushButton(objectName="primary")
+        self.b_now.clicked.connect(self.go_now)
+        nh.addWidget(self.b_now)
+        bv.addWidget(self.now)
         links = QHBoxLayout()
         self.b_issue = QPushButton()
         self.b_issue.clicked.connect(self.open_issue)
@@ -239,13 +256,25 @@ class QrqcDialog(QDialog):
         bv.addLayout(links)
         bv.addWidget(QLabel(f"<b>Exit Criteria</b> <span style='color:{T['sub']};font-size:12px'>항목을 누르면 상태 · 완료일자 · 확인자 · 상세내용을 적는 칸이 "
                             "열립니다. 계획일은 발견일자 기준입니다.</span>", wordWrap=True))
-        grid = AutoGrid(min_w=230, hgap=8, vgap=8, fill=True)    # v6 .qqg auto-fill minmax(230px,1fr) (마감 2 — 예전 3열 고정)
+        self.legend = QLabel(textFormat=Qt.RichText)
+        bv.addWidget(self.legend)
+        grid = AutoGrid(min_w=170, hgap=8, vgap=8, fill=True)    # 기한 순 (24HR → 14D) — v6.1 의 카드 9개와 일부러 다름
         bv.addLayout(grid)
-        self.cards = {}
+        self.cards, self.cols = {}, {}
         for c in Q.QQ_CRIT:
+            if c["g"] not in self.cols:
+                f = QFrame(objectName="qqCol")
+                cv = QVBoxLayout(f)
+                cv.setContentsMargins(8, 8, 8, 8)
+                hd = QLabel(textFormat=Qt.RichText)
+                cv.addWidget(hd)
+                cv.addStretch(1)
+                self.cols[c["g"]] = (f, hd)
+                grid.add(f)
             cd = CritCard(lambda _=False, k=c["k"]: self.pick(k))
             self.cards[c["k"]] = cd
-            grid.add(cd)
+            cv = self.cols[c["g"]][0].layout()
+            cv.insertWidget(cv.count() - 1, cd)
         self.editor = self._editor()
         bv.addWidget(self.editor)
         bv.addWidget(QLabel(f"<b>조치 · 진행 기록</b> <span style='color:{T['sub']};font-size:12px'>실제로 한 일과 결과를 날짜별로 남깁니다. "
@@ -474,6 +503,7 @@ class QrqcDialog(QDialog):
             b.clicked.connect(lambda _=False, x=did: self.open_defect(x))
             self.def_box.addWidget(b)
             self.def_btns.append(b)
+        self._now()
         for c in d["cards"]:
             self.cards[c["k"]].set(c, self.draft is not None and self.draft.k == c["k"])
         self._fill_editor()
@@ -495,6 +525,40 @@ class QrqcDialog(QDialog):
         self.b_rca.setVisible(w_ok and d["case"] is None and not d["done"])
         self.b_prev.setVisible(bool(d["prev"]))
         self.b_next.setVisible(bool(d["next"]))
+
+    def _now(self) -> None:
+        """맨 위 안내 · 기한별 칸의 머리."""
+        d, n = self._d, self._d["now"]
+        self.now.setVisible(n is not None)
+        if n:
+            late = n["days"] < 0
+            t = f"{n['l']} {-n['days']}일 늦음" if late else f"다음: {n['l']} · 오늘까지" if n["days"] == 0 else f"다음: {n['l']} · {n['days']}일 남음"
+            sub = f"계획 {n['plan']}" + (f" · 늦은 항목 {n['more']}개 더 있음" if n["more"] else "")
+            col = T["red"] if late else T["ink"]
+            self.now_t.setText(f"<b style='color:{col}'>{escape(t)}</b> &nbsp; <span style='color:{T['sub']}'>{escape(sub)}</span>")
+            self.b_now.setText("RCA에서 적기" if n["rca"] else "항목 적기")
+            self.b_now.setVisible(not self.ro)
+            self.now.setProperty("late", late)
+            restyle(self.now)
+        self.legend.setVisible(d["case"] is not None)
+        self.legend.setText(f"<span style='color:{T['pri']}'>▌</span>RCA에 적는 항목 &nbsp; <span style='color:{T['mute3']}'>▌</span>신속대응에 적는 항목")
+        by = {c["k"]: c for c in d["cards"]}
+        for g, (f, hd) in self.cols.items():
+            L = [by[c["k"]] for c in Q.QQ_CRIT if c["g"] == g]
+            late = not d["done"] and any(c["over"] for c in L)
+            hd.setText(f"<b>{g}</b> <span style='color:{T['red'] if late else T['sub']}'>{escape(L[0]['plan'])}{' · 초과' if late else ''}</span>")
+            f.setProperty("late", late)
+            restyle(f)
+
+    def go_now(self) -> None:
+        """맨 위 안내의 단추 — 그 항목을 적는 곳으로."""
+        n = self._d["now"]
+        if not n:
+            return
+        if n["rca"]:
+            self.open_case(QR.TAB[n["k"]])
+        elif self.draft is None or self.draft.k != n["k"]:
+            self.pick(n["k"])
 
     def _log_saved(self, msg: str) -> None:
         self.changed = True

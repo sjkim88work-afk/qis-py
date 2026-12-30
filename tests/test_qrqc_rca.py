@@ -189,6 +189,20 @@ def test_window_handover_saves_and_reopens(env, monkeypatch):
     st.close()
 
 
+def test_now_line_points_to_the_latest_item(env):
+    d = QF.detail(_db(_crit(cont=("G", "2026-12-11", ""))), "q1")["now"]                          # 발견 12-10 → 원인분석 12-12
+    assert (d["k"], d["days"], d["plan"], d["more"], d["rca"]) == ("rca", -3, "12-12", 0, False)
+    assert QF.detail(_db(ac="2026-12-14"), "q1")["now"] is None                                    # 끝난 건
+    n = QF.detail(_db(_crit(cont=("G", "2026-12-15", "")), date="2026-12-14"), "q1")["now"]
+    assert (n["k"], n["days"]) == ("rca", 1)
+    dlg = UQ.QrqcDialog(env["db"], env["writer"], "w1")
+    k = dlg._d["now"]["k"]
+    dlg.b_now.click()
+    assert dlg.draft.k == k
+    dlg.b_now.click()
+    assert dlg.draft.k == k                                                                        # 다시 눌러도 접히지 않음
+
+
 def test_window_readonly_has_no_handover(env):
     dlg = UQ.QrqcDialog(env["db"], None, "w1", readonly_reason="읽기 전용")
     assert not dlg.b_rca.isVisibleTo(dlg)

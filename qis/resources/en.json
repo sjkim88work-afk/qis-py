@@ -4167,5 +4167,14 @@
 "RCA에서 적기": "Fill in the RCA",
 "이 항목은 {} RCA에서 적습니다. 상태와 완료일자는 RCA를 따릅니다. 아래는 신속대응에 적었던 내용입니다.": "This item is filled in RCA {}. The status and completion date follow the RCA. The content below was written in the QRQC.",
 "쓰던 항목이나 기록을 먼저 저장하거나 취소하세요. 저장한 내용만 RCA로 넘어갑니다.": "Save or cancel the item or record in progress first. Only saved content is handed over to the RCA.",
-"신속대응 {} 열기": "Open QRQC {}"
+"신속대응 {} 열기": "Open QRQC {}",
+"완료 {}": "Done {}",
+"{} {}일 늦음": "{} is {} day(s) late",
+"다음: {} · 오늘까지": "Next: {} · due today",
+"다음: {} · {}일 남음": "Next: {} · {} day(s) left",
+"· 늦은 항목 {}개 더 있음": "· {} more late item(s)",
+"항목 적기": "Fill in item",
+"RCA에 적는 항목": "Written in the RCA",
+"신속대응에 적는 항목": "Written in the QRQC",
+"· 초과": "· late"
 }
