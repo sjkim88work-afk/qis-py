@@ -24,7 +24,6 @@ from ...domain import Db
 from ...domain import dash as D
 from ...domain import dash_report as DR
 from ..rich import HTML_ROLE, HtmlDelegate, badge
-from ..start_card import StartCard
 from ..acts import NOT_YET, ActRunner  # noqa: F401 (NOT_YET: 예전 자리)
 from ..theme import T
 from ..widgets import grow_text, page, panel
@@ -141,9 +140,8 @@ def _link(t: str, i: int) -> str:
 
 
 class DashboardPage(ActRunner, QWidget):
-    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav: Callable[[str, dict | None], object] | None = None,
-                 admin: bool = True):
-        """nav(화면, 거르기) — 주 창의 메뉴 이동 (거르기를 건 채로). admin: 회사 설정을 바꿀 수 있는 사람인지 (함께 쓰기의 권한)."""
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav: Callable[[str, dict | None], object] | None = None):
+        """nav(화면, 거르기) — 주 창의 메뉴 이동 (거르기를 건 채로)."""
         super().__init__(objectName="page")
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.ro = writer is None
@@ -199,8 +197,6 @@ class DashboardPage(ActRunner, QWidget):
         self.month_btn.clicked.connect(self.month_report)
         top.addWidget(self.month_btn)
         v.addLayout(top)
-        self.start = StartCard(db, self.nav, lambda: self.run(("editDefect",)), ro=self.ro, admin=admin)
-        v.addWidget(self.start)
         self.grid = AutoGrid(min_w=300, hgap=12, vgap=12, fill=True)   # v6 .kgs auto-fit minmax(300px,1fr) — 넓으면 4열, 좁으면 2 · 1열
         v.addLayout(self.grid)
         box, pv = panel()
@@ -487,7 +483,6 @@ class DashboardPage(ActRunner, QWidget):
             fv.addStretch(1)
             self.grid.addWidget(fr, 0, col)
         self._todo()
-        self.start.refresh()
         if self._rev_timer.isActive():         # 쓰는 중에 다시 그리면 먼저 저장 (칸이 지워지지 않게)
             self.rev_flush()
         self._rev_fill()

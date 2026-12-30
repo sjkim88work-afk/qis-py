@@ -42,7 +42,7 @@ python -m qis --shot 폴더               각 화면을 그림으로 저장
 
 ## 화면 안의 안내
 
-- 대시보드의 '시작하기' 카드가 처음 할 일을 순서대로 보임 (`qis/ui/start_card.py` · 순서는 `qis/domain/start.py`). 모두 끝나면 사라짐.
+- 첫 화면 (협력사 F/U) 의 '시작하기' 카드가 처음 할 일을 순서대로 보임 (`qis/ui/start_card.py` · 순서는 `qis/domain/start.py`). 모두 끝나면 사라짐.
 - 용어 옆 ⓘ 와 메뉴 아래 '용어 · 도움말' 창의 풀이는 `qis/domain/terms.py` 한 곳에서 고침 (영문은 `en.json`).
 - 새 불량 · NCR 은 필수 칸 (*) 이 비면 저장하지 않음. 부품을 모르면 '부품 조사 중' 을 체크. v6.1 에는 없는 확인.
 

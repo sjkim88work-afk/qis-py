@@ -25,6 +25,7 @@ from .flow import FlowRow
 from ..db import Store
 from ..domain import Db
 from ..domain import dash as D
+from ..domain import followup as FU
 from ..domain.terms import PAGE_TERMS
 from . import nav as prog_nav
 from . import undo
@@ -40,6 +41,7 @@ from .pages.ncrs import NcrPage
 from .pages.prog import HistWindow, ProgPage
 from .pages.rca import RcaPage
 from .pages.sup import SupPage
+from .pages.followup import FollowupPage
 from .pages.copq import CopqPage
 from .pages.kpi import KpiPage
 from .pages.settings import SettingsPage
@@ -48,19 +50,20 @@ from .gone import gone
 
 # 묶음: 우리가 직접 푸는 일 (내부 공정: 신속대응 → RCA) 과 협력사에 요구하는 일 (NCR → 대책서) 을 나눔 — v6.1 과 일부러 다름
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
-    ("현황", [("dash", "대시보드")]),
+    ("현황", [("fu", "협력사 F/U")]),         # 첫 화면 (2026-12-30 사용자 요청) — 대시보드는 분석 묶음으로
     ("이슈 관리", [("issue", "이슈")]),
     ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
     ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
     ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질")]),
     ("정기검사 관리", [("insp", "정기검사")]),
-    ("분석", [("copq", "COPQ"), ("kpi", "KPI")]),
+    ("분석", [("dash", "대시보드"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
 ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
 PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
+HOME = "fu"                        # 켤 때 여는 화면
 SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
@@ -73,7 +76,8 @@ CLOSE_ASK = _close_ask            # 시험에서 바꿔 끼움
 
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
-    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go, admin=w.user is None or w.user["role"] == "admin"),
+    "fu": lambda s, w: FollowupPage(w.db, w.writer, w.readonly_reason, nav=w.go, admin=w.user is None or w.user["role"] == "admin"),
+    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
@@ -210,7 +214,7 @@ class MainWindow(QMainWindow):
         self.db.listeners.append(self._saved)             # 어느 화면 · 창에서 저장하든 메뉴 옆 숫자를 바로 다시 셈
         self.undo_bar = UndoBar(self, done=lambda: self.go(self.current))     # 삭제 뒤 10초 '되돌리기' (v6 offerUndo)
         undo.BARS[:] = [self.undo_bar]
-        self.go("dash")
+        self.go(HOME)
         if user is not None:
             self.pull_timer = QTimer(self, interval=PULL_EVERY_MS)
             self.pull_timer.timeout.connect(lambda: self._typing() or self.pull())
@@ -441,10 +445,8 @@ class MainWindow(QMainWindow):
 
     def go(self, key: str, filt: dict | None = None) -> None:
         """메뉴 이동 (v6 go). filt: 대시보드에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
-        if key == "home":                   # 예전 '메인' 은 대시보드에 합쳐짐 (v6.1)
-            key = "dash"
-        if key not in self.index:
-            key = "dash"
+        if key not in self.index:           # 'home' (예전 '메인') 포함
+            key = HOME
         # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         t0 = time.perf_counter()
@@ -519,7 +521,7 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
     def refresh_badges(self) -> None:
-        for k, n in D.nav_counts(self.db).items():
+        for k, n in {**D.nav_counts(self.db), HOME: FU.badge_n(self.db)}.items():
             lab = self.badges.get(k)
             if lab is not None:
                 lab.setText(str(n))

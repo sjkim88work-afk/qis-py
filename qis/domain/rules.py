@@ -365,6 +365,31 @@ def ncr_esc(db: Db, n: dict) -> bool:
     return ncr_status(n) != "종결" and ncr_rejects(db, n) >= or_(db.setting_num("escCount"), 2)
 
 
+RESUB_DAYS = 5          # 보완요청한 날부터 다시 받을 때까지 (RCA 의 '보완 회신 확인' 과 같은 5일)
+
+
+def _last_resub(n: dict) -> str:
+    return max((s(or_(x.get("date"), "")) for x in (n.get("resubs") or []) if isinstance(x, dict)), default="")
+
+
+def resub_due(db: Db, n: dict) -> str:
+    """보완 대책서를 다시 받을 기한 (v6.1 에 없음, 2026-12-30). 보완요청이 아니면 ''.
+    회신 기한을 보완요청 뒤의 날로 고쳐 두었으면 그 날, 아니면 보완요청한 날 + RESUB_DAYS."""
+    if ncr_status(n) != "보완요청":
+        return ""
+    ev = [s(or_(e.get("date"), "")) for e in (n.get("evals") or []) if isinstance(e, dict) and eval_done(e)]
+    base = max(ev[-1] if ev else "", s(or_(n.get("replyDate"), "")), _last_resub(n))
+    due = s(or_(n.get("dueDate"), ""))
+    return due if due > base else add_days(base, RESUB_DAYS)
+
+
+def review_due(db: Db, n: dict) -> str:
+    """받은 대책서를 우리가 평가할 기한 = 마지막 (재)회신일 + 대책서 승인 기한 (설정). '대책서 검토' 가 아니면 ''."""
+    if ncr_status(n) != "대책서 검토":
+        return ""
+    return add_days(max(s(or_(n.get("replyDate"), "")), _last_resub(n)), or_(num(db.settings.get("approveDays")), 3))
+
+
 def ncr_flags(db: Db, n: dict) -> dict:
     t, st, info = db.today, ncr_status(n), n.get("reqType") == "단순 통보"
     notified = ncr_notified(n)

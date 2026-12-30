@@ -60,6 +60,7 @@ TEXT = {k: v for _, items in TERMS for k, v in items}
 
 # 화면 머리의 ⓘ — 그 화면에서 알아야 할 말
 PAGE_TERMS = {
+    "fu": ["NCR", "8D", "봉쇄", "유효성 검증", "D-3 · D+3"],
     "issue": ["이슈"], "defect": ["심각도", "귀책", "FAR"], "prog": ["D-3 · D+3"], "qrqc": ["신속대응 (QRQC)", "봉쇄"],
     "case": ["RCA", "TIER", BALL, "게이트"], "ncr": ["NCR", "8D", "유효성 검증"], "sup": ["PPM", "COPQ"], "insp": ["정기검사"],
     "copq": ["COPQ", "내부실패 · 외부실패", "구상"], "kpi": ["KPI", "PPM"], "master": ["완성품", "부품", "BOM"],

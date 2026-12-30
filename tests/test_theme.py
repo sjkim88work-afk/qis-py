@@ -181,8 +181,8 @@ def test_page_head_only_in_new_theme(qapp, data_dir):
         w = MainWindow(store)
         w.go("defect")
         assert (w.head_group.text(), w.head_title.text()) == ("부적합 관리", "불량 관리")
-        w.go("home")                                            # 예전 '메인' → 대시보드
-        assert (w.head_group.text(), w.head_title.text()) == ("현황", "대시보드")
+        w.go("home")                                            # 예전 '메인' → 첫 화면 (협력사 F/U)
+        assert (w.head_group.text(), w.head_title.text()) == ("현황", "협력사 F/U")
         w.close()
     finally:
         theme.use("v61")

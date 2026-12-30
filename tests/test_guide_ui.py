@@ -1,4 +1,4 @@
-"""처음 쓰는 사람을 위한 안내 (offscreen): 대시보드 '시작하기' 카드 · 빈 목록의 안내 · 용어 ⓘ · '용어 · 도움말' 창 · '지금 처리할 쪽'."""
+"""처음 쓰는 사람을 위한 안내 (offscreen): 협력사 F/U '시작하기' 카드 · 빈 목록의 안내 · 용어 ⓘ · '용어 · 도움말' 창 · '지금 처리할 쪽'."""
 from __future__ import annotations
 
 import sqlite3
@@ -13,7 +13,7 @@ from qis.domain import terms as TM
 from qis.paths import db_path
 from qis.ui.help import HelpWindow, TermHint
 from qis.ui.main_window import MainWindow
-from qis.ui.pages.dashboard import DashboardPage
+from qis.ui.pages.followup import FollowupPage
 from qis.write import Writer
 from test_write_golden import base_db
 
@@ -46,27 +46,27 @@ def _marks(page):
 def test_start_card_steps(empty):
     """순서대로 '지금' 이 옮겨 가고, 단추는 그 화면 · 탭으로, 모두 끝나면 카드가 사라짐."""
     win, db = empty, empty.db
-    page = win.page("dash")
+    page = win.page("fu")
     assert not page.start.isHidden() and _marks(page) == {"company": "지금", "sup": "", "part": "", "defect": ""}
     page.start.rows["company"][1].click()
     assert win.current == "data" and win.page("data").tab == "general"
     db.settings.update(company="회사", owners=["홍길동"])
     db.c["suppliers"].append({"id": "s1", "name": "협력사"})
-    win.go("dash")
+    win.go("fu")
     assert _marks(page) == {"company": "완료", "sup": "완료", "part": "지금", "defect": ""}
     page.start.rows["part"][1].click()
     assert win.current == "master" and win.page("master").view() == "part"
     db.c["parts"].append({"id": "p1", "partNo": "P-1"})
     db.c["defects"].append({"id": "d1", "date": TODAY, "type": "치수", "qty": 1})
     assert all(START.done(db).values())
-    win.go("dash")
+    win.go("fu")
     assert page.start.isHidden()
 
 
 def test_start_card_roles(empty):
     db, w = empty.db, empty.writer
-    assert DashboardPage(db, None).start.isHidden()                       # 보기 전용
-    ed = DashboardPage(db, w, admin=False)                                # 작성자: 설정은 관리자 일 → '지금' 은 협력사부터
+    assert FollowupPage(db, None).start.isHidden()                       # 보기 전용
+    ed = FollowupPage(db, w, admin=False)                                # 작성자: 설정은 관리자 일 → '지금' 은 협력사부터
     assert not ed.start.rows["company"][1].isEnabled() and _marks(ed)["sup"] == "지금"
 
 

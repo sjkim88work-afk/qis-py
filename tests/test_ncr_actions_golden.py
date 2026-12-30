@@ -28,6 +28,9 @@ RAW = {(r["coll"], r["id"]): r["data"] for r in
 LEGACY = [k for k in RAW if k[0] == "suppliers"]
 
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
+
 def db0() -> Db:
     """골든의 base — 예전 형식 협력사는 v6 이 바꾸기 전 모양으로 (이 프로그램은 바꾸지 않고 읽음)."""
     recs = [{**r, "data": RAW[(r["coll"], r["id"])]} if (r["coll"], r["id"]) in LEGACY else r for r in G["base"]]
