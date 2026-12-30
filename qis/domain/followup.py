@@ -14,6 +14,7 @@ from . import ncr_actions as A
 from . import ncr_list as N
 from . import progress as P
 from . import rules as R
+from .far import re_count
 from .ica import vlot_count
 from .js import add_days, diff_days, js_trim, locale_num, num, or_, s, truthy
 from .model import Db
@@ -280,6 +281,8 @@ def defect_row(db: Db, d: dict) -> Row | None:
             r.do = "협력사에 FAR 분석을 요청하세요" if k == "pre" else "귀책을 판정하세요"
             r.missing = ["귀책 판정"]
         r.detail += " · 귀책 조사 중"
+        if re_count(iv):
+            r.detail += f" · FAR 재요청 {re_count(iv)}회"
     if not truthy(d.get("supplierId")):
         r.missing.append("협력사")
     return r

@@ -427,9 +427,13 @@ def inv_info(db: Db, d: dict) -> dict:
     if not truthy(iv.get("farReq")):
         return {"k": "pre", "label": "귀책 조사 (FAR 요청 전)", "cls": "warn"}
     if not truthy(iv.get("farRecv")):
+        again = truthy(iv.get("farRounds"))              # 재요청한 건 (v6.1 에 없음 — far.rounds)
         if not truthy(iv.get("farDue")):
             return {"k": "far", "label": "FAR 회신 대기", "cls": "inf"}
         x = diff_days(db.today, iv["farDue"])
+        if again:
+            return ({"k": "far", "label": f"FAR 재회신 지연 D+{-x}", "cls": "bad", "late": True} if x < 0
+                    else {"k": "far", "label": f"FAR 재회신 대기 D-{x}", "cls": "inf"})
         if x < 0:
             return {"k": "far", "label": f"FAR 회신 지연 D+{-x}", "cls": "bad", "late": True}
         return {"k": "far", "label": f"FAR 회신 대기 D-{x}", "cls": "inf"}
