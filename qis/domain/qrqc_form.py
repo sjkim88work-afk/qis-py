@@ -18,7 +18,7 @@ from .js import diff_days, js_str, js_trim, or_, truthy
 from .model import Db
 from .ncr_form import gen_doc_no
 from .progress import def_label, sup_name
-from .qrqc import (QQ_CK, QQ_CRIT, QQ_SYS, _e, _t, qq_c, qq_done, qq_fin, qq_log_n, qq_norm, qq_one_line, qq_over, qq_overall, qq_plan,
+from .qrqc import (QQ_CK, QQ_CRIT, QQ_SYS, _e, _t, qq_base, qq_c, qq_done, qq_fin, qq_log_n, qq_norm, qq_one_line, qq_over, qq_overall, qq_plan,
                    qq_s, qq_shown, qq_sn, qq_file_ids, qq_title)
 
 TEXT = ["partNo", "part", "model", "line", "dept", "owner", "issue", "action"]
@@ -215,10 +215,10 @@ def detail(db: Db, rid: str, order: list[str] | None = None) -> dict:
         x = qq_c(r, c["k"])
         meta = " · ".join(y for y in (("확인 " + js_str(x["checker"])) if truthy(x.get("checker")) else "",
                                       f"첨부 {len(x['photos'])}" if _arr(x.get("photos")) else "") if y)
-        cards.append({"k": c["k"], "title": f"{c['g']} · {c['l']}", "name": c["l"], "s": qq_shown(db, r, c), "plan": qq_plan(r, c)[5:], "over": qq_over(db, r, c),
+        cards.append({"k": c["k"], "title": f"{c['g']} · {c['l']}", "name": c["l"], "s": qq_shown(db, r, c), "plan": qq_plan(r, c)[5:], "base": qq_base(r, c)[5:], "over": qq_over(db, r, c),
                       "done": _t(x.get("done"))[5:], "meta": meta,
                       "note": QR.crit_note(cs, acts, c["k"]) if c["k"] in linked else qq_one_line(x.get("note")), "rca": c["k"] in linked})
-    left = [c for c in sorted(QQ_CRIT, key=lambda c: c["d"]) if not qq_fin(r, c["k"])] if not qq_done(r) and truthy(r.get("date")) else []
+    left = [c for c in sorted(QQ_CRIT, key=lambda c: (qq_plan(r, c), c["d"])) if not qq_fin(r, c["k"])] if not qq_done(r) and truthy(r.get("date")) else []
     late = [c for c in left if qq_over(db, r, c)]
     now = None                                     # 맨 위 안내: 가장 늦은 항목, 없으면 다음 항목 (v6 에 없음)
     if left:
@@ -243,6 +243,10 @@ class CritDraft:
     note: str
     photos: list
     dirty: bool = False
+    due: str = ""
+
+
+CRIT_LOG = True      # 항목을 저장할 때 바뀐 내용을 진행 기록에 모두 남김 (2026-12-31 사용자). v6.1 은 상태가 바뀔 때만 — 골든 시험은 v61_rules 에서 끔
 
 
 def crit_draft(db: Db, rid: str, k: str) -> CritDraft:
@@ -250,7 +254,7 @@ def crit_draft(db: Db, rid: str, k: str) -> CritDraft:
     r = db.by_id("qrqcs", rid) or {}
     x = qq_c(r, k)
     return CritDraft(rid=rid, k=k, s=qq_s(r, k), done=_t(x.get("done")), checker=_t(x.get("checker")), note=_t(x.get("note")),
-                     photos=list(_arr(x.get("photos"))))
+                     photos=list(_arr(x.get("photos"))), due=qq_plan(r, QQ_CK[k]))
 
 
 def crit_set(db: Db, d: CritDraft, key: str, v) -> None:
@@ -262,6 +266,41 @@ def crit_set(db: Db, d: CritDraft, key: str, v) -> None:
             d.done = db.today
         if not d.checker:
             d.checker = me(db)
+
+
+def crit_edit(db: Db, d: CritDraft, key: str, v) -> None:
+    """팝업에서 칸을 바꿈 — crit_set 에 더해 완료일자와 완료를 서로 맞춤 (v6 에 없음): 완료일자를 넣으면 완료, 미착수 · 실행 중으로 되돌리면 완료일자를 비움."""
+    crit_set(db, d, key, v)
+    if key == "done" and v and d.s != "G":
+        crit_set(db, d, "s", "G")
+    elif key == "s" and v in ("R", "Y"):
+        d.done = ""
+
+
+def _crit_log(c: dict, old: dict, new: dict, was: str, due0: str, due1: str) -> tuple[str, str]:
+    """항목 저장의 진행 기록 (종류, 글) — 바뀐 것만. 바뀐 것이 없으면 ('', '')."""
+    st = was != new["s"]
+    head = f"{c['g']} {c['l']}"
+    if st:
+        head += f": {qq_sn(was)} → {qq_sn(new['s'])}{f' (완료일 {new['done']})' if new['s'] == 'G' and new['done'] else ''}"
+    out = []
+    if due0 != due1:
+        out.append(f"기한 {due0 or '-'} → {due1 or '-'}")
+    if _t(old.get("done")) != new["done"] and not (st and new["s"] == "G"):
+        out.append(f"완료일 {_t(old.get('done')) or '-'} → {new['done'] or '-'}")
+    if _t(old.get("checker")) != new["checker"]:
+        out.append(f"확인자 {new['checker'] or '-'}")
+    if _t(old.get("note")) != new["note"]:
+        out.append(f"상세내용: {new['note'] or '-'}")
+    a, b = _arr(old.get("photos")), new["photos"]
+    add, rm = sum(1 for x in b if x not in a), sum(1 for x in a if x not in b)
+    if add:
+        out.append(f"첨부 {add}개 추가")
+    if rm:
+        out.append(f"첨부 {rm}개 뺌")
+    if not st and not out:
+        return "", ""
+    return "상태 변경" if st else "항목 기록", "\n".join([head, *out])
 
 
 def crit_save(db: Db, d: CritDraft, now: str | None = None, now_min: str | None = None, new_id: str | None = None) -> Built:
@@ -277,11 +316,17 @@ def crit_save(db: Db, d: CritDraft, now: str | None = None, now_min: str | None 
         return Built(error="이 건을 찾을 수 없습니다")
     if d.k in QR.keys_of(db, r):
         return Built(error="이 항목은 RCA에서 적습니다")
-    old = qq_s(r, d.k)
+    old, old_c, due0 = qq_s(r, d.k), copy.deepcopy(qq_c(r, d.k)), qq_plan(r, c)
     if not isinstance(r.get("crit"), dict):
         r["crit"] = {}
     r["crit"][d.k] = {"s": d.s, "done": d.done or "", "checker": js_trim(d.checker or ""), "note": js_trim(d.note or ""), "photos": list(d.photos)}
-    if old != d.s:
+    if d.due and d.due != qq_base(r, c):         # 따로 정한 기한만 적음 — 같으면 발견일을 따라감
+        r["crit"][d.k]["due"] = d.due
+    if CRIT_LOG:
+        kind, text = _crit_log(c, old_c, r["crit"][d.k], old, due0, qq_plan(r, c))
+        if kind:
+            qq_log(r, kind, text, me(db), now, now_min, new_id)
+    elif old != d.s:
         qq_log(r, "상태 변경", f"{c['g']} {c['l']}: {qq_sn(old)} → {qq_sn(d.s)}{f' (완료일 {d.done})' if d.s == 'G' and d.done else ''}",
                me(db), now, now_min, new_id)
     _touch(r, now)

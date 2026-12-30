@@ -213,7 +213,8 @@ def test_new_ncr_logs_wait_for_issue(env):
     w = _Count(env["writer"])
     dlg = UF.NcrDialog(db, w, None)
     lw = dlg.logw
-    assert lw.deferred and lw.mode == ("add",) and not dlg.f.other
+    assert lw.deferred and lw.mode is None and not dlg.f.other
+    lw._act("add")
     dlg.f.values["basis"] = "기타"                                                # 연결된 불량 없이 발행
     lw.e_text.setPlainText("현장 확인")
     assert lw.commit() and w.calls == 0 and dlg.f.other                          # 저장하지 않고 창에 둠

@@ -6,6 +6,7 @@ records 표를 그대로 꺼낸 것이다 (협력사 3 · 부품 1 · 불량 5 �
 import json
 import os
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -80,11 +81,41 @@ def prog_open_reset():
     nav.PROG_OPEN.clear()
 
 
+@pytest.fixture(autouse=True)
+def log_popup_cleanup(monkeypatch):
+    """시험이 만든 진행 기록 팝업을 닫고 그 창을 지움 — 다음 시험의 붙여넣기에 끼지 않게, 부모 없는 창이 파이썬이 꺼질 때까지 남지 않게
+    (남으면 Qt 가 죽는 일이 있음. 프로그램에서는 주 창이 부모라 해당 없음).
+    app.topLevelWidgets() 로 찾지 않음 — 반쯤 지워진 다른 창까지 건드려 Qt 가 죽음."""
+    lb = sys.modules.get("qis.ui.pages.logbook")
+    if lb is None:
+        yield
+        return
+    made, init = [], lb._FormPopup.__init__
+
+    def keep(self, *a, **k):
+        init(self, *a, **k)
+        made.append(self)
+    monkeypatch.setattr(lb._FormPopup, "__init__", keep)
+    yield
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication, QDialog
+    from shiboken6 import isValid
+    for x in made:
+        if not isValid(x):
+            continue
+        x.hide()
+        r = x.parentWidget().window() if x.parentWidget() is not None else None
+        if isinstance(r, QDialog):
+            r.deleteLater()
+            QApplication.instance().sendPostedEvents(r, QEvent.DeferredDelete)
+
+
 @pytest.fixture()
 def v61_rules(monkeypatch):
     """v6.1 골든과 비교하는 시험: v6.1 에 없는 규칙을 끔 (수동 종결 불량만 남은 NCR 을 진행 현황에서 빼는 것)."""
-    from qis.domain import prog, progress
+    from qis.domain import prog, progress, qrqc_form
     monkeypatch.setattr(progress, "HAND_CLOSE", False)
     monkeypatch.setattr(progress, "FU_RULES", False)
     monkeypatch.setattr(progress, "LINKS", False)
     monkeypatch.setattr(prog, "SHOW_YEAR", False)
+    monkeypatch.setattr(qrqc_form, "CRIT_LOG", False)

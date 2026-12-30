@@ -201,7 +201,7 @@ def test_issue_form_same_as_v6(case):
             book = G.open_book(db, "issue", cur)
             d = G.draft_defaults(db, "issue", NOW_MIN)
             v = {**d, **op[1]}
-            ld = {"date": d["date"], "band": d["band"], "time": d["time"], "kind": d["kind"], "kinds": G.kinds_of("issue")}
+            ld = {"date": d["date"], "band": d["band"], "time": d["time"], "kind": d["kind"], "kinds": G.kinds_of(db, "issue")}
             assert ld == want["logDraft"]
             b = G.add_log(db, book, v["date"], v["band"], v["time"], v["kind"], v["party"], v["method"], v["text"], v["result"], now=NOW,
                           new_id=(new_log_ids(want["changes"], cur) or [None])[0])

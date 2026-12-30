@@ -27,7 +27,7 @@ QQ_ST = ["R", "Y", "G", "NA"]
 QQ_SL = {"R": "미착수", "Y": "실행 중", "G": "완료", "NA": "해당 없음"}
 QQ_SCLS = {"R": "bad", "Y": "warn", "G": "ok", "NA": "mut"}
 QQ_CK = {c["k"]: c for c in QQ_CRIT}
-QQ_SYS = ["등록", "상태 변경", "종결", "다시 열기", "연결"]      # 프로그램이 남긴 기록 — 수정 · 취소 불가
+QQ_SYS = ["등록", "상태 변경", "종결", "다시 열기", "연결", "항목 기록"]      # 프로그램이 남긴 기록 — 수정 · 취소 불가
 STATUS_OPTS = [("open", "진행 중"), ("cont", "봉쇄 미완료"), ("", "전체"), ("closed", "종결")]
 OV_OPTS = [("", "진행현황 전체"), ("R", "R — 계획일 초과"), ("Y", "Y — 진행 중"), ("G", "G — 완료")]
 HEAD = ["진행", "번호", "발견일", "품목", "발견장소", "문제내용", *[f"{c['g']}\n{c['l']}" for c in QQ_CRIT], "담당", "조치사항", "예상 완료"]
@@ -62,8 +62,14 @@ def qq_fin(r: dict, k: str) -> bool:
     return qq_s(r, k) in ("G", "NA")
 
 
-def qq_plan(r: dict, c: dict) -> str:
+def qq_base(r: dict, c: dict) -> str:
+    """정해진 기한 — 발견일 + 날수 (v6 qqPlan)."""
     return add_days(r.get("date"), c["d"]) if truthy(r.get("date")) else ""
+
+
+def qq_plan(r: dict, c: dict) -> str:
+    """항목의 기한 — 따로 정한 기한 (crit[k].due, v6 에 없음) 이 있으면 그것, 없으면 정해진 기한."""
+    return _t(qq_c(r, c["k"]).get("due")) or qq_base(r, c)
 
 
 def qq_over(db: Db, r: dict, c: dict) -> bool:

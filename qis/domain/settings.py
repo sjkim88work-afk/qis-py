@@ -13,12 +13,15 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from . import logs as G
 from . import rules as R
 from .defect_form import _after_save, _changed, _html_date, _html_num, _work_copy, now_iso
+from .issue import ISS_SYS
 from .js import js_str, js_trim, num, number, truthy
 from .master import CURS
 from .model import Db
 from .ncr_form import gen_doc_no, gen_ncr_no
+from .qrqc import QQ_SYS
 from .rca_new import case_no
 
 NAV = [("옵션", [("general", "일반"), ("brand", "로고 · 서명"), ("defect", "불량 관리"), ("sev", "심각도 평가"), ("ncr", "NCR · 통보서"),
@@ -403,6 +406,31 @@ def set_impact(db: Db, t: str, v) -> Applied:
     m[t] = _jsnum(x) if x is not None else None       # +v 가 NaN 이면 JSON 에는 null
     st["impactMap"] = m
     return Applied(_bundle(db, st), [], st)
+
+
+def _set_log_list(db: Db, which: str, kind: str, items: list[str]) -> Applied:
+    st = copy.deepcopy(db.settings)
+    m = dict(st.get("logLists") or {}) if isinstance(st.get("logLists"), dict) else {}
+    m[G.list_key(which, kind)] = items
+    st["logLists"] = m
+    return Applied(_bundle(db, st), [], st)
+
+
+def add_log_item(db: Db, which: str, kind: str, name: str) -> Applied:
+    """진행 기록의 구분 · 방법 목록에 항목 더하기 (v6.1 에 없음). 자동 기록이 쓰는 이름은 쓸 수 없음 (사람이 쓴 기록이 자동 기록으로 보이지 않게)."""
+    if not name:
+        return Applied(toasts=["항목 이름을 입력하세요"])
+    have = G.added(db, which, kind)
+    if name in have or name in G.base_list(which, kind):
+        return Applied(toasts=[f"이미 있는 항목입니다: {name}"])
+    if which == "kind" and name in {*ISS_SYS, *QQ_SYS, "자동"}:
+        return Applied(toasts=[f"자동 기록에 쓰는 이름이라 추가할 수 없습니다: {name}"])
+    return _set_log_list(db, which, kind, [*have, name])
+
+
+def del_log_item(db: Db, which: str, kind: str, name: str) -> Applied:
+    """더한 항목 지우기 — 이미 쓴 기록은 그대로."""
+    return _set_log_list(db, which, kind, [x for x in G.added(db, which, kind) if x != name])
 
 
 def set_logo(db: Db, url: str) -> Applied:
