@@ -4114,5 +4114,7 @@
 "2자 심사 기준 문서": "Second-party audit criteria document",
 "종류 · 주기 · 범위를 정한 문서를 직접 확인": "Check manually the document that sets the type, frequency and scope of audits",
 "2자 심사원 자격": "Second-party auditor competency",
-"심사원의 자격 기록을 직접 확인": "Check the auditor competency records manually"
+"심사원의 자격 기록을 직접 확인": "Check the auditor competency records manually",
+"불량 NCR · 협력사 평가": "Defect NCR · supplier evaluation",
+"이 탭에 보일 요구 사항이 없습니다. '+ 요구 사항 추가' 로 고객사 요구를 더할 수 있습니다.": "There are no requirements on this tab. Use '+ Add requirement' to add customer requirements."
 }

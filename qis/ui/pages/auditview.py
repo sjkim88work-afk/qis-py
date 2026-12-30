@@ -21,7 +21,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
 from ..theme import T
 from ..undo import Track
-from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, toolbar
+from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, segment, toolbar
 from .issue_form import _confirm
 from .issues import Kpi
 
@@ -57,7 +57,7 @@ class AuditViewPage(ActRunner, QWidget):
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.ro = writer is None
         self.nav = nav or (lambda key, filt=None: None)
-        self.view, self.rs = "", []
+        self.tab, self.view, self.rs = AV.TABS[0][0], "", []
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
@@ -79,6 +79,11 @@ class AuditViewPage(ActRunner, QWidget):
         v.addLayout(kr)
         box, pv = list_panel()
         bar, bh = toolbar()
+        self.b_tab = {}
+        for k, lab, _ in AV.TABS:
+            b = self.b_tab[k] = QPushButton(lab, checkable=True, checked=k == self.tab)
+            b.clicked.connect(lambda _=False, k=k: self.set_tab(k))
+        segment(bh, list(self.b_tab.values()))
         bh.addWidget(QLabel("<b>연도</b>"))
         self.year = QComboBox()
         self.year.currentIndexChanged.connect(lambda _: self._fill())
@@ -97,6 +102,8 @@ class AuditViewPage(ActRunner, QWidget):
         t.cellClicked.connect(lambda r, _c: self._go(r))
         t.cellActivated.connect(lambda r, _c: self._go(r))          # Enter
         pv.addWidget(t, 1)
+        self.empty = QLabel("이 탭에 보일 요구 사항이 없습니다. '+ 요구 사항 추가' 로 고객사 요구를 더할 수 있습니다.", objectName="muted", alignment=Qt.AlignCenter)
+        pv.addWidget(self.empty, 1)
         v.addWidget(box, 1)
         self.refresh()
 
@@ -105,6 +112,12 @@ class AuditViewPage(ActRunner, QWidget):
 
     def y(self) -> str:
         return self.year.currentData() or self.db.today[:4]
+
+    def set_tab(self, tab: str) -> None:
+        self.tab = tab
+        for k, b in self.b_tab.items():
+            b.setChecked(k == tab)
+        self.set_view("")
 
     def set_view(self, view: str) -> None:
         self.view = view or ""
@@ -124,7 +137,8 @@ class AuditViewPage(ActRunner, QWidget):
         self._fill()
 
     def _fill(self) -> None:
-        self.rs = AV.reqs(self.db, self.y(), self.hidden.isChecked())
+        groups = next(g for k, _, g in AV.TABS if k == self.tab)
+        self.rs = [r for r in AV.reqs(self.db, self.y(), self.hidden.isChecked()) if r.group in groups]
         for k, x in AV.kpis([r for r in self.rs if not r.hide]).items():
             self.kpis[k].set(x)
         t = self.table
@@ -135,13 +149,17 @@ class AuditViewPage(ActRunner, QWidget):
             if not rs:
                 continue
             i = t.rowCount()
-            t.setRowCount(i + 1 + len(rs))
-            _put(t, i, [(lab, f"<b>{escape(lab)}</b>")])
-            t.item(i, 0).setBackground(QColor(T["bg"]))
-            t.item(i, 0).setFlags(Qt.ItemIsEnabled)
-            t.setSpan(i, 0, 1, t.columnCount())
-            for n, r in enumerate(rs, i + 1):
+            head = len(groups) > 1                  # 묶음이 둘인 탭만 제목 줄
+            t.setRowCount(i + head + len(rs))
+            if head:
+                _put(t, i, [(lab, f"<b>{escape(lab)}</b>")])
+                t.item(i, 0).setBackground(QColor(T["bg"]))
+                t.item(i, 0).setFlags(Qt.ItemIsEnabled)
+                t.setSpan(i, 0, 1, t.columnCount())
+            for n, r in enumerate(rs, i + head):
                 _put(t, n, self._cells(r), r.key)
+        t.setVisible(t.rowCount() > 0)
+        self.empty.setVisible(t.rowCount() == 0)
         fit_columns(t, 5, ((1, 260), (2, 220), (3, 260)), ((5, 240),))
         fit_rows(t)
 
@@ -178,6 +196,8 @@ class AuditViewPage(ActRunner, QWidget):
         dlg.exec()
         if dlg.saved:
             self.refresh()
+            if key is None:
+                self.set_tab("etc")                # 더한 요구 사항이 있는 탭
         return dlg
 
 

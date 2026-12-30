@@ -176,7 +176,11 @@ def test_page_draws_filters_and_opens(env):
     navs = []
     p = UV.AuditViewPage(env["db"], env["w"], nav=lambda k, f=None: navs.append(k))
     heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
-    assert heads == ["불량 NCR", "협력사 평가", "2자 심사"]                  # 지적은 불량 NCR 과 다른 묶음
+    assert p.tab == "sa" and heads == [] and {r.group for r in p.rs} == {"sa"}       # 처음은 2자 심사만 — 불량 NCR 과 섞지 않음
+    f = p.open("finding").items[0].go
+    p.b_tab["ncr"].click()
+    heads = [p.table.item(i, 0).text() for i in range(p.table.rowCount()) if not p.table.item(i, 0).data(UV.KEY_ROLE)]
+    assert heads == ["불량 NCR", "협력사 평가"] and {r.group for r in p.rs} == {"ncr", "sup"}
     i = _row(p, "cause")
     assert p.table.item(i, 0).text() == "보완 필요 2건" and p.table.item(i, 4).text() == "2 / 5" and "NCR-" in p.table.item(i, 5).text()
     p.set_view("ok")
@@ -185,7 +189,7 @@ def test_page_draws_filters_and_opens(env):
     dlg = p.open("cause")
     assert dlg.items[0].st == "gap" and dlg.items[-1].st == "ok" and dlg.table.rowCount() == 5
     assert isinstance(p.run(dlg.items[0].go), NcrDialog)
-    a = p.run(p.open("finding").items[0].go)
+    a = p.run(f)
     assert isinstance(a, AuditDialog) and a.rid == "a1"
     assert p.run(("saOpen", "없음")) is None
     g = p.open("grade")
@@ -195,12 +199,15 @@ def test_page_draws_filters_and_opens(env):
 
 def test_page_add_edit_delete(env, monkeypatch):
     p = UV.AuditViewPage(env["db"], env["w"])
+    p.set_tab("etc")
+    assert p.rs == [] and not p.empty.isHidden()
     d = UV.ReqDialog(p, None)
     assert not d.save()                                        # 제목 없음
     d.title.setText("변경점 승인")
     d.status.setCurrentIndex(d.status.findData("gap"))
     assert d.save()
-    p.refresh()
+    p.set_tab("etc")
+    assert p.empty.isHidden()
     key = p.rs[-1].key
     assert p.table.item(_row(p, key), 0).text() == "보완 필요"
     assert Db.from_store(env["store"], today=DAY).settings[AV.KEY][key]["title"] == "변경점 승인"      # 파일에 저장됨
@@ -208,6 +215,7 @@ def test_page_add_edit_delete(env, monkeypatch):
     assert UV.ReqDialog(p, key).remove()
     p.refresh()
     assert key not in {r.key for r in p.rs}
+    p.set_tab("sa")
     d = UV.ReqDialog(p, "report")
     assert not d.manual
     d.hide_.setChecked(True)
@@ -220,7 +228,7 @@ def test_page_add_edit_delete(env, monkeypatch):
 
 def test_readonly_and_menu(env):
     p = UV.AuditViewPage(env["db"], None, "보기 전용")
-    assert not p.b_new.isVisibleTo(p) and p.edit("cause") is None and p.open("deliv") is None
+    assert not p.b_new.isVisibleTo(p) and p.edit("cause") is None and p.open("crit") is None
     w = MainWindow(env["store"], env["w"])
     w.go("aview")
     assert w.current == "aview" and isinstance(w.stack.currentWidget(), UV.AuditViewPage)
