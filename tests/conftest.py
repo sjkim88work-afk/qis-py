@@ -6,6 +6,7 @@ records 표를 그대로 꺼낸 것이다 (협력사 3 · 부품 1 · 불량 5 �
 import json
 import os
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,32 @@ def prog_open_reset():
     nav.PROG_OPEN.clear()
     yield
     nav.PROG_OPEN.clear()
+
+
+@pytest.fixture(autouse=True)
+def log_popup_cleanup():
+    """시험이 열어 둔 진행 기록 팝업을 닫고 그 창을 지움 — 다음 시험의 붙여넣기에 끼지 않게, 부모 없는 창이 파이썬이 꺼질 때까지 남지 않게
+    (남으면 Qt 가 죽는 일이 있음. 프로그램에서는 주 창이 부모라 해당 없음)."""
+    yield
+    lb = sys.modules.get("qis.ui.pages.logbook")
+    if lb is None:
+        return
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication, QDialog
+    app = QApplication.instance()
+    if app is None:
+        return
+    roots = []
+    for x in app.topLevelWidgets():
+        if isinstance(x, lb._FormPopup):
+            x.hide()
+            r = x.parentWidget().window() if x.parentWidget() is not None else None
+            if isinstance(r, QDialog):
+                roots.append(r)
+    for r in roots:
+        r.deleteLater()
+    if roots:
+        app.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 @pytest.fixture()

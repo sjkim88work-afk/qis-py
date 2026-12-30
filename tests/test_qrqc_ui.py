@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMessageBox
 
@@ -51,11 +51,6 @@ def env(tmp_path, qapp, monkeypatch):
     yield {"data": data, "db": db, "writer": w, "boxes": boxes, "asked": asked, "answers": answers}
     w.close()
     store.close()
-    # 시험이 만든 창은 여기서 지움 — 부모 없는 창이 끝까지 남으면 파이썬이 꺼질 때 Qt 가 죽는 일이 있음 (프로그램에서는 주 창이 부모라 해당 없음)
-    for x in qapp.topLevelWidgets():
-        if isinstance(x, UQ.QrqcDialog):
-            x.deleteLater()
-    qapp.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def _rec(data, coll, rid):

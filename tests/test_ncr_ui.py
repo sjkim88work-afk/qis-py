@@ -175,7 +175,7 @@ def test_ncr_log_add_edit_move_void_delete(env):
     # 목록에서 열면 닫은 뒤 목록을 다시 그림
     page.status.setCurrentIndex(page.status.findData(""))
     d2 = page.open_log("z2")
-    assert d2.mode == ("add",)                                     # 기록이 없으면 쓰는 칸이 열려 있음
+    d2._act("add")
     d2.e_text.setPlainText("통보 예정 확인")
     assert d2.commit()
     page.refresh()

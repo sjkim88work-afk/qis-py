@@ -206,6 +206,7 @@ def test_defect_log_opens_progress(env, opened, monkeypatch):
     did = db.defects[0]["id"]
     d = LogDialog(db, w, did)
     assert d.b_hist.isVisibleTo(d)
+    d._act("add")
     d.e_text.setPlainText("쓰던 기록")
     asks = []
     monkeypatch.setattr(nav, "LEAVE_ASK", lambda parent: asks.append(1) and False)
