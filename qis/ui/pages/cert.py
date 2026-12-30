@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdi
 
 from ...domain import Db
 from ...domain import cert as C
+from ...write.attach import FileOps
+from ..attach_box import AttachBox
 from ..colfit import fit_columns
 from ..dates import DateField
 from ..fit import fit_dialog
@@ -20,7 +22,7 @@ from ..widgets import Combo, list_panel, toolbar
 from .auditview import _put, _table
 from .defect_form import save_changes
 
-HEAD = ["협력사", "상태", "가진 인증", "만료일", "남은 날", "비고"]
+HEAD = ["협력사", "상태", "가진 인증", "만료일", "남은 날", "사본", "비고"]
 
 
 def _ro_of(writer, readonly_reason: str) -> str:
@@ -91,13 +93,15 @@ class CertPanel(QWidget):
         for i, (sp, st) in enumerate(self.rows):
             name = C.s(sp.get("name") or "")
             days = "" if st.days is None else f"D-{st.days}" if st.days >= 0 else f"D+{-st.days}"
+            nd = len(C.docs(sp))
             note = C.na_reason(sp) or " · ".join(C.s(c.get("note") or "") for c in C.certs(sp) if c.get("note"))
             _put(t, i, [(name, f"<b>{escape(name)}</b>"), (st.t, badge(st.t, st.cls)), (C.have(sp), escape(C.have(sp)) or muted("-")),
-                        (st.exp, escape(st.exp) or muted("-")), (days, escape(days) or muted("-")), (note, escape(note))], key=sp.get("id"))
+                        (st.exp, escape(st.exp) or muted("-")), (days, escape(days) or muted("-")),
+                        (str(nd), f"{nd}개" if nd else muted("-")), (note, escape(note))], key=sp.get("id"))
         t.setVisible(bool(self.rows))
         self.empty.setVisible(not self.rows)
         self.empty.setText("등록된 협력사가 없습니다." if not db.c["suppliers"] else "해당하는 협력사가 없습니다.")
-        fit_columns(t, 5, ((0, 280), (2, 260)), ((5, 160),))
+        fit_columns(t, 6, ((0, 280), (2, 260)), ((6, 160),))
         fit_rows(t)
 
     def open_row(self, r: int) -> "CertDialog | None":
@@ -113,7 +117,7 @@ class CertPanel(QWidget):
 
 
 class CertDialog(QDialog):
-    """협력사 하나의 인증 — 종류 · 인증번호 · 인증기관 · 만료일 · 비고, '인증 대상 아님' 과 그 사유."""
+    """협력사 하나의 인증 — 종류 · 인증번호 · 인증기관 · 만료일 · 비고, 인증서 사본 첨부, '인증 대상 아님' 과 그 사유."""
 
     COLS = ["인증 종류", "인증번호", "인증기관", "만료일", "비고", ""]
 
@@ -125,7 +129,7 @@ class CertDialog(QDialog):
         sp = db.by_id("suppliers", sid) or {}
         self.rs = C.open_rows(sp)
         self.setWindowTitle(f"협력사 인증 — {C.s(sp.get('name') or '')}")
-        fit_dialog(self, 900, 460, "sup_cert")
+        fit_dialog(self, 900, 600, "sup_cert")
         v = QVBoxLayout(self)
         if self.ro:
             v.addWidget(QLabel("보기 전용 — " + self.ro, objectName="muted", wordWrap=True))
@@ -143,6 +147,10 @@ class CertDialog(QDialog):
         h.addWidget(self.add_btn)
         h.addStretch(1)
         v.addLayout(h)
+        v.addWidget(QLabel("<b>인증서 사본</b> " + muted("파일을 끌어다 놓거나 단추로 고릅니다 · 저장을 눌러야 저장됩니다")))
+        self.docs = AttachBox(db, C.docs(sp), editable=not self.ro, mode="doc", add_label="+ 인증서 사본 첨부",
+                              notify=lambda m: QMessageBox.information(self, "첨부", m))
+        v.addWidget(self.docs)
         self.na = QCheckBox("인증 대상 아님")
         self.na.setChecked(bool(C.na_reason(sp)))
         self.na_why = QLineEdit(C.na_reason(sp), placeholderText="사유 (예: 고객 지정 업체 — 고객 승인 2026-03)")
@@ -232,11 +240,12 @@ class CertDialog(QDialog):
         if blank and not na:
             QMessageBox.information(self, "저장하지 않았습니다", "인증번호 · 인증기관 · 만료일 중 하나는 적으세요 (빈 줄은 삭제)")
             return False
-        b = C.save(self.db, self.sid, self.rs, na, ids=self.ids)
+        b = C.save(self.db, self.sid, self.rs, na, ids=self.ids, files=self.docs.ids())
         if b.error:
             QMessageBox.information(self, "저장하지 않았습니다", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("suppliers", self.sid))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("suppliers", self.sid),
+                                      files=FileOps(put=self.docs.new_recs(), drop=list(self.docs.removed)))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False

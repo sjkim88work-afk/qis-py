@@ -1,7 +1,8 @@
 """협력사 인증 현황 (v6.1 에 없음 — 2026-12-30 사용자 승인) — 협력사마다 품질경영시스템 인증과 만료일.
 
 심사에서 묻는 것: 협력사의 품질경영시스템 수준 (IATF 16949 8.4.2.3 — 적어도 ISO 9001 인증, 고객이 달리 승인한 경우는 그 사유).
-저장: 협력사 기록의 certs [{id, kind, no, org, exp, note}] 와 certNA (인증 대상이 아닌 사유 — 비어 있지 않으면 대상 아님).
+저장: 협력사 기록의 certs [{id, kind, no, org, exp, note}] · certNA (인증 대상이 아닌 사유 — 비어 있지 않으면 대상 아님) ·
+certDocs [첨부 id] (인증서 사본 — 협력사마다 한 묶음).
 상태는 저장하지 않고 오늘 날짜로 그때그때 낸다:
   ok (유효) · soon (SOON_DAYS 일 안에 만료) · late (만료 지남) · nodate (만료일을 적지 않음) · none (품질 인증 기록 없음) · na (대상 아님)
 품질 인증 (QMS) 은 ISO 9001 · IATF 16949 만 센다. 그 밖의 인증 (ISO 14001 등) 은 적어 두기만 한다.
@@ -50,6 +51,16 @@ def _is_date(v) -> bool:
 def certs(sp: dict) -> list[dict]:
     v = sp.get("certs")
     return [c for c in v if isinstance(c, dict)] if isinstance(v, list) else []
+
+
+def docs(sp: dict) -> list:
+    v = sp.get("certDocs")
+    return [x for x in v if x] if isinstance(v, list) else []
+
+
+def docs_txt(sp: dict) -> str:
+    n = len(docs(sp))
+    return f"사본 {n}개" if n else "사본 없음"
 
 
 def na_reason(sp: dict) -> str:
@@ -128,8 +139,10 @@ def used(r: dict) -> bool:
     return any(js_trim(s(r.get(k) or "")) for k in ("no", "org", "exp", "note"))
 
 
-def save(db: Db, sid: str, rs: list[dict], na: str = "", now: str | None = None, ids: Callable[[], str] | None = None) -> Built:
-    """인증 줄과 '대상 아님' 사유를 협력사 기록에 저장. 아무것도 적지 않은 줄은 버린다. 오류는 Built.error."""
+def save(db: Db, sid: str, rs: list[dict], na: str = "", now: str | None = None, ids: Callable[[], str] | None = None,
+         files: list | None = None) -> Built:
+    """인증 줄 · '대상 아님' 사유 · 인증서 사본 (files — 첨부 id 목록, None 이면 그대로) 을 협력사 기록에 저장.
+    아무것도 적지 않은 줄은 버린다. 오류는 Built.error."""
     now, ids = now or now_iso(), ids or uid
     out = []
     for r in rs:
@@ -147,6 +160,8 @@ def save(db: Db, sid: str, rs: list[dict], na: str = "", now: str | None = None,
     if sp is None:
         return Built(error="협력사를 찾을 수 없습니다 (다른 곳에서 삭제됨)")
     sp["certs"], sp["certNA"] = out, js_trim(na or "")
+    if files is not None:
+        sp["certDocs"] = list(files)
     _touch(sp, now)
     _after_save(db, colls, db.today, now)
     return Built(changes=_changed(db, colls), record=sp, message="인증 현황을 저장했습니다")

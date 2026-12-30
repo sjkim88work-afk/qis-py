@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from qis import attach as A
 from qis.db import Store
 from qis.domain import Db
 from qis.domain import auditview as AV
@@ -95,7 +96,9 @@ def env(tmp_path, qapp, monkeypatch):
     r = w.sync([{"coll": k, "id": i, "data": d} for k, i, d in RECS])
     assert all(x.get("ok") for x in r["results"]), r
     store = Store(db_path(data))
-    yield {"db": Db.from_store(store, today=DAY, lock=True), "w": w}
+    db = Db.from_store(store, today=DAY, lock=True)
+    db.data_dir = data
+    yield {"db": db, "w": w}
     w.close()
     store.close()
 
@@ -129,3 +132,22 @@ def test_dialog_na_needs_reason(env):
     dlg.na_why.setText("유통 업체")
     assert dlg.save() and C.state(db, db.by_id("suppliers", "late")).key == "na"
     assert len(db.by_id("suppliers", "late")["certs"]) == 1          # 적어 둔 인증은 그대로
+
+
+def test_cert_copy_attach_and_remove(env):
+    """인증서 사본: 붙이고 저장하면 협력사 기록에 남고, 목록 · 심사 현황에 보임. 빼고 저장하면 사라짐."""
+    db, w = env["db"], env["w"]
+    dlg = CertDialog(db, w, "ok", notify=lambda m: None)
+    assert dlg.docs.ids() == [] and C.docs_txt(db.by_id("suppliers", "ok")) == "사본 없음"
+    dlg.docs.add_sources([A.Source.from_bytes("IATF_인증서.pdf", b"%PDF-1.4 c")])
+    assert dlg.save()
+    sp = db.by_id("suppliers", "ok")
+    assert len(C.docs(sp)) == 1 and db.stored["suppliers"]["ok"]["certDocs"] == C.docs(sp) and sp["certs"][0]["exp"] == "2028-01-01"
+    assert "사본 1개" in next(x.why for x in AV.qms(db, "2026") if x.who == "가유효")
+    p = MasterPage(db, w)
+    r = next(i for i in range(p.cert_panel.table.rowCount()) if p.cert_panel.table.item(i, 0).text() == "가유효")
+    assert p.cert_panel.table.item(r, 5).text() == "1"
+    dlg = CertDialog(db, w, "ok", notify=lambda m: None)
+    assert len(dlg.docs.items) == 1
+    dlg.docs.removed.append(dlg.docs.items.pop(0)["id"])
+    assert dlg.save() and C.docs(db.by_id("suppliers", "ok")) == []
