@@ -13,6 +13,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
+from . import cert as C
 from . import supaudit as SA
 from . import rules as R
 from .defect_form import uid
@@ -106,6 +107,19 @@ def ppm(db: Db, y: str) -> list[Item]:
                  ("go", "sup", {"from": m + "-01", "to": m + "-31"})) for m, ok in have.items() if first and m >= first]
 
 
+def qms(db: Db, y: str) -> list[Item]:
+    """그 해 입고나 불량이 있는 협력사 (인증을 적어 둔 협력사도) 마다 품질 인증이 유효한지 (qis/domain/cert.py)."""
+    traded = {x["s"].get("id") for x in sup_stats(db, f"{y}-01-01", _last(db, y)) if truthy(x["rcv"]) or x["cnt"]}
+    out = []
+    for sp in db.c["suppliers"]:
+        if not (sp.get("id") in traded or C.certs(sp) or C.na_reason(sp)):
+            continue
+        st = C.state(db, sp)
+        why = " · ".join(x for x in (st.kind, st.t, f"만료일 {st.exp}" if st.exp else "", C.na_reason(sp)) if x)
+        out.append(Item("gap" if st.gap else "wait" if st.key == "soon" else "ok", s(or_(sp.get("name"), "")), "", why, ("supCert", sp.get("id"))))
+    return out
+
+
 def _aud(db: Db, a: dict, st: str, why: str) -> Item:
     return Item(st, s(a.get("no") or ""), SA.sup_name(db, a), why, ("saOpen", a.get("id")))
 
@@ -143,7 +157,7 @@ AUTO = [
     ("ppm", "sa", "납품 품질 지표", "IATF 16949 8.4.2.4 a)", "달마다 입고수량과 PPM", ppm),
     ("claim", "sa", "고객 영향", "IATF 16949 8.4.2.4 b)", "고객에서 나온 협력사 귀책 불량의 처리", claim),
     ("deliv", "sa", "납기 준수", "IATF 16949 8.4.2.4 c)", "QIS 에 기록이 없어 직접 확인", None),
-    ("qms", "sa", "협력사 품질경영시스템 수준", "IATF 16949 8.4.2.3", "협력사마다 인증 현황과 목표 수준을 직접 확인", None),
+    ("qms", "sa", "협력사 품질경영시스템 수준", "IATF 16949 8.4.2.3", "거래한 협력사의 품질 인증 (ISO 9001 · IATF 16949) 과 만료일", qms),
 ]
 
 

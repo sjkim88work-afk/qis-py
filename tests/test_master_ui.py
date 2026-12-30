@@ -187,8 +187,8 @@ def test_empty(env):
 def test_sub_menu_shows_one_at_a_time(env):
     """세부 메뉴 (협력사 · 부품 · BOM 구성현황): 하나만 보이고, 다시 그려도 보던 것 그대로. 열 너비를 기억하는 이름은 나누기 전과 같음."""
     p = _page(env)
-    shown = {"sup": p.sups, "part": p.parts, "bom": p.bom_card}
-    assert [b.text() for b in p.tabs.values()] == ["협력사", "부품", "BOM 구성현황"] and p.view() == "sup"
+    shown = {"sup": p.sups, "part": p.parts, "bom": p.bom_card, "cert": p.cert_panel}
+    assert [b.text() for b in p.tabs.values()] == ["협력사", "부품", "BOM 구성현황", "인증 현황"] and p.view() == "sup"
     for k, b in p.tabs.items():
         b.click()
         p.refresh()
