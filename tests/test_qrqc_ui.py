@@ -459,3 +459,42 @@ def test_defect_from_qrqc_retry_when_issue_refused(env, monkeypatch):
     assert r["defectIds"].count(did) == 1 and sum(1 for x in r["logs"] if x["kind"] == "연결") == 1
     i = _rec(data, "issues", "qi1")
     assert i["defectIds"].count(did) == 1 and sum(1 for x in i["logs"] if x["kind"] == "분류" and "불량 등록" in x["text"]) == 1
+
+
+def test_log_lists_add_and_delete(env, monkeypatch):
+    """구분 · 방법 목록에 항목 더하기 · 지우기 — 바로 저장, 더한 것을 고름, 쓰던 글은 그대로, 지워도 쓴 기록의 값은 그대로."""
+    from qis.domain import logs as G, settings as ST
+    from qis.ui.pages import logbook as LB
+    db, w, data = env["db"], env["writer"], env["data"]
+    lw = UQ.QrqcDialog(db, w, "w3").logw
+    lw._act("add")
+    lw.e_text.setPlainText("쓰던 글")
+
+    def use(which, *names):
+        def go(self):
+            for n in names:
+                self.e_new.setText(n)
+                assert self.add()
+            return 1
+        monkeypatch.setattr(LB.ListDialog, "exec", go)
+        lw.edit_list(which)
+    use("kind", "라인 정지", " 공정  감사 ")
+    use("method", "화상 회의")
+    assert lw.e_kind.currentData() == "공정 감사" and lw.e_method.currentData() == "화상 회의" and lw.e_text.toPlainText() == "쓰던 글"
+    assert G.kinds_of(db, "qrqc")[-3:] == ["라인 정지", "공정 감사", "기타"] and "라인 정지" not in G.kinds_of(db, "issue")
+    assert G.methods_of(db)[-2:] == ["화상 회의", "기타"]
+    assert _rec(data, "doc", "settings")["logLists"] == {"qrqc": ["라인 정지", "공정 감사"], "method": ["화상 회의"]}
+    assert lw.commit()
+    x = _rec(data, "qrqcs", "w3")["logs"][-1]
+    assert (x["kind"], x["method"]) == ("공정 감사", "화상 회의")
+    for n in ("", "공정 감사", "교육", "상태 변경"):           # 빈 이름 · 겹침 · 처음부터 있는 것 · 자동 기록이 쓰는 이름
+        r = ST.add_log_item(db, "kind", "qrqc", n)
+        assert not r.changes and r.toasts
+    for which, n in (("kind", "공정 감사"), ("method", "화상 회의")):
+        dlg = LB.ListDialog(lw, db, w, which, "qrqc")
+        dlg.lst.setCurrentRow(G.added(db, which, "qrqc").index(n))
+        assert dlg.remove()
+    assert G.added(db, "kind", "qrqc") == ["라인 정지"] and G.added(db, "method") == []
+    k = next(i for i, y in enumerate(lw.book.own) if y["id"] == x["id"])
+    lw._mode(("edit", k))
+    assert lw.e_kind.currentData() == "공정 감사" and lw.e_method.currentData() == "화상 회의"

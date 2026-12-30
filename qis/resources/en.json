@@ -4230,5 +4230,16 @@
 "상세내용: {}": "Details: {}",
 "첨부 {}개 추가": "{} attachment(s) added",
 "첨부 {}개 뺌": "{} attachment(s) removed",
-"정해진 기한 {}": "Standard due date {}"
+"정해진 기한 {}": "Standard due date {}",
+"구분 목록에 추가 · 삭제": "Add to or delete from the type list",
+"방법 목록에 추가 · 삭제": "Add to or delete from the method list",
+"구분 목록": "Type list",
+"방법 목록": "Method list",
+"처음부터 있는 항목: {}": "Built-in items: {}",
+"새 항목 이름": "New item name",
+"추가한 항목": "Added items",
+"항목을 삭제해도 이미 남긴 기록은 바뀌지 않습니다.": "Deleting an item does not change existing records.",
+"항목 이름을 입력하세요": "Enter an item name",
+"이미 있는 항목입니다: {}": "This item already exists: {}",
+"자동 기록에 쓰는 이름이라 추가할 수 없습니다: {}": "This name is used by automatic records and cannot be added: {}"
 }

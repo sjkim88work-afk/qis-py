@@ -14,7 +14,7 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
@@ -22,6 +22,7 @@ from ...domain import Db, rules as R
 from ...domain import contain as K
 from ...domain import defect_list as L
 from ...domain import logs as G
+from ...domain import settings as ST
 from ...domain.js import locale_num, num
 from ...domain.progress import def_label, sup_name
 from ... import attach as A
@@ -58,6 +59,101 @@ class _FormPopup(QDialog):
 
     def reject(self) -> None:
         self.on_cancel()
+
+
+def _beside(cb: QWidget, b: QPushButton) -> QWidget:
+    """고르기 상자 + 옆의 작은 단추."""
+    w = QWidget()
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 0, 0, 0)
+    h.setSpacing(4)
+    h.addWidget(cb, 1)
+    h.addWidget(b)
+    return w
+
+
+class ListDialog(QDialog):
+    """기록의 구분 · 방법 목록에 항목 더하기 · 지우기 (2026-12-31 사용자, v6.1 에 없음). 할 때마다 바로 저장.
+    처음부터 있는 항목은 지울 수 없음. 지워도 이미 쓴 기록의 값은 그대로. last = 마지막에 더한 (지우지 않은) 항목."""
+
+    def __init__(self, parent: QWidget, db: Db, writer, which: str, kind: str):
+        super().__init__(parent)
+        self.db, self.writer, self.which, self.kind = db, writer, which, kind
+        self.last = ""
+        self.setWindowTitle("구분 목록" if which == "kind" else "방법 목록")
+        v = QVBoxLayout(self)
+        note = QLabel("처음부터 있는 항목: " + ", ".join(G.base_list(which, kind)), objectName="muted", wordWrap=True)
+        v.addWidget(note)
+        top = QHBoxLayout()
+        self.e_new = QLineEdit(placeholderText="새 항목 이름")
+        self.b_add = QPushButton("추가")
+        self.b_add.clicked.connect(self.add)
+        top.addWidget(self.e_new, 1)
+        top.addWidget(self.b_add)
+        v.addLayout(top)
+        self.msg = QLabel(objectName="muted", wordWrap=True)
+        v.addWidget(self.msg)
+        v.addWidget(QLabel("추가한 항목"))
+        self.lst = QListWidget()
+        self.lst.itemSelectionChanged.connect(lambda: self.b_del.setEnabled(bool(self.lst.selectedItems())))
+        v.addWidget(self.lst, 1)
+        v.addWidget(QLabel("항목을 삭제해도 이미 남긴 기록은 바뀌지 않습니다.", objectName="muted", wordWrap=True))
+        foot = QHBoxLayout()
+        self.b_del = QPushButton("삭제")
+        self.b_del.clicked.connect(self.remove)
+        b = QPushButton("닫기")
+        b.clicked.connect(self.accept)
+        for x in (self.b_add, self.b_del, b):
+            x.setAutoDefault(False)
+        foot.addWidget(self.b_del)
+        foot.addStretch(1)
+        foot.addWidget(b)
+        v.addLayout(foot)
+        self.resize(380, 380)
+        self._show()
+        self.e_new.setFocus()
+
+    def keyPressEvent(self, e) -> None:  # noqa: N802
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter):       # 이름 칸의 Enter = 추가 (한글 조합이 끝난 뒤에만 옴)
+            if self.e_new.hasFocus():
+                self.add()
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+    def _show(self) -> None:
+        self.lst.clear()
+        self.lst.addItems(G.added(self.db, self.which, self.kind))
+        self.b_del.setEnabled(False)
+
+    def _save(self, r) -> bool:
+        ok, warns = True, []
+        if r.changes:
+            ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("doc", "settings"))
+            if not ok:
+                QMessageBox.critical(self, "저장하지 못했습니다", err)
+        self.msg.setText(" · ".join([*r.toasts, *warns]))
+        self._show()
+        return ok and r.settings is not None
+
+    def add(self) -> bool:
+        name = " ".join(self.e_new.text().split())
+        if not self._save(ST.add_log_item(self.db, self.which, self.kind, name)):
+            return False
+        self.last = name
+        self.e_new.clear()
+        return True
+
+    def remove(self) -> bool:
+        it = self.lst.selectedItems()
+        if not it:
+            return False
+        name = it[0].text()
+        if not self._save(ST.del_log_item(self.db, self.which, self.kind, name)):
+            return False
+        if self.last == name:
+            self.last = ""
+        return True
 
 
 class LogDialog(QDialog):
@@ -148,8 +244,13 @@ class LogDialog(QDialog):
         self.e_kind = Combo()
         self.e_party = QLineEdit(placeholderText="예: 대성정밀 박OO 과장 / 생산팀 · 생산기술팀")
         self.e_method = Combo()
-        for x in [""] + G.LOG_METHODS:
-            self.e_method.addItem(x, x)
+        self.b_kind, self.b_method = QPushButton("추가"), QPushButton("추가")
+        for b, which, tip in ((self.b_kind, "kind", "구분 목록에 추가 · 삭제"), (self.b_method, "method", "방법 목록에 추가 · 삭제")):
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setProperty("small", True)
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, w=which: self.edit_list(w))
         self.e_text = QPlainTextEdit()
         self.e_text.setPlaceholderText(G.cfg(kind)["ph"])
         self.e_result = QPlainTextEdit()
@@ -165,7 +266,8 @@ class LogDialog(QDialog):
         fv.setContentsMargins(0, 0, 0, 0)
         top = AutoGrid(min_w=120, hgap=8, vgap=6)          # 좁은 창에서는 다음 줄로 (마감 2 — 예전 5열 고정이 이슈 창 최소 너비를 키움)
         fv.addLayout(top)
-        for lab, wdg in [("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", self.e_kind), ("방법", self.e_method)]:
+        for lab, wdg in [("일시 (시간은 선택)", self.e_date), ("", self.e_band), ("", self.e_time), ("구분", _beside(self.e_kind, self.b_kind)),
+                         ("방법", _beside(self.e_method, self.b_method))]:
             top.add(QLabel(lab) if lab else None, wdg)
         fg = QGridLayout()
         fg.setContentsMargins(0, 0, 0, 0)
@@ -392,10 +494,35 @@ class LogDialog(QDialog):
             self.e_kind.addItem(k, k)
         self.e_kind.setCurrentIndex(max(0, self.e_kind.findData(v["kind"])))
         self.e_party.setText(v["party"])
-        self.e_method.setCurrentIndex(max(0, self.e_method.findData(v["method"])))
+        self._fill_methods(v["method"])
         self.e_text.setPlainText(v["text"])
         self.e_result.setPlainText(v["result"])
         self.e_reason.setText("")
+
+    def _fill_methods(self, cur: str) -> None:
+        ms = ["", *G.methods_of(self.db)]
+        self.e_method.clear()
+        for x in ms if cur in ms else [*ms, cur]:       # 목록에서 지운 방법을 쓴 기록도 그 값 그대로
+            self.e_method.addItem(x, x)
+        self.e_method.setCurrentIndex(self.e_method.findData(cur))
+
+    def edit_list(self, which: str) -> None:
+        """구분 · 방법 목록에 항목 더하기 · 지우기. 더하면 그 항목을 고름. 쓰던 다른 칸은 그대로."""
+        cb = self.e_kind if which == "kind" else self.e_method
+        cur = cb.currentData() or ""
+        dlg = ListDialog(self._at(), self.db, self.writer, which, self.kind)
+        dlg.exec()
+        new = dlg.last
+        gone(dlg)
+        if which == "method":
+            self._fill_methods(new or cur)
+            return
+        K = G.kinds_of(self.db, self.kind)
+        cur = new or cur
+        cb.clear()
+        for k in K if cur in K else [cur, *K]:
+            cb.addItem(k, k)
+        cb.setCurrentIndex(max(0, cb.findData(cur)))
 
     def _form_head(self, title: str, note: str) -> None:
         if self.pop is not None:              # 제목은 팝업의 제목 줄에
@@ -426,11 +553,11 @@ class LogDialog(QDialog):
         if kind == "add":
             C = G.cfg(self.kind)
             self._form_head(C["ch"], f"{C['hint']} 저장한 기록을 고치면 수정 이력이 남습니다")
-            self._fill(G.draft_defaults(self.db, self.kind), G.kinds_of(self.kind))
+            self._fill(G.draft_defaults(self.db, self.kind), G.kinds_of(self.db, self.kind))
         elif kind == "edit":
             x = self.book.own[m[1]]
             self._form_head("기록 수정", "원문은 이력으로 보존됩니다")
-            K = G.kinds_of(self.kind)
+            K = G.kinds_of(self.db, self.kind)
             ks = K if x.get("kind") in K else [str(x.get("kind") or "")] + K
             self._fill(G.edit_defaults(x), ks)
             self.l_reason.setText("수정 사유 *" if G.cfg(self.kind)["reason"] else "수정 사유 (선택)")
