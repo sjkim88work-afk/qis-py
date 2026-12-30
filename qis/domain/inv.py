@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from . import rules as R
 from .defect_form import Built, _after_save, _changed, _html_date, _html_num, _html_text, _HTML_NUM, _part_by_no, _Scratch, \
     _work_copy, choice_list, now_iso
-from .far import far_sync_all
+from .far import current, far_from_inv, far_sync_all, inv_far_src, re_count, rounds
 from .js import add_biz, diff_days, js_trim, locale_num, num, or_, s, truthy
 from .model import Db
 from .progress import sup_name
@@ -123,7 +123,7 @@ def inv_cells(db: Db, d: dict) -> dict:
         st = ("조사 종료", "mut")
     req = s(iv["farReq"]) if truthy(iv.get("farReq")) else "-"
     if truthy(iv.get("farReq")) and not truthy(iv.get("farRecv")) and truthy(iv.get("farDue")):
-        req += "\n" + dday(db, iv["farDue"])[0]
+        req += (f"\n재요청 {s(iv.get('farReReq'))}" if re_count(iv) else "") + "\n" + dday(db, iv["farDue"])[0]
     if cs:
         rca = f"RCA {or_(cs.get('CaseNo'), '')}\n{or_(cs.get('Stage'), '')}"
     else:
@@ -153,7 +153,7 @@ def inv_steps(db: Db, d: dict) -> list[dict]:
     S = [
         {"l": "불량 등록", "d": d.get("date"), "done": True},
         {"l": "FAR 요청", "d": iv.get("farReq"), "done": truthy(iv.get("farReq"))},
-        {"l": "FAR 회신", "d": or_(iv.get("farRecv"), iv.get("farDue")), "done": truthy(iv.get("farRecv")),
+        {"l": "FAR 재회신" if re_count(iv) else "FAR 회신", "d": or_(iv.get("farRecv"), iv.get("farDue")), "done": truthy(iv.get("farRecv")),
          "due": iv.get("farDue") if not truthy(iv.get("farRecv")) else None},
         {"l": "사내 분석", "d": cs.get("CaseNo") if cs else "", "done": bool(cs) or bool(js_trim(str(or_(iv.get("rca"), "")))), "txt": True},
         {"l": "귀책 판정", "d": or_(iv.get("verdictDate"), "" if truthy(iv.get("verdict")) else R.ntf_due(db, d)),
@@ -183,6 +183,7 @@ class InvForm:
     cause_part: str
     cause_sup: str
     photo_excl: list = field(default_factory=list)
+    docs: list = field(default_factory=list)      # 회신 첨부 (지금 회차 — 화면의 첨부 상자가 저장 직전에 채움)
     lists: dict = field(default_factory=dict)
 
 
@@ -209,7 +210,7 @@ def open_inv(db: Db, did: str, focus: str = "", stage: str = "") -> InvForm | No
     sid = "" if d.get("supplierId") is None else str(d.get("supplierId"))
     return InvForm(did=did, stage=stg, values=v, items=[x for x in FAR_ITEMS if x in (iv.get("farItems") or [])],
                    cost_notice=truthy(iv.get("costNotice")), cause_part=_html_text(d.get("partNo")),
-                   cause_sup=sid if sid in sups else "", photo_excl=list(iv.get("photoExcl") or []), lists=lists)
+                   cause_sup=sid if sid in sups else "", photo_excl=list(iv.get("photoExcl") or []), docs=list(iv.get("farDocs") or []), lists=lists)
 
 
 def set_value(db: Db, f: InvForm, key: str, value: str) -> str:
@@ -234,8 +235,79 @@ def set_value(db: Db, f: InvForm, key: str, value: str) -> str:
     return ""
 
 
-def save_inv(db: Db, f: InvForm, now: str | None = None) -> Built:
-    """v6 saveInv — 저장할 묶음을 만든다 (db 는 바꾸지 않음)."""
+RE_KEYS = {"due": "farDue", "recv": "farRecv", "verdict": "farVerdict", "review": "farReview", "result": "farResult", "note": "farNote",
+           "docs": "farDocs"}                       # 회차마다 새로 적는 칸 (회차 → inv)
+REPLY_KEYS = ("recv", "verdict", "review", "result", "note", "docs")
+
+
+def re_block(db: Db, did: str, f: InvForm | None = None) -> str:
+    """재요청할 수 없는 까닭 ('' = 할 수 있음)."""
+    iv = (db.by_id("defects", did) or {}).get("inv") or {}
+    v = f.values if f else iv
+    if not truthy(v.get("farReq")):
+        return "FAR 요청일이 없습니다. ‘요청’에서 FAR 요청을 먼저 입력하세요."
+    if truthy(v.get("verdict")):
+        return "귀책 판정이 끝난 건입니다. 다시 요청하려면 귀책 판정을 먼저 비우세요."
+    return ""
+
+
+def re_due(db: Db, date: str) -> str:
+    """재요청의 회신 기한 처음 값 — 처음 요청과 같은 영업일."""
+    return add_biz(date, num(db.settings.get("farDays")) or 5)
+
+
+def _push_round(iv: dict, re: dict) -> str:
+    """지금 회차를 지난 회차로 넘기고 새 회차를 엶. 돌려줌: 확인 문구 ('' = 됨)."""
+    date, due, why = (js_trim(str(re.get(k) or "")) for k in ("date", "due", "why"))
+    if not date:
+        return "재요청일을 입력하세요"
+    if not due:
+        return "회신 기한을 입력하세요"
+    if due < date:
+        return "회신 기한이 재요청일보다 빠릅니다"
+    if not why:
+        return "재요청 사유를 입력하세요"
+    last = rounds(iv)[-1]
+    if date < max(last["req"], last["recv"]):
+        return "재요청일이 지난 요청일이나 회신일보다 빠릅니다"
+    iv["farRounds"] = [*rounds(iv)[:-1], last]
+    for k in REPLY_KEYS:
+        iv[RE_KEYS[k]] = [] if k == "docs" else ""
+    iv.update(farReReq=date, farDue=due, farReWhy=why, farReDocs=list(re.get("docs") or []))
+    return ""
+
+
+def can_undo_re(iv: dict) -> bool:
+    """마지막 재요청을 취소할 수 있는지 — 그 재요청에 회신을 아직 적지 않았을 때만."""
+    c = rounds(iv)[-1]
+    return re_count(iv) > 0 and not any(c[k] for k in REPLY_KEYS)
+
+
+def _pop_round(iv: dict) -> None:
+    """마지막 재요청을 없던 것으로 — 바로 앞 회차가 다시 지금 회차."""
+    old = rounds(iv)[:-1]
+    r = old.pop()
+    for k, ik in RE_KEYS.items():
+        iv[ik] = r.get(k) or ([] if k == "docs" else "")
+    if old:
+        iv.update(farRounds=old, farReReq=r.get("req") or "", farReWhy=r.get("why") or "", farReDocs=list(r.get("reqDocs") or []))
+    else:
+        for k in ("farRounds", "farReReq", "farReWhy", "farReDocs"):
+            iv.pop(k, None)
+
+
+def _reset_ncr_far(colls: dict, d: dict, now: str) -> None:
+    """회차가 바뀌면 NCR 에 비춘 FAR 를 먼저 새 회차로 — 그냥 두면 far_align 이 NCR 의 지난 회신을 비운 칸에 다시 채움."""
+    by = {x.get("id"): x for x in colls["defects"]}
+    for n in colls["ncrs"]:
+        if truthy(n.get("far")) and d["id"] in (n.get("defectIds") or []) and (inv_far_src(by.get, n["defectIds"]) or {}).get("id") == d["id"]:
+            n["far"] = far_from_inv(d)
+            n["updatedAt"] = now
+
+
+def save_inv(db: Db, f: InvForm, now: str | None = None, re: dict | None = None, undo_re: bool = False) -> Built:
+    """v6 saveInv — 저장할 묶음을 만든다 (db 는 바꾸지 않음).
+    re {date, due, why, docs}: 창의 값을 저장하면서 재요청 — 지금까지의 회신은 지난 회차로. undo_re: 마지막 재요청 취소."""
     now = now or now_iso()
     today = db.today
     d0 = db.by_id("defects", f.did)
@@ -258,12 +330,22 @@ def save_inv(db: Db, f: InvForm, now: str | None = None) -> Built:
     iv.pop("farItem", None)
     iv["farItems"] = list(f.items)
     iv["photoExcl"] = list(f.photo_excl)
+    if f.docs or "farDocs" in iv:
+        iv["farDocs"] = list(f.docs)
     if iv.get("share") not in ("", None):
         iv["share"] = max(0, min(100, num(iv["share"])))
     if truthy(iv.get("farReq")) and not truthy(iv.get("farDue")):
         iv["farDue"] = add_biz(iv["farReq"], num(db.settings.get("farDays")) or 5)
     if iv.get("verdict") == "공동" and iv.get("share") in ("", None):
         return Built(error="공동 귀책은 협력사 부담 비율을 입력하세요")
+    if re is not None:
+        err = re_block(db, f.did, f) or _push_round(iv, re)
+        if err:
+            return Built(error=err)
+    elif undo_re:
+        if not can_undo_re(iv):
+            return Built(error="회신을 적은 재요청은 취소할 수 없습니다")
+        _pop_round(iv)
     d = copy.deepcopy(d0)
     cpn = js_trim(str(o["cause_partNo"]))
     if cpn != (d.get("partNo") or ""):
@@ -291,12 +373,18 @@ def save_inv(db: Db, f: InvForm, now: str | None = None) -> Built:
         d["createdAt"] = now
     colls = _work_copy(db)
     colls["defects"] = [d if x.get("id") == d["id"] else x for x in colls["defects"]]
+    if re is not None or undo_re:
+        _reset_ncr_far(colls, d, now)
     far_sync_all(colls, now)                 # saveInv 이 먼저 한 번 · save() 안에서 다시
     _after_save(db, colls, today, now)
     changes = _changed(db, colls)
     d = next(x for x in colls["defects"] if x.get("id") == f.did)
     v = iv.get("verdict")
-    if truthy(v):
+    if re is not None:
+        msg = f"FAR를 재요청했습니다 — 회신 기한 {iv['farDue']}"
+    elif undo_re:
+        msg = "재요청을 취소했습니다"
+    elif truthy(v):
         nxt = {"협력사": "NCR 발행 단계", "사내": "사내 대책 단계", "공동": "분담·NCR 단계"}.get(v, "완료 처리")
         msg = f"귀책 판정: {v} → {nxt}"
     else:

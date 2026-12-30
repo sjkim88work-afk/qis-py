@@ -14,7 +14,10 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QGroupBox, QHBox
 
 from ...i18n import on, tr
 from ...domain import Db, rules as R
-from ..attach_box import PhotoPicker
+from ... import attach as A
+from ...domain import far as F
+from ...write.attach import FileOps
+from ..attach_box import AttachBox, PhotoPicker
 from ..attach_box import head as att_head
 from ...domain import inv as V
 from ...domain.def_print import FAR_PH_MAX, inv_photo_ids
@@ -24,8 +27,10 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import Combo, grow_text, list_panel, segment, toolbar
 from .defect_form import DateField, save_changes
+from .logbook import LogDialog
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from ..gone import gone
 from ..help import TermHint
 from ..theme import T
 
@@ -179,6 +184,71 @@ class InvView(QWidget):
         m.exec(self.table.viewport().mapToGlobal(pos))
 
 
+class ReRequestDialog(QDialog):
+    """FAR 재요청 (사용자 요청 2026-12-30, v6.1 에 없음) — 재요청일 · 새 회신 기한 · 사유 · 보내는 자료. 저장은 부른 창 (InvDialog) 이 함."""
+
+    def __init__(self, db: Db, parent: "InvDialog", save: Callable[[dict, AttachBox], bool]):
+        super().__init__(parent)
+        self.db, self._save = db, save
+        n = F.re_count((db.by_id("defects", parent.f.did) or {}).get("inv")) + 1
+        self.setWindowTitle(f"FAR 재요청 {n}차")
+        fit_dialog(self, 620, 420, "far_re")
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel("지금까지의 회신 내용과 첨부는 ‘지난 요청 · 회신’에 그대로 남고, 회신 기한을 새로 셉니다.", objectName="muted", wordWrap=True))
+        g = QGridLayout()
+        g.addWidget(QLabel("재요청일 *"), 0, 0)
+        g.addWidget(QLabel("새 회신 기한 *"), 0, 1)
+        self.date, self.due = DateField(db.today), DateField(V.re_due(db, db.today))
+        self._auto = self.due.iso()
+        self.date.dateChanged.connect(lambda _: self._date())
+        g.addWidget(self.date, 1, 0)
+        g.addWidget(self.due, 1, 1)
+        v.addLayout(g)
+        v.addWidget(QLabel("재요청 사유 * (재요청서에 그대로 들어갑니다)"))
+        self.why = QPlainTextEdit(parent.w["farNote"].text())
+        self.why.setPlaceholderText("예: 경도 측정 성적서 원본이 없고, 유출 원인 분석이 빠져 있음")
+        grow_text(self.why, 80)
+        v.addWidget(self.why)
+        v.addWidget(att_head("보낸 자료 (선택)", "(메일 · 사진 · 문서)"))
+        self.docs = AttachBox(db, [], mode="chip", paste="focus", accept=A.RD_ACCEPT, add_label="📎 파일 첨부", empty="캡처 후 Ctrl+V 가능",
+                              notify=lambda m: QMessageBox.information(self, "첨부", m))
+        self.docs.paste_scope = self
+        v.addWidget(self.docs)
+        v.addStretch(1)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        c = QPushButton("취소")
+        c.clicked.connect(self.reject)
+        self.b_save = QPushButton("재요청 저장", objectName="primary")
+        self.b_save.clicked.connect(self.save)
+        for b in (c, self.b_save):
+            b.setAutoDefault(False)
+            h.addWidget(b)
+        v.addLayout(h)
+        self._first = self._now()
+
+    def _now(self) -> tuple:
+        return self.why.toPlainText(), self.docs.ids()
+
+    def _date(self) -> None:
+        """재요청일을 바꾸면 기한도 다시 (직접 고친 기한은 그대로)."""
+        if self.due.iso() in ("", self._auto):
+            self._auto = V.re_due(self.db, self.date.iso())
+            self.due.set_iso(self._auto)
+
+    def save(self) -> bool:
+        if not self._save({"date": self.date.iso(), "due": self.due.iso(), "why": self.why.toPlainText(), "docs": self.docs.ids()}, self.docs):
+            return False
+        self.accept()
+        return True
+
+    def reject(self) -> None:
+        if self._now() != self._first and QMessageBox.question(self, "닫기", "쓰던 내용이 있습니다 — 닫을까요?\n\n닫으면 쓰던 내용은 사라집니다.",
+                                                               QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        super().reject()
+
+
 class InvDialog(QDialog):
     """FAR 요청 · 회신 · 판정 창 (v6 editInv). 고른 단계의 칸만 보이고, 저장은 모든 칸을 한 번에."""
 
@@ -187,6 +257,7 @@ class InvDialog(QDialog):
         super().__init__(parent)
         self.db, self.writer, self.notify = db, writer, notify or (lambda m: None)
         self.f = V.open_inv(db, did, focus=focus, stage=stage)
+        self.changed = False                  # 창을 닫기 전에 저장한 것이 있음 (재요청 · 메일 기록) — 취소로 닫아도 목록을 다시 그리게
         d = db.by_id("defects", did)
         self.ro = writer is None
         self.setWindowTitle(f"{V.INV_STG[self.f.stage]} — {or_(d.get('date'), '')} {or_(d.get('partName'), d.get('partNo'), d.get('fgName'), d.get('fgNo'), '')}")
@@ -194,32 +265,22 @@ class InvDialog(QDialog):
         outer = QVBoxLayout(self)
         if self.ro:
             outer.addWidget(QLabel("보기 전용 — " + (readonly_reason or "이 DB 에는 저장할 수 없습니다"), objectName="muted"))
-        steps = V.inv_steps(db, d)
-        cells = []
-        for x in steps:
-            col = T["red"] if x["late"] else T["pri"] if x["state"] == "cur" else T["ink"] if x["state"] == "past" else T["mute2"]
-            body = x["text"][len(x["l"]):]
-            cells.append(f"<td style='padding:4px 14px 4px 0;color:{col}'>{escape(x['l'])}<br><b>{escape(body)}</b></td>")
-        top = QLabel("<table><tr>" + "".join(cells) + "</tr></table>" + (f"<span style='color:{T['ok']}'><b>판정 완료</b></span>"
-                                                                         if (d.get("inv") or {}).get("verdict") else ""))
+        self.top = QLabel()
         th = QHBoxLayout()
-        th.addWidget(top)
+        th.addWidget(self.top)
         th.addWidget(TermHint("FAR", "귀책", "원인 불명"))
         th.addStretch(1)
         outer.addLayout(th)
+        self._steps(d)
         sv = R.sev_of(db, d)
         outer.addWidget(QLabel(f"<b>{escape(str(or_(d.get('partNo'), d.get('fgNo'), '')))} {escape(str(or_(d.get('partName'), d.get('fgName'), '')))}</b> "
                                f"{badge(sv['grade'] + ' ' + str(sv['score']), 'sv' + sv['grade'])}<br>"
                                f"<span style='color:{T['sub']}'>{escape(str(d.get('date') or ''))} · {escape(str(d.get('source') or ''))} · "
                                f"{escape(str(d.get('type') or ''))} · {locale_num(num(d.get('qty')))}EA · "
                                f"{escape(sup_name(db, d.get('supplierId')) or '협력사 미지정')}</span>"))
-        sc = QScrollArea(widgetResizable=True)
-        body = QWidget()
-        self.v = QVBoxLayout(body)
-        sc.setWidget(body)
-        outer.addWidget(sc, 1)
-        self.w: dict[str, QWidget] = {}
-        self._build(d)
+        self.sc = QScrollArea(widgetResizable=True)
+        outer.addWidget(self.sc, 1)
+        self._body(d)
         bar = QHBoxLayout()
         bar.addStretch(1)
         c = QPushButton("닫기" if self.ro else "취소")
@@ -230,9 +291,40 @@ class InvDialog(QDialog):
         self.save_btn.clicked.connect(self.save)
         bar.addWidget(self.save_btn)
         outer.addLayout(bar)
+
+    def _steps(self, d: dict) -> None:
+        """위쪽 단계 막대."""
+        db = self.db
+        steps = V.inv_steps(db, d)
+        cells = []
+        for x in steps:
+            col = T["red"] if x["late"] else T["pri"] if x["state"] == "cur" else T["ink"] if x["state"] == "past" else T["mute2"]
+            body = x["text"][len(x["l"]):]
+            cells.append(f"<td style='padding:4px 14px 4px 0;color:{col}'>{escape(x['l'])}<br><b>{escape(body)}</b></td>")
+        self.top.setText("<table><tr>" + "".join(cells) + "</tr></table>" + (f"<span style='color:{T['ok']}'><b>판정 완료</b></span>"
+                                                                             if (d.get("inv") or {}).get("verdict") else ""))
+
+    def _body(self, d: dict) -> None:
+        """칸을 (다시) 그림 — 재요청하면 새 회차의 칸으로."""
+        old = self.sc.takeWidget()
+        if old is not None:
+            gone(old)
+        body = QWidget()
+        self.v = QVBoxLayout(body)
+        self.w: dict[str, QWidget] = {}
+        self._build(d)
+        self.sc.setWidget(body)
         if self.ro:
             for x in self.w.values():
                 x.setEnabled(False)
+
+    def _reopen(self, stage: str) -> None:
+        """저장한 뒤 창을 닫지 않고 저장된 값으로 다시."""
+        self.changed = True
+        self.f = V.open_inv(self.db, self.f.did, stage=stage)
+        d = self.db.by_id("defects", self.f.did)
+        self._steps(d)
+        self._body(d)
 
     # ---- 칸 ----
     def _line(self, k, ph=""):
@@ -334,6 +426,32 @@ class InvDialog(QDialog):
         g.addWidget(self._text("farResult", "예: 파단면 관찰 결과 피로 파괴, 열처리 경도 HRC 38 (규격 42~48) 미달"), 4, 0, 1, 3)
         g.addWidget(QLabel("검토 의견 · 비고"), 5, 0, 1, 3)
         g.addWidget(self._line("farNote", "예: 경도 측정 성적서 원본 추가 요청"), 6, 0, 1, 3)
+        g.addWidget(att_head("FAR 회신 첨부", "(협력사 분석 보고서 · 성적서 · 회신 메일)"), 7, 0, 1, 3)
+        self.docs = AttachBox(db, f.docs, editable=not self.ro, mode="chip", paste="focus", accept=A.RD_ACCEPT, add_label="📎 회신 첨부",
+                              empty="첨부 없음" if self.ro else "파일을 끌어다 놓거나 캡처 후 Ctrl+V", notify=lambda m: QMessageBox.information(self, "첨부", m))
+        self.docs.paste_scope = g.parentWidget()
+        self.docs.changed.connect(self._docs)
+        g.addWidget(self.docs, 8, 0, 1, 3)
+        rb = QHBoxLayout()
+        self.b_re = QPushButton("재요청")
+        self.b_re.clicked.connect(self.ask_again)
+        self.b_undo = QPushButton("재요청 취소")
+        self.b_undo.clicked.connect(self.undo_again)
+        self.b_reprint = QPushButton("재요청서 출력" if self.ro else "저장 후 재요청서 출력")
+        self.b_reprint.clicked.connect(self.print_far)
+        self.re_note = QLabel(objectName="muted", wordWrap=True)
+        for b in (self.b_re, self.b_undo, self.b_reprint):
+            b.setAutoDefault(False)
+            rb.addWidget(b)
+        rb.addWidget(self.re_note, 1)
+        g.addLayout(rb, 9, 0, 1, 3)
+        rds = F.rounds(iv)
+        self.b_re.setVisible(not self.ro and bool(iv.get("farReq")))
+        self.b_undo.setVisible(not self.ro and V.can_undo_re(iv))
+        self.b_reprint.setVisible(len(rds) > 1)
+        self._re_note()
+        self._rounds(rds)
+        self._log(d)
         # 판정
         g = self._sec("귀책 판정", f"원인 불명 검토 기한 {R.ntf_due(db, d) if d.get('date') else '-'}", "judge")
         r = 0
@@ -375,6 +493,89 @@ class InvDialog(QDialog):
         self._share_vis()
         self.v.addStretch(1)
 
+    def _rounds(self, rds: list[dict]) -> None:
+        """지난 요청 · 회신 (재요청한 건만) — 지금 회차의 재요청 사유가 맨 위, 그 아래로 최근 회차부터."""
+        self.old_boxes: list[AttachBox] = []
+        self.g_old = QGroupBox("지난 요청 · 회신")
+        self.g_old.setVisible(self.f.stage in ("req", "reply") and len(rds) > 1)
+        lay = QVBoxLayout(self.g_old)
+        self.v.addWidget(self.g_old)
+        if len(rds) < 2:
+            return
+        self.old_text = []
+
+        def line(head: str, body: str, ids: list) -> None:
+            lb = QLabel(f"<b>{escape(head)}</b>" + (f"<br>{escape(body).replace(chr(10), '<br>')}" if body else ""), textFormat=Qt.RichText, wordWrap=True)
+            lb.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.old_text.append(lb)
+            lay.addWidget(lb)
+            if ids:
+                b = AttachBox(self.db, ids, editable=False, mode="chip")
+                self.old_boxes.append(b)
+                lay.addWidget(b)
+        for i in range(len(rds) - 1, -1, -1):
+            r = rds[i]
+            if i < len(rds) - 1:
+                bits = " · ".join(x for x in (r["verdict"], f"당사 검토: {r['review']}" if r["review"] else "") if x)
+                body = "\n".join(x for x in (bits, r["result"], f"비고: {r['note']}" if r["note"] else "") if x)
+                line((f"{r['recv']} 재회신" if i else f"{r['recv']} 회신") if r["recv"] else "회신 없음", body, r["docs"])
+            line(f"{r['req']} 재요청 {i}차 · 회신 기한 {r['due'] or '-'}" if i else f"{r['req']} 요청 · 회신 기한 {r['due'] or '-'}", r["why"], r["reqDocs"])
+
+    def _log(self, d: dict) -> None:
+        """메일 · 연락 기록 — 불량의 진행 기록과 같은 기록 (한 번 적으면 불량 · NCR · 진행 현황에도 보임). 남길 때마다 바로 저장."""
+        self.g_log = QGroupBox("메일 · 연락 기록  —  협력사와 주고받은 내용과 첨부. 불량의 진행 기록에도 함께 보입니다")
+        self.g_log.setVisible(self.f.stage in ("req", "reply"))
+        lay = QVBoxLayout(self.g_log)
+        self.logw = LogDialog(self.db, self.writer, self.f.did, parent=self.g_log, notify=self._logged, scroll=False, far=True)
+        self.logw.setWindowFlags(Qt.Widget)
+        self.logw.b_close.hide()
+        self.logw.setMinimumHeight(260)
+        lay.addWidget(self.logw)
+        self.v.addWidget(self.g_log)
+
+    def _logged(self, m: str) -> None:
+        self.changed = True
+        self.notify(m)
+
+    def _docs(self) -> None:
+        """회신 파일을 붙였는데 회신일이 비어 있으면 오늘로 채움 (고칠 수 있음)."""
+        if self.docs.items and not self.f.values.get("farRecv"):
+            self.w["farRecv"].set_iso(self.db.today)
+            self._set("farRecv", self.db.today)
+
+    def _re_note(self) -> None:
+        self.re_note.setText("당사 검토가 ‘재분석 요청’입니다. ‘재요청’을 누르면 회신 기한을 새로 정합니다."
+                             if self.f.values.get("farReview") == "재분석 요청" and not self.b_re.isHidden() else "")
+
+    def ask_again(self) -> ReRequestDialog | None:
+        """'재요청' — 창에 적은 회신도 함께 저장하고 새 회차를 엶."""
+        self._take()
+        why = V.re_block(self.db, self.f.did, self.f)
+        if why:
+            QMessageBox.warning(self, "저장 전 확인", why)
+            return None
+        dlg = ReRequestDialog(self.db, self, self._save_again)
+        dlg.exec()
+        return dlg
+
+    def _save_again(self, re: dict, box: AttachBox) -> bool:
+        if not self._store(re=re, put=box.new_recs()):
+            return False
+        self._reopen("reply")
+        return True
+
+    def undo_again(self) -> bool:
+        """'재요청 취소' — 잘못 누른 재요청을 없던 것으로 (회신을 적기 전만). 앞 회차의 회신이 다시 지금 회신."""
+        self._take()
+        r = F.rounds((self.db.by_id("defects", self.f.did) or {}).get("inv"))[-1]
+        if QMessageBox.question(self, "재요청 취소", "마지막 재요청을 취소할까요?\n\n재요청 사유와 보낸 자료 첨부가 지워지고, 앞의 회신 내용이 다시 나옵니다.",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return False
+        if not self._store(undo_re=True, drop=r["reqDocs"]):
+            return False
+        self._reopen("reply")
+        return True
+
     def _share_vis(self):
         on = self.f.values.get("verdict") == "공동"
         self.share_lbl.setVisible(on)
@@ -400,6 +601,8 @@ class InvDialog(QDialog):
             c.setCurrentIndex(max(0, c.findData(self.f.cause_sup)))
         if k == "verdict":
             self._share_vis()
+        if k == "farReview":
+            self._re_note()
         if hint:
             self.notify(hint)
         if k in ("verdict", "cause_part"):
@@ -414,18 +617,39 @@ class InvDialog(QDialog):
             return ""
         return ncr_print.save_defect_pdf(self.parentWidget() or self, self.db, "far", self.f.did, self.notify)
 
-    def save(self) -> bool:
-        if self.ro:
-            return False
+    def reject(self) -> None:
+        """취소 · Esc. 붙인 회신 첨부는 다시 고르기 번거로우므로 먼저 물음. 이미 저장한 것 (재요청 · 메일 기록) 이 있으면 목록을 다시 그리게 함."""
+        if not self.ro and self.docs.has_changes() and QMessageBox.question(
+                self, "닫기", "저장하지 않은 회신 첨부가 있습니다 — 닫을까요?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        if self.changed:
+            self.accept()
+        else:
+            super().reject()
+
+    def _take(self) -> None:
+        """글 칸 · 첨부를 폼으로."""
         for k in ("farResult", "rca"):
             self.f.values[k] = self.w[k].toPlainText()
         self.f.cause_part = self.w["cause_part"].text()
+        self.f.docs = self.docs.ids()
+
+    def save(self) -> bool:
+        if self.ro or not self._store():
+            return False
+        self.accept()
+        return True
+
+    def _store(self, re: dict | None = None, undo_re: bool = False, put=(), drop=()) -> bool:
+        """저장 (창은 닫지 않음)."""
+        self._take()
         prev = ((self.db.by_id("defects", self.f.did) or {}).get("inv") or {}).get("verdict") or ""
-        b = V.save_inv(self.db, self.f)
+        b = V.save_inv(self.db, self.f, re=re, undo_re=undo_re)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
-        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.f.did))
+        ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.f.did),
+                                      files=FileOps(put=[A.strip_new(x) for x in [*self.docs.new_recs(), *put]], drop=[*self.docs.removed, *drop]) or None)
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
@@ -434,5 +658,4 @@ class InvDialog(QDialog):
         self.notify(" · ".join(x for x in (b.message, offer, *warns) if x))
         if warns:
             QMessageBox.information(self, "저장 알림", "\n".join(warns))
-        self.accept()
         return True

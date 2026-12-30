@@ -15,6 +15,29 @@ FAR_SHARED = [("reqDate", "farReq"), ("due", "farDue"), ("replyDate", "farRecv")
 _DER_VERDICT = {"협력사": "협력사 귀책 인정", "공동": "추가 분석 필요", "사내": "귀책 불인정", "원인 불명": "원인 불명·재현 안 됨"}
 
 
+def rounds(iv) -> list[dict]:
+    """FAR 요청 · 회신의 회차 (v6.1 에 없음 — 사용자 요청 2026-12-30): [지난 회차 …, 지금 회차].
+    한 회차: req 요청일 · due 회신 기한 · recv 회신일 · why 재요청 사유 · reqDocs 보낸 자료 · verdict · review · result · note · docs 회신 첨부.
+    지난 회차는 inv.farRounds 에, 지금 회차는 전과 같은 칸 (farDue · farRecv …) 에 있음 → 상태 · 기한 · NCR 의 FAR 는 늘 지금 회차를 봄.
+    farReq 는 늘 처음 요청일, 재요청일은 farReReq."""
+    iv = iv if isinstance(iv, dict) else {}
+    old = [r for r in (iv.get("farRounds") or []) if isinstance(r, dict)] if isinstance(iv.get("farRounds"), list) else []
+    return [*old, current(iv, bool(old))]
+
+
+def current(iv: dict, again: bool) -> dict:
+    """지금 회차 (again: 재요청한 회차인지)."""
+    return {"req": s(iv.get("farReReq" if again else "farReq") or ""), "due": s(iv.get("farDue") or ""), "recv": s(iv.get("farRecv") or ""),
+            "why": iv.get("farReWhy") or "" if again else "", "reqDocs": list(iv.get("farReDocs") or []) if again else [],
+            "verdict": iv.get("farVerdict") or "", "review": iv.get("farReview") or "", "result": iv.get("farResult") or "",
+            "note": iv.get("farNote") or "", "docs": list(iv.get("farDocs") or [])}
+
+
+def re_count(iv) -> int:
+    """재요청한 횟수."""
+    return len(rounds(iv)) - 1
+
+
 def far_empty(v) -> bool:
     return v is None or v == "" or (isinstance(v, list) and not v)
 
