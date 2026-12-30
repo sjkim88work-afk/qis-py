@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QDate, Signal
-from PySide6.QtWidgets import QDateEdit
+
+from .dates import NoWheelDate
 
 
-class MonthEdit(QDateEdit):
+class MonthEdit(NoWheelDate):
     """칸에서 숫자를 치는 동안 (예: 연도 2 → 20 → 202 → 2025) 은 알리지 않고, 다 고친 뒤 (Enter · 다른 곳 누름) 한 번만 알림 (PR #22 검토).
     달력에서 고른 것 · 프로그램에서 바꾼 것은 바로 (PR #23 검토). 같은 달로 다시 알릴 수 있으므로 받는 쪽이 달라졌는지 봄."""
 
@@ -23,7 +24,3 @@ class MonthEdit(QDateEdit):
 
     def m(self) -> str:
         return self.date().toString("yyyy-MM")
-
-    def wheelEvent(self, e) -> None:
-        """화면을 내리다 마우스 바퀴로 달이 바뀌지 않게."""
-        e.ignore()

@@ -1,8 +1,9 @@
 """날짜 칸의 달력 (마감 2) — 한국어 · 일요일부터 · 지우기 · 오늘 · 빈 칸은 오늘이 있는 달 · Delete 로 비우기."""
 from __future__ import annotations
 
-from PySide6.QtCore import QDate, QEvent, QLocale, Qt
+from PySide6.QtCore import QDate, QEvent, QLocale, QPoint, Qt
 from PySide6.QtGui import QKeyEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCalendarWidget
 
 from qis.ui.pages.defect_form import DateField
@@ -36,3 +37,49 @@ def test_empty_opens_on_today_and_delete_clears(qapp):
     b.set_iso("2026-02-03")
     b.calendarWidget().clear_btn.click()
     assert b.iso() == ""
+
+
+def _show(w):
+    w.resize(240, 37)
+    w.show()
+    QApplication.processEvents()
+    return w
+
+
+def test_click_on_edge_does_not_change_year(qapp):
+    """▼ 와 글 사이 · 테두리 안쪽을 눌러도 값이 그대로 (전에는 연도가 1 올라가고, 빈 칸은 2001-01-01 이 됨)."""
+    from qis.ui import theme
+    from qis.ui.month import MonthEdit
+    for iso in ("", "2026-05-05"):
+        w = DateField(iso)
+        w.setStyleSheet(theme.use("new"))
+        _show(w)
+        for x in range(2, 208, 12):
+            for y in (2, 18, 34):
+                c = w.childAt(x, y) or w
+                QTest.mouseClick(c, Qt.LeftButton, Qt.NoModifier, c.mapFrom(w, QPoint(x, y)))
+                assert w.iso() == iso, (x, y)
+        QTest.mouseClick(w, Qt.LeftButton, Qt.NoModifier, QPoint(230, 18))                # ▼ 는 그대로 달력을 엶
+        assert w.calendarWidget().isVisible()
+        w.calendarWidget().window().close()
+        w.close()
+    m = _show(MonthEdit("2026-05-05"))
+    QTest.mouseClick(m, Qt.LeftButton, Qt.NoModifier, QPoint(2, 2))
+    assert m.m() == "2026-05"
+    m.close()
+
+
+def test_typing_and_arrows_in_empty_field(qapp):
+    today = QDate.currentDate().toString("yyyy-MM-dd")
+    for s in ("2026-12-30", "20261230", "2026.12.30"):
+        for start in ("", "2025-03-07"):
+            w = _show(DateField(start))
+            if start:
+                w.setSelectedSection(DateField.YearSection)
+            QTest.keyClicks(w, s)
+            assert w.iso() == "2026-12-30", (s, start)
+            w.close()
+    w = _show(DateField())
+    QTest.keyClick(w, Qt.Key_Up)
+    assert w.iso() == today
+    w.close()

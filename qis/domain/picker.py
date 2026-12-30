@@ -33,8 +33,10 @@ def _join(xs) -> str:
     return " · ".join(_s(x) for x in xs if truthy(x))
 
 
-def parts(db: Db) -> list[dict]:
-    ps = sorted(db.c["parts"], key=lambda p: root_key(_s(p.get("partNo"))))      # v6 (a.partNo||"").localeCompare (기본 언어)
+def parts(db: Db, sup: str = "") -> list[dict]:
+    """sup: 그 협력사의 부품만 (등록된 것이 없으면 모두)."""
+    al = [p for p in db.c["parts"] if sup and p.get("supplierId") == sup] or db.c["parts"]
+    ps = sorted(al, key=lambda p: root_key(_s(p.get("partNo"))))      # v6 (a.partNo||"").localeCompare (기본 언어)
     return [{"v": _s(p.get("partNo")), "t": _s(p.get("partNo")), "s": _join([p.get("name"), p.get("model"), sup_name(db, p.get("supplierId"))])}
             for p in ps]
 

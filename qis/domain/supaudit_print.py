@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:4p
 th{background:#eef1f4;font-weight:bold}thead{display:table-header-group}tr{break-inside:avoid}
 .sign{width:auto}.sign td,.sign th{width:25mm}.sign .v{width:8mm}.sign .s{height:15mm}.sign .n{height:6mm;font-size:8.5pt;color:#444}
 .m{table-layout:fixed}.m .sup{width:34mm;text-align:left;font-weight:bold}.m .k{width:13mm}.m .t{width:15mm}.m td{height:7.5mm;font-size:8.5pt;white-space:pre-line}
-.m tbody{break-inside:avoid}.l td.w{text-align:left;width:32%}.ok{color:#0a7a3d;font-weight:bold}.bad{color:#b42318;font-weight:bold}
+.m tbody{break-inside:avoid}.l td.w{text-align:left;width:26%}.ok{color:#0a7a3d;font-weight:bold}.bad{color:#b42318;font-weight:bold}
 h2{font-size:11.5pt;margin:14px 0 5px;break-after:avoid}.key{font-size:8.5pt;color:#444;margin:5px 0 0}.no{padding:20px;text-align:center;border:1px solid #777}"""
 
 
@@ -49,7 +49,7 @@ def _matrix(db: Db, y: str, real: bool) -> str:
 def _list(db: Db, y: str, real: bool) -> str:
     rows = []
     for i, a in enumerate(SA.year_audits(db, y), 1):
-        base = [str(i), a.get("no"), SA.sup_name(db, a), a.get("kind"), a.get("scope"), SA.base_day(a)]
+        base = [str(i), a.get("no"), SA.sup_name(db, a), a.get("kind"), a.get("scope"), SA.product(a), SA.base_day(a)]
         if real:
             fs = SA.findings(a)
             st = SA.state(db, a)
@@ -60,7 +60,7 @@ def _list(db: Db, y: str, real: bool) -> str:
         else:
             tail = f'<td>{esc(a.get("auditor"))}</td><td class="w">{nl(a.get("note"))}</td>'
         rows.append("<tr>" + "".join(f"<td>{esc(x)}</td>" for x in base) + tail + "</tr>")
-    cols = ["No.", "심사 번호", "협력사", "심사 종류", "심사 대상", "계획일"]
+    cols = ["No.", "심사 번호", "협력사", "심사 종류", "심사 대상", "대표 제품", "계획일"]
     cols += ["바꾼 계획일", "실시일", "결과", "지적 종결 / 전체", "보고서", "상태"] if real else ["심사자", "메모"]
     return '<table class="l"><thead><tr>' + "".join(f"<th>{c}</th>" for c in cols) + f'</tr></thead><tbody>{"".join(rows)}</tbody></table>'
 

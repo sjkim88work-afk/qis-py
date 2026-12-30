@@ -20,7 +20,7 @@ from test_supaudit import T, db_of, env  # noqa: F401 — env 는 fixture
 
 def ncr(i, **k):
     return {"id": i, "no": f"NCR-2610-{i[1:].zfill(3)}", "basis": "공정 감사", "supplierId": "s1", "issueDate": "2026-10-05", "auditDate": "2026-10-02",
-            "auditType": "제품 감사", "auditRef": "PA-7", "title": "토크", "finding": "기록 없음", "reqType": "8D 보고서", "owner": "김담당",
+            "auditType": "제품 감사", "auditRef": "PA-7", "title": "토크", "partNo": "P-1", "partName": "커버", "finding": "기록 없음", "reqType": "8D 보고서", "owner": "김담당",
             "requestDate": "2026-10-05", "notifyDate": "2026-10-05", "dueDate": "2026-10-12", "defectIds": [],
             "logs": [{"id": "l1", "date": "2026-10-06", "kind": "연락", "text": "독촉 전화"}], **k}
 
@@ -41,6 +41,7 @@ def test_groups_and_fields():
     assert [len(a["findings"]) for a in p.news] == [2, 1] and [a["no"] for a in p.news] == ["SA-26-001", "SA-26-002"] and not p.left
     a, (f1, f2) = p.news[0], p.news[0]["findings"]
     assert (a["kind"], a["scope"], a["doneDate"], a["planDate"], a["result"]) == ("정기 심사", "제품", "2026-10-02", "", "")
+    assert S.product(a) == "커버 · P-1"
     assert f1["text"] == "토크\n기록 없음" and "교육 누락" in f1["action"] and (f1["replyDate"], f1["okDate"]) == ("2026-10-11", "2026-11-20")
     assert S.f_state(db, f1).key == "done" and S.f_state(db, f2).t == "회신 지연 79일" and f1["level"] == "미정"
     assert f1["ncr"] == db.by_id("ncrs", "n1") and f1["ncrNo"] == "NCR-2610-001"
