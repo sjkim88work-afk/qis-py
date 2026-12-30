@@ -113,7 +113,7 @@ def _aud(db: Db, a: dict, st: str, why: str) -> Item:
 def plan(db: Db, y: str) -> list[Item]:
     return [_aud(db, a, "ok" if a.get("doneDate") else "gap" if db.today > s(a["planDate"]) else "wait",
                  f"계획 {a['planDate']} · " + (f"실시 {a['doneDate']}" if a.get("doneDate") else "실시 전"))
-            for a in SA.audits(db) if s(a.get("planDate") or "").startswith(y)]
+            for a in SA.year_audits(db, y) if a.get("planDate")]
 
 
 def report(db: Db, y: str) -> list[Item]:

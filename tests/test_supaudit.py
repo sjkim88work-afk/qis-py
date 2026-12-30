@@ -12,6 +12,7 @@ from qis.domain import Db
 from qis.domain import followup as F
 from qis.domain import master as M
 from qis.domain import supaudit as S
+from qis.domain import supaudit_print as P
 from qis.paths import db_path
 from qis.ui import undo
 from qis.ui.pages import issue_form as UI
@@ -198,3 +199,69 @@ def test_wheel_does_not_change_combo(env):
         QApplication.sendEvent(w, QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
                                               Qt.NoScrollPhase, False))
         assert w.currentIndex() == i
+
+
+# ---- 연간 계획 · 실적 ----
+def test_year_rows_and_sum():
+    db = db_of(aud("a1", **DONE), aud("a2", planDate="2026-11-05"), aud("a3", planDate="2026-12-31", doneDate="2027-01-04"),
+               aud("a4", planDate="2027-02-01"), aud("a5", planDate="2027-01-20", planDate0="2026-10-02"))
+    r = S.year_rows(db, "2026")
+    assert [x.name for x in r] == ["가나"] and [x.name for x in S.year_rows(db, "2026", True)] == ["가나", "다라"]
+    assert sorted(r[0].plan) == [10, 11, 12] and sorted(r[0].real) == [11, 12]
+    assert [S.plan_txt(a, "2026") for a in r[0].plan[10]] == ["○ 10/2\n→ 27-01-20"]
+    assert [S.real_txt(a, "2026") for m in (11, 12) for a in r[0].real[m]] == ["지연", "● 12/20", "● 27-01-04"]
+    k = S.year_sum(db, "2026")
+    assert (k["plan"], k["done"], k["rate"], k["intime"], k["late"], k["moved"]) == (4, 2, "50%", 1, 1, 1)
+    assert S.year_sum(db, "2030")["rate"] == "-" and S.plan_years(db) == ["2027", "2026"]
+
+
+def test_approved_plan_date_is_kept():
+    db = db_of(aud())
+    v = {"okDate": "2026-01-05", "docs": ["x"], "note": ""}
+    move = lambda day: S.save(db, "a1", {**db.by_id("saudits", "a1"), "planDate": day}).record  # noqa: E731
+    assert "planDate0" not in move("2027-01-10")                                       # 결재 전에는 계획을 고친 것
+    assert S.save_plan(db, "2026", {**v, "okDate": "2026-12-31"})[1]
+    db.settings.update(S.save_plan(db, "2026", v)[0][0][2])
+    r = move("2027-01-10")
+    assert r["planDate0"] == "2026-12-10" and [a["id"] for a in S.year_audits(db_of(r), "2026")] == ["a1"]
+    db.put("saudits", r)
+    assert move("2027-02-01")["planDate0"] == "2026-12-10" and "planDate0" not in move("2026-12-10")
+
+
+def test_print_has_blank_approval_and_escapes():
+    db = db_of(aud(**DONE, note="<b>x"), aud("a2", planDate="2026-11-05"))
+    p, r = P.year_html(db, "2026"), P.year_html(db, "2026", True)
+    assert p["fname"] == "2026년_협력사_심사_계획서.html" and p["landscape"] and "&lt;b&gt;x" in p["html"]
+    assert all(x in p["html"] for x in ("작성", "검토", "승인")) and p["html"].count('<td class="s"></td>') == 3
+    assert "실시율 50%" in r["html"] and "● 12/20" in r["html"] and "지연" in r["html"]
+    assert "심사 계획이 없습니다" in P.year_html(db, "2030")["html"]
+
+
+def test_year_screen_plan_copy_and_new_plan(env, monkeypatch):
+    db, w = env["db"], env["w"]
+    db.put("saudits", aud())
+    p = U.SupAuditPage(db, w)
+    p.kpis["done"].on_click()
+    t = p.ytable
+    assert p.mode == "year" and p.y() == "2026" and not t.isHidden() and p.table.isHidden()
+    row = next(i for i in range(0, t.rowCount(), 2) if t.item(i, 0).text() == "가나")
+    assert t.item(row, 13).text() == "○ 12/10" and t.item(row + 1, 13).text() == "지연"
+    got = []
+    monkeypatch.setattr(p, "open", lambda rid, **k: got.append((rid, k)))
+    p._year_go(row, 13)
+    p._year_go(row, 4)
+    p._year_go(row + 1, 4)                                                            # 빈 실적 칸은 아무 일도 없음
+    assert got == [("a1", {}), (None, {"sup": "s1", "plan": "2026-03-01"})]
+    d = U.AuditDialog(db, w, sup="s1", plan="2027-03-01")
+    assert d.sup.currentData() == "s1" and d.d_plan.iso() == "2027-03-01"
+
+    d = U.PlanDialog(db, w, "2026")
+    d.day.set_iso("2026-01-05")
+    d.docs.add_sources([A.Source.from_bytes("결재본.pdf", b"%PDF-1.4 z")])
+    assert d.save()
+    rec = S.plan_rec(Db.from_store(Store(db_path(env["data"])), today=T), "2026")
+    assert rec["okDate"] == "2026-01-05" and (env["data"] / "files" / rec["docs"][0][:2] / f"{rec['docs'][0]}.json").exists()
+    p._fill()
+    assert "결재 2026-01-05" in p.plan_msg.text()
+    p.set_mode("audit")
+    assert p.ytable.isHidden() and p.ybar.isHidden() and not p.table.isHidden()

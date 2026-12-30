@@ -5,6 +5,8 @@ NCR 건수 · 회신율 · PPM · 협력사 F/U 는 이 묶음을 읽지 않는�
 기록 한 건 = 심사 한 번:
 {id, no, supplierId, supplierName, kind, scope, planDate, auditor, doneDate, result, note, reportDocs: [첨부 id], findings: [지적]}
 지적 = {id, seq, level, text, reqDate, dueDate, replyDate, action, docs: [첨부 id], okDate, okBy}
+planDate0 = 결재받은 계획의 계획일 — 그 해 계획서에 결재일이 있을 때 계획일을 바꾸면 남김 (계획 대비 실적은 이 날짜로 셈).
+해마다의 계획서 (결재일 · 결재본 첨부 · 메모) 는 설정 문서의 saPlans {연도: {okDate, docs, note}}.
 흐름: 계획 → 실시 → 보고서 첨부 → 지적마다 (개선 요청 → 개선 결과 회신 → 확인 · 종결) → 완료. 판정은 모두 날짜에서 계산한다.
 """
 from __future__ import annotations
@@ -194,7 +196,7 @@ def kpis(db: Db) -> dict:
     late = [a for a in A if _late(db, a)]
     soon = [a for a in A if in_view(db, a, "soon")]
     fs = [f for a in A for f in open_findings(a)]
-    plan = [a for a in A if s(a.get("planDate") or "")[:4] == year]
+    plan = year_audits(db, year)
     done = [a for a in plan if a.get("doneDate")]
     fl = sum(1 for f in fs if f_state(db, f).late)
     return {
@@ -210,14 +212,119 @@ def badge_n(db: Db) -> int:
     return sum(1 for a in audits(db) if _late(db, a))
 
 
+# ---- 연간 계획 · 실적 ----
+PLAN_KEY = "saPlans"
+
+
+def base_day(a: dict) -> str:
+    """계획 대비 실적의 기준 — 결재받은 계획일 (바꾼 적이 없으면 지금 계획일)."""
+    return s(a.get("planDate0") or a.get("planDate") or "")
+
+
+def year_audits(db: Db, y: str) -> list[dict]:
+    return sorted((a for a in audits(db) if base_day(a)[:4] == y), key=lambda a: (base_day(a), s(a.get("no") or "")))
+
+
+def plan_years(db: Db) -> list[str]:
+    """고를 연도 — 기록이 있는 해와 올해 · 내년 (내년 계획을 올해 말에 씀)."""
+    now = int(db.today[:4])
+    ys = {str(now), str(now + 1)} | {base_day(a)[:4] for a in audits(db)}
+    return sorted((y for y in ys if len(y) == 4 and y.isdecimal()), reverse=True)
+
+
+def plan_rec(db: Db, y: str) -> dict:
+    """그 해 계획서 — {okDate: 결재일, docs: [첨부 id], note}."""
+    box = db.settings.get(PLAN_KEY)
+    x = box.get(y) if isinstance(box, dict) else None
+    x = x if isinstance(x, dict) else {}
+    return {"okDate": s(x.get("okDate") or ""), "docs": list(_arr(x.get("docs"))), "note": s(x.get("note") or "")}
+
+
+def save_plan(db: Db, y: str, v: dict) -> tuple[list, str]:
+    """돌려줌: (저장할 것, 오류 글). 다른 설정은 그대로."""
+    if (v.get("okDate") or "") > db.today:
+        return [], "결재일은 오늘 이후일 수 없습니다"
+    st = copy.deepcopy(db.settings)
+    box = st.get(PLAN_KEY)
+    st[PLAN_KEY] = {**(box if isinstance(box, dict) else {}),
+                    y: {"okDate": v.get("okDate") or "", "docs": list(_arr(v.get("docs"))), "note": js_trim(v.get("note") or "")}}
+    return [("doc", "settings", st)], ""
+
+
+@dataclass
+class YearRow:
+    """협력사 한 곳의 한 해 — 달 (1~12) 마다 계획한 심사와 실시한 (또는 실시가 늦은) 심사."""
+    sid: str
+    name: str
+    items: list[dict]
+    plan: dict[int, list[dict]]
+    real: dict[int, list[dict]]
+
+    @property
+    def done(self) -> int:
+        return sum(1 for a in self.items if a.get("doneDate"))
+
+
+def _month_in(d: str, y: str) -> int:
+    """그 해의 달. 다음 해로 넘어간 날은 12월, 앞선 해는 1월 칸에 (날짜를 모두 적음)."""
+    return int(d[5:7]) if d[:4] == y else 12 if d[:4] > y else 1
+
+
+def plan_late(db: Db, a: dict) -> bool:
+    return not a.get("doneDate") and bool(_over(db, a.get("planDate")))
+
+
+def year_rows(db: Db, y: str, every: bool = False) -> list[YearRow]:
+    """every: 계획이 없는 협력사도 (화면에서 빈칸을 눌러 계획을 넣음)."""
+    by: dict[tuple, list] = {(sp["id"], s(sp.get("name") or "")): [] for sp in db.c["suppliers"]} if every else {}
+    for a in year_audits(db, y):
+        by.setdefault((s(a.get("supplierId") or ""), sup_name(db, a)), []).append(a)
+    out = []
+    for (sid, name), items in by.items():
+        r = YearRow(sid, name, items, {}, {})
+        for a in items:
+            r.plan.setdefault(int(base_day(a)[5:7]), []).append(a)
+            if a.get("doneDate") or plan_late(db, a):
+                r.real.setdefault(_month_in(a.get("doneDate") or a["planDate"], y), []).append(a)
+        out.append(r)
+    return sorted(out, key=lambda r: r.name)
+
+
+def year_sum(db: Db, y: str) -> dict:
+    """계획 · 실시 · 실시율 (%) · 계획한 달 안에 실시 · 지연 · 계획일 변경 · 지적 · 종결."""
+    A = year_audits(db, y)
+    done = [a for a in A if a.get("doneDate")]
+    fs = [f for a in A for f in findings(a)]
+    return {"plan": len(A), "done": len(done), "rate": rate(len(done), len(A)), "intime": sum(1 for a in done if a["doneDate"][:7] <= base_day(a)[:7]),
+            "late": sum(1 for a in A if plan_late(db, a)), "moved": sum(1 for a in A if a.get("planDate0")),
+            "find": len(fs), "closed": sum(1 for f in fs if f.get("okDate"))}
+
+
+def rate(n: int, of: int) -> str:
+    return f"{n * 100 // of}%" if of else "-"
+
+
+def _md(d: str, y: str) -> str:
+    """달 칸 안의 날짜 — 그 해면 '12/10', 다른 해면 '27-01-05'."""
+    return f"{int(d[5:7])}/{int(d[8:10])}" if d[:4] == y else d[2:]
+
+
+def plan_txt(a: dict, y: str) -> str:
+    return f"○ {_md(base_day(a), y)}" + (f"\n→ {_md(a['planDate'], y)}" if a.get("planDate0") else "")
+
+
+def real_txt(a: dict, y: str) -> str:
+    return f"● {_md(a['doneDate'], y)}" if a.get("doneDate") else "지연"
+
+
 # ---- 등록 · 수정 ----
 def next_no(db: Db, day: str) -> str:
     return docno.next_no(COLL, db.settings, audits(db), day or db.today)
 
 
-def blank(db: Db, supplier_id: str = "") -> dict:
+def blank(db: Db, supplier_id: str = "", plan: str = "") -> dict:
     owners = db.settings.get("owners") or []
-    return {"supplierId": supplier_id, "kind": KINDS[0], "scope": SCOPES[0], "planDate": "", "auditor": owners[0] if owners else "",
+    return {"supplierId": supplier_id, "kind": KINDS[0], "scope": SCOPES[0], "planDate": plan, "auditor": owners[0] if owners else "",
             "doneDate": "", "result": "", "note": "", "reportDocs": [], "findings": []}
 
 
@@ -276,6 +383,10 @@ def save(db: Db, rid: str | None, o: dict, now: str | None = None, new_id: str |
         return Built(error=err)
     if old is not None:
         r = {**copy.deepcopy(old), **o, "updatedAt": now}
+        was = s(old.get("planDate") or "")
+        first = r.pop("planDate0", "") or (was if was != o["planDate"] and plan_rec(db, was[:4])["okDate"] else "")
+        if first and first != o["planDate"]:         # 결재받은 계획일은 남김 (제자리로 돌리면 지움)
+            r["planDate0"] = first
     else:
         r = {"id": new_id or uid(), "no": next_no(db, o["planDate"]), **o, "createdAt": now, "updatedAt": now}
     return Built(changes=[(COLL, r["id"], r)], record=r, message=f"{name} 협력사 심사 {r['no']} 저장됨 — {state(db, r).t}")
