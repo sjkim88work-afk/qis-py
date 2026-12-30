@@ -194,6 +194,53 @@ def test_crit_opens_as_popup(env, qapp):
     d2.close()
 
 
+def test_done_date_completes_due_and_auto_log(env):
+    """완료일자를 넣으면 완료, 기한은 항목마다 바꿈, 저장하면 바뀐 내용이 진행 기록에 저절로 (2026-12-31 사용자)."""
+    db, w, data = env["db"], env["writer"], env["data"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    dlg.pick("rca")
+    base = Q.qq_base(db.by_id("qrqcs", "w3"), Q.QQ_CK["rca"])
+    assert dlg.ed_due.iso() == base
+    dlg.sbtn["R"].click()
+    dlg.ed_done.set_iso(TODAY)                                             # 완료일자 → 완료 · 확인자
+    assert dlg.draft.s == "G" and dlg.sbtn["G"].isChecked() and dlg.draft.checker
+    dlg.sbtn["Y"].click()                                                  # 되돌리면 완료일자를 비움
+    assert dlg.draft.done == "" and not dlg.ed_done.iso()
+    dlg.ed_due.set_iso("2099-01-05")
+    dlg.ed_note.setPlainText("금형 점검")
+    n = len(_rec(data, "qrqcs", "w3")["logs"])
+    assert dlg.crit_save()
+    r = _rec(data, "qrqcs", "w3")
+    assert r["crit"]["rca"]["due"] == "2099-01-05" and Q.qq_plan(r, Q.QQ_CK["rca"]) == "2099-01-05" and not Q.qq_over(db, r, Q.QQ_CK["rca"])
+    assert len(r["logs"]) == n + 1 and r["logs"][-1]["sys"] and "상세내용: 금형 점검" in r["logs"][-1]["text"] and f"기한 {base} → 2099-01-05" in r["logs"][-1]["text"]
+    dlg.pick("rca")                                                        # 상태가 그대로여도 바뀐 내용은 남음
+    dlg.ed_note.setPlainText("금형 점검 · 교체")
+    assert dlg.crit_save()
+    x = _rec(data, "qrqcs", "w3")["logs"]
+    assert len(x) == n + 2 and x[-1]["kind"] == "항목 기록" and x[-1]["text"] == "2D 원인분석\n상세내용: 금형 점검 · 교체"
+    dlg.pick("rca")
+    assert dlg.crit_save() and len(_rec(data, "qrqcs", "w3")["logs"]) == n + 2      # 바뀐 것이 없으면 남기지 않음
+    dlg.pick("rca")
+    dlg.ed_due.set_iso(base)                                               # 정해진 기한으로 되돌리면 따로 적지 않음
+    assert dlg.crit_save() and "due" not in _rec(data, "qrqcs", "w3")["crit"]["rca"]
+
+
+def test_log_form_opens_as_popup(env, qapp):
+    """'+ 조치 · 진행 기록 남기기' 는 팝업 — 기록이 없는 건도 저절로 뜨지 않고, 저장하면 닫힘."""
+    db, w = env["db"], env["writer"]
+    dlg = UQ.QrqcDialog(db, w, "w3")
+    dlg.show()
+    qapp.processEvents()
+    lw = dlg.logw
+    assert lw.mode is None and not lw.pop.isVisible() and lw.btn["add"].isEnabled()
+    lw.btn["add"].click()
+    assert lw.pop.isVisible() and lw.pop.isModal() and lw.e_text.window() is lw.pop and lw.b_save.window() is lw.pop
+    lw.e_text.setPlainText("라인 점검")
+    lw.b_save.click()
+    assert not lw.pop.isVisible() and dlg.isVisible() and _rec(env["data"], "qrqcs", "w3")["logs"][-1]["text"] == "라인 점검"
+    dlg.close()
+
+
 def test_save_all_saves_draft_and_log(env):
     db, w, data = env["db"], env["writer"], env["data"]
     dlg = UQ.QrqcDialog(db, w, "w3")
@@ -407,3 +454,42 @@ def test_defect_from_qrqc_retry_when_issue_refused(env, monkeypatch):
     assert r["defectIds"].count(did) == 1 and sum(1 for x in r["logs"] if x["kind"] == "연결") == 1
     i = _rec(data, "issues", "qi1")
     assert i["defectIds"].count(did) == 1 and sum(1 for x in i["logs"] if x["kind"] == "분류" and "불량 등록" in x["text"]) == 1
+
+
+def test_log_lists_add_and_delete(env, monkeypatch):
+    """구분 · 방법 목록에 항목 더하기 · 지우기 — 바로 저장, 더한 것을 고름, 쓰던 글은 그대로, 지워도 쓴 기록의 값은 그대로."""
+    from qis.domain import logs as G, settings as ST
+    from qis.ui.pages import logbook as LB
+    db, w, data = env["db"], env["writer"], env["data"]
+    lw = UQ.QrqcDialog(db, w, "w3").logw
+    lw._act("add")
+    lw.e_text.setPlainText("쓰던 글")
+
+    def use(which, *names):
+        def go(self):
+            for n in names:
+                self.e_new.setText(n)
+                assert self.add()
+            return 1
+        monkeypatch.setattr(LB.ListDialog, "exec", go)
+        lw.edit_list(which)
+    use("kind", "라인 정지", " 공정  감사 ")
+    use("method", "화상 회의")
+    assert lw.e_kind.currentData() == "공정 감사" and lw.e_method.currentData() == "화상 회의" and lw.e_text.toPlainText() == "쓰던 글"
+    assert G.kinds_of(db, "qrqc")[-3:] == ["라인 정지", "공정 감사", "기타"] and "라인 정지" not in G.kinds_of(db, "issue")
+    assert G.methods_of(db)[-2:] == ["화상 회의", "기타"]
+    assert _rec(data, "doc", "settings")["logLists"] == {"qrqc": ["라인 정지", "공정 감사"], "method": ["화상 회의"]}
+    assert lw.commit()
+    x = _rec(data, "qrqcs", "w3")["logs"][-1]
+    assert (x["kind"], x["method"]) == ("공정 감사", "화상 회의")
+    for n in ("", "공정 감사", "교육", "상태 변경"):           # 빈 이름 · 겹침 · 처음부터 있는 것 · 자동 기록이 쓰는 이름
+        r = ST.add_log_item(db, "kind", "qrqc", n)
+        assert not r.changes and r.toasts
+    for which, n in (("kind", "공정 감사"), ("method", "화상 회의")):
+        dlg = LB.ListDialog(lw, db, w, which, "qrqc")
+        dlg.lst.setCurrentRow(G.added(db, which, "qrqc").index(n))
+        assert dlg.remove()
+    assert G.added(db, "kind", "qrqc") == ["라인 정지"] and G.added(db, "method") == []
+    k = next(i for i, y in enumerate(lw.book.own) if y["id"] == x["id"])
+    lw._mode(("edit", k))
+    assert lw.e_kind.currentData() == "공정 감사" and lw.e_method.currentData() == "화상 회의"

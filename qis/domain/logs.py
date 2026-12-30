@@ -51,9 +51,36 @@ def cfg(kind: str) -> dict:
     return LOGCFG.get(kind) or LOGCFG["defect"]
 
 
-def kinds_of(kind: str) -> list[str]:
-    """기록 구분 목록 (v6 LOGCFG.kinds)."""
-    return cfg(kind)["kinds"]
+def _with(base: list[str], more: list[str]) -> list[str]:
+    """처음부터 있는 항목 + 더한 항목 ('기타' 는 늘 끝)."""
+    a = [x for x in base if x != "기타"]
+    return [*a, *(x for x in more if x not in base), *(["기타"] if "기타" in base else [])]
+
+
+def list_key(which: str, kind: str) -> str:
+    """더한 항목을 두는 이름 (설정 logLists) — 구분은 창마다 (불량 · NCR 은 같은 목록), 방법은 모두 함께."""
+    return "method" if which == "method" else "defect" if kind == "ncr" else kind
+
+
+def base_list(which: str, kind: str) -> list[str]:
+    return LOG_METHODS if which == "method" else cfg(kind)["kinds"]
+
+
+def added(db: Db, which: str, kind: str = "defect") -> list[str]:
+    """사용자가 목록에 더한 항목 (v6.1 에 없음)."""
+    m = db.settings.get("logLists")
+    v = m.get(list_key(which, kind)) if isinstance(m, dict) else None
+    return [x for x in v if isinstance(x, str) and x] if isinstance(v, list) else []
+
+
+def kinds_of(db: Db, kind: str) -> list[str]:
+    """기록 구분 목록 (v6 LOGCFG.kinds + 더한 항목)."""
+    return _with(cfg(kind)["kinds"], added(db, "kind", kind))
+
+
+def methods_of(db: Db) -> list[str]:
+    """방법 목록 (+ 더한 항목)."""
+    return _with(LOG_METHODS, added(db, "method"))
 
 
 def text_label(kind: str) -> str:

@@ -23,6 +23,8 @@ from qis.domain import qrqc_form as QF
 from qis.domain.js import js_str
 from qis.write.writer import diff
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
 GOLD = json.loads((Path(__file__).parent / "golden" / "qrqc_v61.json").read_text(encoding="utf-8"))
 BY = {c["name"]: c for c in GOLD["cases"]}
 BASE = {(r["coll"], r["id"]): r["data"] for r in GOLD["base"]}
@@ -217,7 +219,7 @@ def test_qrqc_form_same_as_v6(case):
             book = G.open_book(db, "qrqc", cur)
             d = G.draft_defaults(db, "qrqc", NOW_MIN)
             v = {**d, **op[1]}
-            assert {"date": d["date"], "band": d["band"], "time": d["time"], "kind": d["kind"], "kinds": G.kinds_of("qrqc")} == want["logDraft"]
+            assert {"date": d["date"], "band": d["band"], "time": d["time"], "kind": d["kind"], "kinds": G.kinds_of(db, "qrqc")} == want["logDraft"]
             b = G.add_log(db, book, v["date"], v["band"], v["time"], v["kind"], v["party"], v["method"], v["text"], v["result"], now=NOW,
                           new_id=(new_logs(want["changes"], "qrqcs", cur) or [None])[0])
             assert not b.error, b.error

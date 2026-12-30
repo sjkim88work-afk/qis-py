@@ -82,7 +82,9 @@ def status(db: Db, i: dict) -> str:
         return "종결"
     if links(db, i)["n"]:
         return "분류 완료" if open_follow(db, i) else "종결 대기"
-    return "조사 중" if any(l.get("kind") in ("인터뷰", "회의", "조사 · 측정", "기타") for l in logs_live(i)) else "접수"
+    # 사용자가 목록에 더한 구분도 '기타' 처럼 조사 중으로 봄 (목록에서 지운 뒤에도 같게 — 이름이 아니라 '처음부터 있는 것이 아님' 으로)
+    early = ("발견", "격리", "공유", *ISS_SYS)
+    return "조사 중" if any(truthy(l.get("kind")) and l["kind"] not in early for l in logs_live(i)) else "접수"
 
 
 def close_wait(db: Db, i: dict) -> bool:

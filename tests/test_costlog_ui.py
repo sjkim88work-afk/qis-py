@@ -163,10 +163,14 @@ def test_log_add_edit_void_move_delete(env):
     assert dlg.changed
 
 
-def test_log_first_entry_opens_form_and_readonly(env):
+def test_log_form_is_popup_and_readonly(env):
     db, w = env["db"], env["writer"]
     dlg = UL.LogDialog(db, w, "y1")
-    assert dlg.mode == ("add",) and dlg.form.isVisibleTo(dlg)          # 기록이 없으면 쓰는 칸이 열려 있음
+    assert dlg.mode is None and not dlg.pop.isVisible()                # 쓰는 칸은 '기록 남기기' 를 눌러야 팝업으로 (2026-12-31 사용자)
+    dlg.btn["add"].click()
+    assert dlg.mode == ("add",) and dlg.pop.isVisible() and dlg.pop.isModal() and dlg.pop.isAncestorOf(dlg.form)
+    dlg.e_text.setPlainText("현장 확인")
+    assert dlg.commit() and not dlg.pop.isVisible() and _rec(env["data"], "y1")["logs"][-1]["text"] == "현장 확인"
     ro = UL.LogDialog(db, None, "y2", readonly_reason="시험")
     assert not ro.btn["add"].isVisible() and not ro.form.isVisibleTo(ro) and not ro.commit()
 
@@ -210,7 +214,8 @@ def test_defect_log_to_linked_ncr(env):
     db = Db.from_store(store, today=TODAY)
     store.close()
     dlg = UL.LogDialog(db, w, "y3")
-    assert dlg.mode == ("add",) and dlg.to_ncr.isVisibleTo(dlg) and "NCR-2612-009" in dlg.to_ncr.text()
+    dlg._act("add")
+    assert dlg.mode == ("add",) and dlg.to_ncr.isVisibleTo(dlg.pop) and "NCR-2612-009" in dlg.to_ncr.text()
     assert not dlg.to_ncr.isChecked()                                  # 기본은 이 불량에 남김 (v6.1 과 같음)
     dlg.e_text.setPlainText("협력사 회신 확인")
     dlg.to_ncr.setChecked(True)
@@ -221,7 +226,8 @@ def test_defect_log_to_linked_ncr(env):
     assert any(x.get("text") == "협력사 회신 확인" and x.get("src") == "NCR" for x in dlg.rows)   # 불량 창에도 보임
     nd = UL.LogDialog(db, w, "n9", kind="ncr")
     assert [x["text"] for x in nd.rows if not x.get("auto")] == ["협력사 회신 확인"] and nd.book.own
-    assert not nd.to_ncr.isVisibleTo(nd)                                # NCR 창에는 이 칸이 없음
+    nd._act("add")
+    assert not nd.to_ncr.isVisibleTo(nd.pop)                                # NCR 창에는 이 칸이 없음
     # 체크하지 않으면 예전처럼 불량에 남김
     dlg._act("add")
     dlg.to_ncr.setChecked(False)
@@ -229,7 +235,8 @@ def test_defect_log_to_linked_ncr(env):
     assert dlg.commit() and [l["text"] for l in _rec(env["data"], "y3")["logs"]] == ["현장 확인"]
     # 연결 NCR 이 없는 불량에는 칸이 없음
     other = UL.LogDialog(db, w, "y1")
-    assert other.mode == ("add",) and not other.to_ncr.isVisibleTo(other)
+    other._act("add")
+    assert other.mode == ("add",) and not other.to_ncr.isVisibleTo(other.pop)
 
 
 def test_add_log_to_ncr_domain(env):

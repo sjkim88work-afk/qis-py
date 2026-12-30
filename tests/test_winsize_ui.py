@@ -311,6 +311,12 @@ def test_dialogs_fit_screen(env, monkeypatch, sw, sh):
         d.show()
         QApplication.processEvents()
         assert d.width() <= sw - fit.PAD_W and d.height() <= sh - fit.PAD_H, (name, d.size(), d.minimumSizeHint())
+        if name == "logbook":               # 쓰는 칸과 저장은 팝업에 — 팝업도 화면 안인지 봄
+            own = d                          # noqa: F841 (팝업의 주인 창을 붙들어 둠)
+            d.btn["add"].click()
+            d = d.pop
+            QApplication.processEvents()
+            assert d.width() <= sw - fit.PAD_W and d.height() <= sh - fit.PAD_H, (name, d.size())
         saves = [b for b in d.findChildren(QPushButton) if b.text() in SAVE and b.isVisible()]
         assert saves, name
         for b in saves:

@@ -233,7 +233,7 @@ class NudgeDialog(QDialog):
         v = QVBoxLayout(self)
         f = QFormLayout()
         self.method = Combo()
-        for m in G.LOG_METHODS:
+        for m in G.methods_of(db):
             self.method.addItem(m, m)
         self.method.setCurrentIndex(max(0, self.method.findData(d["method"])))
         self.party = QLineEdit(d["party"])

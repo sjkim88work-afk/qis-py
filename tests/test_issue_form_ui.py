@@ -414,7 +414,7 @@ def test_issue_delete_partial_failure_notice(env):
 
 
 def test_issue_log_long_text_not_clipped(env, qapp):
-    """기록 팝업의 칸에 긴 글 — 칸이 창 높이에 막혀 아래가 잘리지 않음 (굴림 영역 안에서 다 보임 · 결과 칸은 위로 맞춤)."""
+    """기록 팝업의 칸에 긴 글 — 칸이 창 높이에 막혀 아래가 잘리지 않음 (굴림 영역 안에서 다 보임 · 결과 칸은 그 아래)."""
     from PySide6.QtWidgets import QScrollArea
     dlg = UI.IssueDialog(env["db"], env["writer"], "u1")
     dlg.resize(1180, 760)
@@ -431,7 +431,7 @@ def test_issue_log_long_text_not_clipped(env, qapp):
     bottom = e.mapTo(body, e.rect().bottomLeft()).y()
     assert e.height() > 360 and bottom <= body.height()                 # 칸 전체가 굴림 내용 안에 있음 (잘리지 않음)
     assert body.height() > sc.viewport().height()                       # 창보다 길면 굴려 봄
-    assert lw.e_result.y() == e.y()                                     # 결과 칸은 내용 칸과 같은 높이에서 시작
+    assert lw.e_result.y() > e.geometry().bottom() and lw.e_result.width() == e.width()      # 결과 칸은 내용 칸 아래, 같은 너비
     lw.pop.activateWindow()                                             # 끝 줄에서 쓰면 굴림이 따라 내려감
     e.setFocus()
     c = e.textCursor()
