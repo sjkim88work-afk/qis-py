@@ -44,6 +44,7 @@ from .pages.rca import RcaPage
 from .pages.sup import SupPage
 from .pages.supaudit import SupAuditPage
 from .pages.followup import FollowupPage
+from .pages.auditview import AuditViewPage
 from .pages.copq import CopqPage
 from .pages.kpi import KpiPage
 from .pages.settings import SettingsPage
@@ -52,7 +53,7 @@ from .gone import gone
 
 # 묶음: 우리가 직접 푸는 일 (내부 공정: 신속대응 → RCA) 과 협력사에 요구하는 일 (NCR → 대책서) 을 나눔 — v6.1 과 일부러 다름
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
-    ("현황", [("fu", "협력사 F/U")]),         # 첫 화면 (2026-12-30 사용자 요청) — v6.1 대시보드의 기능은 보고서 · KPI · 진행 현황으로 나눠 옮김
+    ("현황", [("fu", "협력사 F/U"), ("aview", "심사 현황")]),         # 첫 화면 (2026-12-30 사용자 요청) — v6.1 대시보드의 기능은 보고서 · KPI · 진행 현황으로 나눠 옮김
     ("이슈 관리", [("issue", "이슈")]),
     ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
     ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
@@ -79,6 +80,7 @@ CLOSE_ASK = _close_ask            # 시험에서 바꿔 끼움
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "fu": lambda s, w: FollowupPage(w.db, w.writer, w.readonly_reason, nav=w.go, admin=w.user is None or w.user["role"] == "admin"),
+    "aview": lambda s, w: AuditViewPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "report": lambda s, w: ReportPage(w.db, w.writer, w.readonly_reason),
     "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
