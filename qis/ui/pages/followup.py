@@ -1,0 +1,380 @@
+"""협력사 F/U — 첫 화면. 끝나지 않은 협력사 부적합을 한 줄에 한 건씩: 단계 · 일정 · 지금 할 일 · 빠진 것 · 단추.
+
+판정과 글은 qis/domain/followup.py. 단추를 누르면 바로 그 일 (독촉 · 통보 완료 · 평가 …), 줄을 누르면 그 단계의 창이 열림.
+"""
+from __future__ import annotations
+
+from html import escape
+
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QStyle, QStyledItemDelegate,
+                               QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
+
+from ...domain import Db
+from ...domain import followup as F
+from ...domain.js import or_
+from ...i18n import tr
+from ..acts import ActRunner
+from ..colfit import fit_columns
+from ..flow import FlowRow
+from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
+from ..rowfit import fit_rows
+from ..theme import T
+from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
+from .issues import Kpi
+
+HEAD = ["협력사 · 부적합", "어디까지 진행되었나", "일정", "지금 할 일", "빠진 것", ""]
+C_CASE, C_STEPS, C_DUE, C_DO, C_MISS, C_BTN = range(len(HEAD))
+ROW_ROLE = Qt.UserRole + 40
+STEP_W = 58            # 단계 한 칸의 너비
+MISS_MAX = 3
+NEED_WRITER = ("ncrQuickNotify", "ncrNudge", "ncrFromDefect")
+
+
+class FuModel(QAbstractTableModel):
+    def __init__(self):
+        super().__init__()
+        self.rows: list[F.Row] = []
+        self.can_write = True
+
+    def set_rows(self, rows: list[F.Row]) -> None:
+        self.beginResetModel()
+        self.rows = rows
+        self.endResetModel()
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(HEAD)
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        return tr(HEAD[section]) if orientation == Qt.Horizontal and role == Qt.DisplayRole else None
+
+    def button(self, r: F.Row) -> tuple[str, tuple]:
+        """단추 (글, 할 일). 보기 전용이면 저장하는 단추 대신 열기."""
+        return (F.OPEN, r.go) if not self.can_write and r.act and r.act[0] in NEED_WRITER else (r.btn, r.act)
+
+    def html(self, r: F.Row, c: int) -> str | None:
+        if c == C_CASE:
+            tag = f" {badge(r.tag, 'warn')}" if r.tag else ""
+            return f"<b>{escape(r.sup)}</b> {muted(r.no)}{tag}<br>{escape(' · '.join(x for x in (r.part, r.what) if x))}"
+        if c == C_DUE:
+            return badge(*F.due_badge(r))
+        if c == C_DO:
+            do = escape(r.do) if r.who == "wait" else f"<b>{escape(r.do)}</b>"
+            return do + (f"<br>{muted(r.detail)}" if r.detail else "")
+        if c == C_MISS:
+            if not r.missing:
+                return badge("없음", "ok")
+            more = len(r.missing) - MISS_MAX
+            return "<br>".join(badge(x, "warn") for x in r.missing[:MISS_MAX]) + (f" {muted(f'외 {more}개')}" if more > 0 else "")
+        return None
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        r, c = self.rows[index.row()], index.column()
+        if role == ROW_ROLE:
+            return r
+        if role == HTML_ROLE:
+            return self.html(r, c)
+        if role == Qt.ToolTipRole:
+            if c == C_STEPS:
+                return "\n".join(f"{x['l']}: {x['t']}" for x in r.steps)
+            if c == C_MISS and r.missing:
+                return "\n".join(r.missing)
+        if role == Qt.AccessibleTextRole:             # 그림으로 그리는 칸도 읽어 주게
+            if c == C_STEPS:
+                return ", ".join(f"{x['l']} {x['t']}" for x in r.steps)
+            if c == C_BTN:
+                return self.button(r)[0]
+        return None
+
+
+def _back(dg: QStyledItemDelegate, p: QPainter, option, index) -> None:
+    """칸 바탕 · 줄 사이 선 · 고른 줄 (다른 칸과 같은 스타일로)."""
+    opt = QStyleOptionViewItem(option)
+    dg.initStyleOption(opt, index)
+    opt.text = ""
+    style = opt.widget.style() if opt.widget else QApplication.style()
+    style.drawControl(QStyle.CE_ItemViewItem, opt, p, opt.widget)
+
+
+class StepsDelegate(QStyledItemDelegate):
+    """단계 칸 — 동그라미 (끝남 ✓ · 지남 ! · 지금 ● · 남음 ○) 와 이름 · 날짜."""
+
+    def sizeHint(self, option, index):
+        return QSize(STEP_W * len(F.STEPS) + 12, 64)
+
+    def paint(self, p: QPainter, option, index):
+        r = index.data(ROW_ROLE)
+        _back(self, p, option, index)
+        if r is None:
+            return
+        col = {"done": T["ok"], "late": T["red"], "cur": T["pri"], "todo": T["mute3"], "skip": T["mute3"]}
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = option.rect
+        w = min(STEP_W, (rect.width() - 8) / len(r.steps))
+        y = rect.center().y() - 19
+        xs = [rect.left() + 4 + w * (i + 0.5) for i in range(len(r.steps))]
+        for i in range(1, len(xs)):
+            on = r.steps[i]["st"] == "done" and r.steps[i - 1]["st"] in ("done", "skip")
+            p.setPen(QPen(QColor(T["ok"] if on else T["line2"]), 2))
+            p.drawLine(QPointF(xs[i - 1] + 8, y), QPointF(xs[i] - 8, y))
+        small = QFont(option.font)
+        small.setPixelSize(11)
+        bold = QFont(small)
+        bold.setBold(True)
+        for x, st in zip(xs, r.steps):
+            c = QColor(col[st["st"]])
+            full = st["st"] in ("done", "late", "cur")
+            p.setPen(QPen(c, 1.6))
+            p.setBrush(c if full else QColor(T["card"]))
+            p.drawEllipse(QPointF(x, y), 7, 7)
+            p.setPen(QPen(QColor(T["on_pri"]), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            if st["st"] == "done":
+                p.drawPolyline([QPointF(x - 3, y), QPointF(x - 1, y + 2.4), QPointF(x + 3.2, y - 2.6)])
+            elif st["st"] == "late":
+                p.drawLine(QPointF(x, y - 3.4), QPointF(x, y + 0.6))
+                p.drawPoint(QPointF(x, y + 3.4))
+            hot = st["st"] in ("late", "cur")
+            p.setFont(bold if hot else small)
+            p.setPen(c if hot else QColor(T["ink"] if st["st"] == "done" else T["sub"]))
+            fm = p.fontMetrics()
+            for k, t in enumerate((st["l"], st["t"])):
+                over = 10 if hot and k else 0          # '재회신 D+13' 은 옆 칸 ('–') 으로 조금 넘어가도 됨
+                p.drawText(QRectF(x - w / 2 - over, y + 11 + k * 16, w + 2 * over, 16), Qt.AlignCenter,
+                           fm.elidedText(tr(t), Qt.ElideRight, int(w) + 2 * over))
+        p.restore()
+
+
+class ButtonDelegate(QStyledItemDelegate):
+    """단추 칸 — 협력사에 요청할 것 (독촉) 은 채운 단추, 나머지는 옅은 단추."""
+
+    def _font(self, option) -> QFont:
+        f = QFont(option.font)
+        f.setBold(True)
+        return f
+
+    def sizeHint(self, option, index):
+        from PySide6.QtGui import QFontMetrics
+        r = index.data(ROW_ROLE)
+        t = index.model().button(r)[0] if r is not None else ""
+        return QSize(QFontMetrics(self._font(option)).horizontalAdvance(tr(t)) + 44, 40)
+
+    def paint(self, p: QPainter, option, index):
+        r = index.data(ROW_ROLE)
+        _back(self, p, option, index)
+        if r is None:
+            return
+        lab, _act = index.model().button(r)
+        strong = r.who == "sup" and lab != F.OPEN
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setFont(self._font(option))
+        w = p.fontMetrics().horizontalAdvance(tr(lab)) + 28
+        box = QRectF(option.rect.left() + 6, option.rect.center().y() - 14, w, 28)
+        p.setPen(QPen(QColor(T["pri"] if strong else T["ctl"]), 1))
+        p.setBrush(QColor(T["pri"] if strong else (T["btn2"] or T["card"])))
+        rad = min(14, max(T["r_btn"], 3))
+        p.drawRoundedRect(box, rad, rad)
+        p.setPen(QColor(T["on_pri"] if strong else T["ink"]))
+        p.drawText(box, Qt.AlignCenter, tr(lab))
+        p.restore()
+
+
+class FuTable(QTableView):
+    """Enter 로도 그 줄의 단추를 누름 (마우스 없이)."""
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter) and self.currentIndex().isValid():
+            self.clicked.emit(self.currentIndex())
+            return
+        super().keyPressEvent(e)
+
+    def viewportEvent(self, e):
+        if e.type() == QEvent.MouseMove:
+            self.viewport().setCursor(Qt.PointingHandCursor if self.indexAt(e.position().toPoint()).isValid() else Qt.ArrowCursor)
+        return super().viewportEvent(e)
+
+
+class FollowupPage(QWidget, ActRunner):
+    def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
+        super().__init__(objectName="page")
+        self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
+        self.nav = nav or (lambda key, filt=None: None)
+        self.view = ""
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        w, v = page()
+        outer.addWidget(w)
+        top = FlowRow()
+        add_title(top, "협력사 F/U")
+        self.count = QLabel(objectName="muted")
+        top.addWidget(self.count)
+        top.addStretch(1)
+        self.add_btn = QPushButton("+ 불량 등록", objectName="primary")
+        self.add_btn.setEnabled(writer is not None)
+        self.add_btn.clicked.connect(lambda: self.run(("editDefect",)))
+        top.addWidget(self.add_btn)
+        v.addLayout(top)
+        self.status_msg = NoteLabel()
+        v.addWidget(self.status_msg)
+        kr = QHBoxLayout()
+        self.kpis = {k: Kpi(lambda k=k: self.set_view("" if self.view == k else k), compact=True) for k in F.VIEWS}
+        for k in self.kpis.values():
+            kr.addWidget(k, 1)
+        v.addLayout(kr)
+        box, pv = list_panel()
+        bar, bh = toolbar()
+        self.show_ = QComboBox()
+        for val, lab in (("", "전체"), ("sup", "협력사에 요청할 것"), ("me", "내가 처리할 것"), ("soon", "7일 안에 기한"), ("miss", "빠진 정보 · 자료")):
+            self.show_.addItem(lab, val)
+        self.show_.currentIndexChanged.connect(lambda _: self.set_view(self.show_.currentData()))
+        self.sup, self.owner = QComboBox(), QComboBox()
+        self.q = QLineEdit(placeholderText="검색 (협력사 · 번호 · 부품 · 할 일)")
+        self.q.setMinimumWidth(220)
+        self.q.setMaximumWidth(420)
+        bh.addWidget(self.show_)
+        for wdg in (self.sup, self.owner):
+            bh.addWidget(wdg)
+            wdg.currentIndexChanged.connect(lambda _: self._fill())
+        self._deb = QTimer(self, singleShot=True, interval=200)
+        self._deb.timeout.connect(self._fill)
+        self.q.textChanged.connect(lambda _: self._deb.start())
+        bh.addWidget(self.q)
+        bh.addStretch(1)
+        bh.addWidget(QLabel("급한 순 · 줄을 누르면 그 단계의 창이 열립니다", objectName="muted"))
+        pv.addWidget(bar)
+        self.model = FuModel()
+        self.model.can_write = writer is not None
+        t = self.table = FuTable()
+        t.setModel(self.model)
+        t.setItemDelegate(HtmlDelegate(t))
+        t.setItemDelegateForColumn(C_STEPS, StepsDelegate(t))
+        t.setItemDelegateForColumn(C_BTN, ButtonDelegate(t))
+        t.setMouseTracking(True)
+        t.setShowGrid(False)
+        t.setWordWrap(False)
+        t.verticalHeader().hide()
+        t.setSelectionBehavior(QTableView.SelectRows)
+        t.setSelectionMode(QTableView.SingleSelection)
+        t.setEditTriggers(QTableView.NoEditTriggers)
+        t.setVerticalScrollMode(QTableView.ScrollPerPixel)
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        t.clicked.connect(self._clicked)
+        t.setContextMenuPolicy(Qt.CustomContextMenu)
+        t.customContextMenuRequested.connect(self._menu)
+        pv.addWidget(t, 1)
+        self.empty = QLabel(objectName="muted", alignment=Qt.AlignCenter, wordWrap=True)
+        self.empty.setMinimumHeight(120)
+        pv.addWidget(self.empty, 1)
+        v.addWidget(box, 1)
+        self.refresh()
+
+    # ---- ActRunner ----
+    def note(self, t: str) -> None:
+        self.status_msg.setText(t)
+
+    # ---- 거르기 ----
+    def set_view(self, view: str) -> None:
+        self.view = view
+        self.show_.blockSignals(True)
+        self.show_.setCurrentIndex(max(0, self.show_.findData(view)))
+        self.show_.blockSignals(False)
+        self._fill()
+
+    def apply_filter(self, f: dict) -> None:
+        for wdg in (self.sup, self.owner, self.q):
+            wdg.blockSignals(True)
+        self.refresh_opts()
+        self.sup.setCurrentIndex(max(0, self.sup.findData(f.get("sup") or "")))
+        self.owner.setCurrentIndex(0)
+        self.q.setText("")
+        for wdg in (self.sup, self.owner, self.q):
+            wdg.blockSignals(False)
+        self.set_view(f.get("view", ""))
+
+    def refresh_opts(self) -> None:
+        """협력사 · 담당 고르기 — 지금 목록에 있는 것만. 고른 것은 그대로."""
+        rs = F.rows(self.db)
+        for cb, first, items in ((self.sup, "전체 협력사", sorted({(r.sup, r.sup_id) for r in rs if r.sup_id})),
+                                 (self.owner, "전체 담당", sorted({(r.owner, r.owner) for r in rs if r.owner}))):
+            cur = cb.currentData()
+            cb.blockSignals(True)
+            cb.clear()
+            cb.addItem(first, "")
+            for lab, val in items:
+                cb.addItem(str(or_(lab, val)), val)
+            cb.setCurrentIndex(max(0, cb.findData(cur)))
+            cb.blockSignals(False)
+
+    def refresh(self) -> None:
+        self.refresh_opts()
+        self._fill()
+
+    def _fill(self) -> None:
+        every = F.rows(self.db)
+        base = F.pick(self.db, "", self.sup.currentData() or "", self.owner.currentData() or "", self.q.text())
+        for k, x in F.kpis(base).items():
+            self.kpis[k].set(x)
+            on = self.view == k                       # 고른 칸 표시
+            if bool(self.kpis[k].property("on")) != on:
+                self.kpis[k].setProperty("on", on)
+                self.kpis[k].style().unpolish(self.kpis[k])
+                self.kpis[k].style().polish(self.kpis[k])
+        rs = [r for r in base if F.in_view(r, self.view)]
+        self.model.set_rows(rs)
+        self.count.setText(f"{self.db.today} · 끝나지 않은 협력사 부적합 {len(every)}건"
+                           + (f" 중 {len(rs)}건 보임" if len(rs) != len(every) else ""))
+        self.table.setVisible(bool(rs))
+        self.empty.setVisible(not rs)
+        self.empty.setText("끝나지 않은 협력사 부적합이 없습니다." if not every else "조건에 맞는 건이 없습니다. 위의 거르기를 바꿔 보세요.")
+        if rs:
+            fit_columns(self.table, C_DO, ((C_CASE, 300), (C_MISS, 190)), ((C_CASE, 200), (C_DO, 240)))
+            fit_rows(self.table)
+
+    # ---- 누르기 ----
+    def _clicked(self, ix: QModelIndex) -> object:
+        r = ix.data(ROW_ROLE)
+        if r is None:
+            return None
+        return self.run(self.model.button(r)[1] if ix.column() == C_BTN else r.go)
+
+    def menu_items(self, r: F.Row) -> list[tuple[str, object]]:
+        """오른쪽 단추 차림표."""
+        if r.kind != "ncr":
+            return [("열기", lambda: self.run(r.go)), ("진행 기록", lambda: self.run(("openLog", r.id)))]
+        from ...domain import ncr_list as N
+        n = self.db.by_id("ncrs", r.id)
+        out = [("열기", lambda: self.run(r.go))]
+        if self.writer is not None and n:
+            b = N.cells(self.db, n)["buttons"]
+            if "통보 완료" in b:
+                out.append(("통보 완료", lambda: self.run(("ncrQuickNotify", r.id))))
+            for x in ("회신 접수", "재회신 접수"):
+                if x in b:
+                    out.append((x, lambda: self.run(("ncrQuickReply", r.id))))
+            if r.ask:
+                out.append(("독촉 기록", lambda: self.run(("ncrNudge", r.id))))
+        out.append(("전체 이력 · A3 보고서", lambda: self._history(r.id)))
+        return out
+
+    def _history(self, nid: str) -> None:
+        from .. import nav as prog_nav
+        for f in prog_nav.PROG_OPEN[:1]:
+            f("ncr", nid)
+
+    def _menu(self, pos) -> None:
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QMenu
+        r = self.table.indexAt(pos).data(ROW_ROLE)
+        if r is None:
+            return
+        m = QMenu(self)
+        for lab, fn in self.menu_items(r):
+            m.addAction(lab).triggered.connect(lambda _=False, fn=fn: fn())
+        m.exec(QCursor.pos())

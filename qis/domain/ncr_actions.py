@@ -6,6 +6,7 @@ ncr/17f delNcr, rca/27d czFromNcr 의 '이미 있는 RCA 에 연결').
 """
 from __future__ import annotations
 
+from . import progress as P
 from . import rules as R
 from .defect_form import Built, _after_save, _changed, _work_copy, now_iso, uid
 from .ica import vf_archive
@@ -106,11 +107,40 @@ def contact(db: Db, n: dict) -> dict | None:
             or next((c for c in a if c.get("primary")), None) or (a[0] if a else None))
 
 
+NUDGE_KO = {"reply": "대책서 회신", "d3": "D3 봉쇄 결과 회신", "resub": "보완 대책서 회신", "far": "FAR 분석 결과 회신"}
+
+
+def nudge_kind(db: Db, n: dict | None) -> str:
+    """협력사에 지금 독촉할 것: reply (대책서) · d3 (봉쇄 결과) · resub (보완 대책서) · far (분석 결과). 기한이 지난 것이 없으면 ''."""
+    if not n or R.ncr_status(n) == "종결":
+        return ""
+    f = R.ncr_flags(db, n)
+    if f["replyLate"]:
+        return "reply"
+    if not P.FU_RULES:
+        return ""
+    rd = R.resub_due(db, n)
+    return "d3" if f["d3Late"] else "resub" if rd and db.today > rd else "far" if f["farLate"] else ""
+
+
+def nudge_due(db: Db, n: dict, kind: str) -> str:
+    return or_({"d3": n.get("d3Due"), "resub": R.resub_due(db, n), "far": (n.get("far") or {}).get("due")}.get(kind, n.get("dueDate")), "")
+
+
+def nudges_of(n: dict, kind: str) -> list[dict]:
+    """그 요청의 독촉 기록 (예전 기록은 모두 대책서 회신 독촉). 보완은 마지막 회신 뒤의 것만."""
+    L = [x for x in nudge_logs(n) if (x.get("nudgeFor") or "reply") == kind]
+    if kind == "resub":
+        frm = max([str(n.get("replyDate") or "")] + [str(x.get("date") or "") for x in (n.get("resubs") or [])])
+        L = [x for x in L if str(x.get("date") or "") >= frm]
+    return L
+
+
 def can_nudge(db: Db, nid: str) -> bool:
     """독촉 기록을 보일 NCR — v6 은 대시보드의 '회신지연' 줄에만 독촉 단추가 있다:
-    종결 전 · 대책서 회신 지연(ncrFlags.replyLate) · RCA 로 관리하지 않는 NCR (14-dashboard: replyLate.filter(own))."""
+    종결 전 · 협력사 회신 지연 (nudge_kind — v6 은 대책서 회신만) · RCA 로 관리하지 않는 NCR (14-dashboard: replyLate.filter(own))."""
     n = db.by_id("ncrs", nid)
-    return bool(n) and R.ncr_status(n) != "종결" and bool(R.ncr_flags(db, n)["replyLate"]) and not cz_owns(db, n, "ncr")
+    return bool(n) and R.ncr_status(n) != "종결" and bool(nudge_kind(db, n)) and not cz_owns(db, n, "ncr")
 
 
 def nudge_defaults(db: Db, nid: str) -> dict:
@@ -118,9 +148,11 @@ def nudge_defaults(db: Db, nid: str) -> dict:
     n = db.by_id("ncrs", nid) or {}
     ct = contact(db, n)
     em = (ct or {}).get("email") or ""
-    k = diff_days(n["dueDate"], db.today) if truthy(n.get("dueDate")) else 0
-    cnt = len(nudge_logs(n))
-    txt = (f"대책서 회신 독촉{f' ({cnt + 1}차)' if cnt else ''} — 회신 기한 {or_(n.get('dueDate'), '-')}" + (f" · {k}일 경과" if k > 0 else ""))
+    kind = nudge_kind(db, n) or "reply"
+    due = nudge_due(db, n, kind)
+    k = diff_days(due, db.today) if due else 0
+    cnt = len(nudges_of(n, kind))
+    txt = (f"{NUDGE_KO[kind]} 독촉{f' ({cnt + 1}차)' if cnt else ''} — 회신 기한 {due or '-'}" + (f" · {k}일 경과" if k > 0 else ""))
     return {"method": "메일" if em else "전화", "party": or_(n.get("supAttn"), (ct or {}).get("name"), ""), "text": txt, "email": em,
             "contact": (ct or {}).get("name") or ""}
 
@@ -134,8 +166,10 @@ def nudge(db: Db, nid: str, method: str, party: str, text: str, now: str | None 
     if not n:
         return Built(error="")
     owners = db.settings.get("owners") or []
+    kind = nudge_kind(db, n)
     n["logs"] = list(n.get("logs") or []) + [{"id": new_id or uid(), "date": db.today, "kind": "협력사 연락", "party": js_trim(party), "method": method,
-                                              "text": t, "result": "", "photos": [], "by": owners[0] if owners else "", "at": now, "nudge": True}]
+                                              "text": t, "result": "", "photos": [], "by": owners[0] if owners else "", "at": now, "nudge": True,
+                                              **({"nudgeFor": kind} if kind not in ("", "reply") else {})}]
     return _finish(db, colls, n, now, f"{n.get('no')} 독촉을 기록했습니다.")
 
 
@@ -147,9 +181,11 @@ def nudge_mail(db: Db, nid: str) -> tuple[str, str, str] | None:
     if not em:
         return None
     S = db.settings
-    sub = f"[{or_(S.get('company'), '품질')}] {n.get('no')} 대책서 회신 요청"
-    body = (f"{ct.get('name') or ''} 님\n\n{n.get('no')} ({or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}) 부적합 건의 대책서 회신 기한"
-            f"({or_(n.get('dueDate'), '-')})이 지났습니다.\n빠른 회신 부탁드립니다.\n\n{or_(S.get('company'), '')} {or_(S.get('dept'), '')} {or_(n.get('owner'), '')}")
+    kind = nudge_kind(db, n) or "reply"
+    what = NUDGE_KO[kind].removesuffix(" 회신")
+    sub = f"[{or_(S.get('company'), '품질')}] {n.get('no')} {what} 회신 요청"
+    body = (f"{ct.get('name') or ''} 님\n\n{n.get('no')} ({or_(n.get('partNo'), '')} {or_(n.get('partName'), '')}) 부적합 건의 {what} 회신 기한"
+            f"({nudge_due(db, n, kind) or '-'})이 지났습니다.\n빠른 회신 부탁드립니다.\n\n{or_(S.get('company'), '')} {or_(S.get('dept'), '')} {or_(n.get('owner'), '')}")
     return em, sub, body
 
 

@@ -18,6 +18,9 @@ G = json.loads((Path(__file__).parent / "golden" / "ncrlist_v61.json").read_text
 SETS = {s["name"]: s for s in G["sets"]}
 
 
+pytestmark = pytest.mark.usefixtures("v61_rules")   # v6.1 과 같은지 보는 시험
+
+
 def db_of(name) -> Db:
     return Db.from_records(SETS[name]["records"], today=G["today"], now=G["now"])     # 읽을 때의 동기화 켬 (v6 화면과 같게)
 

@@ -297,7 +297,7 @@ def test_main_window_badges_and_filters(env):
     dash.run(("dashGo", "replyLate"))
     assert win.current == "ncr" and win.stack.currentWidget().status.currentData() == "replyLate"
     win.go("home")
-    assert win.current == "dash"
+    assert win.current == "fu"
     # 저장으로 숫자가 바뀌면 옮길 때 다시 셈
     n0 = want["defect"]
     win.badges["defect"].setText("999")
@@ -339,7 +339,7 @@ def test_badges_refresh_after_any_save(env, monkeypatch):
     dash = win.page("dash")
     monkeypatch.setattr(UNA, "ask_box", lambda parent, title, body, ok, alt="": True)
     assert dash.run(("ncrQuickNotify", "n1"))
-    assert win.current == "dash"                              # 옮기지 않았는데도
+    assert win.current == "fu"                                # 옮기지 않았는데도
     for k, n in D.nav_counts(win.db).items():
         assert win.badges[k].text() == str(n) and win.badges[k].isVisibleTo(win) == bool(n)
     for lab in win.badges.values():

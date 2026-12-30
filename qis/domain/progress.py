@@ -32,6 +32,9 @@ def _defs(db: Db, ids) -> list[dict]:
 HAND_CLOSE = True     # 시험: v6.1 골든과 비교할 때는 False (tests/conftest.py 의 v61_rules)
 
 
+FU_RULES = True       # 보완 미회신 · 우리 검토 지연도 지연으로 봄, D3 · 보완 · FAR 도 독촉 (v6.1 에 없음, 2026-12-30). 시험은 v61_rules 에서 끔
+
+
 def ncr_hand_closed(db: Db, n: dict) -> bool:
     """NCR 은 끝나지 않았지만 묶인 불량을 모두 '수동 종결 (예외)' 로 닫은 건 (v6.1 에 없는 규칙, 2026-12-19).
     이런 NCR 은 진행 현황 · 대시보드의 끝나지 않은 건에서 빼고 끝난 건에 넣는다. 묶인 불량이 없으면 해당 없음."""
@@ -317,8 +320,12 @@ def _last_manual(db: Db, kind: str, o: dict):
 
 
 # ---- 다음 기한 · 지연 ----
-def prog_due0(n: dict):
+def prog_due0(n: dict, db: Db | None = None):
     st = R.ncr_status(n)
+    if FU_RULES and db is not None and st == "보완요청":
+        return {"next": "보완 회신 기한", "nextDate": R.resub_due(db, n)}
+    if FU_RULES and db is not None and st == "대책서 검토":
+        return {"next": "대책서 검토 기한", "nextDate": R.review_due(db, n)}
     if st in ("대책요청", "보완요청") and truthy(n.get("dueDate")):
         return {"next": "보완 회신 기한" if st == "보완요청" else "대책서 회신 기한", "nextDate": n["dueDate"]}
     if st == "승인(검증대기)" and truthy(n.get("verifyDue")):
@@ -326,8 +333,8 @@ def prog_due0(n: dict):
     return None
 
 
-def prog_due(n: dict):
-    a = prog_due0(n)
+def prog_due(n: dict, db: Db | None = None):
+    a = prog_due0(n, db)
     f = n.get("far")
     fd = ({"next": "FAR 분석 회신 기한", "nextDate": f["due"]}
           if truthy(f) and truthy(f.get("reqDate")) and not truthy(f.get("replyDate")) and truthy(f.get("due")) else None)
@@ -358,6 +365,9 @@ def late_info(db: Db, kind: str, o) -> list[dict]:
             add("D3 봉쇄 회신", o.get("d3Due"))
         if f["replyLate"]:
             add("대책서 회신", o.get("dueDate"))
+        if FU_RULES:
+            add("보완 대책서 회신", R.resub_due(db, o))
+            add("대책서 검토", R.review_due(db, o))
         if f["verifyLate"]:
             add("유효성 검증", o.get("verifyDue"))
         if f["farLate"] and truthy(o.get("far")):
@@ -404,7 +414,7 @@ def prog_cases(db: Db, all_=False) -> list[dict]:
                   "sup": sup_name(db, n.get("supplierId")), "grade": top_grade(db, _defs(db, n.get("defectIds"))),
                   "status": R.ncr_status(n), "owner": or_(n.get("owner"), ""), "last": case_last(db, "ncr", n),
                   "lastM": _last_manual(db, "ncr", n),
-                  "next": prog_due(n), "flags": R.ncr_flags(db, n)})
+                  "next": prog_due(n, db), "flags": R.ncr_flags(db, n)})
     ncr_ids = {n.get("id") for n in db.ncrs}
     for d in db.defects:
         if truthy(d.get("ncrId")) and d["ncrId"] in ncr_ids:

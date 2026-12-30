@@ -249,6 +249,7 @@ QToolButton#attachRemove:hover {{ color: {T['bad']}; }}
 QScrollArea#navScroll {{ background: {T['nav']}; border: 0; }}
 QLabel#navBadge {{ background: {T['badge']}; color: {T['on_pri']}; border-radius: 8px; padding: 0 6px; font-size: 11px; font-weight: 600; }}
 QFrame#kpi {{ background: {T['card']}; border: 1px solid {T['line']}; border-radius: {T['r_card']}px; }}
+QFrame#kpi[on="true"] {{ border: 1px solid {T['pri']}; }}
 """ + (_new_extra() if CURRENT[0] == "new" else "")
 
 
@@ -273,6 +274,7 @@ QLabel#headTitle {{ font-size: 22px; font-weight: 700; }}
 
 /* 대시보드 (디자인-4): 영역 카드 안 숫자 칸은 옅은 회색 바탕, 테두리 없음 */
 QFrame#kpi {{ background: {T['card']}; border: 0; border-radius: 12px; }}          /* 회색 화면 위: 흰 카드 */
+QFrame#kpi[on="true"] {{ border: 2px solid {T['pri']}; }}
 QFrame#panel QFrame#kpi {{ background: {T['bg']}; border-radius: 10px; }}           /* 흰 카드 안 (대시보드 영역): 옅은 회색 */
 QPushButton[small="true"], QTableView QPushButton {{ padding: 4px 10px; border-radius: 10px; }}
 

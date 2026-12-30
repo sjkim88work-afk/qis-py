@@ -523,7 +523,7 @@ def test_admin_menu_only_when_shared(tmp_path, win, qapp):
     one = MainWindow(s)
     assert "admin" not in one.buttons
     one.go("admin")
-    assert one.current == "dash"
+    assert one.current == "fu"
     one.close()
     s.close()
 
