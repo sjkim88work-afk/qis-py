@@ -15,7 +15,8 @@ from qis.domain import Db
 from qis.domain import dash_report as DR
 from qis.domain import rca_link as L
 
-GOLD = json.loads((Path(__file__).parent / "golden" / "rca_link_v61.json").read_text(encoding="utf-8"))
+GOLD = json.loads((Path(__file__).parent / "golden" / "rca_link_v61.json").read_text(encoding="utf-8")
+                  .replace("또는 대시보드의 NCR 권고에서", "또는 협력사 F/U에서"))      # v7 에서 대시보드를 없애며 고친 글
 LIST = json.loads((Path(__file__).parent / "golden" / "rca_list_v61.json").read_text(encoding="utf-8"))
 RECS = {s["name"]: s["records"] for s in LIST["sets"]} | {s["name"]: s["records"] for s in GOLD["sets"] if "records" in s}
 SETS = {s["name"]: s["out"] for s in GOLD["sets"]}

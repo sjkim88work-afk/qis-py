@@ -83,9 +83,9 @@ class SharedPane(QWidget):
         d = PICK[0](self.window(), "데이터를 둘 공유 폴더 고르기")
         if not d or not ASK[0](self.window(), f"{d}\n\n이 PC 의 데이터를 이 폴더로 복사하고 함께 쓸까요?\n이 PC 의 원본은 지우지 않습니다."):
             return
-        dash = self.host.built("dash")
-        if hasattr(dash, "rev_flush"):
-            dash.rev_flush()                                # 쓰던 검토 의견까지 옮김
+        rep = self.host.built("report")
+        if hasattr(rep, "rev_flush"):
+            rep.rev_flush()                                # 쓰던 검토 의견까지 옮김
         try:
             r = self._busy(lambda: S.create(self.local, Path(d), S.account(), S.display_name()))
             S.connect(self.local, Path(d))

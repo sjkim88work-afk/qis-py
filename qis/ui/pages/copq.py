@@ -23,7 +23,7 @@ from ..flow import FlowRow
 from ..rich import badge, muted
 from ..theme import T
 from ..widgets import NoteLabel, list_panel, page, toolbar
-from .dashboard import Chart
+from .chart import Chart
 from .defect_form import save_changes
 from .issues import Kpi
 from .sup import ID_ROLE, _fit, _item, _table

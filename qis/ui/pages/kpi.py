@@ -2,7 +2,7 @@
 
 - 연도 (처음은 올해) · '설정표 예시 넣기' (가중치가 있는 KPI 가 없을 때) · 'KPI 추가' · '엑셀'.
 - 안내 · 숨긴 KPI (누르면 수정 창) · '{연도} 달성 현황' (종합 점수 · KPI 칸 — 누르면 그 KPI 를 고름) · 고른 KPI 의 추이 그림 ('수정') ·
-  KPI 실적 표 (KPI 이름을 눌러도 고름 · 줄마다 '수정').
+  KPI 실적 표 (KPI 이름을 눌러도 고름 · 줄마다 '수정') · 월별 불량 (기준월 숫자 넷 · 그림표 — v6.1 대시보드에서 옮김).
 - 추가 · 수정 창 (KpiEditDialog): 자동 KPI 는 구분 · 가중치 · 주기 · 그 해 목표 · 숨김, 직접 입력 KPI 는 이름 · 단위 · 방향 · 연간 값 계산 · 그 해 실적
   (월간이면 달 칸, 분기면 분기 칸) 도. 직접 입력 KPI 는 '삭제' (묻고 — 모든 연도의 목표 · 실적도).
 글 · 숫자 · 순서 · 그림 · 저장 내용은 qis/domain/kpi.py 가 만든다 (v6.1 과 같음 — tests/test_kpi_golden.py · test_kpi2_golden.py).
@@ -22,17 +22,23 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFram
 
 from ...i18n import tr_html
 from ...domain import Db
+from ...domain import dash as D
+from ...domain import dash_report as DR
 from ...domain import kpi as K
 from ...domain.defect_form import _html_num
+from ..acts import ActRunner
 from ..fit import fit_dialog
 from ..flow import FlowRow
+from ..grid import AutoGrid
+from ..month import MonthEdit
 from ..rich import badge
 from ..theme import T
 from ..undo import Track
 from ..widgets import NoteLabel, list_panel, page, toolbar
 from .defect_form import save_changes
 from .issue_form import _confirm
-from .issues import Kpi
+from .chart import Chart
+from .issues import KPI_COL, Kpi
 from .sup import ID_ROLE, _fit, _item, _table
 from ..gone import gone
 
@@ -59,6 +65,17 @@ class KpiTile(Kpi):
         self.setCursor(Qt.PointingHandCursor if k["key"] else Qt.ArrowCursor)
         line = T["pri"] if on else T["line"]
         self.setStyleSheet(f"QFrame#kpi{{background:{T['card']};border:{2 if on else 1}px solid {line};border-radius:{T['r_card']}px}}")
+
+
+class MonthTile(Kpi):
+    """이번 달 발생 한 칸 — 0 이면 약하게 (v6 .kpi.z)."""
+
+    def set(self, k: dict) -> None:
+        self.l.setText(k["l"])
+        col = T["sub"] if k["cls"] == "z" else KPI_COL.get(k["cls"], T["ink"])
+        self.v.setText(f"<b style='font-size:{T['kpi_num']}px;color:{col}'>{escape(k['v'])}</b>")
+        self.s.setText(k["s"])
+        self.setToolTip("누르면 해당 목록으로")
 
 
 class KpiChart(QWidget):
@@ -100,12 +117,13 @@ def _hit(text: str, hit: str) -> str:
     return f"<span style='color:{HIT[hit]}'>{text}</span>" if hit in HIT else text
 
 
-class KpiPage(QWidget):
+class KpiPage(ActRunner, QWidget):
     def __init__(self, db: Db, writer=None, readonly_reason: str = "", nav=None):
         super().__init__(objectName="page")
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.ro = readonly_reason or ("" if writer is not None else "이 DB 에는 저장할 수 없습니다")
         self.year, self.sel = db.today[:4], None
+        self.nav = nav or (lambda key, filt=None: None)
         self._filling = False
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -166,6 +184,9 @@ class KpiPage(QWidget):
         self.table.cellClicked.connect(self._cell_clicked)
         tl.addWidget(self.table)
         v.addWidget(tt)
+        v.addWidget(self._month_box())
+        self.charts = AutoGrid(cols=2, narrow=(1000, 1), hgap=10, vgap=10, fill=True)   # v6 .g2 2열, 화면 1000 이하 1열
+        v.addLayout(self.charts)
         v.addStretch(1)
         self.view: dict = {}
         self.refresh()
@@ -199,6 +220,65 @@ class KpiPage(QWidget):
         self._fill_tiles(V)
         self._fill_chart(V)
         self._fill_table(V)
+        self._fill_month()
+
+    # ---- 월별 불량 (v6.1 대시보드의 '이번 달 발생' 과 그림표를 옮김) ----
+    def m(self) -> str:
+        return self.month.m()
+
+    def _month_box(self) -> QFrame:
+        fr = QFrame(objectName="panel")
+        fv = QVBoxLayout(fr)
+        fv.setContentsMargins(12, 10, 12, 10)
+        hd = QHBoxLayout()
+        hd.addWidget(QLabel("<b>월별 불량</b>"))
+        hd.addSpacing(8)
+        hd.addWidget(QLabel("기준월"))
+        self.month = MonthEdit(self.db.today)
+        self.month.picked.connect(lambda: self.m() != self._mon_shown and self._fill_month())
+        hd.addWidget(self.month)
+        hd.addStretch(1)
+        fv.addLayout(hd)
+        self.mon_row = FlowRow()
+        fv.addLayout(self.mon_row)
+        self.mon_tiles: list[MonthTile] = []
+        self.chart_views: list[Chart] = []
+        return fr
+
+    def _fill_month(self) -> None:
+        m = self._mon_shown = self.m()
+        for t in self.mon_tiles:
+            t.setParent(None)
+            gone(t)
+        self.mon_tiles = []
+        for k in D.top(self.db, m, self.ro)[-1]["kpis"]:
+            t = MonthTile(lambda a=k["go"]: self.run(a))
+            t.set(k)
+            t.setMinimumWidth(170)
+            self.mon_row.addWidget(t, 1)
+            self.mon_tiles.append(t)
+        while self.charts.count():
+            it = self.charts.takeAt(0)
+            if it.widget():
+                it.widget().hide()               # 지우기 전 한 순간 (0,0) 에 남아 그려지지 않게
+                gone(it.widget())
+        self.chart_views = []
+        for n, c in enumerate(DR.chart_cards(self.db, m)):
+            fr = QFrame(objectName="panel")
+            fv = QVBoxLayout(fr)
+            fv.setContentsMargins(12, 8, 12, 8)
+            hd = QHBoxLayout()
+            hd.addWidget(QLabel(f"<b>{escape(c['h'])}</b>"))
+            hd.addStretch(1)
+            if c.get("btn"):
+                b = _btn(c["btn"]["t"], lambda a=c["btn"]["go"]: self.run(a))
+                b.setToolTip("협력사 품질을 이 달 기간으로 엶")
+                hd.addWidget(b)
+            fv.addLayout(hd)
+            cv = Chart(c)
+            self.chart_views.append(cv)
+            fv.addWidget(cv)
+            self.charts.addWidget(fr, n // 2, n % 2)
 
     def _fill_tiles(self, V: dict) -> None:
         self.tiles_title.setText(f"<b>{escape(V['h3'])}</b>")
@@ -267,6 +347,8 @@ class KpiPage(QWidget):
                 b.clicked.connect(lambda _=False, k=x["key"]: self.open_edit(k))
                 t.setCellWidget(r, 21, b)
         _fit(t)
+        bar = t.horizontalScrollBar().sizeHint().height()          # 아래에 월별 불량이 붙어 표가 눌리지 않게 — 줄을 모두 보임 (화면이 내려감)
+        t.setMinimumHeight(t.horizontalHeader().height() + sum(t.rowHeight(i) for i in range(t.rowCount())) + bar + 4)
 
     def _cell_clicked(self, r: int, c: int) -> None:
         it = self.table.item(r, 1)

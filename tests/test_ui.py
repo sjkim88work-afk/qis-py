@@ -17,7 +17,7 @@ def test_menu_groups(qapp, data_dir):
     assert [k for k, _ in dict(MENU)["내부 공정"]] == ["qrqc", "case"] and [k for k, _ in dict(MENU)["협력사"]] == ["ncr", "sup", "saudit"]
     keys = [k for _, items in MENU for k, _ in items]
     assert keys[:8] == ["fu", "issue", "defect", "prog", "qrqc", "case", "ncr", "sup"] and len(keys) == 15
-    assert [k for k, _ in dict(MENU)["분석"]] == ["dash", "copq", "kpi"]
+    assert [k for k, _ in dict(MENU)["분석"]] == ["report", "copq", "kpi"]
     assert w.current == "fu"                     # 첫 화면 = 협력사 F/U (2026-12-30)
     w.go("defect")
     assert w.current == "defect" and w.buttons["defect"].isChecked()
@@ -73,7 +73,7 @@ def test_shot_with_new_theme_does_not_remember(qapp, data_dir, tmp_path):
     from qis.ui import theme
     try:
         assert main(["--data", str(data_dir), "--shot", str(tmp_path / "shot"), "--theme", "new"]) == 0
-        assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "dash.png").exists()
+        assert theme.CURRENT[0] == "new" and (tmp_path / "shot" / "report.png").exists()
         assert theme.saved() == "v61"                          # 시험의 이 PC 설정 (conftest) 그대로
     finally:
         qapp.setStyleSheet(theme.use("v61"))

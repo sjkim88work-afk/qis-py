@@ -21,6 +21,21 @@ SETS = {s["name"]: s for s in GOLD["sets"]}
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import make_settings_golden as MS  # noqa: E402
 
+MOVED = {   # v7 에서 대시보드를 없애며 고친 글 (2026-12-30) — v6.1 글 → 지금 글
+    "상단 바, 대시보드 보고서": "상단 바, 주간·월간 보고서",
+    "판정하지 못하면 대시보드에": "판정하지 못하면 진행 현황의 ‘오늘 챙길 일’에",
+    "이상이면 대시보드와": "이상이면 진행 현황의 ‘오늘 챙길 일’과",
+    "초과하면 대시보드에": "초과하면 진행 현황의 ‘오늘 챙길 일’에",
+}
+
+
+def moved(x):
+    """골든 안의 v6.1 글을 지금 글로."""
+    t = json.dumps(x, ensure_ascii=False)
+    for a, b in MOVED.items():
+        t = t.replace(a, b)
+    return json.loads(t)
+
 
 def records(name: str) -> list[dict]:
     return MS.records(SETS[name]["settings"])
@@ -41,7 +56,7 @@ def test_plan_matches_tool():
 
 @pytest.mark.parametrize("name,tab", [(n, t) for n in SETS for t in GOLD["tabs"]])
 def test_view(name, tab):
-    g = next(v["view"] for v in SETS[name]["out"]["views"] if v["tab"] == tab)
+    g = moved(next(v["view"] for v in SETS[name]["out"]["views"] if v["tab"] == tab))
     v = ST.view(db_of(name), tab)
     assert v["title"] == g["title"] and v["nav"] == g["nav"] and v["help"] == g["help"]
     assert len(v["groups"]) == len(g["groups"])

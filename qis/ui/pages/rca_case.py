@@ -727,7 +727,7 @@ class CaseDialog(ActRunner, QDialog):
         self.w["NextAction"] = na
         fl.addWidget(na, 1)
         rl = QLabel("재확인일")
-        rl.setToolTip("이 날이 되면 대시보드의 할 일과 RCA 목록의 ‘내가 볼 것 · 독촉’ 에 다시 나옵니다")
+        rl.setToolTip("이 날이 되면 진행 현황의 ‘오늘 챙길 일’과 RCA 목록의 ‘내가 볼 것 · 독촉’ 에 다시 나옵니다")
         fl.addWidget(rl)
         rd = _date(h["recheck"], lambda val: self.set("RecheckDate", val), self.ro)
         self.w["RecheckDate"] = rd

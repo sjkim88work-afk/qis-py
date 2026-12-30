@@ -236,7 +236,7 @@ def ncr_offer(db: Db, ids: list[str], v: str) -> dict | None:
     if rest:
         items.append(f"다른 협력사 불량 {rest}건은 각 불량 화면에서 따로 발행하세요")
     return {"title": "이어서 NCR을 발행할까요?", "msg": f"{'공동 귀책 — 협력사 몫의 ' if v == '공동' else '협력사 귀책 — '}원인과 재발 방지 대책은 NCR로 요구합니다.",
-            "items": [W(i) for i in items], "note": "나중에 발행하려면 불량 목록의 ‘NCR 발행 필요’ 또는 대시보드의 NCR 권고에서 할 수 있습니다.",
+            "items": [W(i) for i in items], "note": "나중에 발행하려면 불량 목록의 ‘NCR 발행 필요’ 또는 협력사 F/U에서 할 수 있습니다.",
             "ok": "이어서 NCR 발행", "first": same[0].get("id"), "extra": [d.get("id") for d in same[1:]]}
 
 

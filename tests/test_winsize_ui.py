@@ -255,7 +255,7 @@ def test_menu_moves_to_top_under_1400(env):
 # ---- D: 창 (대화상자) ----
 def _dialogs(env):
     from qis.ui.pages import cost, defect_form, ica, inv, issue_form, logbook, ncr_form, qrqc_form, rca_case, rca_new
-    from qis.ui.pages.dashboard import WeekMemo
+    from qis.ui.pages.report import WeekMemo
     db, w = env["db"], env["writer"]
     did, nid = db.c["defects"][0]["id"], db.c["ncrs"][0]["id"]
     cid, iid, qid = db.c["cases"][0]["id"], db.c["issues"][0]["id"], db.c["qrqcs"][0]["id"]

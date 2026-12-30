@@ -191,17 +191,13 @@ def test_sources_open_windows(env, monkeypatch):
     assert isinstance(dlg, CaseDialog) and dlg.cid == c["id"]
 
 
-def test_menu_and_dashboard_go_here(env):
+def test_menu_and_late_filter_go_here(env):
     w = MainWindow(env["store"], env["writer"])
-    dash = w.page("dash")
+    kpi = w.page("kpi")
     prog = w.page("prog")
     assert isinstance(prog, UP.ProgPage)
     prog.f = PG.ProgFilter(kind="ncr", q="zz")
-    dash.run(("dashGo", "late"))
+    kpi.run(("dashGo", "late"))
     assert w.stack.currentWidget() is prog and prog.f.late == "1" and prog.f.kind == "" and prog.f.q == ""
-    w.go("dash")
-    prog.f = PG.ProgFilter(kind="ncr")
-    dash.prog_btn.click()                       # '진행 화면' — 거르기는 그대로 (v6 go('prog'))
-    assert w.stack.currentWidget() is prog and prog.f.kind == "ncr"
     assert not [x for x in w.findChildren(QLabel) if "진행 현황 — 파이썬판에서 아직" in x.text()]
     w.close()

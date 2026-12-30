@@ -353,7 +353,7 @@ def test_window_reads_others_changes(share, win, pcs):
 def test_review_text_of_two_people_is_kept(share, win, pcs):
     a, _ = pcs
     m = win(LEE)
-    page = m.page("dash")
+    page = m.page("report")
     month = page._rev_shown
     assert a.save("reviews", {"id": "rv1", "month": month, "issues": "김의 글", "opinion": "", "author": "김"})[0]
     page._rev_pending[month] = {"issues": "이의 글"}

@@ -301,8 +301,8 @@ def test_main_window_menu_opens_rca(env):
         assert w.current == "case" and isinstance(w.stack.currentWidget(), UR.RcaPage)
         pg = w.stack.currentWidget()
         assert pg.db is w.db and pg.writer is env["writer"]
-        w.go("dash")
-        w.page("dash").run(("go", "case"))        # 대시보드 'RCA' · '진행 중 RCA' → RCA 목록
+        w.go("prog")
+        w.page("prog").run(("go", "case"))
         assert w.current == "case"
     finally:
         w.close()

@@ -33,7 +33,7 @@ from . import undo
 from .undo import UndoBar
 from .help import HelpWindow, TermHint
 from .pages.admin import AdminPage
-from .pages.dashboard import DashboardPage
+from .pages.report import ReportPage
 from .pages.defects import DefectsPage
 from .pages.insp import InspPage
 from .pages.issues import IssuePage
@@ -52,13 +52,13 @@ from .gone import gone
 
 # 묶음: 우리가 직접 푸는 일 (내부 공정: 신속대응 → RCA) 과 협력사에 요구하는 일 (NCR → 대책서) 을 나눔 — v6.1 과 일부러 다름
 MENU: list[tuple[str, list[tuple[str, str]]]] = [
-    ("현황", [("fu", "협력사 F/U")]),         # 첫 화면 (2026-12-30 사용자 요청) — 대시보드는 분석 묶음으로
+    ("현황", [("fu", "협력사 F/U")]),         # 첫 화면 (2026-12-30 사용자 요청) — v6.1 대시보드의 기능은 보고서 · KPI · 진행 현황으로 나눠 옮김
     ("이슈 관리", [("issue", "이슈")]),
     ("부적합 관리", [("defect", "불량 관리"), ("prog", "진행 현황")]),
     ("내부 공정", [("qrqc", "신속대응"), ("case", "RCA")]),
     ("협력사", [("ncr", "NCR / 8D"), ("sup", "협력사 품질"), ("saudit", "2자 심사")]),
     ("정기검사 관리", [("insp", "정기검사")]),
-    ("분석", [("dash", "대시보드"), ("copq", "COPQ"), ("kpi", "KPI")]),
+    ("분석", [("report", "보고서"), ("copq", "COPQ"), ("kpi", "KPI")]),
     ("관리", [("master", "기준정보"), ("data", "설정 · 백업")]),
 ]
 ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
@@ -79,7 +79,7 @@ CLOSE_ASK = _close_ask            # 시험에서 바꿔 끼움
 # 만든 화면 (단계가 진행되면 늘어남)
 PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "fu": lambda s, w: FollowupPage(w.db, w.writer, w.readonly_reason, nav=w.go, admin=w.user is None or w.user["role"] == "admin"),
-    "dash": lambda s, w: DashboardPage(w.db, w.writer, w.readonly_reason, nav=w.go),
+    "report": lambda s, w: ReportPage(w.db, w.writer, w.readonly_reason),
     "issue": lambda s, w: IssuePage(w.db, w.writer, w.readonly_reason),
     "qrqc": lambda s, w: QrqcPage(w.db, w.writer, w.readonly_reason),
     "defect": lambda s, w: DefectsPage(w.db, w.writer, w.readonly_reason),
@@ -238,9 +238,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}{who}{note}")
 
     def _typing(self) -> bool:
-        """화면에 바로 쓰는 칸 (대시보드 검토 의견 · 설정) 에 쓰는 중 — 저절로 새로 그리면 쓰던 글이 사라짐. 다른 화면의 칸은 검색뿐."""
+        """화면에 바로 쓰는 칸 (보고서 검토 의견 · 설정) 에 쓰는 중 — 저절로 새로 그리면 쓰던 글이 사라짐. 다른 화면의 칸은 검색뿐."""
         w = QApplication.focusWidget()
-        return self.current in ("dash", "data") and isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox)) or QApplication.activePopupWidget() is not None
+        return self.current in ("report", "data") and isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox)) or QApplication.activePopupWidget() is not None
 
     def _form_open(self) -> bool:
         """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
@@ -250,9 +250,9 @@ class MainWindow(QMainWindow):
         """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
         if self.db.revs is None or self._form_open():
             return False
-        dash = self.built("dash")
-        if hasattr(dash, "rev_flush"):
-            dash.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
+        rep = self.built("report")
+        if hasattr(rep, "rev_flush"):
+            rep.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
         try:
             if self.store.seq() == self.db.seq:
                 self._title()
@@ -263,8 +263,8 @@ class MainWindow(QMainWindow):
             return False
         self.db.adopt(new)
         lang.refresh(self.db)
-        if hasattr(dash, "rev_merge"):
-            dash.rev_merge()
+        if hasattr(rep, "rev_merge"):
+            rep.rev_merge()
         self._title()
         if refresh:
             page = self.built(self.current)
@@ -318,9 +318,9 @@ class MainWindow(QMainWindow):
             raise B.RestoreError("보기 전용입니다")
         if self.user is not None:                            # 다른 PC 가 열고 있는 파일을 바꿔치기하게 됨
             raise B.RestoreError("함께 쓰는 데이터는 여기서 복원할 수 없습니다")
-        dash = self.built("dash")
-        if hasattr(dash, "rev_flush"):
-            dash.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
+        rep = self.built("report")
+        if hasattr(rep, "rev_flush"):
+            rep.rev_flush()                                # 쓰던 검토 의견은 바꾸기 전 DB 에 (v6 flush_screen)
         try:
             res, db = B.restore(self.writer.data_dir, Path(self.store.path), Path(src), close=self._close_db, reopen=self._reopen_db,
                                 load=self._load_db, files_from=[Path(x) for x in files_from])
@@ -447,7 +447,7 @@ class MainWindow(QMainWindow):
         return self.stack.widget(i)
 
     def go(self, key: str, filt: dict | None = None) -> None:
-        """메뉴 이동 (v6 go). filt: 대시보드에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
+        """메뉴 이동 (v6 go). filt: 다른 화면에서 건 거르기 (v6 dashGo) — 화면의 apply_filter 로. 옮겨 갈 때마다 화면 · 메뉴 숫자를 다시 셈."""
         if key not in self.index:           # 'home' (예전 '메인') 포함
             key = HOME
         # 다시 그리는 동안: 기다림 커서 (데이터를 읽는 중 표시) · 화면은 다 바뀐 뒤 한 번에 그림 (중간 모습이 깜박이지 않게)
@@ -506,11 +506,11 @@ class MainWindow(QMainWindow):
         self.refresh_badges()
 
     def closeEvent(self, e) -> None:
-        """닫기 전에 대시보드에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""
-        dash = self.built("dash") if "dash" in self.index else None
-        if dash is not None and hasattr(dash, "rev_flush"):
-            ok = dash.rev_flush()
-            if (not ok or dash.rev_unsaved()) and not CLOSE_ASK(self):
+        """닫기 전에 보고서에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""
+        rep = self.built("report") if "report" in self.index else None
+        if rep is not None and hasattr(rep, "rev_flush"):
+            ok = rep.rev_flush()
+            if (not ok or rep.rev_unsaved()) and not CLOSE_ASK(self):
                 e.ignore()
                 return
         admin = self.built(ADMIN[0]) if ADMIN[0] in self.index else None

@@ -160,18 +160,13 @@ def test_main_body_capped_and_last_column_not_stretched(env):
     w.close()
 
 
-def test_dashboard_cards_columns(env):
+def test_kpi_charts_columns(env):
     w = MainWindow(env["store"], env["writer"])
-    w.go("dash")
-    for width, cols in ((1920, 4), (1100, 3), (800, 2)):
+    w.go("kpi")
+    for width in (1920, 1100, 800):
         w.resize(width, 900)
         w.show()
         QApplication.processEvents()
         QApplication.processEvents()
-        p = w.stack.currentWidget()
-        inner = p.grid.geometry().width()
-        assert p.grid.columns() == min(4, max(1, (inner + 12) // 312)), (width, inner)
-        assert p.charts.columns() == (1 if width <= 1000 else 2)
-        if width == 1920:
-            assert p.grid.columns() == cols
+        assert w.stack.currentWidget().charts.columns() == (1 if width <= 1000 else 2)
     w.close()

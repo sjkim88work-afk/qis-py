@@ -189,33 +189,6 @@ def test_page_head_only_in_new_theme(qapp, data_dir):
         store.close()
 
 
-def test_dashboard_new_theme(qapp, data_dir):
-    """디자인-4: 새 스타일 대시보드는 '대시보드' 제목을 두 번 그리지 않고 (화면 머리가 그림), 숫자가 큼. v6.1 은 그대로."""
-    import importlib
-
-    from qis.db import Store
-    from qis.domain import Db
-    from qis.paths import db_path
-    from qis.ui.pages import dashboard
-    store = Store(db_path(data_dir))
-    try:
-        theme.use("v61")
-        p = dashboard.DashboardPage(Db.from_store(store))
-        assert p.title is not None and p.title.text() == "대시보드"
-        assert "font-size:20px" in p.tiles[0].v.text()
-        p.deleteLater()
-        theme.use("new")          # 앱 스타일은 그대로 (위와 같은 까닭)
-        importlib.reload(dashboard)
-        p = dashboard.DashboardPage(Db.from_store(store))
-        assert p.title is None
-        assert f"font-size:{theme._NEW['kpi_num']}px" in p.tiles[0].v.text()
-        p.deleteLater()
-    finally:
-        theme.use("v61")
-        importlib.reload(dashboard)
-        store.close()
-
-
 def test_list_widgets_by_theme(qapp):
     """디자인-5: 목록 화면 공용 부품 — 새 스타일만 카드 나눔 · 세그먼트 · 제목 뺌. v6.1 은 전과 같은 위젯."""
     from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget

@@ -31,7 +31,7 @@ from ..period import PeriodPick
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..widgets import list_panel, page, segment, toolbar
 from ..theme import T
-from .dashboard import Chart
+from .chart import Chart
 
 ID_ROLE = Qt.UserRole + 2
 
