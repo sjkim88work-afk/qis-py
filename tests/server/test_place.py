@@ -14,6 +14,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
+from test_api_v1 import base_db
 from test_writer_server import att, put
 
 import qis_server.place as P
@@ -264,6 +265,22 @@ def test_guide_has_no_bare_removal():
 
 
 # ---------------------------------------------------------------- 마지막으로 쓴 DB
+def test_the_guide_imports_again_after_the_rehearsal(two, fake, new_url, tmp_path, monkeypatch):  # noqa: F811
+    """10장: 연습한 서버 옆에 새 DB 를 만들어 진짜 데이터를 옮김 — 첨부가 하나도 없어도 켜짐."""
+    name = re.search(r"qis_t_\w+", new_url())[0]
+    old = base_db(tmp_path / "old")
+    (imp,) = [x for x in blocks(part("## 3.", "4. **파일이 없는"))]
+    (use,) = [x for x in blocks(part("**연습이 끝난 서버에", "## 11.")) if "usedb" in x]
+    (tmp_path / ".env").write_text(f"QIS_DB_NAME={name}\n")
+    line = next(x for x in imp.splitlines() if " import " in x).replace("/old/qis.db", str(old))
+    assert (r := fake.run(line)).returncode == 0, r.stderr
+    was = tmp_path / "data" / name
+    env(monkeypatch, tmp_path, name)
+    assert was.is_dir() and started(monkeypatch) == 1                # 알리기 전에는 켜지지 않음
+    assert (r := fake.run(use.replace("usedb qis2", f"usedb {name}"))).returncode == 0, r.stderr
+    assert started(monkeypatch) == 0 and exists(two[1])
+
+
 def env(monkeypatch, tmp_path, name) -> None:
     monkeypatch.setenv("QIS_SERVER_DB_URL", make_conninfo(PG_URL, dbname=name))
     monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path / "data" / name))
@@ -373,7 +390,8 @@ def opt(tmp_path, fake):
 
 
 def steps() -> list[str]:
-    return blocks(part("## 8.", "## 9."))
+    """8장의 명령. 새 판을 푸는 것은 test_deploy.py 가 보고, 여기서는 version() 이 대신 둠."""
+    return [x for x in blocks(part("## 8.", "## 9.")) if "tar -x" not in x]
 
 
 def update(opt, fake) -> None:

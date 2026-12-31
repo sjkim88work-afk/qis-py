@@ -1,12 +1,15 @@
 """설치 파일 (deploy/server · .dockerignore · docs/서버_설치.md) 이 프로그램과 맞는지. 컨테이너 자체는 CI 의 container 작업 (tools/server_smoke.sh) 이 확인함."""
 from __future__ import annotations
 
+import getpass
 import os
 import re
 import shutil
 import signal
 import subprocess
 import sys
+import tarfile
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -62,12 +65,88 @@ sys.exit(main(sys.argv[1:]))
 """
 
 
-def test_the_image_tree_is_enough(new_url, tmp_path):  # noqa: F811
-    """이미지에 넣는 것만으로 모든 명령이 돎."""
-    app, out = tmp_path / "app", ignored()[1]
-    for d in ("qis", "qis_server"):
-        shutil.copytree(ROOT / d, app / d, ignore=lambda at, ns: [n for n in ns if n == "__pycache__" or Path(at, n).relative_to(ROOT).as_posix() in out])
-    assert not any((app / "qis" / x).exists() for x in ("ui", "remote", "resources"))
+@pytest.fixture(scope="module")
+def archive(tmp_path_factory) -> Path:
+    """릴리스에 올리는 서버 파일 (tools/pack_server.py)."""
+    if not (ROOT / ".git").exists():
+        pytest.skip("git 폴더가 아님")
+    f = tmp_path_factory.mktemp("pack") / "QIS-server.tar.gz"
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "pack_server.py"), str(f)], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    assert r.returncode == 0, r.stderr
+    return f
+
+
+def unpack(f: Path, to: Path) -> Path:
+    """안내 (8장 2번) 의 명령 그대로. sudo 와 체크섬 확인만 뺌."""
+    guide = (ROOT / "docs" / "서버_설치.md").read_text(encoding="utf-8")
+    (cmd,) = re.findall(r"^ +sudo mkdir /opt/qis-new &&\n.*\n.*--strip-components=1$", guide, re.M)
+    subprocess.run(["bash", "-ec", cmd.replace("sudo ", "").replace("/opt/qis-new", str(to))], cwd=f.parent, check=True, env={**os.environ, "USER": getpass.getuser()},
+                   preexec_fn=lambda: os.umask(0o077))
+    return to
+
+
+def test_archive_holds_what_the_guide_needs(archive, tmp_path):
+    at = unpack(archive, tmp_path / "qis-new")
+    names = {p.relative_to(at).as_posix() for p in at.rglob("*") if p.is_file()}
+    assert {unicodedata.normalize("NFC", n) for n in names if not n.startswith(("qis/", "qis_server/"))} == {
+        "LICENSE", "NOTICE", ".dockerignore", "requirements-server.txt", "docs/서버_설치.md",
+        *(f"deploy/server/{x}" for x in (".env.example", "Caddyfile", "Dockerfile", "compose.yaml", "db-init.sql", "update.sh"))}
+    assert {n.split("/")[1] for n in names if n.startswith("qis/")} >= {"write", "domain", "db.py"}
+    assert not [n for n in names if n.startswith(("qis/ui/", "qis/remote/", "qis/resources/")) or "__pycache__" in n or n.endswith((".env", ".key", ".db"))]
+    for n in names:                                                 # 내용 그대로, 컨테이너의 사용자도 읽을 수 있게
+        assert (at / n).read_bytes() == (ROOT / n).read_bytes() and (at / n).stat().st_mode & 0o044 == 0o044, n
+    assert all(p.stat().st_mode & 0o055 == 0o055 for p in at.rglob("*") if p.is_dir())
+
+
+def test_archive_has_one_folder_and_no_owner(archive):
+    with tarfile.open(archive) as t:
+        assert {m.name.split("/")[0] for m in t} == {"qis-server"}
+        assert {(m.uid, m.gid, m.uname, m.gname) for m in t} == {(0, 0, "", "")} and all(m.isfile() or m.isdir() for m in t)
+
+
+def test_archive_is_the_same_each_time(archive, tmp_path):
+    """다시 만들어도 체크섬이 같음."""
+    f = tmp_path / "again.tar.gz"
+    subprocess.run([sys.executable, str(ROOT / "tools" / "pack_server.py"), str(f)], check=True, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    assert f.read_bytes() == archive.read_bytes()
+
+
+def test_archive_takes_only_files_in_git(tmp_path):
+    """폴더에 남아 있는 설정 · 인증서 · 데이터는 들어가지 않고, 빠진 것이 있으면 만들지 않음."""
+    repo = tmp_path / "repo"
+    for f in ("tools/pack_server.py", ".dockerignore", "qis/__init__.py", "qis/ui/x.py", "qis_server/__init__.py", "requirements-server.txt", "docs/서버_설치.md",
+              "deploy/server/compose.yaml", "LICENSE"):
+        (repo / f).parent.mkdir(parents=True, exist_ok=True)
+        (repo / f).write_bytes((ROOT / f).read_bytes() if (ROOT / f).exists() else b"")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.test", "-C", str(repo)]
+
+    def pack():
+        return subprocess.run([sys.executable, str(repo / "tools/pack_server.py"), str(tmp_path / "x.tar.gz")], capture_output=True, encoding="utf-8",
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-qm", "t"], check=True)
+    r = pack()
+    assert r.returncode == 1 and "NOTICE" in r.stderr and not (tmp_path / "x.tar.gz").exists()
+    (repo / "NOTICE").write_bytes(b"")
+    subprocess.run([*git, "add", "NOTICE"], check=True)
+    for f in ("deploy/server/.env", "deploy/server/certs/server.key", "qis_server/qis.db"):
+        (repo / f).parent.mkdir(exist_ok=True)
+        (repo / f).write_bytes(b"secret")
+    assert pack().returncode == 0
+    with tarfile.open(tmp_path / "x.tar.gz") as t:
+        names = {unicodedata.normalize("NFC", m.name.partition("/")[2]) for m in t if m.isfile()}
+    assert names == {".dockerignore", "qis/__init__.py", "qis_server/__init__.py", "requirements-server.txt", "docs/서버_설치.md", "deploy/server/compose.yaml", "LICENSE",
+                     "NOTICE"}
+
+
+def test_the_image_tree_is_enough(new_url, archive, tmp_path):  # noqa: F811
+    """배포 파일에서 이미지에 넣는 것만으로 모든 명령이 돎."""
+    app, src, (put, out) = tmp_path / "app", unpack(archive, tmp_path / "src"), ignored()
+    app.mkdir()
+    for d in put:
+        (shutil.copytree if (src / d).is_dir() else shutil.copy)(src / d, app / d)
+    assert not any((app / x).exists() for x in out)
     for d in ("data", "backup"):
         (tmp_path / d).mkdir()
     env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"}, "PYTHONIOENCODING": "utf-8", "QIS_SERVER_DB_URL": new_url(),
@@ -152,5 +231,13 @@ def test_health_check_logs_in_as_the_server():
 
 
 def test_scripts_are_readable_by_the_shell():
-    for sh in [ROOT / "tools" / "server_smoke.sh", DEPLOY / "update.sh"]:
+    for sh in [ROOT / "tools" / "server_smoke.sh", ROOT / "tools" / "pack_image.sh", DEPLOY / "update.sh"]:
         assert subprocess.run(["bash", "-n", str(sh)], capture_output=True).returncode == 0
+
+
+def test_guide_names_the_release_files():
+    guide, release = ((ROOT / f).read_text(encoding="utf-8") for f in ("docs/서버_설치.md", ".github/workflows/release.yml"))
+    for f in ("QIS-server.tar.gz", "qis-server-image.tar.gz"):
+        assert f in guide and f in release
+    used = set(re.findall(r"^    image: ([a-z]+:\S+)$", code("compose.yaml"), re.M))
+    assert len(used) == 2 and all(f"docker pull --platform linux/amd64 {x}" in guide for x in used)      # 이미지 파일에 없는 둘

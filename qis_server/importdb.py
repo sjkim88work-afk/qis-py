@@ -411,6 +411,7 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path, missi
             raise MissingFiles([(i, ids[i]) for i in missing])
         made, xid = _Copied(dest), None
         try:
+            made._mkdir(dest.parent)            # 첨부가 하나도 없어도 — 데이터 폴더가 없으면 서버가 켜지지 않음
             for rel in files:
                 made.copy(folder / rel, rel)
             made.sync()

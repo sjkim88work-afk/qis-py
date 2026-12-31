@@ -1,9 +1,11 @@
 # 릴리스 — 수동 실행(버전 입력)으로만 돈다. 윈도우 · 맥(Apple Silicon)에서 빌드 → 실행 점검(--selftest) → 릴리스에 올림.
-#   자산: QIS-windows.zip (압축을 풀고 QIS.exe 실행) · QIS-mac.zip · SHA256SUMS.txt
+#   클라이언트 (각 PC): QIS-windows.zip (압축을 풀고 QIS.exe 실행) · QIS-mac.zip
+#   서버 (서버 장비 한 대): QIS-server.tar.gz (설치 · 업데이트에 필요한 파일) · qis-server-image.tar.gz (인터넷이 없는 amd64 장비용 이미지)
+#   그리고 SHA256SUMS.txt. 한 릴리스의 클라이언트와 서버는 버전이 같음 (tools/set_version.py).
 #   버전에 '-' 가 있으면 (예: v7.0.0-beta.1) 시험판(prerelease)으로 표시 — '최신 릴리스'가 되지 않음.
 #   qis-desktop 의 desktop.yml 과 같은 방식 (파일은 빌드한 러너에서 바로 릴리스에 올림).
 #   안전 장치: main 에서만 돈다 · 태그 형식 검사 · 같은 태그가 다른 커밋에 있으면 멈춤 ·
-#   릴리스는 초안(draft)으로 만들고 두 zip 과 체크섬이 모두 올라간 뒤에 공개한다.
+#   릴리스는 초안(draft)으로 만들고 파일 (ASSETS) 과 체크섬이 모두 올라간 뒤에 공개한다.
 name: release
 on:
   workflow_dispatch:
@@ -13,6 +15,8 @@ on:
         required: true
 permissions:
   contents: read
+env:
+  ASSETS: "QIS-windows.zip QIS-mac.zip QIS-server.tar.gz qis-server-image.tar.gz"
 concurrency:
   group: release-${{ inputs.tag }}
   cancel-in-progress: false
@@ -60,7 +64,7 @@ jobs:
             PRE=""
             case "$TAG" in *-*) PRE="--prerelease" ;; esac
             gh release create "$TAG" -R "$R" --target "$GITHUB_SHA" --title "QIS $TAG" --draft $PRE --notes \
-              "QIS (파이썬판) $TAG — 윈도우: QIS-windows.zip (압축을 풀고 QIS.exe 실행) · 맥(Apple Silicon): QIS-mac.zip. v6.1 과 같은 qis.db 를 씁니다 (동시에 켜지 않음). 진행 상황: docs/재작성_계획.md"
+              "QIS (파이썬판) $TAG — 윈도우: QIS-windows.zip (압축을 풀고 QIS.exe 실행) · 맥(Apple Silicon): QIS-mac.zip. 서버로 함께 쓸 때만: QIS-server.tar.gz (서버 장비에 설치, 안내는 docs/서버_설치.md) · qis-server-image.tar.gz (인터넷이 없는 장비). v6.1 과 같은 qis.db 를 씁니다 (동시에 켜지 않음). 진행 상황: docs/재작성_계획.md"
           fi
 
   build:
@@ -81,25 +85,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: 버전 넣기 (입력한 태그 → qis/__init__.py)
-        shell: python
+        shell: bash
         env:
           TAG: ${{ inputs.tag }}
-        run: |
-          import os, re, pathlib
-          tag = os.environ["TAG"].strip()
-          v = tag[1:]
-          if not re.fullmatch(r"v\d+(\.\d+){1,3}([.-][0-9A-Za-z.]+)?", tag):
-              raise SystemExit(f"bad version tag: {tag!r} (example: v7.0.0 or v7.0.0-beta.1)")
-          f = pathlib.Path("qis/__init__.py")
-          s = f.read_text(encoding="utf-8")
-          s, n = re.subn(r'__version__\s*=\s*"[^"]*"', f'__version__ = "{v}"', s)
-          if n != 1:
-              raise SystemExit("__version__ not found in qis/__init__.py")
-          f.write_text(s, encoding="utf-8")
-          print("version", v, "(tag:", tag, ")")          # 윈도우 콘솔(cp1252)이라 영문으로
+        run: python tools/set_version.py "$TAG"
       - run: pip install -r requirements-dev.txt
       - name: 빌드
         run: pyinstaller --noconfirm --clean packaging/QIS.spec
+      - name: 서버 코드가 들어가지 않았는지
+        run: python tools/check_bundle.py ${{ runner.os == 'Windows' && 'dist/QIS' || 'dist/QIS.app' }}
       - name: 시험 데이터 만들기
         shell: python
         run: |
@@ -142,8 +136,45 @@ jobs:
             echo "upload failed (try $i) - retrying"; sleep $((i*5))
           done
 
+  server:                         # 서버 — 클라이언트와 따로 묶음. 묶는 스크립트는 CI 의 container 작업도 돌림
+    needs: prepare
+    runs-on: ubuntu-24.04         # amd64 — 이미지 파일의 CPU
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 버전 넣기 (입력한 태그 → qis/__init__.py)
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python tools/set_version.py "$TAG"
+      - name: 설치 점검 (켜기 · 저장 · 백업 · 되살리기 · 업데이트)
+        run: bash tools/server_smoke.sh
+      - name: 묶기
+        shell: bash
+        run: |
+          python tools/pack_server.py QIS-server.tar.gz
+          bash tools/pack_image.sh QIS-server.tar.gz qis-server-image.tar.gz
+          arch=$(docker image inspect -f '{{.Architecture}}' qis-server)
+          [ "$arch" = amd64 ] || { echo "::error::image is for $arch, not amd64"; exit 1; }
+      - name: 릴리스(초안)에 올리기
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if gh release upload "$TAG" QIS-server.tar.gz qis-server-image.tar.gz --clobber -R "$GITHUB_REPOSITORY"; then break; fi
+            [ "$i" = 5 ] && exit 1
+            echo "upload failed (try $i) - retrying"; sleep $((i*5))
+          done
+
   checksums:
-    needs: build
+    needs: [build, server]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -154,17 +185,19 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           mkdir -p out
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D out -p 'QIS-*.zip'
+          for f in $ASSETS; do gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D out -p "$f"; done
           ls -la out
-          for f in QIS-mac.zip QIS-windows.zip; do [ -f "out/$f" ] || { echo "missing $f"; exit 1; }; done
-          (cd out && sha256sum QIS-*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          for f in $ASSETS; do [ -f "out/$f" ] || { echo "missing $f"; exit 1; }; done
+          (cd out && sha256sum $ASSETS > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload "$TAG" out/SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
-      - name: 공개 (두 zip 과 체크섬이 모두 올라간 뒤)
+      - name: 공개 (파일과 체크섬이 모두 올라간 뒤)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          N=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | map(select(. == "QIS-mac.zip" or . == "QIS-windows.zip" or . == "SHA256SUMS.txt")) | length')
-          [ "$N" = "3" ] || { echo "::error::expected 3 assets, found $N"; exit 1; }
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > names
+          for f in $ASSETS SHA256SUMS.txt; do
+            grep -qxF "$f" names || { echo "::error::$f is not in the release"; exit 1; }
+          done
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
