@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import sqlite3
 import subprocess
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -24,7 +26,7 @@ from qis.write import Writer
 from qis.write.attach import FileOps
 from qis.write.schema import SCHEMA_4
 from qis.write.writer import _Conn
-from qis_server.pg import DBError, PostgresDB, _pg
+from qis_server.pg import LOCK_KEY, DBError, PostgresDB, _pg
 
 from .conftest import PG_URL
 
@@ -332,6 +334,49 @@ def test_v61_script_on_pg(share, pg, tmp_path, mode):  # noqa: F811
         lite.close()
 
 
+def long_text(n, first=0x21, last=0x7E) -> str:
+    """줄여지지 않는 (색인의 압축으로 작아지지 않는) 긴 글자."""
+    rnd = random.Random(n)
+    return "".join(chr(rnd.randint(first, last)) for _ in range(n))
+
+
+def test_long_text_same_as_sqlite(share, pg, tmp_path):  # noqa: F811
+    """SQLite 가 받는 긴 글자 — PostgreSQL 의 색인 한 칸 한도 (2704바이트) 에 걸리지 않음."""
+    load(pg, share / "qis.db")
+    lite = _Conn(share / "qis.db")
+    no, name, ref = long_text(5000), long_text(1200, 0xAC00, 0xD7A3), long_text(4000)
+    steps = [[put("defects", "L1", 0, partNo=no, supplierId=ref, ncrId=ref, date="2026-12-01")],
+             [put("suppliers", "L1", 0, name=name)],
+             [put("parts", "L1", 0, partNo=no, supplierId=ref)],
+             [put("ncrs", "L1", 0, no=ref, partNo=no, supplierId=ref, defectIds=[ref, ref + "x", "L1", ref])],
+             [put("receipts", "L1", 0, partNo=no, supplierId=ref, month="2026-12", qty=1)],
+             [put("ncrs", "L1", 1, no=ref, partNo=no, supplierId=ref, defectIds=[ref + "x", "L1"])]]
+    try:
+        for i, ch in enumerate(steps):
+            ra = server(lite, share, as_member(ADMIN)).sync(ch)
+            assert all(r["ok"] for r in ra["results"]), i
+            assert writer(pg, tmp_path, member(lite.conn, ADMIN)).sync(ch) == ra, i
+            assert dump(lite.q) == dump(pg.q), i
+        assert pg.q1("SELECT part_id FROM defects WHERE id='L1'")["part_id"] == "L1"
+        assert len(pg.q("SELECT 1 FROM ncr_defects WHERE ncr_id='L1'")) == 2
+    finally:
+        lite.close()
+    with pytest.raises(psycopg.errors.UniqueViolation), pg.tx() as c:           # 같은 연결은 여전히 한 번만
+        c.execute("INSERT INTO ncr_defects(ncr_id,defect_ref) VALUES('L1',?)", (ref + "x",))
+
+
+def test_no_plain_index_on_free_text(pg):
+    """btree 색인에 있는 글자 열은 길이가 정해진 것 (번호 · 날짜 · 시각) 뿐."""
+    # pg_indexes 를 쓰지 않음 — 다른 시험이 지우는 중인 스키마의 색인까지 풀어 보다가 실패함
+    ours = pg.q("SELECT c.oid FROM pg_class c JOIN pg_am a ON a.oid=c.relam WHERE c.relnamespace=current_schema()::regnamespace "
+                "AND c.relkind='i' AND a.amname='btree'")
+    defs = [pg.q1("SELECT pg_get_indexdef(CAST(? AS oid)) d", (r["oid"],))["d"] for r in ours]
+    got = [d.split(" USING btree ")[1][1:-1].split(", ") for d in defs]
+    assert {c for cols in got for c in cols} == {
+        "k", "coll", "id", "rev", "seq", "rec_id", "ts", "supplier_id", "issue_date", "date", "month", "ncr_id", "md5(defect_ref)",
+        "lower(username)", "token_hash", "user_id"}
+
+
 def test_rebuild_relational(share, pg):  # noqa: F811
     load(pg, share / "qis.db")
     before = dump(pg.q)
@@ -495,6 +540,101 @@ def test_loss_during_an_attachment_save(pg, tmp_path, at):
     assert writer(pg, tmp_path).sync([put("issues", "i1", 1, title="다시")])["results"][0]["ok"]
 
 
+# ---------------------------------------------------------------- 잠금을 쥔 채 사라진 저장
+@pytest.fixture()
+def orphan(pg_url):
+    """저장 잠금을 쥔 채 아무 말이 없는 연결 (클라이언트 쪽만 끊긴 저장과 같음). 돌려줌: 서버가 그 연결을 끝내게 하는 함수."""
+    c = psycopg.connect(pg_url)
+    c.execute("SELECT pg_advisory_xact_lock(%s, hashtext(current_schema()))", (LOCK_KEY,))
+    pid = c.info.backend_pid
+
+    def end():
+        nonlocal pid
+        if pid:
+            kill(pid)
+            pid = 0
+    yield end
+    end()
+    c.close()
+
+
+@pytest.mark.parametrize("threads", [1, 5])
+def test_waiting_for_a_lost_holder_is_bounded(pg, tmp_path, orphan, threads):
+    pg._lock_wait = 1.0                                             # 여는 것도 저장 잠금을 기다리므로 이미 연 pg 로
+    ran = []
+
+    def save(n):
+        t = time.monotonic()
+        w = writer(pg, tmp_path)
+        w._run = lambda *a: ran.append(n)
+        with pytest.raises(DBError, match="저장하지 않았습니다.*다시"):
+            w.sync([put("issues", f"i{n}", 0, title="x")], files=FileOps(put=[att(f"f{n}")]))
+        return time.monotonic() - t
+    with ThreadPoolExecutor(threads) as ex:
+        try:
+            fs = [ex.submit(save, n) for n in range(threads)]
+            assert all(0.9 < f.result(8) < 3 for f in fs)
+            assert pg.seq() == 0                                    # 읽기는 그대로 됨
+        finally:
+            orphan()
+    assert ran == [] and tree(tmp_path) == []
+    assert all(c.info.transaction_status == psycopg.pq.TransactionStatus.IDLE for c in pg._idle)
+    assert writer(pg, tmp_path).sync([put("issues", "i1", 0, title="x")])["seq"] == 1      # 같은 PostgresDB 로 이어짐
+
+
+def test_opening_is_bounded_too(pg, pg_url, orphan):
+    with ThreadPoolExecutor(1) as ex:
+        try:
+            with pytest.raises(DBError, match="다시"):
+                ex.submit(PostgresDB, pg_url, lock_wait=0.3).result(8)
+        finally:
+            orphan()
+
+
+@pytest.mark.parametrize(("option", "want"), [("", "0"), (" -c lock_timeout=7s", "7s")])
+def test_lock_limit_is_not_for_the_body(pg_url, option, want):
+    url = make_conninfo(pg_url, options=conninfo_to_dict(pg_url)["options"] + option)
+    db = PostgresDB(url, lock_wait=0.2)
+    try:
+        with db.tx() as c:
+            assert c.execute("SHOW lock_timeout").fetchone()["lock_timeout"] == want
+            c.execute("SELECT pg_sleep(0.5)")
+            assert db.next_seq(c) == 1
+        assert db.q1("SHOW lock_timeout")["lock_timeout"] == want
+    finally:
+        db.close()
+
+
+def test_server_side_limits(pg, pg_url):
+    names = {"tcp_keepalives_idle": "30", "tcp_keepalives_interval": "10", "tcp_keepalives_count": "3", "idle_in_transaction_session_timeout": "2min"}
+    assert {k: pg.q1(f"SHOW {k}")[k] for k in names} == names
+    assert pg.q1("SELECT current_schema() s")["s"] in conninfo_to_dict(pg_url)["options"]      # 주소의 options 도 그대로
+
+
+def test_idle_holder_is_ended_during_an_attachment_save(pg_url, tmp_path):
+    db = PostgresDB(pg_url, idle_limit=0.4)
+    try:
+        assert writer(db, tmp_path).sync([put("issues", "i1", 0, title="처음", files=["fo1", "fo2"])],
+                                         files=FileOps(put=[att("fo1", "T1"), att("fo2", "T2")]), owners=I1)["files"]["saved"]
+        before, files = dump(db.q), tree(tmp_path)
+        w, seen = writer(db, tmp_path), []
+        real = w._run
+
+        def slow(c, changes):
+            seen.append(live(tmp_path, "fo1"))
+            time.sleep(1.2)
+            return real(c, changes)
+        w._run = slow
+        with pytest.raises(psycopg.Error):
+            w.sync([put("issues", "i1", 1, title="고침", files=["fo1", "fo3"])],
+                   files=FileOps(put=[att("fo3", "N"), att("fo1", "NEW")], drop=["fo2"], replace={"fo1"}), owners=I1)
+        assert seen == [content("fo1", "NEW")]
+        assert dump(db.q) == before and tree(tmp_path) == files
+        assert writer(db, tmp_path).sync([put("issues", "i1", 1, title="다시")])["results"][0]["ok"]
+    finally:
+        db.close()
+
+
 def test_commit_done_but_answer_lost(pg, tmp_path):
     fail_commit(pg, really=True)
     with pytest.raises(sqlite3.OperationalError):
@@ -542,20 +682,12 @@ def test_wrong_password(pg_url, caplog):
     assert SECRET not in everything_said(e.value) + caplog.text
 
 
-def test_repr_and_attributes_hide_the_url(pg, pg_url, tmp_path, monkeypatch):
+def test_repr_and_attributes_hide_the_url(pg):
     pw = conninfo_to_dict(PG_URL).get("password")
     if not pw:
         pytest.skip("비밀번호 없는 시험 DB")
     pg.seq()
     assert pw not in f"{pg!r} {pg} {vars(pg)}"
-    fake = tmp_path / "pg_dump"
-    fake.write_text('#!/bin/sh\necho "args $*" >&2\necho "env $PGPASSWORD" >&2\nexit 1\n')
-    fake.chmod(0o755)
-    monkeypatch.setenv("QIS_PG_BIN", str(tmp_path))
-    with pytest.raises(DBError, match="args --format=custom") as e:
-        pg.backup_to(tmp_path / "b" / "x.dump")
-    assert "env ***" in str(e.value) and pw not in everything_said(e.value)      # 환경변수로는 받았고, 글에는 없음
-    assert list((tmp_path / "b").iterdir()) == []
 
 
 # ---------------------------------------------------------------- 백업
@@ -565,6 +697,66 @@ def test_backup_without_pg_dump(pg, tmp_path, monkeypatch):
     with pytest.raises(DBError, match="pg_dump 를 찾을 수 없습니다"):
         pg.backup_to(tmp_path / "x.dump")
     assert list(tmp_path.iterdir()) == []
+
+
+def failed_backup(db, d, caplog) -> str:
+    """실패한 백업의 글. 예전 백업은 그대로, 만들다 만 파일은 없음. 주소의 어느 것도 오류 · 로그에 없음."""
+    caplog.set_level("DEBUG")
+    d.mkdir()
+    (d / "x.dump").write_text("예전 백업")
+    with pytest.raises(DBError, match="백업하지 못했습니다") as e:
+        db.backup_to(d / "x.dump")
+    assert [(p.name, p.read_text()) for p in d.iterdir()] == [("x.dump", "예전 백업")]
+    said = everything_said(e.value) + caplog.text
+    info = conninfo_to_dict(PG_URL)
+    for secret in (*(info.get(k) for k in ("host", "port", "user", "dbname", "password")), "qis_nobody", "qis_nowhere"):
+        assert not secret or str(secret) not in said, secret
+    return str(e.value)
+
+
+@pytest.mark.parametrize("wrong", [{"user": "qis_nobody"}, {"dbname": "qis_nowhere"}, {"port": "1"}])
+def test_failed_backup_hides_the_address(pg, pg_url, tmp_path, caplog, wrong):
+    """진짜 pg_dump 가 접속하지 못함 — 그 글에는 주소 · 사용자 · DB 이름이 들어 있음."""
+    from qis_server.pg import _libpq_env
+    pg._env = lambda: _libpq_env(make_conninfo(pg_url, **wrong))
+    assert "접속하지 못함" in failed_backup(pg, tmp_path / "b", caplog)
+
+
+FAKE_DUMP = """#!/bin/sh
+echo "$PGPASSWORD" > "{d}/password"
+echo "$*" > "{d}/args"
+while [ "$1" != "--file" ]; do shift; done
+echo partial > "$2"
+echo "pg_dump: error: {said} $PGHOST $PGPORT $PGUSER $PGDATABASE $PGPASSWORD" >&2
+{end}
+"""
+
+
+@pytest.mark.parametrize(("said", "end", "why"), [
+    ("aborting because of server version mismatch", "exit 1", "판이 다름"),
+    ("could not write to file: No space left on device", "exit 1", "파일에 쓰지 못함"),
+    ("something else", "exit 3", "종료 코드 3"),
+    ("slow", "exec sleep 30", "끝나지 않음"),
+])
+def test_failed_backup_reasons(pg_url, tmp_path, caplog, monkeypatch, said, end, why):
+    fake = tmp_path / "pg_dump"
+    fake.write_text(FAKE_DUMP.format(d=tmp_path, said=said, end=end))
+    fake.chmod(0o755)
+    monkeypatch.setenv("QIS_PG_BIN", str(tmp_path))
+    db = PostgresDB(pg_url, dump_limit=1 if "sleep" in end else 60)
+    try:
+        assert why in failed_backup(db, tmp_path / "b", caplog)
+    finally:
+        db.close()
+    pw = conninfo_to_dict(PG_URL).get("password") or ""
+    assert (tmp_path / "password").read_text().strip() == pw         # 비밀번호는 환경변수로만
+    assert not pw or pw not in (tmp_path / "args").read_text()
+
+
+def test_backup_folder_cannot_be_made(pg, tmp_path):
+    (tmp_path / "f").write_text("")
+    with pytest.raises(DBError, match="파일에 쓰지 못함"):
+        pg.backup_to(tmp_path / "f" / "x.dump")
 
 
 def test_backup_and_restore(pg, pg_url, tmp_path):

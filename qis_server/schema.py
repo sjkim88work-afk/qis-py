@@ -1,16 +1,29 @@
 """서버 DB (PostgreSQL) 의 표 · 색인 · 트리거 · 보기 — 빈 DB 에 한 번에 만듦 (qis_server/pg.py 가 부름).
 
 qis.db 스키마 4 (qis/write/schema.py) 와 같은 표 · 같은 열에 서버의 users · sessions 를 더한 것.
-· 관계형 표 · 보기는 두 DB 에서 같은 SQL 이라 그대로 가져다 씀
+· 관계형 표 · 보기는 두 DB 에서 같은 SQL 이라 그대로 가져다 씀. 사용자가 적은 글자의 색인만 바꿈 (아래 _long_text)
 · 변경 이력 (audit) 은 고치기 · 지우기 · 비우기를 트리거로 막음
 """
 from __future__ import annotations
+
+import re
 
 from qis.write.schema import SCHEMA_4
 
 VERSION = 4        # meta 의 schema. 표를 바꾸면 올림 — 더 새 판의 DB 는 열지 않음
 
-_RELATIONAL = SCHEMA_4[SCHEMA_4.index("CREATE TABLE suppliers"):SCHEMA_4.index('CREATE TABLE "users"')]
+
+def _long_text(sql: str) -> str:
+    """길이 제한이 없는 글자의 색인 — 보통 색인 (btree) 은 한 칸이 2704바이트를 넘으면 저장이 실패함.
+    · 같은 값 찾기에 쓰는 색인은 hash 로 (길이 제한이 없고, 지금의 = 조건에 그대로 쓰임)
+    · 연결 불량의 '같은 것은 한 번만' 은 글자 대신 그 md5 로"""
+    sql = re.sub(r"(CREATE INDEX \w+ ON \w+)\((name|part_no|supplier_ref|no|ncr_ref|defect_ref)\);", r"\1 USING hash (\2);", sql)
+    key = ",\n  PRIMARY KEY (ncr_id, defect_ref)\n);"
+    assert key in sql
+    return sql.replace(key, "\n);\nCREATE UNIQUE INDEX ux_ncr_defects ON ncr_defects(ncr_id, md5(defect_ref));")
+
+
+_RELATIONAL = _long_text(SCHEMA_4[SCHEMA_4.index("CREATE TABLE suppliers"):SCHEMA_4.index('CREATE TABLE "users"')])
 
 SCHEMA = """
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);

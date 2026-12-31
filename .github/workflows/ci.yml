@@ -22,6 +22,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q -n auto          # 러너 CPU 수만큼 나눠 돌림 (한 줄로 돌리면 약 1시간)
   server:                                         # PostgreSQL 저장소 시험 — 하나라도 건너뛰면 실패
+    timeout-minutes: 20
     runs-on: ubuntu-24.04                         # pg_dump 16 이 들어 있는 판 (DB 와 같은 판이어야 되살리기 시험이 됨)
     services:
       postgres:
