@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
@@ -22,9 +23,9 @@ from qis.backup import NEED_TABLES, open_ro
 from qis.db import SUPPORTED_SCHEMA
 from qis.files import FILE_ID_RE
 from qis.write.attach import path_of
-from qis.write.relational import REL_VERSION, Relational
+from qis.write.relational import COLLS, REL_VERSION, Relational
 
-from .pg import DBError, PostgresDB
+from .pg import DBError, PostgresDB, _arg
 
 log = logging.getLogger("qis.server.import")
 
@@ -40,8 +41,7 @@ TABLES = {
                "deleted": 32, "deleted_at": "text", "deleted_by": "text"}, ("id",)),
 }
 EMPTY = (*TABLES, "users", "sessions")          # 대상에서 비어 있어야 하는 표
-ROWS, CHARS = 500, 8_000_000                    # 한 문장으로 보내는 줄 수 · 글자 수
-FETCH = 100                                     # 비교할 때 한 번에 읽는 줄 수
+ROWS, CHARS = 500, 8_000_000                    # 한 번에 보내고 읽는 줄 수 · 글자 수 (넘긴 줄까지) — 큰 기록이 많아도 메모리를 적게 쓰게
 CHUNK = 1 << 20
 
 
@@ -127,6 +127,51 @@ def _rows(con, table: str, nul: list | None = None):
         yield tuple(out)
 
 
+def _parts(rows):
+    """줄을 ROWS · CHARS 까지씩 묶음."""
+    part, size = [], 0
+    for r in rows:
+        part.append(r)
+        size += sum(len(v) for v in r if isinstance(v, str))
+        if len(part) >= ROWS or size >= CHARS:
+            yield part
+            part, size = [], 0
+    if part:
+        yield part
+
+
+class _Probe:
+    """DB 대신 주어 Relational.apply 가 보낼 값을 봄 — 저장할 수 없는 값이면 ValueError."""
+
+    def __init__(self):
+        self.sent = set()
+
+    def execute(self, sql: str, args=()):
+        args = tuple(_arg(v) for v in args)     # 저장할 때처럼 NUL 을 빼고
+        for v in args:
+            if isinstance(v, str):
+                v.encode()
+        if sql.startswith("INSERT"):
+            if (sql, args) in self.sent:        # NUL 을 빼면 같은 연결이 둘
+                raise ValueError("같은 줄이 둘")
+            self.sent.add((sql, args))
+        return self
+
+    def fetchone(self) -> dict:
+        return {"part_no": None}
+
+
+def _check_relational(row, r: dict, data: dict) -> None:
+    """관계형 표를 다시 만들 때 (지운 기록도 들어감) 이 기록에서 실패하지 않을지 — 같은 코드로 미리 만들어 봄."""
+    try:
+        Relational(None).apply(_Probe(), r["coll"], r["id"], data, r["rev"], bool(r["deleted"]), r["updated_at"])
+    except Exception as e:
+        why = type(e).__name__
+    else:
+        return
+    raise ImportError_(f"관계형 표에 넣을 수 없는 값이 있어 옮길 수 없습니다 ({why}): {_where('records', row)}")
+
+
 def _refs(data) -> set:
     """기록이 가리키는 첨부 id — photos · docs · reportDocs · farDocs … (진행 기록 · 그 고치기 전 내용까지)."""
     out, todo = set(), [data]
@@ -156,6 +201,8 @@ def _survey(con) -> tuple[dict, set, int]:
                     d = ()
                 if d is not None and not isinstance(d, dict):
                     raise ImportError_(f"기록의 내용을 읽을 수 없어 옮길 수 없습니다: {_where(table, row)}")
+                if d is not None and r["coll"] in COLLS:
+                    _check_relational(row, r, d)
                 if not r["deleted"]:
                     ids |= _refs(d)
             elif table == "files" and not r["deleted"]:
@@ -221,6 +268,20 @@ class _Copied:
             raise ImportError_(f"첨부의 사본이 원본과 다릅니다: {rel.as_posix()} — 디스크를 확인한 뒤 다시 하세요")
         os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns))
 
+    def sync(self) -> None:
+        """새 파일 · 폴더의 이름까지 디스크에 — DB 에는 있는데 전원이 꺼져 첨부가 사라지지 않게. 폴더를 열 수 없는 윈도우는 넘어감."""
+        if not hasattr(os, "O_DIRECTORY"):
+            return
+        for d in sorted({p.parent for p in (*self.files, *self.dirs)} | set(self.dirs)):
+            fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            except OSError as e:
+                if e.errno not in (errno.EINVAL, errno.EBADF):              # 폴더의 fsync 가 없는 디스크 (네트워크 드라이브 등)
+                    raise
+            finally:
+                os.close(fd)
+
     def undo(self) -> None:
         for p in reversed(self.files):
             try:
@@ -244,21 +305,11 @@ def _require_empty(db: PostgresDB) -> None:
 def _insert(c, table: str, rows) -> None:
     cols = TABLES[table][0]
     one = f"({','.join('?' * len(cols))})"
-
-    def send(part: list) -> None:
+    for part in _parts(rows):
         try:
             c.execute(f"INSERT INTO {table}({','.join(cols)}) VALUES {','.join([one] * len(part))}", [v for r in part for v in r])
         except (psycopg.DataError, psycopg.IntegrityError) as e:
             raise ImportError_(f"DB 가 받지 않는 값이 있어 옮길 수 없습니다 ({type(e).__name__}): {_where(table, part[0])} ~ {_where(table, part[-1])}") from None
-    part, size = [], 0
-    for r in rows:
-        part.append(r)
-        size += sum(len(v) for v in r if isinstance(v, str))
-        if len(part) >= ROWS or size >= CHARS:
-            send(part)
-            part, size = [], 0
-    if part:
-        send(part)
 
 
 def _compare(c, con, counts: dict) -> None:
@@ -268,15 +319,16 @@ def _compare(c, con, counts: dict) -> None:
         order = ",".join(k if isinstance(cols[k], int) else f'{k} COLLATE "C"' for k in keys)
         c.execute(f"DECLARE qis_import CURSOR FOR SELECT {','.join(cols)} FROM {table} ORDER BY {order}")
 
-        def stored():
-            while part := c.execute(f"FETCH {FETCH} FROM qis_import").fetchall():
-                for r in part:
-                    yield tuple(r[k] for k in cols)
+        def stored(n: int) -> list:
+            return [tuple(r[k] for k in cols) for r in c.execute(f"FETCH {n} FROM qis_import").fetchall()]
         n = 0
-        for want, got in zip_longest(_rows(con, table), stored()):
-            if want != got:
-                raise ImportError_(f"옮긴 내용이 원본과 다릅니다: {_where(table, want or got)}")
-            n += 1
+        for part in _parts(_rows(con, table)):
+            for want, got in zip_longest(part, stored(len(part))):
+                if want != got:
+                    raise ImportError_(f"옮긴 내용이 원본과 다릅니다: {_where(table, want)}")
+            n += len(part)
+        if more := stored(1):
+            raise ImportError_(f"옮긴 내용이 원본과 다릅니다: {_where(table, more[0])}")
         if n != counts[table]:
             raise ImportError_(f"옮긴 건수가 원본과 다릅니다: {table} 표 (원본 {counts[table]} · 대상 {n})")
         c.execute("CLOSE qis_import")
@@ -299,6 +351,8 @@ def import_db(src: Path, src_files: Path | None, db: PostgresDB, data_dir: Path)
     members: 옮기지 않은 함께 쓰기 사용자 수, skipped: 복사하지 않은 바로가기 등, nul: NUL 을 뺀 이름의 수}."""
     try:
         return _import(Path(src), src_files, db, Path(data_dir) / "files")
+    except ImportError_:
+        raise
     except DBError as e:
         why = str(e)
     except psycopg.Error as e:                  # 글에 주소가 들어 있을 수 있어 옮기지 않음
@@ -307,16 +361,20 @@ def import_db(src: Path, src_files: Path | None, db: PostgresDB, data_dir: Path)
         why = "원본을 읽을 수 없습니다 — QIS DB 가 아니거나 손상된 파일입니다"
     except OSError as e:
         why = f"파일을 읽거나 쓰지 못했습니다: {e.filename or ''} ({e.strerror or type(e).__name__})"
+    except Exception as e:                      # 글에 기록의 내용이나 주소가 들어 있을 수 있음
+        why = f"예상하지 못한 오류로 옮기지 못했습니다 ({type(e).__name__})"
+        log.error("옮기다 예상하지 못한 오류: %s", type(e).__name__)
     raise ImportError_(why)
 
 
 def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> dict:
+    src = src.resolve()                         # 링크면 진짜 파일 옆의 -wal · -journal · files 를 봄 (SQLite 와 같게)
     if not src.is_file():
         raise ImportError_(f"원본 DB 파일이 없습니다: {src}")
     stamp = _stamp(src)
     if stamp[2] and stamp[2][0]:
         raise ImportError_("원본에 끝나지 않은 저장이 남아 있습니다 (-journal 파일) — QIS 로 한 번 열었다가 끈 뒤 다시 하세요")
-    folder = src.parent / "files" if src_files is None else Path(src_files)
+    folder = src.parent / "files" if src_files is None else Path(src_files).resolve()
     if src_files is not None and not folder.is_dir():
         raise ImportError_(f"첨부 폴더가 없습니다: {folder}")
     with open_ro(src) as con:
@@ -332,6 +390,7 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> di
         try:
             for rel in files:
                 made.copy(folder / rel, rel)
+            made.sync()
             with db.tx() as c:
                 _require_empty(db)              # 복사하는 사이에 저장됐을 수 있음
                 for table in TABLES:

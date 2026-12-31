@@ -21,6 +21,7 @@ from qis.write import Writer
 from qis.write.attach import FileOps
 from qis_server import importdb
 from qis_server.importdb import ImportError_, import_db
+from qis_server.pg import _Tx
 
 from .conftest import PG_URL
 from .test_pg import LISTS, TABLES, answer, kill, pid_of, writer
@@ -141,24 +142,52 @@ def test_old_user_ids_cleared(pg, src, data):
     assert [tuple(r.values()) for r in pg.q("SELECT user_id,username,name FROM audit ORDER BY id")] == [(None, *r[1:]) for r in old]
 
 
-def test_wal_content_arrives(pg, src, data, tmp_path):
+def crash(src: Path, d: Path) -> Path:
+    """켜진 채 꺼진 것과 같은 사본 (첨부까지): 마지막 저장 (w1) 은 -wal 에만 있음."""
     con = sqlite3.connect(src)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("INSERT INTO records(coll,id,seq,data) VALUES('issues','w1',(SELECT v FROM meta WHERE k='seq')+1,'{\"id\":\"w1\"}')")
     con.execute("UPDATE meta SET v=v+1 WHERE k='seq'")
     con.commit()
-    d = tmp_path / "crashed"                                        # 켜진 채 꺼진 것과 같은 사본
-    d.mkdir()
+    shutil.copytree(src.parent / "files", d / "files")
     for suf in ("", "-wal"):
         shutil.copy2(f"{src}{suf}", d / f"qis.db{suf}")
     con.close()
     bare = sqlite3.connect(f"{(d / 'qis.db').as_uri()}?immutable=1", uri=True)
     assert not bare.execute("SELECT 1 FROM records WHERE id='w1'").fetchone()       # 본 파일에는 없음
     bare.close()
-    before = snap(d)
-    import_db(d / "qis.db", src.parent / "files", pg, data)
+    return d / "qis.db"
+
+
+@pytest.mark.parametrize("via", ["바로", "파일 링크", "폴더 링크"])
+def test_wal_content_arrives(pg, src, data, tmp_path, via):
+    p = crash(src, tmp_path / "crashed")
+    before, given = snap(p.parent), p
+    if via == "파일 링크":
+        given = tmp_path / "links" / "qis.db"
+        given.parent.mkdir()
+        given.symlink_to(p)
+    elif via == "폴더 링크":
+        (tmp_path / "link").symlink_to(p.parent)
+        given = tmp_path / "link" / "qis.db"
+    r = import_db(given, None, pg, data)
     assert pg.q1("SELECT data FROM records WHERE id='w1'")["data"] == '{"id":"w1"}'
-    assert snap(d) == before
+    assert (r["records"], r["copied"], r["missing"]) == (len(of(src)["records"]), 3, [])
+    assert snap(p.parent) == before and snap(data / "files") == snap(p.parent / "files")
+
+
+def test_named_files_folder_may_be_a_link(pg, src, data, tmp_path):
+    (tmp_path / "link").symlink_to(src.parent / "files")
+    (src.parent / "files/zz").symlink_to(tmp_path)                  # 그 안의 링크는 여전히 따라가지 않음
+    r = import_db(src, tmp_path / "link", pg, data)
+    assert (r["copied"], r["skipped"], r["missing"]) == (3, ["zz"], [])
+
+
+def test_unfinished_source_behind_a_link(pg, src, data, tmp_path):
+    Path(f"{src}-journal").write_bytes(b"\xd9\xd5\x05\xf9" + b"\0" * 600)
+    (tmp_path / "links").mkdir()
+    (tmp_path / "links/qis.db").symlink_to(src)
+    refused(pg, data, tmp_path / "links/qis.db", "끝나지 않은 저장")
 
 
 def test_shared_folder_members_are_counted_not_copied(pg, share, data):  # noqa: F811
@@ -247,7 +276,7 @@ def test_empty_files_folder_is_kept(pg, src, data, monkeypatch):
     before = snap(data)
     with monkeypatch.context() as m:
         m.setattr(importdb.Relational, "rebuild", lambda *a: 1 / 0)
-        with pytest.raises(ZeroDivisionError):
+        with pytest.raises(ImportError_, match="ZeroDivisionError"):
             import_db(src, None, pg, data)
         assert snap(data) == before
     assert import_db(src, None, pg, data)["copied"] == 3
@@ -321,6 +350,53 @@ def test_seq_behind_records(pg, src, data, v):
 def test_value_that_cannot_be_kept(pg, src, data, sql, match):
     edit(src, sql)
     refused(pg, data, src, match)
+
+
+CANNOT_BUILD = {
+    "suppliers/x1": ("suppliers", '{"id":"x1","name":"a\\ud83d"}'),                 # 반쪽 글자
+    "defects/x1": ("defects", '{"id":"x1","qty":1' + "0" * 400 + "}"),              # 401자리 수량
+    "ncrs/x1": ("ncrs", '{"id":"x1","defectIds":["d1","\\ud83d"]}'),
+    "ncrs/x2": ("ncrs", '{"id":"x2","defectIds":["d1","d1\\u0000"]}'),              # NUL 을 빼면 같은 연결이 둘
+}
+
+
+def add_record(p: Path, where: str, deleted: int = 0) -> None:
+    coll, data = CANNOT_BUILD[where]
+    edit(p, ("INSERT INTO records(coll,id,seq,data,deleted) VALUES(?,?,1,?,?)", (coll, where.split("/")[1], data, deleted)))
+
+
+@pytest.mark.parametrize("deleted", [0, 1])                         # 지운 기록도 관계형 표에 들어감
+@pytest.mark.parametrize("where", CANNOT_BUILD)
+def test_record_the_tables_cannot_hold(pg, src, data, monkeypatch, where, deleted):
+    add_record(src, where, deleted)
+    monkeypatch.setattr(importdb._Copied, "copy", lambda *a: pytest.fail("첨부를 복사하기 전에 거부해야 함"))
+    refused(pg, data, src, f"records 표의 {where}")
+
+
+def test_half_character_outside_the_tables_is_kept(pg, src, data):
+    """관계형 표로 가지 않는 곳의 반쪽 글자는 JSON 의 글자 그대로 옮겨짐."""
+    t = '{"id":"x1","name":"a","memo":"\\ud83d"}'
+    edit(src, ("INSERT INTO records(coll,id,seq,data) VALUES('suppliers','x1',1,?)", (t,)))
+    import_db(src, None, pg, data)
+    assert pg.q1("SELECT data FROM records WHERE id='x1'")["data"] == t
+
+
+def test_unexpected_error_is_told_without_its_text(pg, src, data, monkeypatch, caplog):
+    def rebuild(self, c):
+        raise RuntimeError("password=hunter2")
+    monkeypatch.setattr(importdb.Relational, "rebuild", rebuild)
+    why = refused(pg, data, src, "RuntimeError")
+    assert "hunter2" not in why + caplog.text and "RuntimeError" in caplog.text and "Traceback" not in caplog.text
+
+
+@pytest.mark.parametrize("err", [KeyboardInterrupt, SystemExit])
+def test_stopping_cleans_up_and_passes_through(pg, src, data, monkeypatch, err):
+    def rebuild(self, c):
+        raise err
+    monkeypatch.setattr(importdb.Relational, "rebuild", rebuild)
+    with pytest.raises(err):
+        import_db(src, None, pg, data)
+    assert_empty(pg, data)
 
 
 def test_nul_where_the_store_already_drops_it(pg, src, data):
@@ -411,6 +487,69 @@ def test_difference_aborts(pg, src, data, monkeypatch, table, sql):
     refused(pg, data, src, f"{table} 표")
 
 
+def fetches(monkeypatch) -> list:
+    """비교할 때 읽은 줄 수들."""
+    got, real = [], _Tx.execute
+
+    def execute(self, sql, args=()):
+        if sql.startswith("FETCH"):
+            got.append(int(sql.split()[1]))
+        return real(self, sql, args)
+    monkeypatch.setattr(_Tx, "execute", execute)
+    return got
+
+
+@pytest.mark.parametrize("nth", [2, 3, -1])                         # 묶음의 마지막 줄 · 다음 묶음의 첫 줄 · 표의 마지막 줄
+def test_difference_at_the_edge_of_a_batch(pg, src, data, monkeypatch, nth):
+    monkeypatch.setattr(importdb, "ROWS", 3)
+    got, real = fetches(monkeypatch), importdb._compare
+    x = of(src)["records"][nth]
+
+    def compare(c, *a):
+        c.execute("UPDATE records SET data=data||' ' WHERE coll=? AND id=?", (x["coll"], x["id"]))
+        real(c, *a)
+    with monkeypatch.context() as m:
+        m.setattr(importdb, "_compare", compare)
+        refused(pg, data, src, f"records 표의 {x['coll']}/{x['id']}$")
+    assert max(got) == 3
+    import_db(src, None, pg, data)
+    assert rows(pg.q) == of(src) and len(got) > 10
+
+
+def test_big_rows_are_read_a_few_at_a_time(pg, src, data, monkeypatch):
+    monkeypatch.setattr(importdb, "CHARS", 1000)
+    edit(src, *(("INSERT INTO record_versions(coll,id,rev,data) VALUES('issues','i1',?,?)", (n, "x" * 900)) for n in range(100, 140)))
+    got = fetches(monkeypatch)
+    import_db(src, None, pg, data)
+    assert rows(pg.q) == of(src) and got.count(2) >= 20 and got.count(1) >= 1
+    big = [r for r in of(src)["record_versions"] if len(r["data"] or "") == 900]
+    assert len(big) == 40 and max(got) < 20
+
+
+def test_new_folders_reach_the_disk_before_commit(pg, src, data, monkeypatch):
+    done, seen, real, rebuild = set(), [], os.fsync, importdb.Relational.rebuild
+
+    def fsync(fd):
+        done.add(os.fstat(fd).st_ino)
+        real(fd)
+
+    def after(self, c):
+        seen.append({p for p in (data, *data.rglob("*")) if p.stat().st_ino not in done})
+        return rebuild(self, c)
+    monkeypatch.setattr(importdb.os, "fsync", fsync)
+    monkeypatch.setattr(importdb.Relational, "rebuild", after)
+    import_db(src, None, pg, data)
+    assert seen == [set()] and (data / "files/_trash").is_dir()
+
+
+def test_folders_that_cannot_be_opened(pg, src, data, monkeypatch):
+    """윈도우는 폴더를 열 수 없음 — 그냥 넘어감."""
+    real = os.open
+    monkeypatch.delattr(importdb.os, "O_DIRECTORY")
+    monkeypatch.setattr(importdb.os, "open", lambda p, *a, **k: pytest.fail("폴더를 엶") if os.path.isdir(p) else real(p, *a, **k))
+    assert import_db(src, None, pg, data)["copied"] == 3
+
+
 def test_connection_lost_midway(pg, src, data, monkeypatch):
     def rebuild(self, c):
         kill(pid_of(c))
@@ -494,6 +633,14 @@ def test_command(pg, pg_url, src, data):
     assert (data / "files/fa/fa1.json").exists()
     r = run("import", src, url=pg_url, data=data)                   # 두 번째는 거부
     assert (r.returncode, r.stdout) == (1, "") and "비어 있지 않" in r.stderr and "Traceback" not in r.stderr
+
+
+@pytest.mark.parametrize("where", ["suppliers/x1", "defects/x1"])
+def test_command_names_the_record(pg, pg_url, src, data, where):
+    add_record(src, where)
+    r = run("import", src, url=pg_url, data=data)
+    assert (r.returncode, r.stdout) == (1, "") and f"records 표의 {where}" in r.stderr and "Traceback" not in r.stderr
+    assert_empty(pg, data)
 
 
 def test_command_failures(src, data):
