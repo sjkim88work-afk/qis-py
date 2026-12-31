@@ -25,7 +25,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import Combo, EmptyBox, list_panel, page, toolbar
+from ..widgets import Combo, EmptyBox, list_panel, page, toolbar, NoteLabel
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
@@ -115,8 +115,7 @@ class NcrPage(QWidget):
         self.count = QLabel(objectName="muted")
         top.addWidget(self.count)
         top.addStretch(1)
-        self.status_msg = QLabel(objectName="muted")
-        self.status_msg.setWordWrap(True)
+        self.status_msg = NoteLabel(spacer=True)
         top.addWidget(self.status_msg, 2)
         self.offer_btn = QPushButton()               # 안내와 함께 고를 수 있는 일 (v6 offerAction — 12초 뒤 숨김)
         self.offer_btn.hide()

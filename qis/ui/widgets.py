@@ -103,17 +103,43 @@ class EmptyBox(QWidget):
 
 
 class NoteLabel(QLabel):
-    """화면 안 알림 줄 (저장 결과 등). 새 스타일: 글이 없으면 숨겨 빈 줄을 남기지 않음. v6.1: 늘 자리를 둠 (전과 같음)."""
+    """화면 안 알림 줄 (저장 결과 등). 새 스타일: 글이 없으면 숨겨 빈 줄을 남기지 않음. v6.1: 늘 자리를 둠 (전과 같음).
 
-    def __init__(self):
+    새 스타일이고 주 창 안이면 알림은 창 아래쪽 띠 (되돌리기 띠와 같은 자리) 에 몇 초 보였다 사라짐 — 화면마다 자리가 다르고
+    눈에 띄지 않던 것을 한 자리로 (2026-12-31 사용성 점검). 이 줄에는 그리지 않지만 text() 는 마지막 알림을 돌려줌.
+    spacer=True: 단추 줄 안에서 남는 너비를 차지하는 자리 (숨기지 않음)."""
+
+    def __init__(self, spacer: bool = False):
         super().__init__(objectName="muted", wordWrap=True)
-        if _new():                  # v6.1 에서는 건드리지 않음 — 놓기 전에 setVisible(True) 하면 따로 창으로 뜸
+        self.spacer = spacer
+        self._said = ""
+        if _new() and not spacer:   # v6.1 에서는 건드리지 않음 — 놓기 전에 setVisible(True) 하면 따로 창으로 뜸
             self.hide()
 
+    def _bar(self):
+        from .undo import BARS
+        w = self.window()
+        return next((b for b in BARS if b.parentWidget() is w), None) if _new() else None
+
+    def text(self) -> str:
+        return self._said
+
     def setText(self, t: str) -> None:  # noqa: N802 (Qt 이름)
+        self._said = t = t or ""
+        bar = self._bar()
+        if bar is not None:
+            super().setText("")
+            if not self.spacer:
+                self.hide()
+            if t:
+                bar.toast(t)
+            return
         super().setText(t)
-        if _new():
+        if _new() and not self.spacer:
             self.setVisible(bool(t))
+
+    def setVisible(self, on: bool) -> None:  # noqa: N802 (Qt 이름)
+        super().setVisible(on and not (self._bar() is not None and not self.spacer))
 
 
 def segment(row, buttons: list[QPushButton]) -> None:

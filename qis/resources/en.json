@@ -4551,5 +4551,13 @@
 "지연 또는 불합격인 정기검사": "Periodic inspections that are late or failed",
 "기한이 지난 협력사 심사 · 점검": "Overdue supplier audits and checks",
 "도움말": "Help",
-"CSV 내보내기": "Export CSV"
+"CSV 내보내기": "Export CSV",
+"+ RCA 등록": "+ New RCA",
+"+ 요구 사항 등록": "+ Add requirement",
+"+ 협력사 등록": "+ Add supplier",
+"+ 부품 등록": "+ Add part",
+"+ KPI 등록": "+ Add KPI",
+"연락망 엑셀 내보내기": "Export contacts to Excel",
+"비용 내역 엑셀 내보내기": "Export cost details to Excel",
+"구상 엑셀 내보내기": "Export chargebacks to Excel"
 }

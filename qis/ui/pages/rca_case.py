@@ -315,7 +315,7 @@ class CaseDialog(ActRunner, QDialog):
         self.undo_timer = QTimer(self, singleShot=True, interval=UNDO_MS)     # 하나만 — 다시 지우면 처음부터 다시 셈 (검토 PR #28)
         self.undo_timer.timeout.connect(self._undo_off)
         foot.addWidget(self.b_undo)
-        self.b_del = QPushButton("RCA 삭제", objectName="danger")
+        self.b_del = QPushButton("삭제", objectName="danger")
         self.b_del.clicked.connect(self.delete_case)
         if self.ro:
             self.b_del.hide()           # 레이아웃에 넣기 전에 setVisible(True) 하면 따로 창으로 뜸

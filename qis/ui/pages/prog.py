@@ -27,7 +27,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
 from ..fit import fit_dialog
-from ..widgets import add_title, Combo, page, panel, segment, toolbar
+from ..widgets import add_title, Combo, page, panel, segment, toolbar, NoteLabel
 from ..gone import gone
 from .prog_views import BoardView, TimelineView
 from .todo import TodoBox
@@ -83,7 +83,7 @@ class ProgPage(ActRunner, QWidget):
         add_title(top, "진행 현황")
         top.addWidget(QLabel("끝나지 않은 건 한 줄씩 — 누르면 이슈부터 RCA 까지 전체 이력", objectName="muted"))
         top.addStretch(1)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel(spacer=True)
         top.addWidget(self.status_msg, 1)
         v.addLayout(top)
         self.todo = TodoBox(self)       # 이슈 · 신속대응 · 정기검사 등 — v6.1 대시보드의 할 일 (2026-12-30 옮김)

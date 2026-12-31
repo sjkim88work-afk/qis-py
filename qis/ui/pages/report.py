@@ -14,7 +14,7 @@ from ...domain import dash_report as DR
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..month import MonthEdit
-from ..widgets import add_title, grow_text, page
+from ..widgets import add_title, grow_text, page, NoteLabel
 
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
                  "‘자동 요약 초안’을 누르면 데이터 기반 요약이 들어갑니다.")
@@ -96,7 +96,7 @@ class ReportPage(QWidget):
         self.week_btn.clicked.connect(self.week_report)
         top.addWidget(self.week_btn)
         top.addStretch(1)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel(spacer=True)
         top.addWidget(self.status_msg, 1)
         v.addLayout(top)
         v.addWidget(self._review_box())

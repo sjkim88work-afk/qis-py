@@ -826,7 +826,7 @@ class AuditDialog(QDialog):
         plan_box.addStretch(1)
         self.show_done(bool(rid) and bool(a.get("doneDate") or a.get("reportDocs") or self.cards or (a.get("planDate") or "") <= db.today))
         bar = QHBoxLayout()
-        self.b_del = QPushButton("심사 삭제", objectName="danger")
+        self.b_del = QPushButton("삭제", objectName="danger")
         self.b_del.setVisible(bool(rid) and not self.ro)
         self.b_del.clicked.connect(self.delete)
         bar.addWidget(self.b_del)

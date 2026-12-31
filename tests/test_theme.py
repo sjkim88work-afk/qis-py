@@ -228,15 +228,41 @@ def test_new_theme_top_is_low(qapp, data_dir):
             win.go(k)
             pg = win.page(k)
             assert pg.status_msg.isHidden()
-            pg.status_msg.setText("저장했습니다")
-            assert not pg.status_msg.isHidden()
+            pg.status_msg.setText("저장했습니다")                     # 알림은 창 아래쪽 띠에 (화면의 줄은 그대로 숨김 — 표가 밀리지 않음)
+            assert pg.status_msg.isHidden() and pg.status_msg.text() == "저장했습니다"
+            assert not win.undo_bar.isHidden() and win.undo_bar.label.text() == "저장했습니다" and win.undo_bar.btn.isHidden()
+            assert win.undo_bar.timer.isActive()                     # 몇 초 뒤 사라짐
+            win.undo_bar.clear()
             pg.status_msg.setText("")
-            assert pg.status_msg.isHidden()
+            assert pg.status_msg.isHidden() and win.undo_bar.isHidden()
             c = pg.kpis[0]
             assert c.sizeHint().height() < c.l.sizeHint().height() + c.v.sizeHint().height() + c.s.sizeHint().height()
         for k in ("copq", "kpi", "data"):
             win.go(k)
             assert win.page(k).status_msg.isHidden()
         win.close()
+    finally:
+        theme.use(old)
+
+
+def test_note_label_without_main_window(qapp):
+    """주 창이 없으면 (화면만 띄움) 알림은 전처럼 화면의 줄에 보임. 단추 줄 안의 자리 (spacer) 는 숨기지 않음."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from qis.ui import theme
+    from qis.ui.widgets import NoteLabel
+    old = theme.CURRENT[0]
+    theme.use("new")
+    try:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        a, b = NoteLabel(), NoteLabel(spacer=True)
+        lay.addWidget(a)
+        lay.addWidget(b)
+        assert a.isHidden() and not b.isHidden()
+        a.setText("저장했습니다")
+        b.setText("저장했습니다")
+        assert not a.isHidden() and a.text() == "저장했습니다" and b.text() == "저장했습니다"
+        a.setText("")
+        assert a.isHidden() and not b.isHidden()
     finally:
         theme.use(old)
