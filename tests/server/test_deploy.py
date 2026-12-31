@@ -241,3 +241,7 @@ def test_guide_names_the_release_files():
         assert f in guide and f in release
     used = set(re.findall(r"^    image: ([a-z]+:\S+)$", code("compose.yaml"), re.M))
     assert len(used) == 2 and all(f"docker pull --platform linux/amd64 {x}" in guide for x in used)      # 이미지 파일에 없는 둘
+    (save,) = re.findall(r"docker save .*", guide)
+    assert "--platform linux/amd64" in save and all(x in save for x in used) and "|" not in save         # 앞이 실패한 채로 이어지지 않게
+    smoke = (ROOT / "tools" / "server_smoke.sh").read_text(encoding="utf-8")
+    assert '"docker save" in x' in smoke and all(x in smoke for x in used)

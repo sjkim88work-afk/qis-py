@@ -99,9 +99,29 @@ if python -c 'import PySide6' 2>/dev/null; then exit 1; fi
 if touch /app/x 2>/dev/null; then exit 1; fi
 IN
 
+# 빌린 장비에서만 — 이 장비의 PostgreSQL · Caddy 이미지를 지웠다가 넣음
+if [ "${CI:-}" = true ]; then
+  say "2-1. 인터넷이 없는 장비 (안내 12장 2번의 명령 그대로) — PostgreSQL · Caddy 도 파일로 저장했다가 넣은 것"
+  python3 - "$ROOT/docs/서버_설치.md" > "$WORK/base.sh" <<'IN'
+import re, sys
+guide = open(sys.argv[1], encoding="utf-8").read()
+(cmd,) = [x for x in re.findall(r"^ *```\n(.*?)^ *```", guide, re.M | re.S) if "docker save" in x]
+print(cmd)
+IN
+  mkdir "$WORK/base"
+  (cd "$WORK/base" && bash -e "$WORK/base.sh")
+  docker image rm postgres:16-bookworm caddy:2 >/dev/null
+  docker load < "$WORK/base/qis-base-images.tar.gz"
+  for x in postgres:16-bookworm caddy:2; do
+    test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$x")" = linux/amd64 || die "$x 가 amd64 가 아님"
+  done
+  rm -r "$WORK/base"
+fi
+
 say "3. 켜기 (백업 폴더의 주인은 10001)"
 docker run --rm -u 0 -v "$WORK/backup:/b" "$QIS_IMAGE" chown 10001:10001 /b
-dc up -d --wait --wait-timeout 300 --no-build
+pull=(); if [ "${CI:-}" = true ]; then pull=(--pull never); fi                  # 넣은 것만으로 켜지는지
+dc up -d --wait --wait-timeout 300 --no-build ${pull[@]+"${pull[@]}"}
 
 say "4. HTTPS — Caddy 의 뿌리 인증서로 확인"
 health() { curl -fsS --cacert "$WORK/ca.crt" --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "https://localhost:$PORT/api/health"; }

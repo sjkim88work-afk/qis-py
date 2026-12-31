@@ -37,6 +37,10 @@ state = json.load(open(box + "/state.json"))
 def configured():
     x = re.findall(r"^QIS_DB_NAME=(\S+)", open(".env", encoding="utf-8").read(), re.M)
     return x[-1] if x else state["first"]
+if a[0] == "load":
+    with open(box + "/log", "a", encoding="utf-8") as f:
+        f.write(json.dumps([os.getcwd(), "load", sys.stdin.read()]) + "\n")
+    sys.exit()
 assert a[0] == "compose", a
 with open(box + "/log", "a", encoding="utf-8") as f:
     f.write(json.dumps([os.getcwd(), *a[1:]]) + "\n")
@@ -425,6 +429,39 @@ def test_update_twice_and_back(opt, fake, tmp_path):
     version(opt, "qis-new", "v4")
     update(opt, fake)
     assert (opt / "qis" / "V").read_text() == "v4" and "QIS_DB_NAME=qis3" in (server / ".env").read_text()
+
+
+def test_offline_update_and_back(opt, fake, tmp_path):
+    """12장: 인터넷이 없는 장비 — 넣은 이미지로만 켜고, 돌아갈 때는 쓰던 판의 이미지 · 쓰던 판의 폴더로."""
+    guide = GUIDE[GUIDE.index("\n## 12."):].replace("/opt/", f"{opt}/").replace("/srv/qis-files", f"{tmp_path}/files")
+    (go,) = [x for x in blocks(guide) if "--force-recreate" in x and "update.sh back" not in x]
+    (home,) = [x for x in blocks(guide) if "update.sh back" in x]
+    new, old = re.search(r"cd \S+/files/(\S+)", go)[1], re.search(r"files/(\S+)/qis-server-image", home)[1]
+    assert new != old, "판마다 폴더 하나"
+    for v in (old, new):
+        (tmp_path / "files" / v).mkdir(parents=True)
+        for n in ("qis-base-images", "qis-server-image"):
+            (tmp_path / "files" / v / f"{n}.tar.gz").write_text(f"{n} {v}")
+    server = opt / "qis" / "deploy" / "server"
+
+    def log() -> list:
+        out = [json.loads(x) for x in (tmp_path / "log").read_text().splitlines()]
+        (tmp_path / "log").write_text("")
+        return [x for x in out if x[1] in ("load", "up", "pull", "build")]
+    version(opt, "qis-new", "v2")
+    (move,) = [x for x in steps() if "qis-new" in x]
+    assert fake.run(move.replace("/opt/", f"{opt}/"), cwd=server).returncode == 0
+    (tmp_path / "log").write_text("")
+    r = fake.run(go)
+    assert r.returncode == 0, r.stderr
+    up = [str(server.resolve()), "up", "-d", "--wait", "--force-recreate", "--no-build"]
+    did = log()
+    assert [x[2] for x in did[:2]] == [f"qis-base-images {new}", f"qis-server-image {new}"] and did[2:] == [up]
+    r = fake.run(home, cwd=server)                              # 켜지지 않은 판의 폴더에 서서 — 이름이 바뀌어도 그 폴더에 남음
+    assert r.returncode == 0, r.stderr
+    assert (opt / "qis" / "V").read_text() == "v1"
+    did = log()
+    assert did[0][1:] == ["load", f"qis-server-image {old}"] and did[1:] == [up]
 
 
 def tree(o) -> dict:
