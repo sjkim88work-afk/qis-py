@@ -4,7 +4,7 @@
 #   그리고 SHA256SUMS.txt. 한 릴리스의 클라이언트와 서버는 버전이 같음 (tools/set_version.py).
 #   버전에 '-' 가 있으면 (예: v7.0.0-beta.1) 시험판(prerelease)으로 표시 — '최신 릴리스'가 되지 않음.
 #   qis-desktop 의 desktop.yml 과 같은 방식 (파일은 빌드한 러너에서 바로 릴리스에 올림).
-#   안전 장치: main 에서만 돈다 · 태그 형식 검사 · 같은 태그가 다른 커밋에 있으면 멈춤 ·
+#   안전 장치: main 에서만 돈다 · 태그 형식 검사 · 같은 태그가 다른 커밋에 있거나 이미 공개됐으면 멈춤 ·
 #   릴리스는 초안(draft)으로 만들고 파일 (ASSETS) 과 체크섬이 모두 올라간 뒤에 공개한다.
 name: release
 on:
@@ -17,6 +17,10 @@ permissions:
   contents: read
 env:
   ASSETS: "QIS-windows.zip QIS-mac.zip QIS-server.tar.gz qis-server-image.tar.gz"
+  # 아직 이 실행이 만드는 초안인지 — 파일을 바꾸기 전마다 다시 봄 (그사이 누가 공개했거나 다른 커밋의 것이면 하지 않음)
+  STILL_OUR_DRAFT: |
+    [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')" = "true $GITHUB_SHA" ] ||
+      { echo "::error::release $TAG is not a draft for $GITHUB_SHA (published meanwhile?) - not touching it"; false; }
 concurrency:
   group: release-${{ inputs.tag }}
   cancel-in-progress: false
@@ -56,10 +60,13 @@ jobs:
           if INFO=$(gh release view "$TAG" -R "$R" --json isDraft,targetCommitish 2>/dev/null); then
             DRAFT=$(printf '%s' "$INFO" | jq -r .isDraft)
             TARGET=$(printf '%s' "$INFO" | jq -r .targetCommitish)
-            if [ "$DRAFT" = "true" ] && [ "$TARGET" != "$GITHUB_SHA" ]; then
+            if [ "$DRAFT" != "true" ]; then
+              echo "::error::release $TAG is already public. Its files are not replaced - use a new version number."; exit 1
+            fi
+            if [ "$TARGET" != "$GITHUB_SHA" ]; then
               echo "::error::a draft release for $TAG already exists for $TARGET, but this run builds $GITHUB_SHA. Delete the draft or use a new version number."; exit 1
             fi
-            echo "release $TAG already exists for this commit - assets will be replaced"
+            echo "a draft release for $TAG already exists for this commit - assets will be replaced"
           else
             PRE=""
             case "$TAG" in *-*) PRE="--prerelease" ;; esac
@@ -131,7 +138,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           for i in 1 2 3 4 5; do
-            if gh release upload "$TAG" "QIS-${{ matrix.name }}.zip" --clobber -R "$GITHUB_REPOSITORY"; then break; fi
+            if eval "$STILL_OUR_DRAFT" && gh release upload "$TAG" "QIS-${{ matrix.name }}.zip" --clobber -R "$GITHUB_REPOSITORY"; then break; fi
             [ "$i" = 5 ] && exit 1
             echo "upload failed (try $i) - retrying"; sleep $((i*5))
           done
@@ -168,7 +175,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           for i in 1 2 3 4 5; do
-            if gh release upload "$TAG" QIS-server.tar.gz qis-server-image.tar.gz --clobber -R "$GITHUB_REPOSITORY"; then break; fi
+            if eval "$STILL_OUR_DRAFT" && gh release upload "$TAG" QIS-server.tar.gz qis-server-image.tar.gz --clobber -R "$GITHUB_REPOSITORY"; then break; fi
             [ "$i" = 5 ] && exit 1
             echo "upload failed (try $i) - retrying"; sleep $((i*5))
           done
@@ -189,6 +196,7 @@ jobs:
           ls -la out
           for f in $ASSETS; do [ -f "out/$f" ] || { echo "missing $f"; exit 1; }; done
           (cd out && sha256sum $ASSETS > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          eval "$STILL_OUR_DRAFT"
           gh release upload "$TAG" out/SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
       - name: 공개 (파일과 체크섬이 모두 올라간 뒤)
         env:
@@ -199,5 +207,6 @@ jobs:
           for f in $ASSETS SHA256SUMS.txt; do
             grep -qxF "$f" names || { echo "::error::$f is not in the release"; exit 1; }
           done
+          eval "$STILL_OUR_DRAFT"
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
