@@ -338,7 +338,9 @@ def unlock(r: Req) -> dict:
 
 
 def users(r: Req) -> dict:
-    return {"users": r.srv.auth.list_users()}
+    """db: 이 목록을 읽은 DB — 고칠 때 함께 보냄."""
+    with r.srv.db.read_tx():
+        return {"users": r.srv.auth.list_users(), "db": r.srv.db.db_id()}
 
 
 def user_add(r: Req) -> dict:
@@ -350,11 +352,11 @@ def _uid(r: Req) -> int:
 
 
 def user_update(r: Req) -> dict:
-    return {"user": r.srv.auth.update_user(r.user, _uid(r), r.field("name"), r.field("role"), r.field("active"))}
+    return {"user": r.srv.auth.update_user(r.user, _uid(r), r.field("name"), r.field("role"), r.field("active"), sync_db(r))}
 
 
 def user_password(r: Req) -> dict:
-    r.srv.auth.reset_password(r.user, _uid(r), r.field("password"))
+    r.srv.auth.reset_password(r.user, _uid(r), r.field("password"), sync_db(r))
     return {"ok": True}
 
 

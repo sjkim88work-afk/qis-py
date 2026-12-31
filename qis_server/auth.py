@@ -45,7 +45,7 @@ _slots = threading.BoundedSemaphore(HASHES_AT_ONCE)
 
 class AuthError(Exception):
     """거부. code: login (로그인이 필요함 · 실패) · forbidden (권한 없음) · invalid (값이 틀림) ·
-    busy (계산이 몰려 하지 않음 — 틀린 횟수로 세지 않음). 글을 그대로 보여도 됨."""
+    busy (계산이 몰려 하지 않음 — 틀린 횟수로 세지 않음) · other_db (목록을 본 DB 가 아님). 글을 그대로 보여도 됨."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -346,7 +346,12 @@ class Auth:
             self._audit(c, me, "user.create", _label(r), uid=r["id"], detail={"role": role})
         return _user(r)
 
-    def update_user(self, by, uid: int, name: str | None, role: str | None, active: bool | None) -> dict:
+    def _same_db(self, db_id: str | None) -> None:
+        """uid 를 읽은 DB 가 지금 DB 인지 — 되살린 DB 에서는 같은 번호가 다른 사람일 수 있음. 묶음 안에서. None: 보지 않음."""
+        if db_id is not None and db_id != self.db.db_id():
+            raise AuthError("other_db", "서버의 데이터가 다른 것으로 바뀌어 고치지 않았습니다 — 새로 읽은 사용자 목록에서 다시 하세요")
+
+    def update_user(self, by, uid: int, name: str | None, role: str | None, active: bool | None, db_id: str | None = None) -> dict:
         """None 은 그대로 둠. 중지하면 그 사람의 세션이 모두 끝남. 쓸 수 있는 관리자가 한 명은 남아야 함."""
         if active is not None and not isinstance(active, bool):
             raise AuthError("invalid", "사용 여부를 확인하세요")
@@ -354,6 +359,7 @@ class Auth:
                 "state": None if active is None else "on" if active else "off"}
         with self.db.tx() as c:
             me = self._admin(by)
+            self._same_db(db_id)
             old = self._by_id(uid)
             ch = {k: [old[k], v] for k, v in want.items() if v is not None and v != old[k]}
             if not ch:
@@ -370,12 +376,14 @@ class Auth:
             self._audit(c, me, "user.update", _label(new), uid=uid, detail=ch)
         return _user(new)
 
-    def reset_password(self, by, uid: int, password: str) -> None:
+    def reset_password(self, by, uid: int, password: str, db_id: str | None = None) -> None:
         """관리자가 정한 비밀번호 — 잠긴 것을 풀고, 그 사람의 세션을 모두 끝내고, 다음 로그인 때 바꾸게 함."""
         self._admin(by)
+        self._same_db(db_id)
         pw_hash = _new_hash(password, self._by_id(uid)["username"])
         with self.db.tx() as c:
             me = self._admin(by)
+            self._same_db(db_id)
             u = self._by_id(uid)
             c.execute("UPDATE users SET pw_hash=?, must_change=1, fail_count=0, locked_until=NULL, updated_at=? WHERE id=?",
                       (pw_hash, _ts(self._clock()), uid))

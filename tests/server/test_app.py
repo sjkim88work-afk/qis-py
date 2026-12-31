@@ -825,6 +825,23 @@ def test_admin_needs_unlock(env):
     refused(env.ask("boss", "GET", "/api/admin/users"), 403, "locked")
 
 
+def test_admin_changes_after_a_restore(env):
+    """되살린 DB 에서는 같은 번호가 다른 사람일 수 있음 — 목록을 본 DB 와 다르면 고치지 않음."""
+    env.unlock()
+    got, kim = env.get("boss", "/api/admin/users"), env.id["kim"]
+    assert got["db"] == env.db.db_id()
+    ok, old = {"db": got["db"]}, env.db.q1("SELECT pw_hash, name FROM users WHERE id=?", (kim,))
+    with env.db.tx() as c:
+        env.db.new_id(c)
+    refused(env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {**ok, "name": "다른"}), 409, "other_db")
+    refused(env.ask("boss", "POST", f"/api/admin/users/{kim}/password", {**ok, "password": new_pw()}), 409, "other_db")
+    assert env.db.q1("SELECT pw_hash, name FROM users WHERE id=?", (kim,)) == old
+    refused(env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {"db": 3, "name": "다른"}), 400, "invalid")
+    ok = {"db": env.db.db_id()}
+    assert env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {**ok, "name": "다른"}).json()["user"]["name"] == "다른"
+    assert env.ask("boss", "POST", f"/api/admin/users/{kim}/password", {**ok, "password": new_pw()}).json() == {"ok": True}
+
+
 def test_admin_users(env):
     env.unlock()
     pw = new_pw()

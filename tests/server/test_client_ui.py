@@ -811,6 +811,23 @@ def test_admin_locked_later_keeps_what_was_typed(srv, boss, ok):  # noqa: F811
     assert p.rows[uid(srv, "kim")][0].text() == "김새"
 
 
+def test_admin_screen_after_a_restore(srv, boss):  # noqa: F811
+    """서버를 되살린 뒤의 옛 목록 — 번호가 다른 사람의 것일 수 있어 고치지 않고 목록을 새로 보임."""
+    m, p = boss
+    opened(srv, p)
+    p.rows[uid(srv, "kim")][0].setText("김새")
+    was = srv.rows("SELECT name, pw_hash, state FROM users ORDER BY id")
+    with srv.pg.tx() as c:
+        srv.pg.new_id(c)
+        c.execute("UPDATE users SET name='되살린 이름' WHERE username='lee'")
+    p.btn["save:kim"].click()
+    assert "다른 것으로 바뀌어" in p.msg.text() and p.rows[uid(srv, "lee")][0].text() == "되살린 이름" and p.rows[uid(srv, "kim")][0].text() == "김"
+    assert [x["name"] for x in srv.rows("SELECT name FROM users ORDER BY id") if x["name"] != "되살린 이름"] == [x["name"] for x in was if x["name"] != "이"]
+    p.rows[uid(srv, "kim")][0].setText("김새")
+    p.btn["save:kim"].click()
+    assert srv.rows("SELECT name FROM users WHERE username='kim'")[0]["name"] == "김새"
+
+
 def test_admin_screen_when_the_server_is_down(srv, boss):  # noqa: F811
     m, p = boss
     opened(srv, p)
@@ -840,14 +857,15 @@ class Backups:
         self.now["running"] = True
 
 
-LAST = {"at": "2026-12-20T17:00:05.123Z", "name": "qis_20261221_020005", "reason": "auto", "records": 1234, "files": 56, "bytes": 3 * 2 ** 20, "missing": 0}
+LAST = {"at": "2026-12-20T17:00:05.123Z", "name": "qis_20261221_020005", "reason": "auto", "records": 1234, "files": 56, "bytes": 3 * 2 ** 20, "missing": 0,
+        "damaged": 0, "repaired": 0}
 
 
 def test_admin_backup_now(srv, boss):  # noqa: F811
     m, p = boss
     srv.app.state.server.backups = bk = Backups()
     opened(srv, p)
-    assert "아직 백업한 적이 없습니다" in labels(p) and "백업한 지 이틀이 넘었습니다" not in labels(p) and "새벽 2시" in labels(p) and "30개" in labels(p)
+    assert "아직 백업한 적이 없습니다" in p.backup_warn.text() and not p.backup_warn.isHidden() and "백업한 지 이틀이 넘었습니다" not in labels(p) and "새벽 2시" in labels(p) and "30개" in labels(p)
     p.rows[uid(srv, "kim")][0].setText("쓰던 이름")
     p.btn["backup"].click()
     assert bk.asked == ["boss"] and not p.btn["backup"].isEnabled() and "백업하는 중" in labels(p)
@@ -866,6 +884,12 @@ def test_admin_backup_warnings(srv, boss):  # noqa: F811
     bk.now |= {"stale": False, "error": {"at": "2026-12-22T17:00:05Z", "why": "디스크가 가득 참"}, "last": {**LAST, "missing": 2}}
     p.refresh()
     assert "디스크가 가득 참" in p.backup_warn.text() and "이틀" not in p.backup_warn.text() and "파일이 없는 첨부가 2개" in p.backup_warn.text()
+    bk.now |= {"error": None, "last": {**LAST, "damaged": 3, "repaired": 4}}
+    p.refresh()
+    assert "손상된 첨부가 3개" in p.backup_warn.text() and "첨부 4개" in p.backup_warn.text()
+    bk.now |= {"running": True, "stale": True}                      # 멈춘 백업이 알림을 가리지 않게
+    p.refresh()
+    assert "이틀" in p.backup_warn.text() and "손상된" not in p.backup_warn.text() and not p.backup_warn.isHidden()
 
 
 def test_admin_backup_when_the_server_stops(srv, boss):  # noqa: F811

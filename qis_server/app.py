@@ -95,7 +95,7 @@ class SafeFormatter(logging.Formatter):
         return where(ei[1])
 
 
-AUTH_STATUS = {"login": 401, "forbidden": 403, "invalid": 400, "busy": 503}
+AUTH_STATUS = {"login": 401, "forbidden": 403, "invalid": 400, "busy": 503, "other_db": 409}
 
 
 def refusal(e: Exception) -> tuple[int, str, str]:
