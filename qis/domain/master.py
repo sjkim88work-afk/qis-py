@@ -560,8 +560,8 @@ def code_name_warn(db: Db, code: str, name: str, sid=None) -> str:
     return f"이름이 '코드: 이름' 꼴입니다 — v6 은 다음에 열 때 코드 '{m[1]}' 와 이름 '{js_trim(m[2])}' 로 나눕니다. 코드 칸에 코드를 넣고 이름만 남기세요"
 
 
-def save_sup(db: Db, f: SupForm, now: str | None = None, ids: Callable[[], str] | None = None) -> Built:
-    """v6 saveSup — 칸 값 (앞뒤 공백 뺌) · 연락처 · 이력. 오류는 Built.error."""
+def save_sup(db: Db, f: SupForm, now: str | None = None, ids: Callable[[], str] | None = None, new_id: str | None = None) -> Built:
+    """v6 saveSup — 칸 값 (앞뒤 공백 뺌) · 연락처 · 이력. 오류는 Built.error. new_id: 새 협력사의 id (다시 저장할 때 같은 것으로)."""
     now, ids = now or now_iso(), _ids(ids)
     o = {k: js_trim(f.vals.get(k) or "") for k in SUP_FIELDS + ["chgReason"]}
     if not o["name"]:
@@ -586,7 +586,7 @@ def save_sup(db: Db, f: SupForm, now: str | None = None, ids: Callable[[], str] 
         ensure_contacts(sp, lambda: "")          # 열 때 만든 연락처를 lst 로 덮으므로 번호는 쓰이지 않음
         sp.update(o)
     else:
-        sp = {"id": ids(), **o, "contactLog": []}
+        sp = {"id": new_id or ids(), **o, "contactLog": []}
         colls["suppliers"].append(sp)
     entries = diff_contacts(db.today, f.orig if f.sid else [], lst, f.events)
     sp["contacts"] = lst
@@ -742,9 +742,10 @@ def move_ask(old: str, new: str, refs: dict) -> dict:
             "all": "함께 바꾸기", "one": "부품만 바꾸기"}
 
 
-def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str] | None = None, move: bool = False) -> Built:
+def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str] | None = None, move: bool = False,
+              new_id: str | None = None) -> Built:
     """v6 editPart 저장 — 오류는 Built.error, 환율이 없을 때의 알림은 Built.offer.
-    move: 품번을 고쳤을 때 옛 품번으로 저장된 기록도 새 품번으로 바꿈 (v6.1 에는 없음 — 기록이 옛 품번에 남아 이력이 끊김)."""
+    move: 품번을 고쳤을 때 옛 품번으로 저장된 기록도 새 품번으로 바꿈 (v6.1 에는 없음 — 기록이 옛 품번에 남아 이력이 끊김). new_id: 새 부품의 id."""
     now, ids = now or now_iso(), _ids(ids)
     o = {k: js_trim(f.vals.get(k) or "") for k in PART_FIELDS}
     o["price"] = _html_num(f.vals.get("price") or "")            # 숫자 칸: 숫자 모양이 아니면 빈 값 (브라우저가 그렇게 바꾼 뒤 gather 가 앞뒤 공백을 뺌)
@@ -773,7 +774,7 @@ def save_part(db: Db, f: PartForm, now: str | None = None, ids: Callable[[], str
         r.pop("currency", None)
         r.update(o)
     else:
-        r = {"id": ids(), **o}
+        r = {"id": new_id or ids(), **o}
         colls["parts"].append(r)
     _touch(r, now)
     _after_save(db, colls, db.today, now)

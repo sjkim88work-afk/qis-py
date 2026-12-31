@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QHeaderView, Q
 from ...domain import Db
 from ...domain import insp as IN
 from ... import attach as A
-from ...files import reader
+from ...remote import RemoteError
 from ...write.attach import FileOps
 from ..attach_box import AttachBox, open_rec, store_of
 from .. import lazycells
@@ -73,12 +73,14 @@ def _nx(b: dict, pre: str = "") -> str:
     return escape(pre) + badge(b["t"], b["cls"])
 
 
-def _files_of(db: Db, ids: list) -> dict:
-    get = reader(getattr(db, "data_dir", None))
+def _files_of(db: Db, ids: list) -> tuple[dict, str]:
+    """({id: 첨부}, 읽지 못한 까닭). 첨부를 못 읽어도 이력은 보임 (v6 도 같음)."""
     try:
-        return {r.get("id"): r for r in get(ids)}
-    except Exception:              # 첨부를 못 읽어도 이력은 보임 (v6 도 같음)
-        return {}
+        return {r.get("id"): r for r in db.files.get_many(ids)}, ""
+    except RemoteError as e:
+        return {}, str(e)
+    except Exception:
+        return {}, ""
 
 
 # ---- 흐름 (목록 · 이력 · 대시보드가 같이 씀) ----
@@ -392,7 +394,7 @@ class HistoryDialog(QDialog):
             t.setSpan(0, 0, 1, len(H_HEAD))
             return
         recs = {r["id"]: self.db.by_id("inspections", r["id"]) for r in rows}
-        files = _files_of(self.db, [i for x in recs.values() if x for i in IN.all_docs(x)])
+        files, lost = _files_of(self.db, [i for x in recs.values() if x for i in IN.all_docs(x)])
         t.setRowCount(len(rows))
         for i, r in enumerate(rows):
             rec = recs[r["id"]] or {}
@@ -411,7 +413,7 @@ class HistoryDialog(QDialog):
                 lb.linkActivated.connect(lambda fid, fs=files: open_rec(self, fs.get(fid), store_of(self.db), [x for x in fs.values()]))
                 t.setCellWidget(i, 4, lb)
             else:
-                _cell(t, i, 4, "", muted(f"첨부 {r['doc_n']}개") if r["doc_n"] else "")
+                _cell(t, i, 4, "", muted(f"첨부 {r['doc_n']}개") + (f"<br>{escape(lost)}" if lost else "") if r["doc_n"] else "")
             _cell(t, i, 5)
             _cell(t, i, 6)
             if r["defect"]:

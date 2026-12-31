@@ -260,6 +260,7 @@ class NcrDialog(QDialog):
         self.ph_host = QVBoxLayout()
         lay.addLayout(self.ph_host)
         self.picker: PhotoPicker | None = None
+        self._new_id: str | None = None     # 새 NCR 이 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self._pick_ids: list | None = None
         lay.addStretch(1)
 
@@ -759,7 +760,7 @@ class NcrDialog(QDialog):
         boxes = [self.docbox[k] for k in ("concDocs", "noticeDocs", "replyDocs")]       # v6 concCommit · dkCommit 순서
         for k, b in self.docbox.items():
             self.f.docs[k] = b.ids()
-        r = F.save_ncr(self.db, self.f, draft=draft)
+        r = F.save_ncr(self.db, self.f, new_id=self._new_id, draft=draft)
         if r.error:
             self.go_tab(r.tab)
             QMessageBox.warning(self, "저장 전 확인", r.error)
@@ -769,6 +770,8 @@ class NcrDialog(QDialog):
             self.logw.add_files(files)
         ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("ncrs", r.nid), files=files)
         if not ok:
+            if not self.f.nid:
+                self._new_id = r.nid
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         for b in boxes:

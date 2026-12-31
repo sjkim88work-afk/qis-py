@@ -54,6 +54,8 @@ def inv_photo_ids(d: dict) -> list:
 def _get(photos: Photos, ids: list, n: int) -> list:
     try:
         return photos(ids)[:n]
+    except OSError:                    # 서버에서 받지 못함 — 사진이 빠진 출력을 만들지 않음
+        raise
     except Exception:
         return []
 

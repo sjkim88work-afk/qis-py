@@ -274,6 +274,7 @@ class Db:
     """
 
     data_dir = None                   # 데이터 폴더 (첨부 저장소 files/ — 출력의 사진 · 첨부 파일 이름). 화면(MainWindow)이 넣음
+    server_files = None               # 서버의 첨부 (qis.remote.RemoteFiles) — 있으면 data_dir 대신 씀
 
     def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None,
                  stored: dict[str, dict] | None = None):
@@ -336,15 +337,13 @@ class Db:
 
     @classmethod
     def from_store(cls, store, today: str | None = None, now: str | None = None, lock: bool = True) -> "Db":
-        if getattr(store, "shared", False):
-            store.con.execute("BEGIN")             # 읽는 동안 다른 사람이 저장해도 한 시점의 내용으로
-            try:
-                db = cls._read(store, today, now, lock)
+        """store: qis.db.Store 또는 서버의 것 (qis.remote.RemoteStore — 바뀐 것을 받아 오느라 기다리고, 받지 못하면 OSError)."""
+        with store.snapshot():
+            db = cls._read(store, today, now, lock)
+            if store.shared:
                 db.revs, db.seq = store.revs(), store.seq()
-                return db
-            finally:
-                store.con.execute("ROLLBACK")
-        return cls._read(store, today, now, lock)
+        db.server_files = getattr(store, "files", None)
+        return db
 
     @classmethod
     def _read(cls, store, today, now, lock) -> "Db":
@@ -447,6 +446,12 @@ class Db:
         """기록이 저장된 뒤 (save_changes) — 등록된 함수를 저장된 묶음 이름들 (colls) 과 함께 부름. 메뉴 숫자 · 대시보드가 저장과 어긋나지 않게."""
         for f in list(self.listeners):
             f(set(colls or ()))
+
+    @property
+    def files(self):
+        """첨부 읽기 — get(id) · get_many(ids). 서버에 연결할 수 없으면 OSError. 파일은 부를 때마다 새로 읽음 (바뀐 사진 설명이 보이게)."""
+        from ..files import open_files
+        return self.server_files or open_files(self.data_dir)
 
     def setting_num(self, k: str):
         return num(self.settings.get(k))

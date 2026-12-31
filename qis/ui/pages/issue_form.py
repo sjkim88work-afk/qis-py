@@ -140,6 +140,7 @@ class IssueFormDialog(QDialog):
         v.addWidget(hint)
         # 사진 (v6 editIssue 의 photoBox) — 저장할 때 기록과 함께
         v.addWidget(att_head("사진", "클릭 · 끌어다 놓기 · Ctrl+V"))
+        self._new_id: str | None = None     # 새 이슈가 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self.photos = AttachBox(db, (i or {}).get("photos") or [], editable=writer is not None, mode="photo", paste="window",
                                 notify=lambda m: QMessageBox.information(self, "사진", m),
                                 confirm_remove="이슈 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
@@ -184,7 +185,7 @@ class IssueFormDialog(QDialog):
             return False
         if IF.needs_confirm(self.f) and not _confirm(self, *IF.URG_MSG, ok="그래도 저장"):
             return False
-        b = IF.save_issue(self.db, self.f, photos=self.photos.ids())
+        b = IF.save_issue(self.db, self.f, photos=self.photos.ids(), ids=[self._new_id] if self._new_id else None)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -192,6 +193,8 @@ class IssueFormDialog(QDialog):
         files = FileOps(put=photo_puts(ph, b.record["id"]), drop=list(ph.removed), replace=set(ph.dirty))
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("issues", b.record["id"]), files=files)
         if not ok:
+            if not self.f.iid:
+                self._new_id = b.record["id"]
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id, self.open_after = b.record["id"], open_after

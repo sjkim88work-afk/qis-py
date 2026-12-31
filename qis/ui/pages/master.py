@@ -58,6 +58,7 @@ class SupDialog(QDialog):
     def __init__(self, db: Db, writer, sid=None, parent=None, notify=None, readonly_reason: str = "", ids=None):
         super().__init__(parent)
         self.db, self.writer, self.ids = db, writer, ids
+        self._new_id: str | None = None     # 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self.notify = notify or (lambda m: None)
         self.ro = _ro_of(writer, readonly_reason)
         self.saved = False
@@ -345,13 +346,14 @@ class SupDialog(QDialog):
             QMessageBox.information(self, "보기 전용", self.ro)
             return False
         self._gather()
-        b = M.save_sup(self.db, self.f, ids=self.ids)
+        b = M.save_sup(self.db, self.f, ids=self.ids, new_id=self._new_id)
         if b.error:
             QMessageBox.information(self, "저장하지 않았습니다", b.error)
             return False
         rid = b.record.get("id")
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("suppliers", rid))
         if not ok:
+            self._new_id = rid
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved, self.saved_id = True, rid
@@ -386,6 +388,7 @@ class PartDialog(QDialog):
     def __init__(self, db: Db, writer, pid=None, parent=None, notify=None, readonly_reason: str = "", ids=None):
         super().__init__(parent)
         self.db, self.writer, self.ids = db, writer, ids
+        self._new_id: str | None = None     # 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self.notify = notify or (lambda m: None)
         self.ro = _ro_of(writer, readonly_reason)
         self.saved = False
@@ -464,7 +467,7 @@ class PartDialog(QDialog):
         self.f.vals = self._vals()
         ren = M.renamed(self.db, self.f)
         refs, move = M.part_refs(self.db, *ren) if ren else {}, False
-        b = M.save_part(self.db, self.f, ids=self.ids)
+        b = M.save_part(self.db, self.f, ids=self.ids, new_id=self._new_id)
         if refs and not b.error:
             how = _ask_move(self, M.move_ask(*ren, refs))
             if not how:
@@ -481,6 +484,7 @@ class PartDialog(QDialog):
         tr = Track(self.db, self.writer)
         ok, err, warns = tr.save(b.changes, main=mains)
         if not ok:
+            self._new_id = rid
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved, self.saved_id = True, rid

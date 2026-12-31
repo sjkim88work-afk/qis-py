@@ -79,6 +79,12 @@ def test_shared_rules_use_only_stdlib():
     assert not [hit for root in RULES for hit in outside(root)]
 
 
+def test_client_connection_uses_only_stdlib_and_no_ui():
+    """서버 연결 (qis/remote) 은 화면 없이도 돌고, 프로그램에 새 꾸러미를 더하지 않음."""
+    assert not found("qis/remote", {"PySide6", "qis.ui", "qis_server"})
+    assert not outside("qis/remote")
+
+
 def test_server_api_number():
     import qis_server
 

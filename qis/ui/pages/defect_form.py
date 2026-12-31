@@ -23,6 +23,7 @@ from ...domain import defect_list as L
 from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
 from ...domain.model import sup_referenced
+from ...remote import RemoteError, Unconfirmed
 from ...write.writer import diff
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
@@ -56,7 +57,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
     main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈).
     files (qis.write.attach.FileOps): 함께 저장할 첨부 — main 이 거부되면 첨부도 저장하지 않음 (files/ · qis.db 처음 그대로).
-    첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패."""
+    첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패.
+    서버에 저장할 때 (qis.remote.RemoteWriter) 는 답이 올 때까지 기다림. 연결 · 로그인 · 서버의 거부는 (False, 글, []) — 메모리는 그대로."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
     # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
     # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
@@ -115,6 +117,10 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             send(first, files or None)
         except AttachRefused as e:
             return False, str(e), []
+        except RemoteError as e:
+            if isinstance(e, Unconfirmed) and db.on_conflict:       # 저장됐을 수 있음 → 연결되면 새로 읽어 보이게
+                db.on_conflict()
+            return False, str(e), []
         except OSError as e:
             if not files:
                 raise
@@ -125,7 +131,12 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             return False, f"공유 폴더에 저장하지 못했습니다. 네트워크 연결을 확인하고 다시 저장하세요. ({e})", []
     later = [ch for ch in held if not sup_referenced(db.stored, ch[1])]   # 저장된 기록 중 아직 가리키는 것이 없을 때만
     if later:
-        send(later)
+        try:
+            send(later)
+        except RemoteError as e:                 # 앞의 묶음은 저장됨. 지우기는 stored 에 남아 다음 저장 때 다시 보냄
+            if not (first or files):
+                return False, str(e), []
+            notes.append(f"겹친 협력사 정리는 하지 못했습니다 (고친 기록은 저장됨, 다음 저장 때 다시 함) — {e}")
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
     if side:
@@ -440,7 +451,12 @@ class DefectForm(QDialog):
     def copy_photos(self, ids: list) -> None:
         """이슈에서 연 불량 등록 (v6 issRoute 'defect'): 이슈 사진을 새 첨부로 복사해 넣음 (저장하면 이 불량의 사진)."""
         st = self.photos.store
-        for r in (st.get_many(ids) if st else []):
+        try:
+            recs = st.get_many(ids) if st else []
+        except RemoteError as e:
+            self._toast(f"이슈의 사진을 불러오지 못해 넣지 않았습니다 — {e}")
+            return
+        for r in recs:
             self.photos.items.append({"id": F.uid(), "name": r.get("name"), "caption": r.get("caption") or "", "data": r.get("data"),
                                       "thumb": r.get("thumb"), "createdAt": F.now_iso(), "isNew": True})
         self.photos.render()
