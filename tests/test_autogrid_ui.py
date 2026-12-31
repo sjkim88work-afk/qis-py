@@ -114,10 +114,11 @@ def test_defect_form_columns_like_v6(env, monkeypatch):
         f = defect_form.DefectForm(env["db"], env["writer"], env["db"].c["defects"][0]["id"])
         f.show()
         QApplication.processEvents()
-        grids = [w.layout() for w in f.findChildren(QWidget) if isinstance(w.layout(), AutoGrid)]
-        got[sw] = grids[0].columns()
+        grid = f.w["date"].parentWidget().layout()                         # '등록' 탭의 첫 묶음 (발생 정보)
+        assert isinstance(grid, AutoGrid)
+        got[sw] = grid.columns()
         assert f.width() <= sw - 32
-        sc = next(s for s in f.findChildren(QWidget) if s.metaObject().className() == "QScrollArea")
+        sc = f.tabs.currentWidget()
         assert not sc.horizontalScrollBar().isVisible(), sw                # 가로로 넘치지 않음
         f.close()
     assert got == {1920: 4, 1024: 4, 800: 2}
