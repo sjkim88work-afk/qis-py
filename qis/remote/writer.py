@@ -2,6 +2,7 @@
 
 저장 하나 = 번호 (request_id) 하나 = 바이트 한 벌. 보낸 뒤 답을 받지 못하면 같은 바이트를 한 번 더 보내고, 그래도 모르면 Unconfirmed —
 보낸 것을 남겨 두었다가 같은 내용을 다시 저장하면 같은 번호로 보냄 (두 건이 되지 않게).
+저장마다 읽은 DB 의 번호 (db_id) 를 함께 보냄: 서버의 DB 가 그사이 다른 것으로 바뀌었으면 (되살림) 서버가 거부함.
 """
 from __future__ import annotations
 
@@ -33,12 +34,12 @@ class Unconfirmed(Offline):
 class _Request:
     """보낸 (보낼) 저장. parts: 본문의 조각들 — 첨부마다 한 조각이라 큰 본문을 두 벌 들고 있지 않음."""
 
-    def __init__(self, changes: list, files, owners, guard):
+    def __init__(self, changes: list, files, owners, guard, db_id: str):
         if len(changes) > CHANGES_MAX:
             raise Refused("too_large", f"한 번에 저장할 수 있는 기록은 1,000건까지입니다 (지금 {len(changes)}건) — 저장하지 않았습니다. 나눠서 저장하세요")
         self.changes = changes
         self.parts, self.size = [], 0
-        self._add(encode({"request_id": uuid.uuid4().hex, "changes": changes, "owners": _pairs(owners), "guard": _pairs(guard)})[:-1] + b',"files":')
+        self._add(encode({"request_id": uuid.uuid4().hex, "changes": changes, "owners": _pairs(owners), "guard": _pairs(guard), "db": db_id or None})[:-1] + b',"files":')
         if not files:
             return self._add(b"null}")
         ids = [i for i in files.drop if _is_id(i)], sorted(i for i in files.replace if _is_id(i))     # 모양이 틀린 id 는 없는 첨부
@@ -76,38 +77,49 @@ class RemoteWriter:
         self._kept: _Kept | None = None
         self._one = threading.Lock()                            # 저장은 한 번에 하나 (뒤에서 하는 검토 의견의 저장과 겹치지 않게)
         self._doubt: dict[tuple, int] = {}                      # 저장됐는지 모르는 기록 → 그때 보낸 rev
+        self._db_id = ""                                        # 위의 둘이 어느 DB 의 일인지
 
     def close(self) -> None:
         self._kept = None
 
-    def seen(self, revs: dict) -> None:
+    def _of(self, db_id: str) -> None:
+        """서버의 DB 가 다른 것으로 바뀌었으면 저장됐는지 모르던 것을 버림 — 옛 DB 의 일."""
+        if db_id != self._db_id:
+            self._kept, self._doubt, self._db_id = None, {}, db_id
+
+    def seen(self, revs: dict, db_id: str = "") -> None:
         """서버에서 새로 읽음 (revs: 지금의 판) — 저장됐는지 모르던 것을 정리하고 보낸 본문을 놓음.
         보이지 않으면 아직 하는 중일 수도 있으므로 내용의 해시는 남김: 같은 내용을 다시 저장하면 결과를 견주어 봄."""
+        self._of(db_id)
         k = self._kept
         if k:
             self._kept = None if any(revs.get(key, 0) > rev for key, rev in k.revs.items()) else k._replace(request=None)
         self._doubt = {key: rev for key, rev in self._doubt.items() if revs.get(key, 0) <= rev}
 
-    def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
-        """Writer.sync 와 같은 인자 · 결과 (changes 에 rev 가 있어야 함). 저장하지 못하면 RemoteError, 저장됐는지 모르면 Unconfirmed.
+    def sync(self, changes: list, files=None, owners=None, guard=None, db_id: str = "") -> dict:
+        """Writer.sync 와 같은 인자 · 결과 (changes 에 rev 가 있어야 함). db_id: changes 를 만들 때 본 DB (Db.db_id). 저장하지 못하면 RemoteError, 저장됐는지 모르면 Unconfirmed.
         오래 걸릴 수 있음: 한 번에 보내기 + READ_SAVE, 다시 보내면 그 두 배."""
-        return self.client.run(lambda: self._sync(changes, files, owners, guard), "save")
+        return self.client.run(lambda: self._sync(changes, files, owners, guard, db_id), "save")
 
-    def _sync(self, changes: list, files, owners, guard) -> dict:
+    def _sync(self, changes: list, files, owners, guard, db_id: str) -> dict:
         with self._one:
-            return self._sync_one(changes, files, owners, guard)
+            return self._sync_one(changes, files, owners, guard, db_id)
 
-    def _sync_one(self, changes: list, files, owners, guard) -> dict:
+    def _sync_one(self, changes: list, files, owners, guard, db_id: str) -> dict:
         if (self.client.user or {}).get("id") != self.user["id"]:
             raise NeedLogin(T_OTHER)
+        self._of(db_id)
         again = self._kept is not None and self._kept.digest == _digest(changes, files, owners, guard)
-        req = again and self._kept.request or _Request(changes, files, owners, guard)
+        req = again and self._kept.request or _Request(changes, files, owners, guard, db_id)
         unsure = again                                          # 앞서 보낸 것의 결과를 모름
         for last in (False, True):
             try:
                 out = self._send(req)
                 break
             except RemoteError as e:
+                if isinstance(e, Refused) and e.code == "other_db":        # 지금 DB 에는 앞서 보낸 것도 들어가지 않음
+                    self._kept, self._doubt = None, {}
+                    raise
                 unsure = unsure or e.unsure
                 if e.unsure and not last:
                     continue

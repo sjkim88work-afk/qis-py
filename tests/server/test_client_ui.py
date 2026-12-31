@@ -18,7 +18,7 @@ from qis.remote import Client, NeedLogin, Offline, Refused
 from qis_server.auth import SYSTEM
 
 from . import qtinput as QI
-from .test_remote import PC, at, end_sessions, gate, lose, pcs, say, srv, turn  # noqa: F401 (pytest 준비물)
+from .test_remote import PC, at, end_sessions, gate, lose, pcs, restored, say, srv, turn  # noqa: F401 (pytest 준비물)
 from .test_remote import a, b  # noqa: F401
 
 
@@ -70,9 +70,10 @@ def login_win():
 @pytest.fixture(autouse=True)
 def calm(qapp):
     """앞 시험의 창 · 걸어 둔 것이 새지 않게."""
-    SLOT.clear()
-    yield
     from qis.ui import waiting as W
+    SLOT.clear()
+    W.WATCH.clear()                                                 # 다른 파일의 시험이 주 창을 만들고 지웠을 수 있음
+    yield
     W.WATCH.clear()
     gc.collect()                                                    # waiting.install 이 끈 것을 되돌림
     gc.enable()
@@ -576,6 +577,48 @@ def test_check_applies_in_the_background(srv, win, b, qapp):  # noqa: F811
     d.close()
     m.check()
     until(lambda: m.db.by_id("issues", "ix9")["title"] == "둘째")
+
+
+@pytest.mark.parametrize("behind", [False, True])
+def test_restored_server_replaces_the_screen(srv, win, behind):  # noqa: F811
+    """순번이 같아도 (번호가 다르면) 새로 읽고, 옛 DB 의 되돌리기는 치움."""
+    from qis.ui import undo
+    from qis.ui.pages.defect_form import save_changes
+    m = win()
+    assert save_changes(m.db, m.writer, [("issues", "ix9", issue("ix9"))])[0]
+    undo.LAST[:] = [object()]
+    m.undo_bar.show()
+    restored(srv, m.db.seq, "ix9")
+    m.check() if behind else m.pull()
+    until(lambda: not m._pulling)
+    assert m.db.by_id("issues", "ix9") is None and m.db.db_id == srv.pg.db_id() and not undo.LAST and m.undo_bar.isHidden()
+    assert save_changes(m.db, m.writer, [("issues", "ix9", issue("ix9"))])[0]
+
+
+def test_form_open_during_a_restore(srv, win, monkeypatch):  # noqa: F811
+    """창에 쓰는 사이 서버를 되살림: 저장은 거부되고 쓰던 글은 남음. 창을 닫으면 새로 읽음."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from qis.ui.pages.defect_form import DefectForm
+    said = []
+    for k in ("critical", "warning", "information"):
+        monkeypatch.setattr(QMessageBox, k, staticmethod(lambda p, t, text, *x: said.append(text)))
+    m = win()
+    m.go("defect")
+    rid, old = m.db.defects[0]["id"], srv.rec("defects", m.db.defects[0]["id"])
+    f = DefectForm(m.db, m.writer, rid, m.page("defect"))
+    f.show()
+    f.w["qty"].setText("77")
+    f._set("qty", "77")
+    restored(srv, m.db.seq + 4)
+    f.save_btn.click()
+    until(lambda: not m._pulling)
+    assert f.isVisible() and f.w["qty"].text() == "77" and "다른 것으로 바뀌어" in said[-1] and srv.rec("defects", rid) == old
+    assert m.db.db_id != srv.pg.db_id()
+    f.hide()
+    f.deleteLater()
+    m.check()
+    until(lambda: m.db.db_id == srv.pg.db_id())
 
 
 def test_check_does_not_undo_a_save_made_meanwhile(srv, win, b):  # noqa: F811
