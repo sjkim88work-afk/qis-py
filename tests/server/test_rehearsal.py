@@ -15,6 +15,7 @@ from test_api_v1 import base_db
 
 import qis_server.auth as A
 from qis import shared
+from qis.files import refs
 from qis.lock import InstanceLock
 from qis_server.importdb import import_db
 
@@ -27,6 +28,9 @@ T = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(T)
 G = json.loads((ROOT / "tests" / "golden" / "print_v61.json").read_text(encoding="utf-8"))      # NCR · 불량 · 사진이 있는 시험 데이터
 
+LOST = set().union(*(refs(r["data"]) for r in G["base"])) - {f["id"] for f in G["files"]}
+FILES = G["files"] + [{**G["files"][0], "id": i} for i in sorted(LOST)]     # 시험 데이터에 파일이 없는 첨부도 채움
+
 
 def make_src(d: Path) -> Path:
     p = base_db(d)
@@ -37,7 +41,7 @@ def make_src(d: Path) -> Path:
     con.execute("UPDATE meta SET v=? WHERE k='seq'", (str(len(G["base"])),))
     con.commit()
     con.close()
-    for f in G["files"]:
+    for f in FILES:
         q = d / "files" / f["id"][:2] / f"{f['id']}.json"
         q.parent.mkdir(parents=True, exist_ok=True)
         q.write_text(json.dumps(f, ensure_ascii=False), encoding="utf-8")
@@ -83,8 +87,8 @@ def test_same(run, src, srv, tmp_path):
     code, text = run("--out", tmp_path / "result.txt", pdf=3)
     assert code == 0, text
     n = sum(r["coll"] == "ncrs" for r in G["base"])
-    assert f"NCR {n}" in line(text, "기록 수") and str(len(G["files"])) in line(text, "첨부") and "3건" in line(text, "NCR PDF")
-    assert not [x for x in text.splitlines() if x.startswith("다름")] and "모두 같습니다" in text
+    assert f"NCR {n}" in line(text, "기록 수") and f"견준 첨부 {len(FILES)}개 · 양쪽 모두에 없는 첨부 0개" in line(text, "첨부") and "3건" in line(text, "NCR PDF")
+    assert not [x for x in text.splitlines() if x.startswith("다름")] and "모두 같습니다." in text.splitlines()
     assert snap(src.parent) == before and srv.rows("SELECT * FROM records ORDER BY coll, id") == records          # 읽기만
     assert (tmp_path / "result.txt").read_text(encoding="utf-8").strip() in text
     # 기록의 내용 (이름 · 번호 · 제목) 은 나오지 않음
@@ -160,7 +164,68 @@ def test_attachment_missing_on_both_sides(run, srv, src):
         c.execute("INSERT INTO files(id,name,deleted) VALUES(?,'a',0)", (p.stem,))
     code, text = run(pdf=50)
     assert code == 0, text
-    assert "원본에도 없는 첨부 1개" in line(text, "첨부") and "견주지 못함" in line(text, "NCR PDF")
+    assert "양쪽 모두에 없는 첨부 1개" in line(text, "첨부") and "견주지 못함" in line(text, "NCR PDF")
+
+
+def both(srv, src) -> list[tuple[Path, Path]]:
+    """첨부 파일마다 (서버의 것, 복사본의 것)."""
+    return [(p, src.parent / "files" / p.relative_to(srv.dir / "files")) for p in sorted((srv.dir / "files").rglob("*.json"))]
+
+
+@pytest.mark.parametrize("left", [0, 2])
+def test_attachments_only_the_records_know(run, srv, src, left):
+    """files 표에 줄도 없고 파일도 양쪽에 없음 — 기록만 가리킴. files 를 덜 복사한 것일 수 있어 '모두 같습니다' 로 끝내지 않음."""
+    assert not srv.rows("SELECT id FROM files")
+    gone = {p.stem for p, _ in both(srv, src)[left:]}
+    for pair in both(srv, src)[left:]:
+        for p in pair:
+            p.unlink()
+    code, text = run(pdf=1)
+    assert code == 0, text
+    assert f"양쪽 모두에 없는 첨부 {len(gone)}개" in line(text, "첨부  ") and line(text, "첨부  ").startswith("같음" if left else "없음")
+    last = line(text, "견준 것은 모두 같습니다")
+    assert "모두 같습니다." not in text.splitlines() and f"첨부 {len(gone)}개" in last and "files 폴더" in last
+    assert not any(i in text for i in gone)
+    detail = run("--detail")[1]
+    assert all(i in detail for i in gone)
+
+
+def test_attachment_only_the_records_know_is_lost_on_the_way(run, srv, src):
+    """복사본에만 없음 · 서버에만 없음은 다른 것."""
+    (a, _), (_, b) = both(srv, src)[:2]
+    a.unlink()
+    b.unlink()
+    code, text = run()
+    assert code == 1 and "2개가 다름" in line(text, "첨부  ") and "양쪽 모두에 없는 첨부 0개" in line(text, "첨부  ")
+
+
+@pytest.mark.parametrize("row", [False, True])
+def test_copy_without_the_files_folder(run, srv, src, row):
+    shutil.rmtree(src.parent / "files")
+    if row:                                                     # 가리키는 기록 없이 목록에만 있음
+        con = sqlite3.connect(src)
+        con.execute("DELETE FROM records")
+        con.execute("INSERT INTO files(id,name) VALUES('fa1','a')")
+        con.commit()
+        con.close()
+    code, text = run()
+    assert code == 2 and "files 폴더가 없습니다" in text and "같습니다" not in text
+
+
+def test_rows_with_nothing_to_compare(run, srv, src):
+    con = sqlite3.connect(src)
+    con.execute("DELETE FROM records")
+    con.commit()
+    con.close()
+    with srv.pg.tx() as c:
+        c.execute("DELETE FROM records")
+    for d in (src.parent, srv.dir):
+        shutil.rmtree(d / "files")
+    code, text = run(pdf=3)
+    assert code == 0, text
+    for name in ("기록 수", "기록 내용", "첨부  ", "NCR PDF"):
+        assert line(text, name).startswith("없음"), name
+    assert "모두 같습니다." not in text.splitlines() and "견주지 않은 것: 기록 수 · 기록 내용 · 첨부 · NCR PDF" in text
 
 
 def test_pdf(run, srv):

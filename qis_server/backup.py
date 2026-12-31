@@ -31,10 +31,11 @@ from pathlib import Path, PurePosixPath
 import psycopg
 
 from qis import __version__
+from qis.files import refs
 from qis.write.attach import FILE_ID_RE, path_of
 from qis.write.writer import now as stamp
 
-from .importdb import CHUNK, EMPTY, ImportError_, _Copied, holder, refs
+from .importdb import CHUNK, EMPTY, ImportError_, _Copied, holder
 from .pg import BACKUP_KEY, BUSY, LOCK_KEY, DBError, PostgresDB, Stopped, pg_program
 from .schema import VERSION
 

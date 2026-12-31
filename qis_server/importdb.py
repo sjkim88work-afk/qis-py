@@ -23,7 +23,7 @@ import psycopg
 
 from qis.backup import NEED_TABLES, open_ro
 from qis.db import SUPPORTED_SCHEMA
-from qis.files import FILE_ID_RE
+from qis.files import refs
 from qis.write.attach import path_of
 from qis.write.relational import COLLS, REL_VERSION, Relational
 from qis.write.writer import COLL_NAME, label_of
@@ -181,21 +181,6 @@ def _check_relational(row, r: dict, data: dict) -> None:
     else:
         return
     raise ImportError_(f"관계형 표에 넣을 수 없는 값이 있어 옮길 수 없습니다 ({why}): {_where('records', row)}")
-
-
-def refs(data) -> set:
-    """기록이 가리키는 첨부 id — photos · docs · reportDocs · farDocs … (진행 기록 · 그 고치기 전 내용까지)."""
-    out, todo = set(), [data]
-    while todo:
-        x = todo.pop()
-        if isinstance(x, dict):
-            for k, v in x.items():
-                if isinstance(v, list) and k.lower().endswith(("photos", "docs", "files")):
-                    out.update(i for i in v if isinstance(i, str) and FILE_ID_RE.match(i))
-                todo.append(v)
-        elif isinstance(x, list):
-            todo += x
-    return out
 
 
 def holder(coll: str, rid: str, data) -> str:

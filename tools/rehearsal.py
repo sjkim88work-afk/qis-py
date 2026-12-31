@@ -9,7 +9,7 @@
 견주는 것: 기록의 수와 내용 · 첨부의 수와 내용 · 대시보드와 KPI 의 숫자 · NCR 통보서와 8D 보고서의 PDF.
 읽기만 함 — 복사본도 서버의 기록도 바꾸지 않음 (서버에는 로그인한 이력만 남음). 비밀번호는 물어서 받고, 받은 것은 이 PC 밖으로 보내지 않음.
 이 PC 의 QIS 가 쓰는 데이터로는 하지 않음 — 복사본으로만.
-끝값: 0 모두 같음 · 1 다른 것이 있음 · 2 견주지 못함
+끝값: 0 견준 것이 모두 같음 (양쪽 모두에 없는 첨부가 있으면 마지막 줄에 알림) · 1 다른 것이 있음 · 2 견주지 못함
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from qis.db import DBError, Store  # noqa: E402
 from qis.domain import Db  # noqa: E402
 from qis.domain import dash, kpi, ncr_print  # noqa: E402
 from qis.domain.ppm import last_months  # noqa: E402
-from qis.files import FILE_ID_RE, Files  # noqa: E402
+from qis.files import FILE_ID_RE, Files, refs  # noqa: E402
 from qis.remote import Client, RemoteError, RemoteStore, Unreadable  # noqa: E402
 from qis.remote.files import AT_ONCE  # noqa: E402
 from qis.write.writer import COLL_NAME  # noqa: E402
@@ -108,7 +108,7 @@ def opened(src: Path):
             store.close()
 
 
-# ---------------------------------------------------------------- 견주는 것 (→ 같은지, 한 줄 설명, 다른 것의 번호)
+# ---------------------------------------------------------------- 견주는 것 (→ 같은지 (None: 견줄 것이 없음), 한 줄 설명, 다른 것의 번호)
 def text(v) -> str:
     """견줄 수 있는 글로 — 묶음 (set) 의 차례에 흔들리지 않게."""
     def plain(x):
@@ -121,6 +121,8 @@ def text(v) -> str:
 def counts(a: Store, b: RemoteStore) -> tuple:
     old, new = a.counts(), b.counts()
     bad = [f"{COLL_NAME.get(c, c)}: 복사본 {old.get(c, 0)} · 서버 {new.get(c, 0)}" for c in sorted(old.keys() | new.keys()) if old.get(c, 0) != new.get(c, 0)]
+    if not any(old.values()) and not bad:
+        return None, "기록이 하나도 없음", []
     return not bad, " · ".join(bad or [f"{COLL_NAME.get(c, c)} {n}" for c, n in old.items()]), []
 
 
@@ -137,31 +139,29 @@ def records(a: Store, b: RemoteStore) -> tuple:
         return out, sorted(order, key=lambda k: k[0])
     (old, was), (new, now) = of(a), of(b)
     bad = sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+    if not old and not new:
+        return None, "기록이 하나도 없음", []
     if not bad and was != now:
         return False, "차례가 다름", []
     return not bad, f"{len(bad)}건이 다름" if bad else f"지운 것까지 {len(old)}건", [f"{c}/{i}" for c, i in bad]
 
 
 def attachments(a: Store, folder: Path, b: RemoteStore) -> tuple:
-    """→ (…, 양쪽 모두에 없는 첨부)."""
+    """→ (…, 양쪽 모두에 없는 첨부). 볼 것: 기록이 가리키는 것 · 목록 (files 표) 에 있는 것 · 폴더에 있는 것."""
     has = a.con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone()
     listed = {r["id"]: r["deleted"] for r in a.con.execute("SELECT id, deleted FROM files")} if has else {}
-    there = {p.stem for p in folder.glob("files/??/*.json") if p.stem[:2] == p.parent.name}
-    ids = sorted(i for i in listed.keys() | there if FILE_ID_RE.fullmatch(i) and not listed.get(i))
+    ids = {i for i, gone in listed.items() if not gone}
+    for r in a.con.execute("SELECT data FROM records WHERE deleted=0 AND data IS NOT NULL"):
+        ids |= refs(json.loads(r["data"]))
+    if ids and not (folder / "files").is_dir():
+        raise Stop("복사본에 files 폴더가 없습니다 (첨부가 있어야 함) — 데이터 폴더를 files 까지 통째로 다시 복사하고, 서버에도 그것을 옮겼는지 확인하세요")
+    there = {p.stem for p in folder.glob("files/??/*.json") if p.stem[:2] == p.parent.name and FILE_ID_RE.fullmatch(p.stem)}
+    ids = sorted(ids | {i for i in there if not listed.get(i)})
     bad, none = [], set()
     for n in range(0, len(ids), AT_ONCE):
         part = ids[n:n + AT_ONCE]
         print(f"\r첨부를 견주는 중 {n + len(part)}/{len(ids)}", end="", file=sys.stderr, flush=True)
-        lost: list = []
-        try:
-            got = b.files.get_many(part)
-        except Unreadable as e:
-            got, lost = e.got, e.ids
-        # 서버는 물은 차례대로 줌. 안의 id 가 파일 이름과 다른 옛 첨부가 있어 하나씩 물은 것과 맞춤
-        if len(got) + len(lost) == len(part):
-            new = dict(zip([i for i in part if i not in lost], got))
-        else:
-            new = {i: one(b, i) for i in part}
+        new = fetch(b, part)
         for i in part:
             old, now = Files(folder).get(i), new.get(i)         # 읽은 것을 모두 들고 있지 않게 하나씩
             if old is None and now is None:
@@ -170,15 +170,25 @@ def attachments(a: Store, folder: Path, b: RemoteStore) -> tuple:
                 bad.append(i)
     if ids:
         print(file=sys.stderr)
-    said = f"{len(bad)}개가 다름" if bad else f"{len(ids) - len(none)}개"
-    return not bad, said + (f" · 원본에도 없는 첨부 {len(none)}개" if none else ""), bad, none
+    n = len(ids) - len(none)
+    said = f"{len(bad)}개가 다름" if bad else f"견준 첨부 {n}개"
+    return not bad if n else None, f"{said} · 양쪽 모두에 없는 첨부 {len(none)}개", bad, none
 
 
-def one(b: RemoteStore, fid: str) -> dict | None:
+def fetch(b: RemoteStore, ids: list) -> dict:
+    """서버의 첨부 {물은 id: 내용}. 서버는 물은 차례대로 주고 없는 것은 뺌. 안의 id 가 파일 이름과 다른 옛 첨부가 있어,
+    빠진 것이 있으면 어느 것인지 반씩 나눠 물음."""
+    lost: list = []
     try:
-        return b.files.get(fid)
-    except Unreadable:
-        return None
+        got = b.files.get_many(ids)
+    except Unreadable as e:
+        got, lost = e.got, e.ids
+    if len(got) + len(lost) == len(ids):
+        return dict(zip([i for i in ids if i not in lost], got))
+    if len(ids) == 1:
+        return {}
+    half = len(ids) // 2
+    return fetch(b, ids[:half]) | fetch(b, ids[half:])
 
 
 def digest(rec: dict | None) -> str:
@@ -223,7 +233,7 @@ def drawn(r: dict | None, folder: str) -> list:
 
 
 def pdfs(a: Db, b: Db, want: int, none: set) -> tuple:
-    """NCR 의 통보서와 8D 보고서를 양쪽 자료로 만들어 — 사진이 있는 것, 새것부터. none: 원본에도 없는 첨부 (그 NCR 은 서버에서 PDF 가 막힘)."""
+    """NCR 의 통보서와 8D 보고서를 양쪽 자료로 만들어 — 사진이 있는 것, 새것부터. none: 양쪽 모두에 없는 첨부 (그 NCR 은 서버에서 PDF 가 막힘)."""
     def rank(n):
         return any((a.by_id("defects", i) or {}).get("photos") for i in n.get("defectIds") or []), str(n.get("issueDate") or "")
     done, skipped, bad = 0, 0, []
@@ -246,13 +256,13 @@ def pdfs(a: Db, b: Db, want: int, none: set) -> tuple:
             if any(drawn(old, d) != drawn(new, d) for old, new in made):
                 bad.append(f"ncrs/{nid}")
     print(file=sys.stderr)
-    said = f"{len(bad)}건이 다름" if bad else f"{done}건 (통보서 · 8D)"
-    return not bad, said + (f" · 첨부가 원본에도 없어 견주지 못함 {skipped}건" if skipped else ""), bad
+    said = f"{len(bad)}건이 다름" if bad else f"{done}건 (통보서 · 8D)" if done else "견준 NCR 이 없음"
+    return not bad if done else None, said + (f" · 첨부가 양쪽 모두에 없어 견주지 못함 {skipped}건" if skipped else ""), bad
 
 
 # ---------------------------------------------------------------- 실행
-def compare(src: Path, client: Client, want: int) -> tuple[list, str]:
-    """→ ([(같은지, 이름, 설명, 번호들)], 덧붙일 말)."""
+def compare(src: Path, client: Client, want: int) -> tuple[list, str, set]:
+    """→ ([(이름, 같은지, 설명, 번호들)], 덧붙일 말, 양쪽 모두에 없는 첨부)."""
     day = today()
     now = f"{day}T00:00:00.000Z"                                # 양쪽이 같은 날 · 같은 시각으로 셈하게
     out = []
@@ -270,20 +280,33 @@ def compare(src: Path, client: Client, want: int) -> tuple[list, str]:
             if want:
                 out.append(("NCR PDF", *pdfs(old, new, want, none)))
             note = f"옮긴 뒤 서버에 저장한 것이 있습니다 (순번 {a.seq()} → {b.seq()}). 그만큼은 달라도 옮기기의 잘못이 아닙니다." if b.seq() != a.seq() else ""
-    return out, note
+    return out, note, none
 
 
-def report(rows: list, note: str, detail: bool) -> str:
-    lines = [f"{'같음' if same else '다름'}  {name:<8} {said}" for name, same, said, _ in rows]
+def report(rows: list, note: str, none: set, detail: bool) -> str:
+    lines = [f"{'없음' if same is None else '같음' if same else '다름'}  {name:<8} {said}" for name, same, said, _ in rows]
     if detail:
         for name, _, _, ids in rows:
             if ids:
                 lines += ["", f"{name} — 다른 것:", *(f"  {i}" for i in ids)]
+        if none:
+            lines += ["", "양쪽 모두에 없는 첨부:", *(f"  {i}" for i in sorted(none))]
     if note:
         lines += ["", note]
-    good = all(same for _, same, _, _ in rows)
-    more = "" if good or detail else " 어느 것인지는 --detail 을 붙이면 나옵니다."
-    return "\n".join([*lines, "", "모두 같습니다." if good else f"같지 않습니다.{more}"])
+    empty = [name for name, same, _, _ in rows if same is None]
+    if not good(rows):
+        end = "같지 않습니다." + ("" if detail else " 어느 것인지는 --detail 을 붙이면 나옵니다.")
+    else:
+        end = "견준 것은 모두 같습니다." if none or empty else "모두 같습니다."
+    if empty:
+        end += f" 견주지 않은 것: {' · '.join(empty)}."
+    if none:
+        end += f" 주의: 첨부 {len(none)}개가 복사본에도 서버에도 없습니다 — files 폴더를 빠짐없이 복사했는지 먼저 확인하세요."
+    return "\n".join([*lines, "", end])
+
+
+def good(rows: list) -> bool:
+    return all(same is not False for _, same, _, _ in rows)
 
 
 def main(argv: list[str] | None = None, ask=getpass.getpass) -> int:
@@ -308,12 +331,12 @@ def main(argv: list[str] | None = None, ask=getpass.getpass) -> int:
         client.login(a.user, ask(f"{a.user} 의 비밀번호: "))
         if client.user.get("must_change"):
             raise Stop("처음 로그인하는 아이디입니다 — QIS 로 한 번 로그인해 새 비밀번호를 정한 뒤 다시 하세요")
-        rows, note = compare(a.db, client, a.pdf)
-        said = report(rows, note, a.detail)
+        rows, note, none = compare(a.db, client, a.pdf)
+        said = report(rows, note, none, a.detail)
         print(said)
         if a.out:
             a.out.write_text(said + "\n", encoding="utf-8")
-        return 0 if all(same for _, same, _, _ in rows) else 1
+        return 0 if good(rows) else 1
     except (Stop, RemoteError, DBError) as e:
         why = str(e)
     except (OSError, sqlite3.Error) as e:
