@@ -24,8 +24,8 @@ def empty_filter() -> dict:
     return {"coll": "", "action": "", "q": "", "from": "", "to": "", "id": ""}
 
 
-def query(db_path: Path, f: dict, before_id: int = 0, limit: int = PAGE) -> list[dict]:
-    """v6 store.audit_list 와 같은 조건 · 순서 (최근 것부터). audit 표가 없는 DB 는 빈 목록."""
+def rows(q, f: dict, before_id: int = 0, limit: int = PAGE) -> list[dict]:
+    """v6 store.audit_list 와 같은 조건 · 순서 (최근 것부터). q(sql, args) → 줄 목록 — qis.db 와 서버 DB 가 같은 SQL 을 씀."""
     w, a = [], []
     for col, k in (("coll", "coll"), ("rec_id", "id"), ("action", "action")):
         if f.get(k):
@@ -44,16 +44,8 @@ def query(db_path: Path, f: dict, before_id: int = 0, limit: int = PAGE) -> list
         w.append("id<?")
         a.append(int(before_id))
     sql = "SELECT * FROM audit" + (" WHERE " + " AND ".join(w) if w else "") + " ORDER BY id DESC LIMIT ?"
-    con = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
-    try:
-        rows = con.execute(sql, (*a, min(int(limit), 1000))).fetchall()
-    except sqlite3.OperationalError:          # audit 표가 없음 (아주 옛 DB)
-        return []
-    finally:
-        con.close()
     out = []
-    for r in rows:
+    for r in q(sql, (*a, min(int(limit), 1000))):
         d = dict(r)
         try:
             d["detail"] = json.loads(r["detail"]) if r["detail"] else None
@@ -61,6 +53,18 @@ def query(db_path: Path, f: dict, before_id: int = 0, limit: int = PAGE) -> list
             d["detail"] = r["detail"]
         out.append(d)
     return out
+
+
+def query(db_path: Path, f: dict, before_id: int = 0, limit: int = PAGE) -> list[dict]:
+    """qis.db 파일의 변경 이력. audit 표가 없는 DB 는 빈 목록."""
+    con = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        return rows(lambda sql, args: con.execute(sql, args).fetchall(), f, before_id, limit)
+    except sqlite3.OperationalError:          # audit 표가 없음 (아주 옛 DB)
+        return []
+    finally:
+        con.close()
 
 
 def fmt(t) -> str:
