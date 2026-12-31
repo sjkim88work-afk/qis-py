@@ -60,3 +60,53 @@ def test_readonly_opens_only(qapp, db):
 def test_empty(qapp):
     p = U.FollowupPage(db_of())
     assert p.table.isHidden() and p.empty.text() == "끝나지 않은 협력사 부적합이 없습니다."
+
+
+def test_fits_width_and_shows_more_button(qapp, db):
+    """보통 창 너비에서 표가 넘치지 않음 (단추 · 이력이 잘리지 않게 단계 열을 줄임). '⋯' 는 오른쪽 단추 차림표를 왼쪽 단추로."""
+    p = U.FollowupPage(db, writer=object())
+    seen = []
+    p._menu_for = lambda r: seen.append(r.id)
+    for w in (1246, 1206):                                            # 표 너비 1190 · 1150 = 1280 · 1440 창에서 표가 갖는 너비
+        p.resize(w, 700)
+        p.show()
+        qapp.processEvents()
+        p._fit_cols()
+        hh = p.table.horizontalHeader()
+        assert sum(hh.sectionSize(c) for c in range(hh.count()) if not hh.isSectionHidden(c)) <= p.table.viewport().width(), w
+        assert p.table.columnWidth(U.C_STEPS) >= U.STEP_MIN * len(F.STEPS)
+    click(p, 0, U.C_MORE)
+    assert seen == ["late"] and not p.table.isColumnHidden(U.C_MORE)
+    p.set_tab("in")
+    assert p.table.isColumnHidden(U.C_MORE)                           # 다른 일은 협력사 건에만
+    p.close()
+
+
+def test_clear_filters_button(qapp, db):
+    p = U.FollowupPage(db, writer=object())
+    p.show()
+    assert p.clear_btn.isHidden()
+    p.q.setText("late")
+    p._fill()
+    p.set_view("sup")
+    assert not p.clear_btn.isHidden() and len(p.model.rows) == 1
+    p.clear_btn.click()
+    assert p.clear_btn.isHidden() and len(p.model.rows) == 4 and p.q.text() == "" and p.view == ""
+    p.close()
+
+
+def test_nudged_row_is_marked(qapp):
+    """독촉한 건은 일정 칸에 '독촉 N회 · 날짜' 가 따로 보이고, 오늘 독촉했으면 단추가 옅어짐."""
+    from qis.domain import ncr_actions as A
+    d0 = db_of(ncr("n1"))
+    r0 = F.rows(d0)[0]
+    assert r0.ask and r0.nudged == "" and not r0.nudged_today
+    d = A.nudge_defaults(d0, "n1")
+    b = A.nudge(d0, "n1", d["method"], d["party"], d["text"])
+    rec = next(x for c, i, x in b.changes if (c, i) == ("ncrs", "n1"))
+    d1 = db_of(rec)
+    r = F.rows(d1)[0]
+    assert r.nudged == "독촉 1회 · 12-30" and r.nudged_today
+    p = U.FollowupPage(d1, writer=object())
+    assert "독촉 1회 · 12-30" in p.model.html(r, U.C_DUE) and "독촉" not in p.model.html(r0, U.C_DUE)
+    p.close()

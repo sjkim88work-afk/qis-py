@@ -25,10 +25,12 @@ class StartCard(QFrame):
         g.setHorizontalSpacing(12)
         g.setVerticalSpacing(8)
         g.addWidget(QLabel("<b style='font-size:15px'>시작하기</b>"), 0, 0, 1, 2)
-        g.addWidget(QLabel("위에서부터 차례로 하세요. 모두 끝나면 이 안내는 사라집니다.", objectName="muted"), 0, 2, 1, 2)
+        self.sub = QLabel("위에서부터 차례로 하세요. 모두 끝나면 이 안내는 사라집니다.", objectName="muted")
+        g.addWidget(self.sub, 0, 2, 1, 2)
         go = {"company": lambda: nav("data", {"tab": "general"}), "sup": lambda: nav("master", {"tab": "sup"}),
               "part": lambda: nav("master", {"tab": "part"}), "defect": add_defect}
         self.rows: dict[str, tuple[QLabel, QPushButton]] = {}
+        self.cells: dict[str, tuple[QLabel, QLabel, QLabel]] = {}
         for i, (k, t, why, bt, adm) in enumerate(START.STEPS, start=1):
             mark, b = QLabel(alignment=Qt.AlignCenter), QPushButton(bt)
             mark.setFixedWidth(52)
@@ -36,17 +38,24 @@ class StartCard(QFrame):
             if adm and not admin:
                 b.setEnabled(False)
                 b.setToolTip("설정은 관리자만 바꿀 수 있습니다")
+            name, note = QLabel(f"{i}. <b>{tr(t)}</b>"), QLabel(why, objectName="muted")
             g.addWidget(mark, i, 0)
-            g.addWidget(QLabel(f"{i}. <b>{tr(t)}</b>"), i, 1)
-            g.addWidget(QLabel(why, objectName="muted"), i, 2)
+            g.addWidget(name, i, 1)
+            g.addWidget(note, i, 2)
             g.addWidget(b, i, 3)
             self.rows[k] = (mark, b)
+            self.cells[k] = (mark, name, note)
         g.setColumnStretch(2, 1)
 
     def refresh(self) -> None:
         d = START.done(self.db)
         self.setVisible(not self.ro and not all(d.values()))
         cur = next((k for k in d if not d[k] and self.rows[k][1].isEnabled()), "")
+        small = d.get("defect", False)        # 이미 쓰고 있음 (불량이 있음) — 끝난 줄은 숨기고 남은 것만 (표의 자리를 덜 차지하게)
+        self.sub.setText("남은 것만 보입니다. 끝나면 이 안내는 사라집니다." if small else "위에서부터 차례로 하세요. 모두 끝나면 이 안내는 사라집니다.")
+        for k, ws in self.cells.items():
+            for x in ws:
+                x.setVisible(not (small and d[k]))
         for k, (mark, b) in self.rows.items():
             mark.setText(f"<span style='color:{T['ok']}'><b>완료</b></span>" if d[k] else f"<span style='color:{T['pri']}'><b>지금</b></span>" if k == cur else "")
             b.setVisible(not d[k])

@@ -4525,5 +4525,12 @@
 "기한 지난 것": "Overdue",
 "끝나지 않은 내부 건이 없습니다.": "There are no open internal cases.",
 "{} · 끝나지 않은 내부 건 {}건{}": "{} · {} open internal cases{}",
-"{} · 끝난 건 {}건{}": "{} · {} finished cases{}"
+"{} · 끝난 건 {}건{}": "{} · {} finished cases{}",
+"독촉 {}회 · {}": "{} reminder(s) · {}",
+"다른 일 — 회신 접수 · 통보 완료 · 진행 기록 · 전체 이력 (줄에서 오른쪽 단추를 눌러도 같음)": "More actions — record reply · mark notified · log · full history (same as a right-click on the row)",
+"거르기 풀기": "Clear filters",
+"고른 거르기와 검색을 모두 지웁니다": "Clears all selected filters and the search text",
+"조건에 맞는 건이 없습니다. '거르기 풀기' 를 누르거나 거르기를 바꿔 보세요.": "No matching items. Press 'Clear filters' or change the filters.",
+"누르면 펼칩니다 · 협력사 탭에 없는 것만 보입니다": "Click to expand · shows only items that are not on the Supplier tab",
+"남은 것만 보입니다. 끝나면 이 안내는 사라집니다.": "Only the remaining steps are shown. This guide disappears when they are done."
 }
