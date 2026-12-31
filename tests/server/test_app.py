@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import gzip
 import http.client
 import io
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlsplit
@@ -906,6 +908,152 @@ def test_room_is_given_back(env, monkeypatch, length):
     with pytest.raises(IndexError):                                         # 끊긴 요청에는 답하지 않음
         go(raw, gone)
     assert used(env) == [0, 0]
+
+
+BIG = 6 * R.MB
+ENDINGS = {"모양": 400, "JSON": 400, "글자": 400, "첨부 거부": 400, "이미 있는 첨부": 400, "DB 오류": 503, "뜻밖의 오류": 500, "다른 내용": 400, "끝난 로그인": 401,
+           "느린 본문": 408, "끊긴 본문": None, "읽는 중 끊김": None, "저장 중 끊김": None, "저장 중 끊기고 오류": None}
+
+
+@pytest.mark.parametrize("how", ENDINGS)
+def test_refused_save_leaves_nothing_in_memory(env, monkeypatch, how):
+    """거부 · 실패한 저장의 본문은 gc 를 기다리지 않고, 자리를 돌려주기 전에 사라짐."""
+    srv, gate, at_work, freed = env.app.state.server, threading.Event(), threading.Event(), []
+    env.saved("kim", files={"put": [att("fo1")]})
+    env.ask("kim", "POST", "/api/sync", {"request_id": "12345678", "changes": []})
+
+    def look():
+        if how.startswith("저장 중"):
+            at_work.set()
+            gate.wait(10)
+        if how == "DB 오류":
+            raise psycopg.OperationalError(SECRET)
+        if how in ("뜻밖의 오류", "저장 중 끊기고 오류"):
+            try:
+                raise KeyError(SECRET)
+            except KeyError as e:
+                raise RuntimeError(SECRET) from e
+    count_saves(monkeypatch, look)
+    real_sync, real_args, real_free = R.Writer.sync, R.sync_args, AP.Room.free
+
+    def sync(self, **k):                                                    # 저장 코드의 지역 변수에도 본문이 있음
+        mine = [k]
+        return real_sync(self, **mine[0])
+
+    def sync_args(r):
+        if how == "읽는 중 끊김":
+            at_work.set()
+            gate.wait(10)
+        if how == "끝난 로그인":
+            env.auth.logout(env.token["kim"])
+        return real_args(r)
+
+    def free(self, n):
+        if n > R.MB:
+            freed.append(tracemalloc.get_traced_memory()[0])
+        real_free(self, n)
+    monkeypatch.setattr(R.Writer, "sync", sync)
+    monkeypatch.setattr(R, "sync_args", sync_args)
+    monkeypatch.setattr(AP.Room, "free", free)
+    if how == "느린 본문":
+        monkeypatch.setattr(AP, "BODY_IDLE", 0.05)
+
+    def once():
+        big, f = "A" * BIG, att("fo2" if how != "이미 있는 첨부" else "fo1")
+        f["data"] = big
+        body = {"request_id": "12345678" if how == "다른 내용" else secrets.token_hex(8), "changes": [], "files": {"put": [f] * (2 if how == "첨부 거부" else 1)}}
+        if how == "모양":
+            body["changes"] = big
+        raw = json.dumps(body).encode()
+        raw = raw[:-1] if how == "JSON" else raw[:-9] + b"\xff" + raw[-9:] if how == "글자" else raw
+        parts = [raw[i:i + 65536] for i in range(0, len(raw), 65536)]        # uvicorn 이 주는 크기
+
+        async def receive():
+            if len(parts) == 1 and how == "끊긴 본문":
+                return {"type": "http.disconnect"}
+            if len(parts) == 1 and how == "느린 본문":
+                await asyncio.sleep(5)
+            return {"type": "http.request", "body": parts.pop(0), "more_body": bool(parts)}
+        head = {**env.head("kim"), "Content-Length": str(len(raw))}
+        del big, f, body, raw
+        if ENDINGS[how]:
+            assert asgi(env.app, "POST", "/api/sync", head, receive)[0] == ENDINGS[how]
+            return
+        if how == "끊긴 본문":
+            with pytest.raises(IndexError):
+                asgi(env.app, "POST", "/api/sync", head, receive)
+            return
+        scope = {"type": "http", "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/api/sync", "raw_path": b"/api/sync", "query_string": b"",
+                 "root_path": "", "client": ("10.0.0.5", 1), "server": ("s", 80), "headers": [(k.lower().encode(), v.encode()) for k, v in head.items()]}
+
+        async def leave():
+            async def send(_):
+                raise AssertionError("답함")
+            at_work.clear()
+            gate.clear()
+            t = asyncio.ensure_future(env.app(scope, receive, send))
+            assert await asyncio.to_thread(at_work.wait, 10)
+            t.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await t
+            assert sum(used(env)) > BIG                                     # 스레드가 아직 본문을 쥐고 있음
+            gate.set()
+            until = time.monotonic() + 10
+            while sum(used(env)) and time.monotonic() < until:
+                await asyncio.sleep(0.01)
+        asyncio.run(leave())
+    who = env.token["kim"]
+    gc.collect()
+    gc.disable()
+    tracemalloc.start()
+    try:
+        for _ in range(4):
+            if how == "끝난 로그인":
+                env.token["kim"] = env.auth.login("kim", env.pw["kim"], "")[0]
+            once()
+        left = tracemalloc.get_traced_memory()[0]
+    finally:
+        tracemalloc.stop()
+        gc.enable()
+        env.token["kim"] = who
+    assert left < R.MB and len(freed) >= 4 and max(freed) < 2 * R.MB, (left / R.MB, [x / R.MB for x in freed])
+    assert [r.used for r in (srv.small, srv.large)] == [0, 0]
+
+
+def test_other_refused_bodies_leave_nothing_in_memory(env):
+    raw = json.dumps({"ids": "A" * (R.SMALL - 100)}).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": raw, "more_body": False}
+    gc.collect()
+    gc.disable()
+    tracemalloc.start()
+    try:
+        for _ in range(6):
+            assert asgi(env.app, "POST", "/api/files/get", env.head("kim"), receive)[0] == 400
+        left = tracemalloc.get_traced_memory()[0]
+    finally:
+        tracemalloc.stop()
+        gc.enable()
+    assert left < R.MB, left / R.MB
+
+
+def test_length_with_chunked_is_not_believed(env, monkeypatch):
+    """Transfer-Encoding 이 있으면 서버 (h11) 는 Content-Length 를 보지 않음."""
+    seen = []
+    count_saves(monkeypatch, lambda: seen.append(used(env)))
+    real_parse = R.parse
+    monkeypatch.setattr(R, "parse", lambda raw: seen.append(used(env)) or real_parse(raw))
+    raw, receive = finish(env)
+    monkeypatch.setattr(env.app.state.server.small, "take", lambda n: pytest.fail("작은 자리"))
+    st, _ = asgi(env.app, "POST", "/api/sync", {**env.head("kim"), "Content-Length": "10", "Transfer-Encoding": "chunked"}, receive)
+    assert st == 200 and seen == [[0, len(raw)]] * 2 and used(env) == [0, 0]
+
+
+def test_body_longer_than_its_room(env):
+    raw, receive = finish(env)
+    st, b = asgi(env.app, "POST", "/api/sync", {**env.head("kim"), "Content-Length": "10"}, receive)
+    assert (st, b["error"]) == (400, "invalid") and env.db.seq() == 0 and used(env) == [0, 0]
 
 
 def test_two_partly_received_bodies_do_not_block_each_other(env, monkeypatch):

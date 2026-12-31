@@ -58,10 +58,28 @@ def where(e: BaseException | None) -> str:
     """예외의 종류와 난 자리 — 글 (값이 들어 있을 수 있음) 은 뺌."""
     out = []
     while e is not None and len(out) < 4:
-        at = " < ".join(f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in reversed(traceback.extract_tb(e.__traceback__)[-8:]))
-        out.append(f"{type(e).__name__} ({at})")
+        out.append(getattr(e, "_qis_where", None) or _where(e))
         e = e.__cause__ or e.__context__
     return " ← ".join(out)
+
+
+def _where(e: BaseException) -> str:
+    at = " < ".join(f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in reversed(traceback.extract_tb(e.__traceback__)[-8:]))
+    return f"{type(e).__name__} ({at})"
+
+
+def forget(e: BaseException) -> None:
+    """예외에서 지나온 함수들을 떼어 냄 — 난 자리는 글로 남겨 로그에 씀. 예외는 Future 와 서로 물려 있어, 두면 그 함수들이 쥔
+    저장의 본문이 gc 가 돌 때까지 메모리에 남음. (frame.clear() 로는 함수의 closure 가 남음)"""
+    seen, todo = set(), [e]
+    while todo:
+        x = todo.pop()
+        if x is not None and id(x) not in seen:
+            seen.add(id(x))
+            if not isinstance(x, (Refuse, AuthError, AttachRefused)):       # 로그에 적지 않는 것
+                x._qis_where = _where(x)
+            x.__traceback__ = None
+            todo += x.__cause__, x.__context__
 
 
 class SafeFormatter(logging.Formatter):
@@ -191,10 +209,14 @@ class Room:
 
 
 class Hold:
-    """저장 하나가 잡은 자리 — 여러 번 불러도 한 번만 돌려줌."""
+    """저장 하나가 잡은 자리 — 여러 번 불러도 한 번만 돌려줌. job: 읽은 저장 (본문을 쥠) — 맡기기 전에 끝나면 자리와 함께 버림."""
 
     def __init__(self, room: Room, n: int):
-        self.room, self.n = room, n
+        self.room, self.n, self.job = room, n, None
+
+    def take_job(self):
+        job, self.job = self.job, None
+        return job
 
     def shrink(self, n: int) -> None:
         """길이를 모르고 크게 잡은 것을 받은 만큼으로."""
@@ -202,7 +224,7 @@ class Hold:
         self.room.free(extra)
 
     def free(self, _=None) -> None:
-        self.n, n = 0, self.n
+        self.n, n, self.job = 0, self.n, None
         self.room.free(n)
 
 
@@ -276,9 +298,16 @@ class Server:
         until = time.monotonic() + QUEUE_WAIT
 
         def go():
-            if time.monotonic() > until:
-                raise Refuse(503, "busy", CROWDED)
-            return fn(*a)
+            nonlocal fn, a
+            try:
+                if time.monotonic() > until:
+                    raise Refuse(503, "busy", CROWDED)
+                return fn(*a)
+            except BaseException as e:
+                forget(e)
+                raise
+            finally:
+                fn = a = None                   # 끝난 일이 쥔 본문은 끝났다고 알리기 전에 놓음
         return self._pools[pool].submit(go)
 
     async def run(self, pool: str, fn, *a):
@@ -320,7 +349,10 @@ def _ip(s: str):
 
 async def done(fut: Future):
     """스레드의 일을 기다림. 기다리던 요청이 없어져도 일 (저장) 은 끝까지 함."""
-    return await asyncio.shield(asyncio.wrap_future(fut))
+    try:
+        return await asyncio.shield(asyncio.wrap_future(fut))
+    finally:
+        del fut                                 # fut → 예외 → 이 함수 → fut 로 서로 물지 않게
 
 
 def bearer(request: Request) -> str:
@@ -333,29 +365,34 @@ def too_large(limit: int) -> Refuse:
 
 
 def said_length(request: Request, limit: int) -> int | None:
-    """Content-Length. 적지 않았으면 None, 상한을 넘으면 거부."""
+    """Content-Length. 적지 않았으면 None, 상한을 넘으면 거부. Transfer-Encoding 이 함께 있으면 h11 은 그것을 따르므로 믿지 않음."""
     said = request.headers.get("content-length", "")
-    if not re.fullmatch(r"[0-9]+", said):
+    if "transfer-encoding" in request.headers or not re.fullmatch(r"[0-9]+", said):
         return None
     if len(said) > 15 or int(said) > limit:
         raise too_large(limit)
     return int(said)
 
 
-async def read_body(request: Request, limit: int) -> bytearray:
+async def read_body(request: Request, limit: int, room: int | None = None) -> bytearray:
+    """room: 잡아 둔 자리 — 이보다 많이 오면 받지 않음."""
     said_length(request, limit)
-    out, parts, until = bytearray(), request.stream(), time.monotonic() + BODY_TIME[limit]
+    out, part, parts, until = bytearray(), None, request.stream(), time.monotonic() + BODY_TIME[limit]
     try:
         while True:
             async with asyncio.timeout(min(BODY_IDLE, until - time.monotonic())):
                 part = await anext(parts, None)
             if part is None:
                 return out
-            out += part
-            if len(out) > limit:
+            if len(out) + len(part) > limit:
                 raise too_large(limit)
+            if room is not None and len(out) + len(part) > room:
+                raise Refuse(400, "invalid", "알린 길이보다 긴 내용이 왔습니다")
+            out += part
     except TimeoutError:
         raise Refuse(408, "timeout", "보낸 내용이 다 오지 않았습니다 — 네트워크를 확인하고 다시 하세요") from None
+    finally:
+        del out, part                           # 거부하면 예외가 이 함수를 물고 있음
 
 
 async def hold(srv: Server, request: Request) -> Hold:
@@ -375,28 +412,39 @@ async def hold(srv: Server, request: Request) -> Hold:
     return Hold(room, min(n, room.total))
 
 
-async def _sync(srv: Server, r: R.Route, req: Req, request: Request, gz: bool) -> Response:
-    """저장: 자리를 잡고 받아 모양을 확인하고, 같은 번호의 저장이 없을 때만 함."""
-    held = await hold(srv, request)
+def _read_sync(srv: Server, r: R.Route, req: Req, raw: bytearray, held: Hold):
+    """받은 저장 → (번호, 본문의 해시). 할 일은 held.job 에. 스레드에서."""
+    digest = hashlib.sha256(raw).digest()
     try:
-        raw = await read_body(request, r.body)
-        held.shrink(min(len(raw), held.n))
+        req.body = R.parse(raw)
+        rid, args = R.request_id(req), R.sync_args(req)
+    finally:
+        req.body = None
+    uid = srv.allow(r, req.token)["id"]                         # 받는 사이 로그인 · 권한이 끝났을 수 있음
+    held.job = lambda: dump(R.sync(srv, uid, args))
+    return rid, digest
 
-        def read():
-            digest = hashlib.sha256(raw).digest()
-            req.body = R.parse(raw)
-            out = R.request_id(req), R.sync_args(req), digest
-            req.body = None
-            srv.allow(r, req.token)                             # 받는 사이 로그인 · 권한이 끝났을 수 있음
-            return out
-        rid, args, digest = await srv.run("read", read)
-        uid = req.user["id"]
-        fut = srv.answers.once((uid, rid), digest, lambda work: srv.submit("save", work), lambda: dump(R.sync(srv, uid, args)))
-    except BaseException:
-        held.free()
-        raise
-    fut.add_done_callback(held.free)                            # 요청이 끊겨도 저장은 이어지므로 저장이 끝날 때
-    return await srv.run("read", respond, 200, [await done(fut)], gz)
+
+async def _sync(srv: Server, r: R.Route, req: Req, request: Request, gz: bool) -> Response:
+    """저장: 자리를 잡고 받아 모양을 확인하고, 같은 번호의 저장이 없을 때만 함.
+    본문을 쥔 이름은 일을 맡기자마자 지움 — 자리를 돌려줄 때 본문이 남아 있지 않게."""
+    held, last = await hold(srv, request), None
+    try:
+        raw = await read_body(request, r.body, held.n)
+        held.shrink(len(raw))
+        last = srv.submit("read", _read_sync, srv, r, req, raw, held)
+        del raw
+        rid, digest = await done(last)
+        try:
+            last = srv.answers.once((req.user["id"], rid), digest, lambda work: srv.submit("save", work), held.take_job())
+        except Refuse as e:
+            forget(e)
+            raise
+        body = await done(last)
+    finally:                                                    # 요청이 끊겨도 맡긴 일은 이어지므로 그 일이 끝날 때
+        last.add_done_callback(held.free) if last else held.free()
+        del last
+    return await srv.run("read", respond, 200, [body], gz)
 
 
 def _endpoint(srv: Server, r: R.Route):

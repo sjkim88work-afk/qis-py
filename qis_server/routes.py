@@ -104,9 +104,10 @@ def parse(raw: bytearray):
                 raise ValueError
         if odd:
             json.dumps(out, ensure_ascii=False).encode()
+        return out
     except (ValueError, RecursionError):
-        raise _bad("JSON") from None
-    return out
+        pass
+    raise _bad("JSON")                          # except 밖에서 — 읽던 예외가 본문을 쥔 채 딸려 가지 않게
 
 
 def _int(args: dict, k: str, default: int, lo: int = 0, hi: int = 10 ** 18) -> int:
