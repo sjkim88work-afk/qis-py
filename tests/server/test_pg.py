@@ -375,7 +375,7 @@ def test_no_plain_index_on_free_text(pg):
     got = [d.split(" USING btree ")[1][1:-1].split(", ") for d in defs]
     assert {c for cols in got for c in cols} == {
         "k", "coll", "id", "rev", "seq", "rec_id", "ts", "supplier_id", "issue_date", "date", "month", "ncr_id", "md5(defect_ref)",
-        "lower(username)", "token_hash", "user_id"}
+        "lower(username)", "token_hash", "user_id", "one"}
 
 
 def test_rebuild_relational(share, pg):  # noqa: F811

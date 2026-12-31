@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -183,6 +184,13 @@ def sync_args(r: Req) -> dict:
             "owners": _keys(r.field("owners"), "owners"), "guard": _keys(r.field("guard"), "guard")}
 
 
+def sync_db(r: Req) -> str | None:
+    v = r.field("db")
+    if v is not None and not (isinstance(v, str) and 1 <= len(v) <= 100):
+        raise _bad("db")
+    return v
+
+
 # ---------------------------------------------------------------- 하는 일
 def health(r: Req) -> dict:
     r.srv.db.q1("SELECT 1 x")
@@ -212,14 +220,16 @@ def password(r: Req) -> dict:
 
 
 def seq(r: Req) -> dict:
-    return {"seq": r.srv.db.seq()}
+    """db: 이 DB 의 번호 — 되살리기 · 옮기기로 내용이 통째로 바뀌면 달라짐."""
+    x = r.srv.db.q1("SELECT m.v, d.id FROM meta m, db_id d WHERE m.k='seq'")
+    return {"seq": int(x["v"]), "db": x["id"]}
 
 
 def changes(r: Req) -> dict:
     """since 뒤에 바뀐 기록 (지운 것은 내용 없이). 크면 앞에서부터 CHANGES_MAX 까지만 — more 가 있으면 받은 seq 부터 다시 물음."""
     since = _int(r.args, "since", 0)
     with r.srv.db.read_tx() as c:
-        now = r.srv.db.seq()
+        now, me = r.srv.db.seq(), r.srv.db.db_id()
         # 내용을 읽기 전에 크기로 끊을 자리를 정함. 순번이 같은 줄은 함께 셈 — 나뉘면 뒤의 것을 건너뛰게 됨
         cut = c.execute("SELECT COALESCE(MAX(CASE WHEN t<=? THEN seq END), MIN(seq)) cut, MAX(seq) last FROM (SELECT seq, SUM(200 + "
                         "CASE WHEN deleted=0 THEN COALESCE(octet_length(data),0) ELSE 0 END) OVER (ORDER BY seq) t FROM records WHERE seq>?) x",
@@ -228,29 +238,36 @@ def changes(r: Req) -> dict:
                          "WHERE seq>? AND seq<=? ORDER BY seq, coll, id", (since, cut["cut"])).fetchall() if cut["cut"] is not None else []
     records = [{**x, "data": json.loads(x["data"]) if x["data"] else None, "deleted": bool(x["deleted"])} for x in rows]
     if rows and cut["cut"] < cut["last"]:
-        return {"seq": cut["cut"], "records": records, "more": True}
-    return {"seq": now, "records": records}
+        return {"seq": cut["cut"], "db": me, "records": records, "more": True}
+    return {"seq": now, "db": me, "records": records}
 
 
-def sync(srv, uid: int, args: dict) -> dict:
-    """저장 — 요청마다 새 Writer (사용자가 섞이지 않게)."""
-    w = Writer.for_server(srv.db, srv.data_dir, srv.cfg, load_user=lambda c: srv.auth.load_user(c, uid))
-    return w.sync(**args)
+def sync(srv, uid: int, args: dict, db_id: str | None = None) -> dict:
+    """저장 — 요청마다 새 Writer (사용자가 섞이지 않게). db_id: 이 저장을 만들 때 본 DB — 지금 DB 와 다르면 저장하지 않음."""
+    def user(c):                                # 저장의 묶음 안에서 부름
+        if db_id is not None and db_id != srv.db.db_id():
+            raise Refuse(409, "other_db", "서버의 데이터가 다른 것으로 바뀌어 저장하지 않았습니다 — 입력한 내용을 복사해 두고 창을 닫은 뒤 다시 여세요")
+        return srv.auth.load_user(c, uid)
+    return Writer.for_server(srv.db, srv.data_dir, srv.cfg, load_user=user).sync(**args)
 
 
 def files_get(r: Req) -> Iterator[bytes]:
     """답의 JSON 을 조각으로. 파일은 하나씩 읽어 확인하고 글자 그대로 넘김 — 모두 풀어 들고 있으면 메모리를 몇 배로 씀.
-    missing: 없거나 지운 첨부. unreadable: 있어야 하는데 읽지 못한 것 (목록에 있는데 파일이 없음 · 깨진 파일 · 폴더에 닿지 못함)."""
+    missing: 없거나 지운 첨부. unreadable: 있어야 하는데 읽지 못한 것 (목록에 있는데 파일이 없음 · 깨진 파일 · 폴더에 닿지 못함).
+    tags: 보낸 첨부마다 내용의 표. 다음에 물을 때 have 에 {id: 표} 로 적으면 그대로인 것은 보내지 않고 same 에 id 만 적음."""
     ids = _list(r.field("ids"), "ids", FILES_AT_ONCE)
     if not ids or not all(map(_is_file_id, ids)):
         raise _bad("ids")
-    ids = list(dict.fromkeys(ids))
+    ids, have = list(dict.fromkeys(ids)), r.field("have")
+    have = {} if have is None else have
+    if not isinstance(have, dict) or len(have) > FILES_AT_ONCE or any(not isinstance(v, str) for v in have.values()):
+        raise _bad("have")
     known = {x["id"]: x["deleted"] for x in r.srv.db.q(f"SELECT id, deleted FROM files WHERE id IN ({','.join('?' * len(ids))})", ids)}
     root = r.srv.data_dir / "files"
     if not root.is_dir() and (not r.srv.data_dir.is_dir() or r.srv.db.q("SELECT 1 FROM files WHERE deleted=0 LIMIT 1")):
         log.warning("첨부 폴더에 닿을 수 없음")
         known = {i: 0 for i in ids} | {i: 1 for i, gone in known.items() if gone}          # 목록에 없는 옛 첨부도 있는지 알 수 없음
-    rest, missing, unreadable, total = [], [], [], 0
+    rest, missing, unreadable, same, tags, total = [], [], [], [], {}, 0
     yield b'{"files":['
     for i in ids:
         if known.get(i):
@@ -263,6 +280,10 @@ def files_get(r: Req) -> Iterator[bytes]:
                 rest.append(i)
                 continue
             raw = p.read_bytes()
+            tag = hashlib.sha256(raw).hexdigest()[:32]
+            if have.get(i) == tag:
+                same.append(i)
+                continue
             if not isinstance(json.loads(raw.decode("utf-8")), dict):
                 raise ValueError
         except (ValueError, RecursionError, OSError) as e:          # 하나를 읽지 못해도 나머지는 줌
@@ -275,9 +296,10 @@ def files_get(r: Req) -> Iterator[bytes]:
             if total:
                 yield b","
             total += size
+            tags[i] = tag
             yield raw
             del raw
-    yield b'],' + json.dumps({"rest": rest, "missing": missing, "unreadable": unreadable})[1:].encode()
+    yield b'],' + json.dumps({"rest": rest, "missing": missing, "unreadable": unreadable, "same": same, "tags": tags})[1:].encode()
 
 
 def audit_list(r: Req) -> dict:
@@ -336,6 +358,22 @@ def user_password(r: Req) -> dict:
     return {"ok": True}
 
 
+def _backups(r: Req):
+    if r.srv.backups is None:
+        raise Refuse(404, "not_found", "이 서버에는 백업 폴더가 정해져 있지 않습니다")
+    return r.srv.backups
+
+
+def backup_state(r: Req) -> dict:
+    return _backups(r).state()
+
+
+def backup_now(r: Req) -> dict:
+    """백업을 시키고 바로 답함 — 끝났는지는 backup_state 로."""
+    _backups(r).ask(r.user)
+    return _backups(r).state()
+
+
 @dataclass(frozen=True)
 class Route:
     """login: 로그인해야 함 · role: 이 권한부터 · unlock: 관리자 화면을 열어야 함 · any_time: 비밀번호를 바꿔야 하는 사람도 ·
@@ -369,4 +407,6 @@ ROUTES = (
     Route("POST", "/api/admin/users", user_add, "account", SMALL, **ADMIN),
     Route("PATCH", "/api/admin/users/{uid}", user_update, "account", SMALL, **ADMIN),
     Route("POST", "/api/admin/users/{uid}/password", user_password, "account", SMALL, **ADMIN),
+    Route("GET", "/api/admin/backup", backup_state, **ADMIN),
+    Route("POST", "/api/admin/backup", backup_now, "account", **ADMIN),
 )

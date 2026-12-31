@@ -3,6 +3,7 @@
 qis.db 스키마 4 (qis/write/schema.py) 와 같은 표 · 같은 열에 서버의 users · sessions 를 더한 것.
 · 관계형 표 · 보기는 두 DB 에서 같은 SQL 이라 그대로 가져다 씀. 사용자가 적은 글자의 색인만 바꿈 (아래 _long_text)
 · 변경 이력 (audit) 은 고치기 · 지우기 · 비우기를 트리거로 막음
+· 이 DB 의 번호 (db_id) 는 열 때 없으면 새로 만듦. 백업에는 번호를 넣지 않으므로 되살린 DB 는 늘 다른 번호가 됨
 """
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ def _long_text(sql: str) -> str:
 
 
 _RELATIONAL = _long_text(SCHEMA_4[SCHEMA_4.index("CREATE TABLE suppliers"):SCHEMA_4.index('CREATE TABLE "users"')])
+
+DB_ID = "CREATE TABLE IF NOT EXISTS db_id (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL)"
+NOT_IN_BACKUP = ("sessions", "db_id")       # 백업에 표만 넣고 내용은 넣지 않음 — 되살리면 로그인이 모두 끝나고 번호가 바뀜
 
 SCHEMA = """
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
