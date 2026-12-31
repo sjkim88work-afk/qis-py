@@ -25,10 +25,10 @@ def _c(kind, exp, **k):
 
 
 RECS = [
-    ("suppliers", "ok", {"id": "ok", "name": "가유효", "certs": [_c("IATF 16949", "2028-01-01")]}),
-    ("suppliers", "soon", {"id": "soon", "name": "나곧", "certs": [_c("ISO 9001", "2027-02-01")]}),
+    ("suppliers", "ok", {"id": "ok", "name": "가유효", "certs": [_c("IATF 16949", "2028-01-01")], "certDocs": ["f1"]}),
+    ("suppliers", "soon", {"id": "soon", "name": "나곧", "certs": [_c("ISO 9001", "2027-02-01")], "certDocs": ["f2"]}),
     ("suppliers", "late", {"id": "late", "name": "다지남", "certs": [_c("ISO 9001", "2026-12-01")]}),
-    ("suppliers", "renew", {"id": "renew", "name": "라갱신", "certs": [_c("ISO 9001", "2026-01-01"), _c("ISO 9001", "2029-01-01")]}),
+    ("suppliers", "renew", {"id": "renew", "name": "라갱신", "certs": [_c("ISO 9001", "2026-01-01"), _c("ISO 9001", "2029-01-01")], "certDocs": ["f3"]}),
     ("suppliers", "env", {"id": "env", "name": "마환경", "certs": [_c("ISO 14001", "2029-01-01")]}),
     ("suppliers", "nodate", {"id": "nodate", "name": "바날짜", "certs": [_c("ISO 9001", "")]}),
     ("suppliers", "na", {"id": "na", "name": "사제외", "certNA": "고객 지정"}),
@@ -49,6 +49,22 @@ def test_state_per_supplier():
                                                  "na": "na", "none": "none"}
     assert st["soon"].t == "만료 D-33" and st["late"].t == "만료 지남 29일" and st["renew"].exp == "2029-01-01"
     assert [v.gap for v in st.values()] == [False, False, True, False, True, True, False, True]
+
+
+def test_no_copy_is_a_gap():
+    """인증이 유효해도 인증서 사본이 없으면 보완 필요 (2026-12-31 사용자 요청). 만료 · 만료일 없음 · 기록 없음 · 대상 아님은 그대로."""
+    recs = [(c, i, {k: v for k, v in d.items() if k != "certDocs"}) for c, i, d in RECS]
+    db = _db(recs)
+    st = {sp["id"]: C.state(db, sp) for sp in db.c["suppliers"]}
+    assert {k: v.key for k, v in st.items()} == {"ok": "nodoc", "soon": "nodoc", "late": "late", "renew": "nodoc", "env": "none", "nodate": "nodate",
+                                                 "na": "na", "none": "none"}
+    assert st["ok"].gap and st["ok"].t == "사본 없음" and st["soon"].exp == "2027-02-01" and st["soon"].days == 33
+    assert [sp["id"] for sp, _ in C.rows(db, view="gap")] == ["late", "nodate", "env", "none", "soon", "ok", "renew"]
+    assert C.kpis(db) == {"all": 8, "gap": 7, "soon": 0, "ok": 0, "na": 1}
+    q = {x.who: (x.st, x.why) for x in AV.qms(db, "2026")}
+    assert q["가유효"] == ("gap", "IATF 16949 · 사본 없음 · 만료일 2028-01-01")
+    b = C.save(db, "ok", C.open_rows(db.by_id("suppliers", "ok")), files=["f9"])         # 사본을 붙이면 유효
+    assert C.state(db, b.record).key == "ok"
 
 
 def test_rows_gap_first_and_filters():
@@ -117,7 +133,9 @@ def test_panel_and_dialog_save(env):
     dlg.table.cellWidget(i, 1).setText("Q-77")
     dlg._set(i, "no", "Q-77")
     dlg.table.cellWidget(i, 3).set_iso("2028-06-30")
-    assert dlg.rs[i]["exp"] == "2028-06-30" and "유효" in dlg.state.text()
+    assert dlg.rs[i]["exp"] == "2028-06-30" and "사본 없음" in dlg.state.text()        # 사본을 붙이기 전
+    dlg.docs.add_sources([A.Source.from_bytes("ISO9001.pdf", b"%PDF-1.4 a")])
+    assert "유효" in dlg.state.text()
     assert dlg.save() and dlg.result() == QDialog.Accepted
     assert db.by_id("suppliers", "none")["certs"][0]["no"] == "Q-77" and db.stored["suppliers"]["none"]["certs"][0]["exp"] == "2028-06-30"
     p.refresh()
@@ -137,8 +155,11 @@ def test_dialog_na_needs_reason(env):
 def test_cert_copy_attach_and_remove(env):
     """인증서 사본: 붙이고 저장하면 협력사 기록에 남고, 목록 · 심사 현황에 보임. 빼고 저장하면 사라짐."""
     db, w = env["db"], env["w"]
+    dlg = CertDialog(db, w, "env", notify=lambda m: None)
+    assert dlg.docs.ids() == [] and C.docs_txt(db.by_id("suppliers", "env")) == "사본 없음"
     dlg = CertDialog(db, w, "ok", notify=lambda m: None)
-    assert dlg.docs.ids() == [] and C.docs_txt(db.by_id("suppliers", "ok")) == "사본 없음"
+    dlg.docs.removed.extend(x["id"] for x in dlg.docs.items)        # 시험 자료의 사본 (파일 없음) 은 빼고 시작
+    dlg.docs.items.clear()
     dlg.docs.add_sources([A.Source.from_bytes("IATF_인증서.pdf", b"%PDF-1.4 c")])
     assert dlg.save()
     sp = db.by_id("suppliers", "ok")

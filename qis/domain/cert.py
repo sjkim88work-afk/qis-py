@@ -5,6 +5,7 @@
 certDocs [첨부 id] (인증서 사본 — 협력사마다 한 묶음).
 상태는 저장하지 않고 오늘 날짜로 그때그때 낸다:
   ok (유효) · soon (SOON_DAYS 일 안에 만료) · late (만료 지남) · nodate (만료일을 적지 않음) · none (품질 인증 기록 없음) · na (대상 아님)
+  nodoc (인증은 유효하지만 인증서 사본이 없음 — 2026-12-31 사용자 요청: 보완 필요로 셈. 만료 · 만료일 없음 · 기록 없음이 먼저)
 품질 인증 (QMS) 은 ISO 9001 · IATF 16949 만 센다. 그 밖의 인증 (ISO 14001 등) 은 적어 두기만 한다.
 """
 from __future__ import annotations
@@ -23,15 +24,15 @@ QMS = ("IATF 16949", "ISO 9001")
 SOON_DAYS = 90
 FIELDS = ("kind", "no", "org", "exp", "note")
 VIEWS = [("", "전체 상태"), ("gap", "보완 필요"), ("soon", "곧 만료"), ("ok", "유효"), ("na", "대상 아님")]
-GAP = ("late", "nodate", "none")
-ORDER = ("late", "nodate", "none", "soon", "ok", "na")
+GAP = ("late", "nodate", "none", "nodoc")
+ORDER = ("late", "nodate", "none", "nodoc", "soon", "ok", "na")
 SEARCH = "검색 (협력사 · 코드 · 인증 · 인증기관)"
 NA_HELP = "고객이 달리 승인했거나 품질 인증이 필요 없는 협력사 (예: 고객 지정 업체, 유통 업체). 사유를 적으면 '보완 필요' 로 세지 않습니다."
 
 
 @dataclass
 class St:
-    key: str                     # ok · soon · late · nodate · none · na
+    key: str                     # ok · soon · late · nodate · none · nodoc · na
     t: str                       # 화면 글
     cls: str                     # 배지 색 (ok · warn · bad · mut)
     kind: str = ""               # 판정에 쓴 인증
@@ -95,7 +96,10 @@ def state(db: Db, sp: dict) -> St:
     dated = [x for x in q if x.days is not None]
     if not dated:
         return q[0]
-    return max(dated, key=lambda x: (x.days, x.kind == "IATF 16949"))
+    best = max(dated, key=lambda x: (x.days, x.kind == "IATF 16949"))
+    if best.key in ("ok", "soon") and not docs(sp):          # 인증은 유효 — 증거 (사본) 가 없음
+        return St("nodoc", "사본 없음", "warn", best.kind, best.exp, best.days)
+    return best
 
 
 def have(sp: dict) -> str:
