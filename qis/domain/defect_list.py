@@ -242,6 +242,45 @@ def stage_badges(db: Db, d: dict) -> tuple[dict, dict | None, str]:
     return st, v, s(or_(vd, "-"))
 
 
+# ---- 목록의 탭: 할 일 · 진행 중 · 끝난 건 (2026-12-31 사용성 점검 — 열면 지금 할 불량이 위에 모이게) ----
+WORK = (("todo", "할 일"), ("wait", "진행 중"), ("done", "끝난 건"), ("", "전체"))
+
+
+def work_of(db: Db, d: dict) -> str:
+    """todo: 내가 지금 할 일이 있음 (▶) · done: 끝났고 할 일 없음 · wait: 그 밖 (협력사 회신 · 검증 등을 기다림)."""
+    if act_cell(db, d).todos:
+        return "todo"
+    return "done" if R.def_stage(db, d).get("done") else "wait"
+
+
+def urgency(db: Db, d: dict) -> int:
+    """급한 순 (작을수록 먼저): 0 기한이 지남 (회신 · 검증 · 대책 지연), 1 상태가 빨간 표시, 2 먼저 할 일 (hot), 3 그 밖."""
+    c = act_cell(db, d)
+    st, v, _ = stage_badges(db, d)
+    if (v or {}).get("cls") == "bad" or any(x.cls == "bad" for x in c.lines):
+        return 0
+    if st.get("cls") == "bad":
+        return 1
+    return 2 if any(t.hot for t in c.todos) else 3
+
+
+def work_rows(db: Db, rows: list[dict], work: str) -> list[dict]:
+    """탭에 맞는 줄. 할 일 · 진행 중은 급한 순 (같으면 발생일 최근 순 — rows 의 순서), 나머지는 rows 의 순서 그대로."""
+    if not work:
+        return rows
+    out = [d for d in rows if work_of(db, d) == work]
+    if work != "done":
+        out.sort(key=lambda d: urgency(db, d))
+    return out
+
+
+def work_counts(db: Db, rows: list[dict]) -> dict[str, int]:
+    n = {"todo": 0, "wait": 0, "done": 0, "": len(rows)}
+    for d in rows:
+        n[work_of(db, d)] += 1
+    return n
+
+
 def inv_late_n(db: Db) -> int:
     """귀책 조사 중 지연 (FAR 회신 지연 또는 통보 기한 지남)."""
     return sum(1 for d in db.defects if R.inv_open(db, d) and (R.inv_info(db, d).get("late")

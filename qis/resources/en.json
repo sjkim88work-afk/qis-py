@@ -4532,5 +4532,11 @@
 "고른 거르기와 검색을 모두 지웁니다": "Clears all selected filters and the search text",
 "조건에 맞는 건이 없습니다. '거르기 풀기' 를 누르거나 거르기를 바꿔 보세요.": "No matching items. Press 'Clear filters' or change the filters.",
 "누르면 펼칩니다 · 협력사 탭에 없는 것만 보입니다": "Click to expand · shows only items that are not on the Supplier tab",
-"남은 것만 보입니다. 끝나면 이 안내는 사라집니다.": "Only the remaining steps are shown. This guide disappears when they are done."
+"남은 것만 보입니다. 끝나면 이 안내는 사라집니다.": "Only the remaining steps are shown. This guide disappears when they are done.",
+"줄을 두 번 누르면 상세 · 파란 글과 상태 · 비용 칸은 한 번 누름": "Double-click a row for details · single-click blue text, Status and Cost cells",
+"거르는 중 — 모두 {}건 중 {}건": "Filtered — {1} of {0} cases",
+"지금 할 일이 있는 불량이 없습니다.": "No defects need your action now.",
+"진행 중인 (회신 · 검증을 기다리는) 불량이 없습니다.": "No defects are in progress (waiting for a reply or verification).",
+"끝난 불량이 없습니다.": "No closed defects.",
+"전체 보기": "Show all"
 }
