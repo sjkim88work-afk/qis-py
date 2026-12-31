@@ -16,7 +16,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QStackedWidget, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
+from PySide6.QtWidgets import (QStackedWidget, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -29,7 +29,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..period import PeriodPick
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import list_panel, page, segment, toolbar
+from ..widgets import Combo, list_panel, page, segment, toolbar
 from ..theme import T
 from .chart import Chart
 
@@ -406,7 +406,7 @@ class SupPage(QWidget):
         rv.addWidget(_head("월별 입고수량 현황 — 가져오기 결과 확인용"))
         yr = FlowRow()
         yr.addWidget(QLabel("<b>연도</b>"))
-        self.year_box = QComboBox()
+        self.year_box = Combo()
         self.year_box.currentIndexChanged.connect(self._year)
         yr.addWidget(self.year_box)
         yr.addStretch(1)
@@ -426,7 +426,7 @@ class SupPage(QWidget):
         self.rl_empty = QLabel(wordWrap=True, objectName="muted")
         lv.addWidget(self.rl_empty)
         fr = FlowRow()
-        self.rl_m, self.rl_sup, self.rl_v = QComboBox(), QComboBox(), QComboBox()
+        self.rl_m, self.rl_sup, self.rl_v = Combo(), Combo(), Combo()
         for x, lab in (("", "전체 판정"), ("합격", "합격"), ("불합격", "불합격"), ("특채", "특채")):
             self.rl_v.addItem(lab, x)
         self.rl_q = QLineEdit(placeholderText=RC.RL_SEARCH)

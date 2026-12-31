@@ -10,7 +10,7 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
 from ...i18n import tr
 from ...domain import Db
@@ -19,7 +19,7 @@ from ..colfit import fit_columns
 from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
-from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
+from ..widgets import add_title, Combo, list_panel, NoteLabel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 from .issues import Kpi
@@ -148,10 +148,10 @@ class QrqcPage(QWidget):
         v.addLayout(kr)
         box, pv = list_panel()
         bar, bh = toolbar()
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in Q.STATUS_OPTS:
             self.status.addItem(lab, val)
-        self.ov = QComboBox()
+        self.ov = Combo()
         for val, lab in Q.OV_OPTS:
             self.ov.addItem(lab, val)
         for wdg in (self.status, self.ov):

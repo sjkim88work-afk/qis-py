@@ -14,6 +14,7 @@ from ...domain import Db
 from ...domain import qrqc_rca as QR
 from ...domain import rca_case as C
 from ...domain import rca_new as N
+from .. import guard
 from ..fit import fit_dialog
 from ..widgets import Combo, grow_text
 from ..picker import part_picker
@@ -183,6 +184,13 @@ class NewCaseDialog(QDialog):
         self.b_ok.clicked.connect(self.register)
         foot.addWidget(self.b_ok)
         v.addLayout(foot)
+        self._first = guard.snapshot(self)        # 닫을 때 바뀐 것이 있는지 견줌
+
+    def reject(self) -> None:
+        """취소 · Esc · ✕ — 쓰던 내용이 있으면 먼저 물음."""
+        if guard.changed(self, self._first) and not guard.discard_ok(self):
+            return
+        super().reject()
 
     @staticmethod
     def _combo(L: list, cur: str) -> QComboBox:

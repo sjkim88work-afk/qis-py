@@ -32,6 +32,7 @@ from .defect_form import DateField, save_changes
 from .issue_form import _confirm
 from .linked import LinkedDefects
 from .logbook import LogDialog
+from .. import guard
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
 from ..widgets import Combo, grow_text
@@ -123,6 +124,13 @@ class QrqcFormDialog(QDialog):
         bar.addWidget(self.b_cancel)
         bar.addWidget(self.b_save)
         v.addLayout(bar)
+        self._first = guard.snapshot(self)        # 닫을 때 바뀐 것이 있는지 견줌
+
+    def reject(self) -> None:
+        """취소 · Esc · ✕ — 쓰던 내용이 있으면 먼저 물음."""
+        if guard.changed(self, self._first) and not guard.discard_ok(self):
+            return
+        super().reject()
 
     def _collect(self) -> None:
         v = self.f.values

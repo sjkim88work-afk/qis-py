@@ -12,9 +12,10 @@ from calendar import monthrange
 from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from .dates import DateField
+from .widgets import Combo
 
 ALL, CUSTOM = "", "custom"
 
@@ -41,7 +42,7 @@ class PeriodPick(QWidget):
         super().__init__()
         self.today = today                          # 부를 때마다 — 켜 둔 채 해가 바뀔 수 있음
         self.until_today = until_today
-        self.year, self.month = QComboBox(), QComboBox()
+        self.year, self.month = Combo(), Combo()
         self.month.addItem("1년 전체", 0)
         for m in range(1, 13):
             self.month.addItem(f"{m}월", m)

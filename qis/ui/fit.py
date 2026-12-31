@@ -146,6 +146,8 @@ def fit_dialog(dlg: QDialog, w: int, h: int | None = None, key: str = "") -> Non
         dlg.setWindowState(dlg.windowState() | Qt.WindowMaximized)
     if key:
         dlg.finished.connect(lambda _=0: remember(key, dlg))
+    from .guard import no_enter
+    no_enter(dlg)                    # 글 칸의 Enter 가 창의 첫 단추 (취소 등) 를 누르지 않게 — qis/ui/guard.py
 
 
 def fit_main(win: QWidget) -> bool:

@@ -8,7 +8,7 @@ from html import escape
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -21,7 +21,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
 from ..theme import T
 from ..undo import Track
-from ..widgets import NoteLabel, add_title, grow_text, list_panel, page, toolbar
+from ..widgets import add_title, Combo, grow_text, list_panel, NoteLabel, page, toolbar
 from .issue_form import _confirm
 from .issues import Kpi
 
@@ -80,10 +80,10 @@ class AuditViewPage(ActRunner, QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("<b>연도</b>"))
-        self.year = QComboBox()
+        self.year = Combo()
         self.year.currentIndexChanged.connect(lambda _: self._fill())
         bh.addWidget(self.year)
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in (("", "전체 상태"), ("gap", "보완 필요"), ("wait", "진행 중"), ("none", "기록 없음 · 확인 전"), ("ok", "기록 갖춤")):
             self.status.addItem(lab, val)
         self.status.currentIndexChanged.connect(lambda _: self.set_view(self.status.currentData()))
@@ -260,7 +260,7 @@ class ReqDialog(QDialog):
         self.note.setPlaceholderText("보여 줄 자료의 위치나 확인한 내용")
         f.addRow("요구 사항 *", self.title)
         f.addRow("근거", self.src)
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in AV.MANUAL:
             self.status.addItem(lab, val)
         if self.manual:

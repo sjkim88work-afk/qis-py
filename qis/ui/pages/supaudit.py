@@ -88,12 +88,12 @@ class SupAuditPage(QWidget):
             b.setChecked(key == self.mode)
             b.clicked.connect(lambda _=False, key=key: self.set_mode(key))
         segment(bh, list(self.b_mode.values()))
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in SA.STATUS_OPTS:
             self.status.addItem(lab, val)
         self.status.currentIndexChanged.connect(lambda _: self.set_view(self.status.currentData()))
         bh.addWidget(self.status)
-        self.sup = QComboBox()
+        self.sup = Combo()
         self.sup.currentIndexChanged.connect(lambda _: self._fill())
         bh.addWidget(self.sup)
         self.period = PeriodPick(lambda: self.db.today)
@@ -132,7 +132,7 @@ class SupAuditPage(QWidget):
 
     def _year_bar(self) -> QWidget:
         bar, h = toolbar()
-        self.year = QComboBox()
+        self.year = Combo()
         self.year.currentIndexChanged.connect(lambda _: self._fill())
         h.addWidget(self.year)
         self.only = QCheckBox("계획이 있는 협력사만")

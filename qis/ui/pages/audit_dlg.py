@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
+from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ...domain import audit as AU
@@ -19,6 +19,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import HtmlDelegate, HTML_ROLE
 from ..theme import T
+from ..widgets import Combo
 
 HELP = "모든 등록 · 수정 · 삭제가 기록됩니다. 이력은 누구도 고치거나 지울 수 없습니다. 고치기 전 내용은 기록마다 이전 버전으로 보관됩니다."
 
@@ -58,11 +59,11 @@ class AuditDialog(QDialog):
         v.addWidget(QLabel(HELP, wordWrap=True, objectName="muted"))
         row = FlowRow()
         self.d_from, self.d_to = DateField(), DateField()
-        self.coll = QComboBox()
+        self.coll = Combo()
         self.coll.addItem("모든 종류", "")
         for k, lb in AU.COLL.items():
             self.coll.addItem(lb, k)
-        self.act = QComboBox()
+        self.act = Combo()
         self.act.addItem("모든 동작", "")
         for k, lb in AU.ACT.items():
             self.act.addItem(lb, k)

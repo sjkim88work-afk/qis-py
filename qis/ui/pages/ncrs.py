@@ -13,7 +13,7 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHeaderView, QLabel, QLineEdit, QPushButton, QTableView, QVBoxLayout, QWidget
 
 from ...i18n import tr
 from ...domain import Db
@@ -25,7 +25,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import EmptyBox, list_panel, page, toolbar
+from ..widgets import Combo, EmptyBox, list_panel, page, toolbar
 from ..theme import T
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
@@ -128,14 +128,14 @@ class NcrPage(QWidget):
         v.addLayout(top)
         box, pv = list_panel()
         bar, bh = toolbar()
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in N.STATUS_OPTS:
             self.status.addItem(lab, val)
-        self.sup = QComboBox()
+        self.sup = Combo()
         self.sup.addItem("전체 협력사", "")
         for sp in sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or "")):
             self.sup.addItem(str(or_(sp.get("name"), sp.get("id"))), sp.get("id"))
-        self.typ = QComboBox()
+        self.typ = Combo()
         self.typ.addItem("전체 유형", "")
         for t in N.REQ_TYPES:
             self.typ.addItem(t, t)

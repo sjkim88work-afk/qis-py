@@ -10,7 +10,7 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
 from ...i18n import on, tr
@@ -22,7 +22,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
 from .. import theme
-from ..widgets import NoteLabel, add_title, list_panel, page, toolbar
+from ..widgets import add_title, Combo, list_panel, NoteLabel, page, toolbar
 from .defects import ID_ROLE, SORT_ROLE, SortProxy
 
 C_NO, C_TITLE, C_AT, C_URG, C_ST, C_LOGS, C_FOL, C_OWNER, C_AGE = range(len(I.HEAD))
@@ -154,10 +154,10 @@ class IssuePage(QWidget):
         v.addLayout(kr)
         box, pv = list_panel()
         bar, bh = toolbar()
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in I.STATUS_OPTS:
             self.status.addItem(lab, val)
-        self.src = QComboBox()
+        self.src = Combo()
         self.src.addItem("발견 위치 전체", "")
         for x in db.settings.get("sources") or []:
             self.src.addItem(str(x), x)

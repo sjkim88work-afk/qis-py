@@ -10,7 +10,7 @@ from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QStyle, QStyledItemDelegate,
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QStyle, QStyledItemDelegate,
                                QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -24,7 +24,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..rowfit import fit_rows
 from ..start_card import StartCard
 from ..theme import T
-from ..widgets import NoteLabel, add_title, list_panel, page, segment, toolbar
+from ..widgets import add_title, Combo, list_panel, NoteLabel, page, segment, toolbar
 from .issues import Kpi
 from .todo import TodoBox
 
@@ -264,11 +264,11 @@ class FollowupPage(QWidget, ActRunner):
         v.addWidget(self.kpi_row)
         box, pv = list_panel()
         bar, bh = toolbar()
-        self.show_ = QComboBox()
+        self.show_ = Combo()
         for val, lab in SHOW["sup"]:
             self.show_.addItem(lab, val)
         self.show_.currentIndexChanged.connect(lambda _: self.set_view(self.show_.currentData()))
-        self.sup, self.owner = QComboBox(), QComboBox()
+        self.sup, self.owner = Combo(), Combo()
         self.q = QLineEdit(placeholderText="검색 (협력사 · 번호 · 부품 · 할 일)")
         self.q.setMinimumWidth(220)
         self.q.setMaximumWidth(420)

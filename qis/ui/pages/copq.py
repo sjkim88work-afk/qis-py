@@ -14,7 +14,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTableWidget,
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTableWidget,
                                QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -22,7 +22,7 @@ from ...domain import copq as CQ
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..theme import T
-from ..widgets import NoteLabel, list_panel, page, toolbar
+from ..widgets import Combo, list_panel, NoteLabel, page, toolbar
 from .chart import Chart
 from .defect_form import save_changes
 from .issues import Kpi
@@ -72,12 +72,12 @@ class CopqPage(QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("<b>연도</b>"))
-        self.year_box = QComboBox()
+        self.year_box = Combo()
         self.year_box.currentIndexChanged.connect(self._year)
         bh.addWidget(self.year_box)
         bh.addSpacing(10)
         bh.addWidget(QLabel("<b>집계 기준</b>"))
-        self.basis_box = QComboBox()
+        self.basis_box = Combo()
         for k, t in CQ.BASES:
             self.basis_box.addItem(t, k)
         self.basis_box.currentIndexChanged.connect(self._basis)
