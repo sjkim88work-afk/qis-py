@@ -14,7 +14,7 @@ from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton,
-                               QScrollArea, QVBoxLayout, QWidget)
+                               QScrollArea, QTabWidget, QVBoxLayout, QWidget)
 
 from ...domain import Db, rules as R
 from ...domain import contain as K
@@ -168,15 +168,12 @@ class DefectForm(QDialog):
                                  objectName="banner")
             self.banner.setWordWrap(True)
             outer.addWidget(self.banner)
-        sc = QScrollArea(widgetResizable=True)
-        self.scroll = sc
-        sc.setObjectName("cardScroll")          # 새 스타일: 회색 바탕 위 칸 묶음 흰 카드 (v6.1 은 이 이름을 안 씀)
-        body = QWidget()
-        self.v = QVBoxLayout(body)
-        sc.setWidget(body)
-        outer.addWidget(sc, 1)
+        # 탭 3개 — 등록 (발생 · 부품 · 불량 · 내용 · 사진) / 봉쇄 · 처리 · 귀책 / 심각도 (2026-12-31 사용성 점검: 긴 스크롤 대신 탭, 사진을 앞에)
+        self.tabs = QTabWidget()
+        outer.addWidget(self.tabs, 1)
         self.w: dict[str, QWidget] = {}
         self._build()
+        self.scroll = self.tabs.widget(0)
         if i and i.get("photos") and not self.ro:
             self.copy_photos(list(i["photos"]))
         bar = QHBoxLayout()
@@ -211,6 +208,24 @@ class DefectForm(QDialog):
         super().reject()
 
     # ---- 칸 만들기 ----
+    def _page(self, title: str) -> None:
+        """새 탭 — 뒤에 만드는 칸 묶음은 이 탭에 들어감 (self.v)."""
+        sc = QScrollArea(widgetResizable=True)
+        sc.setObjectName("cardScroll")          # 새 스타일: 회색 바탕 위 칸 묶음 흰 카드 (v6.1 은 이 이름을 안 씀)
+        body = QWidget()
+        self.v = QVBoxLayout(body)
+        sc.setWidget(body)
+        self.tabs.addTab(sc, title)
+
+    def show_widget(self, w: QWidget) -> None:
+        """그 칸이 있는 탭을 열고 보이게 함."""
+        for i in range(self.tabs.count()):
+            sc = self.tabs.widget(i)
+            if sc.isAncestorOf(w):
+                self.tabs.setCurrentIndex(i)
+                sc.ensureWidgetVisible(w, 40, 80)
+                return
+
     def _group(self, title: str, note: str = "", fg4: bool = False, box: QGroupBox | None = None) -> AutoGrid:
         """칸 묶음. fg4 = v6 `.fg.fg4` (4열, 화면 820 이하 2열), 아니면 `.fg` (칸 190 이상으로 자동 열)."""
         g = box or QGroupBox(title + (f"  —  {note}" if note else ""))
@@ -260,6 +275,7 @@ class DefectForm(QDialog):
         sup_lbl = {str(x.get("id")): f"{x.get('name') or ''}{' (' + x['code'] + ')' if x.get('code') else ''}"
                    for x in db.c["suppliers"]}
         sup_lbl[""] = "-"
+        self._page("등록")
         # 발생 정보
         g = self._group("발생 정보", fg4=True)
         g.add(QLabel("발생일 *"), self._date("date"))
@@ -313,6 +329,17 @@ class DefectForm(QDialog):
         g.add(QLabel("도면 규격 (Specification)"), self._text("spec", 44, "예: Ø12.0 ±0.05 / 작동력 3 ~ 5 N / 스크래치 없을 것"), span=2)
         g.add(QLabel("실측 · 실제 (Actual)"), self._text("actual", 44, "예: Ø12.12 (n=5 중 최대) / 작동력 8.2 N / 길이 3mm 스크래치"), span=2)
         g.add(QLabel("불량 내용 (현상)"), self._text("desc", 70), span=FULL)
+        # 사진 (v6 phWrap · photoBox) — 저장할 때 기록과 함께 저장. 내용 바로 아래 (대부분의 불량에 사진이 있음)
+        pg = QGroupBox("사진  —  클릭해서 선택 · 파일을 끌어다 놓기 · 캡처 후 Ctrl+V 붙여넣기 (자동으로 축소 · 압축 저장)")
+        pl = QVBoxLayout(pg)
+        self.photos = AttachBox(db, (db.by_id("defects", f.rid) or {}).get("photos") or [] if f.rid else [], editable=not self.ro,
+                                mode="photo", paste="window", notify=self._toast,
+                                confirm_remove="불량 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
+        pl.addWidget(self.photos)
+        self.v.addWidget(pg)
+        self.v.addStretch(1)
+        self._page("봉쇄 · 처리 · 귀책")
+        g = self._group("봉쇄 · 재고 처리")
         # 봉쇄 · 재고 처리 표 (v6 ctBoxHTML) — NCR 이 있으면 NCR 의 표를 보기만
         if f.contain_ro:
             ex = db.by_id("defects", f.rid) if f.rid else None
@@ -345,6 +372,8 @@ class DefectForm(QDialog):
         g.add(self.close_reason, span=FULL)
         self.close_reason.setVisible(f.closed)
         # 심각도
+        self.v.addStretch(1)
+        self._page("심각도")
         self.sev_box = QGroupBox("심각도 평가  —  유출 단계 · 반복성은 자동, 영향도 · 범위는 필요할 때 조정")
         sg = QGridLayout(self.sev_box)
         self.v.addWidget(self.sev_box)
@@ -402,14 +431,6 @@ class DefectForm(QDialog):
         sg.addWidget(hw, 5, 0, 1, 4)
         self.sev_final = QLabel()
         sg.addWidget(self.sev_final, 6, 0, 1, 4)
-        # 사진 (v6 phWrap · photoBox) — 저장할 때 기록과 함께 저장
-        pg = QGroupBox("사진  —  클릭해서 선택 · 파일을 끌어다 놓기 · 캡처 후 Ctrl+V 붙여넣기 (자동으로 축소 · 압축 저장)")
-        pl = QVBoxLayout(pg)
-        self.photos = AttachBox(db, (db.by_id("defects", f.rid) or {}).get("photos") or [] if f.rid else [], editable=not self.ro,
-                                mode="photo", paste="window", notify=self._toast,
-                                confirm_remove="불량 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
-        pl.addWidget(self.photos)
-        self.v.addWidget(pg)
         self.v.addStretch(1)
         self._receipts()
 
@@ -541,7 +562,7 @@ class DefectForm(QDialog):
         """빠진 필수 칸을 한 번에 알리고 첫 칸으로."""
         QMessageBox.warning(self, "저장 전 확인", need_text([F.NEED_DEFECT[k] for k in lack]))
         w = self.w["partNo" if lack[0] == "part" else lack[0]]
-        self.scroll.ensureWidgetVisible(w, 40, 80)
+        self.show_widget(w)
         w.setFocus()
 
     def save(self) -> bool:

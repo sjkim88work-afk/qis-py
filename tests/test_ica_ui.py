@@ -165,6 +165,8 @@ def test_contain_table_in_defect_form(env):
     db, w = env["db"], env["writer"]
     f = UF.DefectForm(db, w, "d1")
     t = f.contain
+    f.show_widget(t)                                                  # '봉쇄 · 처리 · 귀책' 탭
+    assert f.tabs.currentIndex() == 1
     assert [r["loc"] for r in f.form.contain] == ["당사 재고", "생산 라인", "협력사 재고"] and t.add_btn.isVisibleTo(f)
     t.set_cell(0, "target", "1,200")
     t.set_cell(0, "sorted", "300EA")

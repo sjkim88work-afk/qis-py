@@ -304,3 +304,20 @@ def test_empty_only_difference_is_not_sent_or_reordered(env):
     ok, err, notes = UF.save_changes(db, w, [("defects", "d2", dict(d))], main=("defects", "d2"))
     assert ok and not notes and [x["id"] for x in db.defects] == order
     assert db.stored["defects"]["d2"].get("memoX") == ""
+
+
+def test_tabs_and_photo_place(env):
+    """탭 3개: 등록 (사진은 내용 바로 아래) · 봉쇄 · 처리 · 귀책 · 심각도. 빠진 칸이 있으면 그 칸의 탭을 엶."""
+    f = UF.DefectForm(env["db"], env["writer"])
+    assert [f.tabs.tabText(i) for i in range(f.tabs.count())] == ["등록", "봉쇄 · 처리 · 귀책", "심각도"]
+    t0, t1, t2 = (f.tabs.widget(i) for i in range(3))
+    assert t0.isAncestorOf(f.photos) and t0.isAncestorOf(f.w["desc"]) and t0.isAncestorOf(f.w["type"])
+    lay = t0.widget().layout()
+    boxes = [lay.itemAt(i).widget() for i in range(lay.count()) if lay.itemAt(i).widget() is not None]
+    at = lambda w: next(i for i, b in enumerate(boxes) if b.isAncestorOf(w))   # noqa: E731
+    assert at(f.photos) == at(f.w["desc"]) + 1                           # 사진 묶음은 내용 묶음 바로 다음
+    assert t1.isAncestorOf(f.contain) and t1.isAncestorOf(f.w["resp"]) and t1.isAncestorOf(f.w["disposition"])
+    assert t2.isAncestorOf(f.sev_box)
+    f.tabs.setCurrentIndex(2)
+    f.show_widget(f.w["type"])
+    assert f.tabs.currentIndex() == 0

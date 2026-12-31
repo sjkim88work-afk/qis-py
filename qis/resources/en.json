@@ -4538,5 +4538,6 @@
 "지금 할 일이 있는 불량이 없습니다.": "No defects need your action now.",
 "진행 중인 (회신 · 검증을 기다리는) 불량이 없습니다.": "No defects are in progress (waiting for a reply or verification).",
 "끝난 불량이 없습니다.": "No closed defects.",
-"전체 보기": "Show all"
+"전체 보기": "Show all",
+"봉쇄 · 처리 · 귀책": "Containment · Disposition · Responsibility"
 }
