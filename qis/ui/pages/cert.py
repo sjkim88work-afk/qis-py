@@ -151,6 +151,7 @@ class CertDialog(QDialog):
         self.docs = AttachBox(db, C.docs(sp), editable=not self.ro, mode="doc", add_label="+ 인증서 사본 첨부",
                               notify=lambda m: QMessageBox.information(self, "첨부", m))
         v.addWidget(self.docs)
+        self.docs.changed.connect(lambda: self._head())
         self.na = QCheckBox("인증 대상 아님")
         self.na.setChecked(bool(C.na_reason(sp)))
         self.na_why = QLineEdit(C.na_reason(sp), placeholderText="사유 (예: 고객 지정 업체 — 고객 승인 2026-03)")
@@ -182,7 +183,8 @@ class CertDialog(QDialog):
         self._head()
 
     def _head(self) -> None:
-        sp = {"certs": self.rs, "certNA": self.na_why.text() if self.na.isChecked() else ""}
+        docs = getattr(self, "docs", None)         # 붙인 사본도 지금 상태에 (사본이 없으면 '사본 없음')
+        sp = {"certs": self.rs, "certNA": self.na_why.text() if self.na.isChecked() else "", "certDocs": docs.ids() if docs is not None else []}
         st = C.state(self.db, sp)
         self.state.setText("지금 상태: " + badge(st.t, st.cls) + (" " + muted(" · ".join(x for x in (st.kind, st.exp) if x)) if st.kind else ""))
 

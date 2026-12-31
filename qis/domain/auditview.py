@@ -115,7 +115,7 @@ def qms(db: Db, y: str) -> list[Item]:
         if not (sp.get("id") in traded or C.certs(sp) or C.na_reason(sp)):
             continue
         st = C.state(db, sp)
-        why = " · ".join(x for x in (st.kind, st.t, f"만료일 {st.exp}" if st.exp else "", C.docs_txt(sp) if st.kind else "", C.na_reason(sp)) if x)
+        why = " · ".join(x for x in (st.kind, st.t, f"만료일 {st.exp}" if st.exp else "", C.docs_txt(sp) if st.kind and st.key != "nodoc" else "", C.na_reason(sp)) if x)
         out.append(Item("gap" if st.gap else "wait" if st.key == "soon" else "ok", s(or_(sp.get("name"), "")), "", why, ("supCert", sp.get("id"))))
     return out
 
