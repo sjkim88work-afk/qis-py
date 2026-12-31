@@ -858,7 +858,7 @@ class Backups:
 
 
 LAST = {"at": "2026-12-20T17:00:05.123Z", "name": "qis_20261221_020005", "reason": "auto", "records": 1234, "files": 56, "bytes": 3 * 2 ** 20, "missing": 0,
-        "damaged": 0, "repaired": 0}
+        "damaged": 0, "repaired": 0, "replaced": 0}
 
 
 def test_admin_backup_now(srv, boss):  # noqa: F811
@@ -884,9 +884,9 @@ def test_admin_backup_warnings(srv, boss):  # noqa: F811
     bk.now |= {"stale": False, "error": {"at": "2026-12-22T17:00:05Z", "why": "디스크가 가득 참"}, "last": {**LAST, "missing": 2}}
     p.refresh()
     assert "디스크가 가득 참" in p.backup_warn.text() and "이틀" not in p.backup_warn.text() and "파일이 없는 첨부가 2개" in p.backup_warn.text()
-    bk.now |= {"error": None, "last": {**LAST, "damaged": 3, "repaired": 4}}
+    bk.now |= {"error": None, "last": {**LAST, "damaged": 3, "repaired": 4, "replaced": 5}}
     p.refresh()
-    assert "손상된 첨부가 3개" in p.backup_warn.text() and "첨부 4개" in p.backup_warn.text()
+    assert "손상된 첨부가 3개" in p.backup_warn.text() and "첨부 4개" in p.backup_warn.text() and "5개" in p.backup_warn.text()
     bk.now |= {"running": True, "stale": True}                      # 멈춘 백업이 알림을 가리지 않게
     p.refresh()
     assert "이틀" in p.backup_warn.text() and "손상된" not in p.backup_warn.text() and not p.backup_warn.isHidden()

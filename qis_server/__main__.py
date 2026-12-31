@@ -174,7 +174,8 @@ def _import(src: str, missing_ok: bool) -> int:
     return 0
 
 
-HURT = {"live": "서버의 파일이 손상됨 — 이 백업에는 온전한 것이 있음", "both": "서버와 백업의 파일이 모두 손상됨 — 옛 백업을 확인하거나 다시 붙이세요"}
+HURT = {"live": "서버의 파일이 손상됨 — 이 백업에는 온전한 것이 있음", "both": "서버와 백업의 파일이 모두 손상됨 — 옛 백업을 확인하거나 다시 붙이세요",
+        "unread": "서버의 파일을 읽을 수 없어 이 백업에 없음 — 옛 백업을 확인하거나 다시 붙이세요"}
 
 
 def _backup() -> int:
@@ -186,7 +187,8 @@ def _backup() -> int:
         db = PostgresDB(url)
         try:
             r = run(db, _data(), _backup_dir(), "command")
-            who = owners(db.q(LIVE), r["bad"]) if r["bad"] else {}
+            odd = {**r["bad"], **r["changed"]}
+            who = owners(db.q(LIVE), odd) if odd else {}
         finally:
             db.close()
     except (DBError, BackupError) as e:
@@ -197,10 +199,14 @@ def _backup() -> int:
         print(f"파일이 없는 첨부: {r['missing']}개 — 첨부 폴더를 확인하세요")
     if r["repaired"]:
         print(f"지난 백업에서 손상된 첨부 {r['repaired']}개를 원본에서 다시 베꼈습니다 — 백업 디스크를 확인하세요")
-    if who:
-        print(f"손상된 첨부: {len(who)}개 — 서버의 디스크를 확인하세요")
-        for rel, x in sorted(who.items()):
-            print(f"  {rel} ← {x} : {HURT[r['bad'][rel]]}")
+    if r["bad"]:
+        print(f"손상된 첨부: {len(r['bad'])}개 — 서버의 디스크를 확인하세요")
+        for rel, kind in sorted(r["bad"].items()):
+            print(f"  {rel} ← {who[rel]} : {HURT[kind]}")
+    if r["changed"]:
+        print(f"크기와 시각이 그대로인데 내용이 바뀐 첨부: {len(r['changed'])}개 — 열어 보고, 이상하면 바뀌기 전의 것을 되돌려 놓으세요")
+        for rel, (_, name) in sorted(r["changed"].items()):
+            print(f"  {rel} ← {who[rel]} : 바뀌기 전의 것은 백업 {name} 에 있음")
     return 0
 
 

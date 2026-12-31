@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import threading
 import uuid
@@ -49,7 +50,8 @@ MARK = "server-backup"
 NAME = re.compile(r"qis_[0-9]{8}_[0-9]{6}(_[0-9]{3})?")
 PART = re.compile(NAME.pattern + r"_[0-9a-f]{8}\.part")
 STAGE = re.compile(r"backup-[0-9a-f]{8}\.tmp")        # 데이터 폴더 안에 잠깐 붙잡아 둔 첨부
-TOLD = ("name", "at", "reason", "records", "files", "bytes", "missing", "damaged", "repaired")       # 관리자 화면에 알리는 것
+TOLD = ("name", "at", "reason", "records", "files", "bytes", "missing", "damaged", "repaired", "replaced")       # 관리자 화면에 알리는 것
+UNREAD = {errno.EIO, errno.EACCES, errno.EPERM, errno.EBADMSG, getattr(errno, "EUCLEAN", errno.EIO)}      # 그 파일만의 일 — 나머지는 백업함
 T_DB = "DB 를 읽거나 쓰지 못했습니다"
 
 
@@ -108,19 +110,27 @@ def _sha(p: Path) -> str | None:
         return None
 
 
+class _Unread(Exception):
+    """원본의 파일 하나를 읽을 수 없음."""
+
+
 # ---------------------------------------------------------------- 첨부의 사본
 class _Files:
     """첨부 폴더를 따라가는 사본. 원본의 파일은 늘 새 파일로 바뀌므로 (임시 파일 → 이름 바꾸기) 번호 · 크기 · 시각으로 달라진 것을 앎.
-    지난 백업 (prev) 과 크기 · 시각이 같은 것은 베끼지 않고 이음 (하드 링크). known: 지난 백업의 목록, was: 그때 손상돼 있던 것."""
+    지난 백업 (prev) 과 크기 · 시각이 같은 것은 베끼지 않고 이음 (하드 링크). known: 지난 백업의 목록, was: 그때 손상돼 있던 것,
+    changed: 그때까지의 changed, saved_at(rel): 그 첨부를 마지막으로 저장한 때 (변경 이력 — 지금보다 뒤의 것은 빼고). 모르면 ""."""
 
-    def __init__(self, src: Path, dest: Path, prev: Path | None = None, known: dict | None = None, was=(), stop=None):
+    def __init__(self, src: Path, dest: Path, prev: Path | None = None, known: dict | None = None, was=(), changed: dict | None = None,
+                 saved_at=lambda rel: "", stop=None):
         self.src, self.dest, self.prev, self.known, self.was, self.stop = src, dest, prev, known or {}, set(was), stop
+        self.saved_at, self.changed = saved_at, dict(changed or {})      # changed: 크기 · 시각은 그대로인데 저장한 이력이 있어 새것을 쓴 첨부 → [때, 옛것이 있는 백업]
         self.have: dict[str, tuple] = {}        # 사본에 있는 것 → 그때 원본의 (번호, 크기, 시각)
         self.sums: dict[str, tuple] = {}        # → (SHA-256, 원본과 같음을 마지막으로 확인한 때)
         self.fresh: set[str] = set()            # 이번에 새로 쓴 것 (디스크에 내려쓸 것)
         self.late: list[tuple] = []             # 저장을 막은 동안 붙잡아 둔 것
         self.gone: set[str] = set()
-        self.damaged: dict[str, str] = {}       # live: 원본이 손상됨 (백업의 것은 온전함) · both: 둘 다
+        self.damaged: dict[str, str] = {}       # live: 원본이 손상됨 (백업의 것은 온전함) · both: 둘 다 · unread: 원본을 읽을 수 없어 백업에 없음
+        self.unread: dict[str, tuple] = {}      # 읽을 수 없는 것 → 그때의 (번호, 크기, 시각)
         self.repaired: list[str] = []
         dest.mkdir()
 
@@ -147,23 +157,26 @@ class _Files:
     def catch_up(self) -> int:
         """달라진 것만 맞춤 → 그 수."""
         now, n = self.look(), 0
-        for rel in self.have.keys() - now.keys():
+        for rel in (self.have.keys() | self.unread.keys()) - now.keys():
             self.drop(rel)
             n += 1
         for rel, sig in now.items():
-            if self.have.get(rel) != sig:
+            if self._new(rel, sig):
                 self._go()
                 self.copy(rel, sig)
                 n += 1
         return n
 
+    def _new(self, rel: str, sig: tuple) -> bool:
+        return sig not in (self.have.get(rel), self.unread.get(rel))
+
     def freeze(self, stage: Path) -> None:
         """저장을 막은 동안: 그사이 달라진 첨부를 데이터 디스크의 stage 에 붙잡아 둠 (하드 링크). 백업 디스크는 건드리지 않음 —
         그 디스크가 느리거나 멈춰도 저장은 곧 풀림."""
         now = self.look()
-        self.gone = self.have.keys() - now.keys()
+        self.gone = (self.have.keys() | self.unread.keys()) - now.keys()
         for rel, sig in now.items():
-            if self.have.get(rel) != sig:
+            if self._new(rel, sig):
                 to = stage / str(len(self.late))
                 try:
                     os.link(self.src / rel, to)
@@ -180,54 +193,101 @@ class _Files:
             self.copy(rel, sig, at)
 
     def drop(self, rel: str) -> None:
-        (self.dest / rel).unlink()
+        (self.dest / rel).unlink(missing_ok=True)
         self.forget(rel)
 
     def forget(self, rel: str) -> None:
-        for d in (self.have, self.sums, self.damaged):
+        for d in (self.have, self.sums, self.damaged, self.unread):
             d.pop(rel, None)
         self.fresh.discard(rel)
 
-    def copy(self, rel: str, sig: tuple, at: Path | None = None, link: bool = True) -> None:
+    def copy(self, rel: str, sig: tuple, at: Path | None = None) -> None:
         """at: 읽을 곳이 원본의 자리가 아닐 때."""
+        to = self._clear(rel)
+        same = self._same(rel, sig)
+        if same:
+            try:
+                os.link(self.prev / rel, to)
+                self.have[rel], self.sums[rel] = sig, tuple(self.known[rel][1:])
+                return
+            except OSError:                     # 하드 링크가 없는 디스크
+                pass
+        try:
+            got = self._pour(at or self.src / rel, to)
+        except _Unread:
+            got = None, sig
+        if got is None:                         # 그사이 뺌 — 다음에 맞춰짐
+            return
+        sha, sig = got
+        if self._same(rel, sig) and sha != (want := self.known[rel][1]):          # 이을 수 없는 디스크에서도 손상된 원본이 온전한 것의 자리를 차지하지 않게
+            kind = self._judge(rel, want, self.known[rel][2], _sha(self.prev / rel), sha)
+            if kind != "source":
+                self._pour(self.prev / rel, self._clear(rel))
+                self.have[rel], self.sums[rel], self.damaged[rel] = sig, tuple(self.known[rel][1:]), kind
+                self.fresh.add(rel)
+                return
+        if sha is None:
+            to.unlink(missing_ok=True)
+            self.unread[rel], self.damaged[rel] = sig, "unread"
+            return
+        self.have[rel], self.sums[rel] = sig, (sha, self.when)
+        self.fresh.add(rel)
+
+    def _clear(self, rel: str) -> Path:
         to = self.dest / rel
         to.parent.mkdir(parents=True, exist_ok=True)
         to.unlink(missing_ok=True)              # 덮어쓰지 않음 — 지난 백업과 이어진 파일일 수 있음
         self.forget(rel)
-        if link and self._link(rel, sig, to):
-            self.have[rel], self.sums[rel] = sig, tuple(self.known[rel][1:])
-            return
-        when, h = stamp(), hashlib.sha256()
+        return to
+
+    def _pour(self, a: Path, to: Path) -> tuple | None:
+        """a → to (새 파일). 돌려줌: (SHA-256, a 의 (번호, 크기, 시각)) · a 가 없으면 None. a 를 읽지 못하면 _Unread."""
+        self.when, h = stamp(), hashlib.sha256()
         try:
-            a = open(at or self.src / rel, "rb")
-        except FileNotFoundError:               # 그사이 뺌 — 다음에 맞춰짐
-            return
-        with a, open(to, "xb") as b:
-            while part := a.read(CHUNK):
+            src = open(a, "rb")
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            raise (_Unread if e.errno in UNREAD else e) from None
+        with src, open(to, "xb") as b:
+            while True:
+                try:
+                    part = src.read(CHUNK)
+                except OSError as e:
+                    raise (_Unread if e.errno in UNREAD else e) from None
+                if not part:
+                    break
                 b.write(part)
                 h.update(part)
-            st = os.fstat(a.fileno())
+            st = os.fstat(src.fileno())
         os.utime(to, ns=(st.st_atime_ns, st.st_mtime_ns))
-        self.have[rel], self.sums[rel] = (st.st_ino, st.st_size, st.st_mtime_ns), (h.hexdigest(), when)
-        self.fresh.add(rel)
+        return h.hexdigest(), (st.st_ino, st.st_size, st.st_mtime_ns)
 
-    def _link(self, rel: str, sig: tuple, to: Path) -> bool:
+    def _same(self, rel: str, sig: tuple) -> bool:
+        """지난 백업에 크기 · 시각이 같은 것이 있는지."""
         if self.prev is None or rel not in self.known or self.known[rel][0] != sig[1]:
             return False
-        old = self.prev / rel
         try:
-            st = os.stat(old, follow_symlinks=False)
-            if (st.st_size, st.st_mtime_ns) != sig[1:]:
-                return False
-            os.link(old, to)
-            return True
+            st = os.stat(self.prev / rel, follow_symlinks=False)
         except OSError:
             return False
+        return stat.S_ISREG(st.st_mode) and (st.st_size, st.st_mtime_ns) == sig[1:]
+
+    def _judge(self, rel: str, want: str, seen: str, mine: str | None, live: str | None) -> str:
+        """크기 · 시각은 같은데 내용이 다름 — 어느 쪽이 맞는지. want: 적어 둔 값 (seen 때 원본에서 셈), mine: 백업의 것, live: 원본.
+        want 와 같은 쪽 → 둘이 서로 같으면 그 내용 → seen 뒤에 저장한 이력이 있으면 원본 (백업의 것도 온전했으면 바뀌었다고 알림).
+        그래도 모르면 (both) 백업의 것을 그대로 둠. 원본과 지난 백업은 어느 때에도 고치지 않음."""
+        if live is not None and (live in (want, mine) or self.saved_at(rel) >= seen):
+            if mine != want:
+                self.repaired.append(rel)
+            elif live != want:
+                self.changed[rel] = [stamp(), self.prev.parent.name]
+            return "source"
+        return "live" if mine == want else "both"
 
     # ---- 이은 파일을 다시 읽기 ----
-    def check(self, saved_at) -> None:
-        """이은 파일의 1/WEEK 을 — 확인한 지 오래된 것부터 — 원본과 함께 다시 읽어 적어 둔 값과 견줌. 손상돼 있던 것은 고쳐질 때까지 매번.
-        saved_at(rel): 그 첨부를 마지막으로 저장한 때 (변경 이력). 모르면 ""."""
+    def check(self) -> None:
+        """이은 파일의 1/WEEK 을 — 확인한 지 오래된 것부터 — 원본과 함께 다시 읽어 적어 둔 값과 견줌. 손상돼 있던 것은 고쳐질 때까지 매번."""
         now = datetime.fromisoformat(stamp())
         today, week = (_utc(now - timedelta(**d)) for d in ({"hours": 12}, {"days": WEEK}))
         linked = sorted((t if t <= _utc(now) else "", rel) for rel, (_, t) in self.sums.items() if rel not in self.fresh)       # 앞선 시각은 시계가 틀렸던 때의 것
@@ -235,11 +295,9 @@ class _Files:
         n = -(-len(linked) // WEEK)
         for rel in dict.fromkeys([rel for _, rel in old[:n]] + [rel for t, rel in old[n:] if t <= week] + [rel for _, rel in linked if rel in self.was]):
             self._go()
-            self._check(rel, saved_at)
+            self._check(rel)
 
-    def _check(self, rel: str, saved_at) -> None:
-        """값이 다르면 어느 쪽이 맞는지: 적어 둔 값 (베낄 때 원본에서 셈) 과 같은 쪽 → 두 파일이 서로 같으면 그 내용 → 확인한 뒤에 저장한 이력이 있으면 원본.
-        그래도 모르면 (both) 백업의 것을 그대로 이어 둠. 원본과 지난 백업은 어느 때에도 고치지 않음."""
+    def _check(self, rel: str) -> None:
         (want, seen), when = self.sums[rel], stamp()
         mine, live = _sha(self.dest / rel), _sha(self.src / rel)
         try:
@@ -250,12 +308,16 @@ class _Files:
             return
         if mine == live == want:
             self.sums[rel] = want, when
-        elif live is not None and (live in (want, mine) or saved_at(rel) >= seen):
-            self.copy(rel, self.have[rel], link=False)
-            if mine != want:
-                self.repaired.append(rel)
-        else:
-            self.damaged[rel] = "live" if mine == want else "both"
+        elif (kind := self._judge(rel, want, seen, mine, live)) != "source":
+            self.damaged[rel] = kind
+        elif got := self._pour(self.src / rel, self._clear(rel)):
+            self.sums[rel], self.have[rel] = (got[0], self.when), got[1]
+            self.fresh.add(rel)
+
+    def lately(self) -> dict:
+        """지난 KEEP 일의 changed — 옛것이 든 백업이 남아 있는 동안 알림."""
+        since = _utc(datetime.fromisoformat(stamp()) - timedelta(days=KEEP))
+        return {rel: x for rel, x in self.changed.items() if x[0] > since and rel in self.have}
 
     def listed(self) -> dict:
         return {rel: [self.have[rel][1], *self.sums[rel]] for rel in sorted(self.have)}
@@ -322,15 +384,15 @@ def _listed(m: dict) -> dict[str, tuple]:
     return out
 
 
-def _last(backup_dir: Path) -> tuple[Path | None, dict, list]:
-    """가장 새 백업의 (첨부 폴더, 목록, 손상돼 있던 것)."""
+def _last(backup_dir: Path) -> tuple[Path | None, dict, list, dict]:
+    """가장 새 백업의 (첨부 폴더, 목록, 손상돼 있던 것, 바뀌었다고 알리던 것)."""
     for p in reversed(finished(backup_dir)):
         m = _manifest(p) or {}
         try:
-            return p / "files", _listed(m), list(m.get("damaged") or {})
+            return p / "files", _listed(m), list(m.get("damaged") or {}), dict(m.get("replaced") or {})
         except (ValueError, TypeError, KeyError, AttributeError):
             break                               # 이을 수 없음 — 모두 새로 베낌
-    return None, {}, []
+    return None, {}, [], {}
 
 
 def _drop_parts(d: Path, name: re.Pattern) -> None:
@@ -373,7 +435,7 @@ def _note(db, k: str, v: dict | None, also=None) -> None:
 
 def run(db: PostgresDB, data_dir: Path, backup_dir: Path, reason: str, *, user: dict | None = None, stop=None) -> dict:
     """지금 백업. reason: auto (매일) · manual (관리자 화면) · command. user: 시킨 사람 (이력에 적음).
-    돌려줌: TOLD 의 것과 kept (남은 백업의 수) · bad (손상된 첨부 {파일: live · both}) · noted (결과를 DB 에 적었는지 — 적지 못했으면 옛 백업을 지우지 않음).
+    돌려줌: TOLD 의 것과 kept (남은 백업의 수) · bad (손상된 첨부 {파일: live · both · unread}) · changed (_Files.changed) · noted (결과를 DB 에 적었는지 — 적지 못했으면 옛 백업을 지우지 않음).
     하지 못하면 BackupError — 까닭은 meta 의 last_backup_error 에도 남고 옛 백업은 그대로.
     stop (threading.Event) 이 켜지면 치우고 Stopped."""
     data_dir, backup_dir = Path(data_dir).resolve(), Path(backup_dir)
@@ -436,11 +498,12 @@ def _run(db, conn, data_dir: Path, backup_dir: Path, reason: str, stop) -> dict:
     at, me = stamp(), db.db_id()
     part.mkdir(mode=0o700)                      # 모든 기록과 비밀번호의 해시가 들어 있음
     try:
-        files = _Files(root, part / "files", *_last(backup_dir), stop)
+        files = _Files(root, part / "files", *_last(backup_dir), stop=stop, saved_at=lambda rel: db.q1(
+            "SELECT COALESCE(MAX(ts),'') t FROM audit WHERE coll='files' AND rec_id=? AND action<>'file.delete' AND ts<=?", (_fid(rel), stamp()))["t"])
         for _ in range(5):                      # 베끼는 사이 달라진 것이 얼마 남지 않을 때까지
             if files.catch_up() < 5:
                 break
-        files.check(lambda rel: db.q1("SELECT COALESCE(MAX(ts),'') t FROM audit WHERE coll='files' AND rec_id=? AND action<>'file.delete'", (_fid(rel),))["t"])
+        files.check()
         files.catch_up()
         stage.mkdir(mode=0o700)
         # 저장이 모두 끝난 순간. recover: 되돌리기처럼 오래 (150초) 기다림 — 기다리는 것은 백업뿐이고, 30초에 그만두면 큰 저장과 겹친 날의 백업이 빠짐
@@ -453,16 +516,18 @@ def _run(db, conn, data_dir: Path, backup_dir: Path, reason: str, stop) -> dict:
         count = conn.execute("SELECT (SELECT COUNT(*) FROM records) records, (SELECT COUNT(*) FROM audit) audit, current_schema() schema_name, "
                              "(SELECT v FROM meta WHERE k='seq') seq").fetchone()
         live = [r["id"] for r in conn.execute("SELECT id FROM files WHERE deleted=0").fetchall()]
-        lost = sum(path_of(Path(), i).as_posix() not in files.have for i in live)
-        if live and lost == len(live):          # 첨부의 디스크가 빠져 있음 — 빈 백업이 옛 백업을 밀어내지 않게
+        gone = {x for i in live if (x := path_of(Path(), i).as_posix()) not in files.have}
+        lost, changed = len(gone - files.unread.keys()), files.lately()
+        if live and len(gone) == len(live):          # 첨부의 디스크가 빠져 있음 — 빈 백업이 옛 백업을 밀어내지 않게
             raise BackupError("첨부 폴더에 첨부가 하나도 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요")
         files.sync()
         _fsync(part / "db.dump")
         size, sha = _digest(part / "db.dump")
         out = {"name": dest.name, "at": at, "reason": reason, "records": count["records"], "files": len(files.have),
-               "bytes": size + sum(s[1] for s in files.have.values()), "missing": lost, "damaged": len(files.damaged), "repaired": len(files.repaired)}
+               "bytes": size + sum(s[1] for s in files.have.values()), "missing": lost, "damaged": len(files.damaged), "repaired": len(files.repaired),
+               "replaced": len(changed)}
         (part / "backup.json").write_text(json.dumps({          # ASCII 로 — 글자로 쓸 수 없는 파일 이름도 그대로 적히고 읽힘
-            "qis": MARK, **out, "damaged": files.damaged, "repaired": files.repaired, "db": me, "version": __version__, "schema": VERSION, "schema_name": count["schema_name"], "seq": int(count["seq"]),
+            "qis": MARK, **out, "damaged": files.damaged, "repaired": files.repaired, "replaced": changed, "db": me, "version": __version__, "schema": VERSION, "schema_name": count["schema_name"], "seq": int(count["seq"]),
             "audit": count["audit"], "dump": {"size": size, "sha256": sha}, "list": files.listed()}), encoding="utf-8")
         _fsync(part / "backup.json")
         _fsync(part)
@@ -472,10 +537,12 @@ def _run(db, conn, data_dir: Path, backup_dir: Path, reason: str, stop) -> dict:
         shutil.rmtree(part, ignore_errors=True)
         shutil.rmtree(stage, ignore_errors=True)
     for rel, kind in files.damaged.items():
-        log.warning("손상된 첨부 (%s): %a", {"live": "백업에는 온전한 것이 있음", "both": "서버와 백업 모두"}[kind], rel)
+        log.warning("손상된 첨부 (%s): %a", {"live": "백업에는 온전한 것이 있음", "both": "서버와 백업 모두", "unread": "읽을 수 없어 백업에 없음"}[kind], rel)
     if files.repaired:
         log.warning("백업에서 손상된 첨부 %d개를 원본에서 다시 베낌", len(files.repaired))
-    return {**out, "bad": files.damaged}
+    for rel, (_, name) in changed.items():
+        log.warning("크기와 시각이 그대로인데 내용이 바뀐 첨부: %a (바뀌기 전의 것은 %s 에)", rel, name)
+    return {**out, "bad": files.damaged, "changed": changed}
 
 
 def _digest(p: Path) -> tuple[int, str]:
@@ -485,6 +552,10 @@ def _digest(p: Path) -> tuple[int, str]:
 
 
 # ---------------------------------------------------------------- 매일
+def _when(x: dict) -> datetime:
+    return datetime.fromisoformat(x["at"]).astimezone()
+
+
 def _told(db, k: str) -> dict | None:
     try:
         v = json.loads(db.get_meta(k) or "null")
@@ -552,7 +623,7 @@ class Backups:
     def state(self) -> dict:
         """관리자 화면에 보일 것."""
         last, error = _told(self.db, "last_backup"), _told(self.db, "last_backup_error")
-        if mine := self._untold:
+        if (mine := self._untold) and not any(x and _when(x) > _when(mine[1]) for x in (last, error)):         # 그 뒤에 적힌 것이 있으면 옛것
             last, error = mine[0] or last, mine[1]
         return {"running": self.running or self.db.backing_up(), "last": last, "error": error, "keep": KEEP, "hour": HOUR,
                 "stale": _used(self.db) if last is None else self.clock() - datetime.fromisoformat(last["at"]) > STALE}

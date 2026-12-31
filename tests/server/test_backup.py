@@ -393,11 +393,18 @@ def test_result_that_cannot_be_recorded(src, data, box):
     assert set(ours) < set(names(box)) and len(names(box)) == 31
     new = names(box)[-1]
     assert s["last"]["name"] == new and "적지 못" in s["error"]["why"] and not s["stale"]
+    with src.tx() as c:
+        c.execute("DROP TRIGGER qis_t_no ON meta")
+    run(src, data, box, "command")                              # 명령으로 한 백업이 적힘 — 옛 알림은 버림
+    assert b.state()["error"] is None and b.state()["last"]["reason"] == "command"
+    left = len(names(box))
+    with src.tx() as c:
+        c.execute("DELETE FROM meta WHERE k='last_backup'")
     again = B.Backups(src, data, box, every=0.02)               # 서버를 다시 켜 기억이 없어도 — 끝난 폴더를 봄
     again.start()
     time.sleep(0.5)
     again.stop()
-    assert len(names(box)) == 31
+    assert len(names(box)) == left
 
 
 def test_failure_that_cannot_be_recorded(src, data, box, monkeypatch):
@@ -623,10 +630,76 @@ def test_saved_again_at_the_same_size_and_time(src, data, box, days):
                                   files=FileOps(put=[att("fa1", "Yw==")], replace={"fa1"}))["files"]["saved"]
     os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
     assert p.stat().st_size == st.st_size
-    for d in range(1, 8):
+    for d in range(1, 9):
         days(d)
         r = run(src, data, box, "auto")
     assert path_of(box / r["name"] / "files", "fa1").read_bytes() == p.read_bytes() and r["damaged"] == 0
+    assert r["replaced"] == 1 == meta(src, "last_backup")["replaced"] and list(r["changed"]) == ["fa/fa1.json"]      # 백업의 것도 온전했으므로 알림 — 옛것이 남아 있는 한 달 동안
+    assert path_of(box / r["changed"]["fa/fa1.json"][1] / "files", "fa1").read_bytes() != p.read_bytes()
+    days(45)
+    assert run(src, data, box, "auto")["replaced"] == 0
+
+
+def no_links(monkeypatch) -> None:
+    def no(*a, **k):
+        raise OSError(errno.EPERM, "x")
+    monkeypatch.setattr(B.os, "link", no)
+
+
+def test_live_damage_without_hard_links(src, data, box, days, monkeypatch):
+    """하드 링크가 없는 백업 디스크 — 모두 새로 베끼지만 손상된 원본이 온전한 것의 자리를 차지하지 않음."""
+    no_links(monkeypatch)
+    fill(src, data)
+    p = path_of(data / "files", "fa1")
+    good = p.read_bytes()
+    run(src, data, box, "auto")
+    bad = rot(p)
+    for d in range(1, 9):
+        days(d)
+        r = run(src, data, box, "auto")
+        assert path_of(box / r["name"] / "files", "fa1").read_bytes() == good and p.read_bytes() == bad and r["bad"] == {"fa/fa1.json": "live"}
+    assert B._spoiled(box / r["name"] / "files", B._listed(B._manifest(box / r["name"]))) == {}
+
+
+def test_change_log_from_a_clock_that_was_ahead(src, data, box, days):
+    """이력의 시각이 앞서 있음 (시계가 틀렸던 때) — 저장한 것으로 여기지 않음."""
+    fill(src, data)
+    p = path_of(data / "files", "fa1")
+    good = p.read_bytes()
+    with src.tx() as c:
+        c.execute("INSERT INTO audit(ts,action,coll,rec_id) VALUES('2099-01-01T00:00:00.000Z','file.replace','files','fa1')")
+    run(src, data, box, "auto")
+    rot(p)
+    for d in range(1, 9):
+        days(d)
+        r = run(src, data, box, "auto")
+    assert r["bad"] == {"fa/fa1.json": "live"} and path_of(box / r["name"] / "files", "fa1").read_bytes() == good
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_one_attachment_that_cannot_be_read(src, data, box, opened, tmp_path, monkeypatch, capsys, caplog, links):
+    """새 첨부 하나를 읽지 못해도 나머지는 백업하고, 어느 것인지 로그와 명령이 말함."""
+    if not links:
+        no_links(monkeypatch)
+    fill(src, data)
+    assert writer(src, data).sync([put("issues", "i5", 0, title="x", photos=["fb1"])], files=FileOps(put=[att("fb1")]))["files"]["saved"]
+    real = open
+
+    def bad(p, mode="r", *a, **k):
+        if str(p).endswith("fb1.json") and "r" in mode:
+            raise OSError(errno.EIO, "x", str(p))
+        return real(p, mode, *a, **k)
+    monkeypatch.setattr(B, "open", bad, raising=False)
+    for k, v in (("DB_URL", make_conninfo(PG_URL, dbname=src.q1("SELECT current_database() d")["d"])), ("DATA", data), ("BACKUP", box)):
+        monkeypatch.setenv(f"QIS_SERVER_{k}", str(v))
+    for _ in range(2):
+        assert main(["backup"]) == 0
+        out = capsys.readouterr().out
+        assert "fb/fb1.json" in out and "(i5)" in out and "fb/fb1.json" in caplog.text
+    last = meta(src, "last_backup")
+    assert (last["damaged"], last["missing"], last["files"]) == (1, 0, 3) and "fb1" not in json.dumps(last)
+    out = restore(box / last["name"], opened(), tmp_path / "new")
+    assert [i for i, _ in out["missing"]] == ["fb1"] and names(data) == ["files"]
 
 
 def test_damage_on_both_sides(src, data, box, opened, tmp_path, days):

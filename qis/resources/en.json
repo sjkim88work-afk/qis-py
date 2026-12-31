@@ -4678,6 +4678,7 @@
 "백업하는 중…": "Backing up…",
 "아직 백업한 적이 없습니다 — '지금 백업' 을 누르고, 되지 않으면 서버와 백업 폴더를 확인하세요.": "No backup has been made yet — press 'Back up now', and if that fails, check the server and the backup folder.",
 "손상된 첨부가 {}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).": "{} attachments are damaged — run the backup command on the server to see which ones (setup guide, chapter 6).",
+"내용이 이상하게 바뀐 첨부가 {}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).": "{} attachments changed in an unusual way — run the backup command on the server to see which ones (setup guide, chapter 6).",
 "백업에서 손상된 첨부 {}개를 다시 복사했습니다 — 백업 디스크를 확인하세요.": "{} damaged attachments in the backup were copied again — check the backup disk.",
 "서버의 데이터가 다른 것으로 바뀌어 고치지 않았습니다 — 새로 읽은 사용자 목록에서 다시 하세요": "Nothing was changed because the data on the server was replaced — try again in the reloaded user list",
 "서버의 데이터 폴더가 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요": "the server's data folder does not exist — check that the disk with the attachments is connected",

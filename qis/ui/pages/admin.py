@@ -395,6 +395,8 @@ class ServerAdminPage(QWidget):
                 warn.append(f"손상된 첨부가 {x['damaged']}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).")
             if x["repaired"] and not b["running"]:
                 warn.append(f"백업에서 손상된 첨부 {x['repaired']}개를 다시 복사했습니다 — 백업 디스크를 확인하세요.")
+            if x["replaced"] and not b["running"]:
+                warn.append(f"내용이 이상하게 바뀐 첨부가 {x['replaced']}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).")
         self.backup_warn.setText("\n".join(warn))
         self.backup_warn.setVisible(bool(warn))
         self.btn["backup"].setEnabled(not b["running"])
