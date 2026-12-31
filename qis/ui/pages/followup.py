@@ -2,7 +2,7 @@
 
 탭: 협력사 (협력사 부적합) · 내부 (RCA · 정기검사 · 사내 불량 — 예전 진행 현황) · 끝난 건. 줄의 '이력' 단추 = 전체 이력 창 (A3 보고서도 거기서).
 
-판정과 글은 qis/domain/followup.py. 단추를 누르면 바로 그 일 (독촉 · 통보 완료 · 평가 …), 줄을 누르면 그 단계의 창이 열림.
+판정과 글은 qis/domain/followup.py. 단추를 누르면 바로 그 일 (독촉 · 통보 완료 · 평가 …), 줄을 두 번 누르면 그 단계의 창이 열림.
 """
 from __future__ import annotations
 
@@ -310,7 +310,7 @@ class FollowupPage(QWidget, ActRunner):
         self.clear_btn.clicked.connect(self.clear_filters)
         bh.addWidget(self.clear_btn)
         bh.addStretch(1)
-        bh.addWidget(QLabel("급한 순 · 줄을 누르면 그 단계의 창이 열립니다", objectName="muted"))
+        bh.addWidget(QLabel("급한 순 · 줄을 두 번 누르면 그 단계의 창이 열립니다", objectName="muted"))
         pv.addWidget(bar)
         self.model = FuModel()
         self.model.can_write = writer is not None
@@ -334,6 +334,7 @@ class FollowupPage(QWidget, ActRunner):
         t.setVerticalScrollMode(QTableView.ScrollPerPixel)
         t.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         t.clicked.connect(self._clicked)
+        t.doubleClicked.connect(self._opened)           # 줄은 두 번 눌러 엶 — 모든 목록이 같음 (2026-12-31 사용자 결정)
         t.setContextMenuPolicy(Qt.CustomContextMenu)
         t.customContextMenuRequested.connect(self._menu)
         pv.addWidget(t, 1)
@@ -480,7 +481,14 @@ class FollowupPage(QWidget, ActRunner):
             return self._history(r)
         if ix.column() == C_MORE:
             return self._menu_for(r)
-        return self.run(self.model.button(r)[1] if ix.column() == C_BTN else r.go)
+        return self.run(self.model.button(r)[1]) if ix.column() == C_BTN else None      # 다른 칸은 고르기만 — 여는 것은 두 번 (_opened)
+
+    def _opened(self, ix: QModelIndex) -> object:
+        """줄을 두 번 누름 → 그 건을 엶. 단추 칸 (할 일 · 이력 · ⋯) 은 한 번 누르기가 이미 처리함."""
+        r = ix.data(ROW_ROLE)
+        if r is None or ix.column() in (C_BTN, C_HIST, C_MORE):
+            return None
+        return self.run(r.go)
 
     def menu_items(self, r: F.Row) -> list[tuple[str, object]]:
         """오른쪽 단추 차림표."""

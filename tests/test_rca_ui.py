@@ -192,7 +192,7 @@ def test_row_click_opens_case(boxes, monkeypatch):  # noqa: F811
     p.f = RL.RcaFilter(status="")
     p.refresh()
     assert p.rows
-    p.table.cellClicked.emit(0, 1)
+    p.table.cellDoubleClicked.emit(0, 1)
     assert opened == [(p.rows[0]["id"], "basic")] and not boxes
     p.show_view("actions")
     p.act_filter("all")

@@ -1,6 +1,6 @@
 """심사 현황 — 2자 · 3자 심사 요구 사항마다 기록이 갖춰졌는지. 세는 것은 qis/domain/auditview.py (기록에서 자동으로).
 
-줄을 누르면 센 기록의 목록이 열리고, 거기서 기록을 누르면 그 창이 열린다. 제목 · 근거 · 메모는 '요구 사항 수정' 에서 고친다.
+줄을 두 번 누르면 센 기록의 목록이 열리고, 거기서 기록을 누르면 그 창이 열린다. 제목 · 근거 · 메모는 '요구 사항 수정' 에서 고친다.
 """
 from __future__ import annotations
 
@@ -94,7 +94,7 @@ class AuditViewPage(ActRunner, QWidget):
         bh.addStretch(1)
         pv.addWidget(bar)
         t = self.table = _table(["상태", "요구 사항", "근거 조항", "QIS 기록", "갖춤 / 전체", "먼저 볼 것"])
-        t.cellClicked.connect(lambda r, _c: self._go(r))
+        t.cellDoubleClicked.connect(lambda r, _c: self._go(r))     # 줄은 두 번 눌러 엶 (모든 목록이 같음)
         t.cellActivated.connect(lambda r, _c: self._go(r))          # Enter
         pv.addWidget(t, 1)
         v.addWidget(box, 1)

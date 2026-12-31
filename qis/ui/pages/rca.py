@@ -5,7 +5,7 @@ RCA 목록: 내가 볼 것 · 독촉 · 검색 · 상태 · 단계 · TIER · �
 조치: 모든 RCA 의 조치를 기한 순으로 — 미완료 · 기한 초과 · 내 조치 · 전체. RCA 건 창의 조치 탭과 같은 표로 바로 고치고 지운다 (6단계-가2a).
 SharePoint 이전용 CSV (Cases · Actions · Parts · Suppliers) 는 v6 과 같은 글을 파일로 저장.
 목록 · 칸 · CSV 의 글은 qis/domain/rca_list.py 가 만든다 (v6.1 과 같은 결과 — tests/test_rca_list_golden.py).
-줄을 누르면 RCA 건 창 (v6 czOpenCase, qis/ui/pages/rca_case.py).
+줄을 두 번 누르면 RCA 건 창 (v6 czOpenCase, qis/ui/pages/rca_case.py).
 """
 from __future__ import annotations
 
@@ -200,7 +200,7 @@ class RcaPage(ActRunner, QWidget):
         v.addWidget(tb)
         pbox, pv = panel()
         self.table = _table([ball_text(x) for x in RL.HEAD])
-        self.table.cellClicked.connect(self._case_clicked)
+        self.table.cellDoubleClicked.connect(self._case_clicked)     # 줄은 두 번 눌러 엶 (모든 목록이 같음)
         pv.addWidget(self.table, 1)
         v.addWidget(pbox, 1)
         self.start = QLabel(START, wordWrap=True, textFormat=Qt.RichText)
