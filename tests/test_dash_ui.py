@@ -103,6 +103,9 @@ def test_todo_draws_domain(env):
     want = _want(env["db"])
     rows = _rows(p.todo)
     assert want and len(rows) == len(want) and p.todo.isVisibleTo(p) and p.todo.fold.text() == f"오늘 챙길 일 {len(want)}건"
+    assert not p.todo.table.isVisibleTo(p)       # 처음에는 접혀 있음 (표가 가려지지 않게 — 2026-12-31)
+    p.todo.fold.click()                          # 제목을 누르면 펼침
+    assert p.todo.table.isVisibleTo(p)
     for (kind, who, text, btns), r in zip(rows, want):
         assert (escape(r.kind["t"]) in kind) if r.kind else kind == ""
         assert (escape(r.who["t"]) in who) if r.who else who == ""

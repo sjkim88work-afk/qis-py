@@ -32,12 +32,13 @@ class TodoBox(QFrame):
         v.setSpacing(0)
         head = QHBoxLayout()
         head.setContentsMargins(12, 8, 12, 8)
-        self.fold = QToolButton(checkable=True, checked=True, autoRaise=True, arrowType=Qt.DownArrow)
+        # 처음에는 접어 둠 (2026-12-31 사용성 점검: 펼친 상자가 내부 탭의 표를 1~4줄로 줄였음). 제목을 누르면 펼침
+        self.fold = QToolButton(checkable=True, checked=False, autoRaise=True, arrowType=Qt.RightArrow)
         self.fold.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.fold.setStyleSheet("QToolButton{font-weight:600;font-size:14px;border:0}")
         self.fold.toggled.connect(self._fold)
         head.addWidget(self.fold)
-        head.addWidget(QLabel("협력사 탭에 없는 것만 보입니다", objectName="muted"))
+        head.addWidget(QLabel("누르면 펼칩니다 · 협력사 탭에 없는 것만 보입니다", objectName="muted"))
         head.addStretch(1)
         v.addLayout(head)
         self.table = QTableWidget(0, 4)
@@ -52,6 +53,7 @@ class TodoBox(QFrame):
         hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setSectionResizeMode(2, QHeaderView.Stretch)
         v.addWidget(self.table)
+        self.table.setVisible(False)
 
     def _fold(self, on: bool) -> None:
         self.fold.setArrowType(Qt.DownArrow if on else Qt.RightArrow)

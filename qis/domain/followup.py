@@ -52,6 +52,8 @@ class Row:
     due: str = ""
     days: int | None = None      # 오늘 - 기한 (양수 = 지남)
     ask: bool = False            # 협력사에서 받을 것이 하나라도 기한을 넘김
+    nudged: str = ""             # 독촉한 건 — '독촉 2회 · 12-31' (일정 칸에 따로 보임)
+    nudged_today: bool = False   # 오늘 독촉함 — 단추를 옅게
     tag: str = ""                # 불량이 아닌 NCR — 감사 지적 · PPM 초과
     hot: bool = False            # 기한은 없지만 먼저 볼 것 (검증 무효)
     missing: list[str] = field(default_factory=list)
@@ -251,6 +253,10 @@ def _ask(db: Db, r: Row, n: dict, kind: str, more: list[str]) -> None:
     r.who, r.do, r.due = "sup", ASK[kind], s(A.nudge_due(db, n, kind))
     r.btn, r.act = "독촉", ("ncrNudge", r.id)
     more += [f"기한 {_md(r.due)}", _nudged(n, kind)]
+    L = A.nudges_of(n, kind)
+    if L:
+        last = str(L[-1].get("date") or "")
+        r.nudged, r.nudged_today = f"독촉 {len(L)}회 · {_md(last)}", last[:10] == db.today
 
 
 def _days(db: Db, r: Row) -> None:

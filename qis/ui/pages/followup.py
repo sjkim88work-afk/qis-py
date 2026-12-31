@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QStyle, QStyledItemDelegate,
                                QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
@@ -28,16 +28,19 @@ from ..widgets import add_title, Combo, list_panel, NoteLabel, page, segment, to
 from .issues import Kpi
 from .todo import TodoBox
 
-HEAD = ["협력사 · 부적합", "어디까지 진행되었나", "일정", "지금 할 일", "빠진 것", "", ""]
-C_CASE, C_STEPS, C_DUE, C_DO, C_MISS, C_BTN, C_HIST = range(len(HEAD))
+HEAD = ["협력사 · 부적합", "어디까지 진행되었나", "일정", "지금 할 일", "빠진 것", "", "", ""]
+C_CASE, C_STEPS, C_DUE, C_DO, C_MISS, C_BTN, C_HIST, C_MORE = range(len(HEAD))
 HEAD_TAB = {"in": {C_CASE: "건"}, "done": {C_CASE: "건", C_DUE: "끝난 날", C_DO: "결과"}}
 HIST = "이력"
+MORE = "⋯"             # 그 줄의 다른 일 (회신 접수 · 진행 기록 …) — 오른쪽 단추 차림표와 같음
+MORE_TIP = "다른 일 — 회신 접수 · 통보 완료 · 진행 기록 · 전체 이력 (줄에서 오른쪽 단추를 눌러도 같음)"
 SHOW = {"sup": (("", "전체"), ("sup", "협력사에 요청할 것"), ("me", "내가 처리할 것"), ("late", "기한 지난 것"), ("soon", "7일 안에 기한"),
                 ("miss", "빠진 정보 · 자료")),
         "in": (("", "전체"), ("late", "기한 지난 것"), ("soon", "7일 안에 기한")), "done": (("", "전체"),)}
 EMPTY = {"sup": "끝나지 않은 협력사 부적합이 없습니다.", "in": "끝나지 않은 내부 건이 없습니다.", "done": "끝난 건이 없습니다."}
 ROW_ROLE = Qt.UserRole + 40
 STEP_W = 58            # 단계 한 칸의 너비
+STEP_MIN = 44          # 창이 좁아 표가 넘치면 여기까지 줄임 (단추 · 이력이 잘리지 않게 — 2026-12-31 사용성 점검)
 MISS_MAX = 3
 NEED_WRITER = ("ncrQuickNotify", "ncrNudge", "ncrFromDefect")
 
@@ -74,7 +77,7 @@ class FuModel(QAbstractTableModel):
             tag = f" {badge(r.tag, 'warn' if self.tab == 'sup' else 'mut')}" if r.tag else ""
             return f"<b>{escape(r.sup)}</b> {muted(r.no)}{tag}<br>{escape(' · '.join(x for x in (r.part, r.what) if x))}"
         if c == C_DUE:
-            return badge(*F.due_badge(r))
+            return badge(*F.due_badge(r)) + (f"<br>{badge(r.nudged, 'ok')}" if r.nudged else "")     # 독촉한 건은 한눈에
         if c == C_DO:
             do = escape(r.do) if r.who == "wait" else f"<b>{escape(r.do)}</b>"
             return do + (f"<br>{muted(r.detail)}" if r.detail else "")
@@ -98,6 +101,8 @@ class FuModel(QAbstractTableModel):
                 return "\n".join(f"{x['l']}: {x['t']}" for x in r.steps)
             if c == C_MISS and r.missing:
                 return "\n".join(r.missing)
+            if c == C_MORE:
+                return tr(MORE_TIP)
         if role == Qt.AccessibleTextRole:             # 그림으로 그리는 칸도 읽어 주게
             if c == C_STEPS:
                 return ", ".join(f"{x['l']} {x['t']}" for x in r.steps)
@@ -105,6 +110,8 @@ class FuModel(QAbstractTableModel):
                 return self.button(r)[0]
             if c == C_HIST:
                 return HIST
+            if c == C_MORE:
+                return tr(MORE_TIP)
         return None
 
 
@@ -144,6 +151,7 @@ class StepsDelegate(QStyledItemDelegate):
         small.setPixelSize(11)
         bold = QFont(small)
         bold.setBold(True)
+        wide: list[tuple] = []
         for x, st in zip(xs, r.steps):
             c = QColor(col[st["st"]])
             full = st["st"] in ("done", "late", "cur")
@@ -162,8 +170,20 @@ class StepsDelegate(QStyledItemDelegate):
             fm = p.fontMetrics()
             for k, t in enumerate((st["l"], st["t"])):
                 over = 10 if hot and k else 0          # '재회신 D+13' 은 옆 칸 ('–') 으로 조금 넘어가도 됨
-                p.drawText(QRectF(x - w / 2 - over, y + 11 + k * 16, w + 2 * over, 16), Qt.AlignCenter,
-                           fm.elidedText(tr(t), Qt.ElideRight, int(w) + 2 * over))
+                box = QRectF(x - w / 2 - over, y + 11 + k * 16, w + 2 * over, 16)
+                txt = fm.elidedText(tr(t), Qt.ElideRight, int(w) + 2 * over)
+                if over:
+                    wide.append((box, txt, QFont(p.font()), QColor(p.pen().color())))      # 옆 칸 글 위에 겹치지 않게 맨 나중에
+                else:
+                    p.drawText(box, Qt.AlignCenter, txt)
+        sel = bool(option.state & QStyle.State_Selected)
+        for box, txt, f, c in wide:
+            p.setFont(f)
+            tw = p.fontMetrics().horizontalAdvance(txt)
+            if not sel and tw > w:                     # 칸보다 긴 글만 — 옆 칸의 날짜를 가리고 씀
+                p.fillRect(QRectF(box.center().x() - tw / 2 - 2, box.top(), tw + 4, box.height()), QColor(T["card"]))
+            p.setPen(c)
+            p.drawText(box, Qt.AlignCenter, txt)
         p.restore()
 
 
@@ -179,10 +199,10 @@ class ButtonDelegate(QStyledItemDelegate):
         from PySide6.QtGui import QFontMetrics
         r = index.data(ROW_ROLE)
         t = self.label(index, r) if r is not None else ""
-        return QSize(QFontMetrics(self._font(option)).horizontalAdvance(tr(t)) + 44, 40)
+        return QSize(QFontMetrics(self._font(option)).horizontalAdvance(tr(t)) + 36, 40)
 
     def label(self, index, r: F.Row) -> str:
-        return HIST if index.column() == C_HIST else index.model().button(r)[0]
+        return HIST if index.column() == C_HIST else MORE if index.column() == C_MORE else index.model().button(r)[0]
 
     def paint(self, p: QPainter, option, index):
         r = index.data(ROW_ROLE)
@@ -190,12 +210,12 @@ class ButtonDelegate(QStyledItemDelegate):
         if r is None:
             return
         lab = self.label(index, r)
-        strong = r.who == "sup" and lab not in (F.OPEN, HIST)
+        strong = r.who == "sup" and lab not in (F.OPEN, HIST, MORE) and not r.nudged_today      # 오늘 독촉한 건은 옅게
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         p.setFont(self._font(option))
         w = p.fontMetrics().horizontalAdvance(tr(lab)) + 28
-        box = QRectF(option.rect.left() + 6, option.rect.center().y() - 14, w, 28)
+        box = QRectF(option.rect.left() + 4, option.rect.center().y() - 14, w, 28)
         p.setPen(QPen(QColor(T["pri"] if strong else T["ctl"]), 1))
         p.setBrush(QColor(T["pri"] if strong else (T["btn2"] or T["card"])))
         rad = min(14, max(T["r_btn"], 3))
@@ -206,7 +226,13 @@ class ButtonDelegate(QStyledItemDelegate):
 
 
 class FuTable(QTableView):
-    """Enter 로도 그 줄의 단추를 누름 (마우스 없이)."""
+    """Enter 로도 그 줄의 단추를 누름 (마우스 없이). 너비가 바뀌면 resized (열을 다시 나눔)."""
+    resized = Signal()
+
+    def resizeEvent(self, e):  # noqa: N802
+        super().resizeEvent(e)
+        if e.size().width() != e.oldSize().width():
+            self.resized.emit()
 
     def keyPressEvent(self, e):
         if e.key() in (Qt.Key_Return, Qt.Key_Enter) and self.currentIndex().isValid():
@@ -280,6 +306,9 @@ class FollowupPage(QWidget, ActRunner):
         self._deb.timeout.connect(self._fill)
         self.q.textChanged.connect(lambda _: self._deb.start())
         bh.addWidget(self.q)
+        self.clear_btn = QPushButton("거르기 풀기", toolTip="고른 거르기와 검색을 모두 지웁니다")
+        self.clear_btn.clicked.connect(self.clear_filters)
+        bh.addWidget(self.clear_btn)
         bh.addStretch(1)
         bh.addWidget(QLabel("급한 순 · 줄을 누르면 그 단계의 창이 열립니다", objectName="muted"))
         pv.addWidget(bar)
@@ -291,6 +320,10 @@ class FollowupPage(QWidget, ActRunner):
         t.setItemDelegateForColumn(C_STEPS, StepsDelegate(t))
         t.setItemDelegateForColumn(C_BTN, ButtonDelegate(t))
         t.setItemDelegateForColumn(C_HIST, ButtonDelegate(t))
+        t.setItemDelegateForColumn(C_MORE, ButtonDelegate(t))
+        self._refit = QTimer(self, singleShot=True, interval=0)
+        self._refit.timeout.connect(self._fit_cols)
+        t.resized.connect(self._refit.start)
         t.setMouseTracking(True)
         t.setShowGrid(False)
         t.setWordWrap(False)
@@ -335,6 +368,7 @@ class FollowupPage(QWidget, ActRunner):
         self.kpi_row.setVisible(self.tab == "sup")
         self.table.setColumnHidden(C_MISS, self.tab != "sup")
         self.table.setColumnHidden(C_BTN, self.tab == "done")
+        self.table.setColumnHidden(C_MORE, self.tab != "sup")       # 다른 일 (회신 접수 등) 은 협력사 건에만 있음
         self.table.setColumnHidden(C_STEPS, self.tab == "done")     # 끝난 건은 단계가 없음 — 끝난 날과 결과만
         self.model.headerDataChanged.emit(Qt.Horizontal, 0, len(HEAD) - 1)
         self.refresh_opts()
@@ -343,6 +377,20 @@ class FollowupPage(QWidget, ActRunner):
 
     def _todo_show(self) -> None:
         self.todo.setVisible(self.tab == "in" and bool(self.todo.rows))
+
+    def filtered(self) -> bool:
+        return bool(self.view or self.sup.currentData() or self.owner.currentData() or self.q.text().strip())
+
+    def clear_filters(self) -> None:
+        """거르기 · 검색을 모두 지움 (탭은 그대로)."""
+        for wdg in (self.sup, self.owner, self.q):
+            wdg.blockSignals(True)
+        self.sup.setCurrentIndex(0)
+        self.owner.setCurrentIndex(0)
+        self.q.setText("")
+        for wdg in (self.sup, self.owner, self.q):
+            wdg.blockSignals(False)
+        self.set_view("")
 
     def apply_filter(self, f: dict) -> None:
         late = bool(f.get("late"))        # 예전 진행 현황의 '지연만' — 협력사 탭에 지난 건이 있으면 거기, 없으면 내부 탭
@@ -401,10 +449,27 @@ class FollowupPage(QWidget, ActRunner):
                            else f"{day} · 끝나지 않은 내부 건 {n}건{more}" if self.tab == "in" else f"{day} · 끝난 건 {n}건{more}")
         self.table.setVisible(bool(rs))
         self.empty.setVisible(not rs)
-        self.empty.setText(EMPTY[self.tab] if not every else "조건에 맞는 건이 없습니다. 위의 거르기를 바꿔 보세요.")
+        self.empty.setText(EMPTY[self.tab] if not every else "조건에 맞는 건이 없습니다. '거르기 풀기' 를 누르거나 거르기를 바꿔 보세요.")
+        self.clear_btn.setVisible(self.filtered())
         if rs:
-            fit_columns(self.table, C_DO, ((C_CASE, 300), (C_MISS, 190)), ((C_CASE, 200), (C_DO, 240)))
+            self._fit_cols()
             fit_rows(self.table)
+
+    def _fit_cols(self) -> None:
+        """열 너비. 표가 창보다 넓으면 단계 열을 줄여 (한 칸 STEP_MIN 까지) 단추 · 이력이 잘리지 않게 함.
+        사용자가 단계 열을 끌어서 정했으면 그대로 둠."""
+        from ..colwidth import saved_cols
+        t = self.table
+        if not self.model.rows or not t.isVisible():
+            return
+        fit_columns(t, C_DO, ((C_CASE, 300), (C_MISS, 190), (C_DO, 214)), ((C_CASE, 200), (C_DO, 210)))      # 할 일 열: 좁을 때 214, 남으면 늘어남
+        if C_STEPS in saved_cols(t) or t.isColumnHidden(C_STEPS):
+            return
+        hh = t.horizontalHeader()
+        over = sum(hh.sectionSize(c) for c in range(hh.count()) if not hh.isSectionHidden(c)) - t.viewport().width()
+        if over > 0:
+            n = max((len(r.steps) for r in self.model.rows), default=len(F.STEPS))
+            t.setColumnWidth(C_STEPS, max(STEP_MIN * n + 12, t.columnWidth(C_STEPS) - over))
 
     # ---- 누르기 ----
     def _clicked(self, ix: QModelIndex) -> object:
@@ -413,6 +478,8 @@ class FollowupPage(QWidget, ActRunner):
             return None
         if ix.column() == C_HIST:
             return self._history(r)
+        if ix.column() == C_MORE:
+            return self._menu_for(r)
         return self.run(self.model.button(r)[1] if ix.column() == C_BTN else r.go)
 
     def menu_items(self, r: F.Row) -> list[tuple[str, object]]:
@@ -441,9 +508,11 @@ class FollowupPage(QWidget, ActRunner):
         return bool(r.hist) and prog_nav.prog_open(*r.hist)
 
     def _menu(self, pos) -> None:
+        self._menu_for(self.table.indexAt(pos).data(ROW_ROLE))
+
+    def _menu_for(self, r) -> None:
         from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QMenu
-        r = self.table.indexAt(pos).data(ROW_ROLE)
         if r is None:
             return
         m = QMenu(self)
