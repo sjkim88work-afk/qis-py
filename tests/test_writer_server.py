@@ -10,8 +10,8 @@ from test_shared import ADMIN, KIM, LEE, VIEW, issue, rec, rows, share  # noqa: 
 from write_dump import TODAY
 
 from qis.shared import member
-from qis.write import WriteError, Writer
-from qis.write.attach import AttachRefused, FileOps
+from qis.write import WriteError, Writer, attach
+from qis.write.attach import AttachRefused, FileOps, Staged, body_of, path_of
 from qis.write.writer import CFG_DEFAULTS, _Conn, load_cfg
 
 TIMES = {"ts", "saved_at", "updated_at", "created_at", "deleted_at"}
@@ -350,6 +350,272 @@ def test_missing_user_with_attachment(share, db):  # noqa: F811
     with pytest.raises(AttachRefused, match="중지"):
         server(db, share, lambda c: None).sync([], files=FileOps(put=[att("fa1")]))
     assert (tables(share), tree(share)) == before
+
+
+# ---------------------------------------------------------------- 겹친 저장의 첨부
+def before_tx(db, fn, nth=1) -> list:
+    """db 의 nth 번째 묶음이 열리기 바로 전에 fn() 을 한 번 부름 (그 안의 묶음은 세지 않음). 돌려줌: 그 결과."""
+    real, got, n = db.tx, [], [0]
+
+    def tx():
+        n[0] += 1
+        if n[0] == nth and not got:
+            got.append(None)
+            n[0] = -99
+            got[0] = fn()
+        return real()
+    db.tx = tx
+    return got
+
+
+def live(d, fid):
+    p = path_of(d / "files", fid)
+    return p.read_text(encoding="utf-8") if p.exists() else None
+
+
+def content(fid, text) -> str:
+    return body_of(att(fid, text))
+
+
+def check_files(d, **want) -> None:
+    """want: id=내용 (None 이면 지움). 지우지 않은 files 줄은 모두 그 파일이 있고, 쓰다 만 파일은 없음."""
+    got = {r["id"]: r["deleted"] for r in rows(d, "SELECT id, deleted FROM files")}
+    assert [f for f, deleted in got.items() if not deleted and live(d, f) is None] == []
+    for fid, text in want.items():
+        assert got[fid] == (text is None) and live(d, fid) == (content(fid, text) if text else None), fid
+    assert not [p for p in (d / "files").rglob("*") if p.is_file() and p.suffix != ".json"]
+
+
+def kept(d, fid) -> list:
+    return sorted(p.read_text(encoding="utf-8") for p in (d / "files" / "_versions").glob(f"{fid}_*"))
+
+
+@pytest.fixture(params=["server", "shared"])
+def people(request, share):  # noqa: F811
+    """(폴더, 계정 → Writer). 첨부 fo1 (T1) · fo2 (T2) 와 그것을 가리키는 이슈 i1 (rev 1) 이 있음."""
+    done = []
+    db = _Conn(share / "qis.db") if request.param == "server" else None
+
+    def make(acc):
+        if db:
+            return server(db, share, as_member(acc))
+        done.append(Writer(share, account=acc, backup=False))
+        return done[-1]
+    r = make(KIM).sync([put("issues", "i1", 0, title="처음", files=["fo1", "fo2"])],
+                       files=FileOps(put=[att("fo1", "T1"), att("fo2", "T2")]), owners=I1)
+    assert r["files"]["saved"]
+    yield share, make
+    for x in done:
+        x.close()
+    if db:
+        db.close()
+
+
+def change(title, rev=1):
+    return [put("issues", "i1", rev, title=title, files=["fo1"])]
+
+
+def swap(text) -> FileOps:
+    return FileOps(put=[att("fo1", text)], replace={"fo1"})
+
+
+def test_overlapping_replace_keeps_the_saved_one(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    got = before_tx(kim.db, lambda: lee.sync(change("이"), files=swap("LEE"), owners=I1))
+    r = kim.sync(change("김"), files=swap("KIM"), owners=I1)
+    assert got[0]["results"][0]["ok"] and got[0]["files"]["saved"]
+    assert r["results"][0]["error"] == "conflict" and not r["files"]["saved"]
+    check_files(d, fo1="LEE", fo2="T2")
+    assert kept(d, "fo1") == [content("fo1", "T1")]
+
+
+def test_overlapping_same_request_keeps_the_new_file(people):
+    d, make = people
+    a, b = make(KIM), make(KIM)
+
+    def send(w, at):
+        return w.sync([put("issues", "n1", 0, title="새 기록", at=at, files=["fn1"])], files=FileOps(put=[att("fn1", "N1")]), owners=[("issues", "n1")])
+    got = before_tx(a.db, lambda: send(b, "10:00"))
+    assert send(a, "10:01")["results"][0]["error"] == "conflict"
+    assert got[0]["results"][0]["ok"] and got[0]["files"]["saved"]
+    check_files(d, fn1="N1")
+
+
+def test_overlapping_replaces_both_saved_keep_every_version(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    got = before_tx(kim.db, lambda: lee.sync([], files=swap("LEE")))
+    assert kim.sync([], files=swap("KIM"))["files"]["saved"] and got[0]["files"]["saved"]
+    check_files(d, fo1="KIM")
+    assert kept(d, "fo1") == sorted([content("fo1", "T1"), content("fo1", "LEE")])
+
+
+def test_new_id_taken_while_waiting_is_refused(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    before_tx(kim.db, lambda: lee.sync([], files=FileOps(put=[att("fn1", "LEE")])))
+    with pytest.raises(AttachRefused, match="덮어쓰지 않음"):
+        kim.sync([], files=FileOps(put=[att("fn1", "KIM")]))
+    check_files(d, fn1="LEE")
+
+
+def test_viewer_content_is_never_live(people):
+    d, make = people
+    w, seen = make(VIEW), []
+    load = w._load_user
+    w._load_user = lambda c: seen.append(live(d, "fo1")) or load(c)
+    before_tx(w.db, lambda: seen.append(live(d, "fo1")))
+    before = everything(d)
+    with pytest.raises(AttachRefused):
+        w.sync([], files=swap("VIEW"))
+    assert seen == [content("fo1", "T1")] * 2 and everything(d) == before
+
+
+def test_refused_files_are_undone_under_the_lock(people, monkeypatch):
+    """주인 기록이 거부되거나 도중에 실패하면, 잠금을 놓기 전에 파일이 처음 그대로."""
+    d, make = people
+    w, seen = make(KIM), []
+    assert w.sync([], files=swap("T1b"))["files"]["saved"]                 # _versions 가 이미 있음
+    real = w.db.tx
+
+    class Bundle:
+        def __enter__(self):
+            self._t = real()
+            return self._t.__enter__()
+
+        def __exit__(self, *a):
+            seen.append(live(d, "fo1"))
+            return self._t.__exit__(*a)
+    w.db.tx = Bundle
+    before = everything(d)
+    bad = [{"coll": "issues", "id": "i1", "rev": 1, "data": {"id": "다름"}}]
+    assert w.sync(bad, files=swap("KIM"), owners=I1)["results"][0]["error"] == "invalid"
+    assert seen == [content("fo1", "T1b")] and everything(d) == before
+    monkeypatch.setattr(Staged, "apply_db", lambda *a: (_ for _ in ()).throw(RuntimeError("시험")))
+    with pytest.raises(RuntimeError):
+        w.sync(change("김"), files=FileOps(put=[att("fo3", "N"), att("fo1", "KIM")], drop=["fo2"], replace={"fo1"}), owners=I1)
+    assert seen == [content("fo1", "T1b")] * 2 and everything(d) == before
+    check_files(d, fo1="T1b", fo2="T2")
+
+
+def test_dropped_file_restored_before_trash_stays(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    got = before_tx(kim.db, lambda: lee.sync([], files=FileOps(put=[att("fo2", "T2")])), nth=2)
+    r = kim.sync(change("김"), files=FileOps(drop=["fo2"]), owners=I1)
+    assert r["files"] == {"saved": True, "trash_failed": []} and got[0]["files"]["saved"]
+    check_files(d, fo1="T1", fo2="T2")
+
+
+def test_trash_step_failure_does_not_fail_the_save(people):
+    d, make = people
+    w = make(KIM)
+
+    def locked():
+        raise sqlite3.OperationalError("database is locked")
+    before_tx(w.db, locked, nth=2)
+    r = w.sync(change("김"), files=FileOps(drop=["fo2"]), owners=I1)
+    assert r["results"][0]["ok"] and r["files"] == {"saved": True, "trash_failed": ["fo2"]}
+    assert live(d, "fo2") == content("fo2", "T2") and rows(d, "SELECT deleted FROM files WHERE id='fo2'") == [{"deleted": 1}]
+
+
+def test_no_second_bundle_without_drops(people):
+    _, make = people
+    w = make(KIM)
+    before_tx(w.db, lambda: pytest.fail("뺄 것이 없으면 묶음을 더 열지 않음"), nth=2)
+    assert w.sync(change("김"), files=swap("KIM"), owners=I1)["files"]["saved"]
+
+
+def test_drop_of_file_without_row_is_still_trashed(people):
+    """files 표에 없는 예전 파일도 지금까지처럼 휴지통으로."""
+    d, make = people
+    path_of(d / "files", "fo9").write_text("{}", encoding="utf-8")
+    assert make(KIM).sync([], files=FileOps(drop=["fo9"]))["files"] == {"saved": True, "trash_failed": []}
+    assert live(d, "fo9") is None and len(list((d / "files" / "_trash").glob("fo9_*"))) == 1
+
+
+# COMMIT 실패: 묶음은 취소되고, 되돌리기는 새 묶음에서
+def fail_commit(db, really=False) -> None:
+    """다음 COMMIT 한 번이 실패. really: DB 에는 저장됐는데 응답만 잃음."""
+    real, left = db.tx, [1]
+
+    class Bundle:
+        def __enter__(self):
+            self._t = real()
+            return self._t.__enter__()
+
+        def __exit__(self, et, e, tb):
+            if et or not left:
+                return self._t.__exit__(et, e, tb)
+            left.clear()
+            err = sqlite3.OperationalError("disk is full")
+            self._t.__exit__(*((None,) * 3 if really else (type(err), err, None)))
+            raise err
+    db.tx = Bundle
+
+
+ALL = {"put": [("fo3", "N"), ("fo1", "KIM")], "drop": ["fo2"], "replace": {"fo1"}}
+
+
+def all_ops() -> FileOps:
+    return FileOps(put=[att(*x) for x in ALL["put"]], drop=ALL["drop"], replace=ALL["replace"])
+
+
+def test_failed_commit_undoes_files(people):
+    d, make = people
+    w = make(KIM)
+    assert w.sync([], files=swap("T1b"))["files"]["saved"]                 # _versions 가 이미 있음
+    before = everything(d)
+    fail_commit(w.db)
+    with pytest.raises(sqlite3.OperationalError):
+        w.sync(change("김"), files=all_ops(), owners=I1)
+    assert everything(d) == before
+    check_files(d, fo1="T1b", fo2="T2")
+
+
+def test_failed_commit_leaves_what_others_saved_since(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    fail_commit(kim.db)
+    before_tx(kim.db, lambda: lee.sync(change("이"), files=FileOps(put=[att("fo3", "N"), att("fo1", "LEE")], replace={"fo1"}), owners=I1), nth=2)
+    with pytest.raises(sqlite3.OperationalError):
+        kim.sync(change("김"), files=all_ops(), owners=I1)
+    check_files(d, fo1="LEE", fo2="T2", fo3="N")                           # fo3 은 내용이 같아도 이제 LEE 가 저장한 것
+    assert content("fo1", "T1") in kept(d, "fo1")                          # 처음 내용도 어딘가에는 남음
+
+
+def test_failed_commit_without_lock_leaves_files(people, caplog):
+    d, make = people
+    w = make(KIM)
+    fail_commit(w.db)
+
+    def locked():
+        raise sqlite3.OperationalError("database is locked")
+    before_tx(w.db, locked, nth=2)
+    with pytest.raises(sqlite3.OperationalError, match="disk is full"):    # 처음 까닭 그대로
+        w.sync(change("김"), files=all_ops(), owners=I1)
+    assert live(d, "fo1") == content("fo1", "KIM") and kept(d, "fo1") == [content("fo1", "T1")]
+    assert "되돌리" in caplog.text
+
+
+def test_commit_done_but_answer_lost_keeps_files(people):
+    """COMMIT 은 됐는데 연결이 끊겨 실패로 보임 (PostgreSQL) — 저장된 첨부를 되돌리지 않음."""
+    d, make = people
+    w = make(KIM)
+    fail_commit(w.db, really=True)
+    with pytest.raises(sqlite3.OperationalError):
+        w.sync(change("김"), files=all_ops(), owners=I1)
+    check_files(d, fo1="KIM", fo3="N")
+
+
+def test_temporary_names_differ(tmp_path, monkeypatch):
+    names = []
+    real = attach.os.replace
+    monkeypatch.setattr(attach.os, "replace", lambda a, b: names.append(str(a)) or real(a, b))
+    for _ in range(2):
+        attach._write_atomic(tmp_path / "a.json", b"x")
+    assert len(set(names)) == 2 and [p.name for p in tmp_path.iterdir()] == ["a.json"]
 
 
 # ---------------------------------------------------------------- 순번 (seq)

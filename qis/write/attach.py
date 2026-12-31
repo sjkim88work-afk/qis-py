@@ -7,10 +7,15 @@ Writer.sync(changes, files=FileOps) 가 기록과 함께 쓴다. v6 과 같은 �
   - 빼기: 파일을 _trash/<id>_<시각>.json 으로 옮기고 files 표에 '지움' (file.delete). 지우지는 않음.
   - 이력 순서: 넣기 → 빼기 → 기록 (v6 은 photoPut · photoDel 을 기다린 뒤 기록을 저장).
 v6 과 다른 점 (데이터 안전 — v6 은 첨부를 따로 먼저 저장해서, 기록이 거부되면 첨부만 남음):
-  1. 새 · 바뀐 파일을 먼저 files/ 에 씀 (임시 파일 → fsync → os.replace). 이미 있는 id 에 다른 내용인 새 첨부는 거부 (덮어쓰지 않음).
-  2. 한 DB 묶음 (SAVEPOINT) 안에서 files 표 · 이력 → 기록. 고친 기록 (owners) 이 거부되면 files 표 · 이력을 되돌리고
-     1 에서 쓴 파일을 지움 (바뀐 파일은 예전 내용으로, _versions 보관본도 지움) — files/ · qis.db 의 첨부 쪽은 처음 그대로.
-  3. 빼는 파일은 묶음이 저장된 뒤 _trash/ 로 옮김. 옮기지 못하면 파일은 제자리에 남음 (기록 · files 표는 이미 저장됨).
+  1. 묶음을 열기 전에는 요청만 검사 (id 모양 · 크기 · 같은 id 두 번). files/ 는 DB 의 저장 잠금을 쥔 동안에만 고침 —
+     겹친 저장이 서로의 파일을 덮거나 되돌리지 않게.
+  2. 묶음 안에서, 권한 · rev 확인 뒤: 새 · 바뀐 파일을 files/ 에 씀 (임시 파일 → fsync → os.replace). 이미 있는 id 에 다른 내용인
+     새 첨부는 거부 (덮어쓰지 않음). 이어서 (SAVEPOINT) files 표 · 이력 → 기록.
+  3. 고친 기록 (owners) 이 거부되거나 도중에 실패하면, 묶음을 닫기 전에 files 표 · 이력을 되돌리고 쓴 파일을 지움
+     (바뀐 파일은 예전 내용으로, _versions 보관본도 지움) — files/ · qis.db 의 첨부 쪽은 처음 그대로.
+     COMMIT 이 실패하면 새 묶음을 열어, 그사이 아무도 저장하지 않은 파일만 되돌림. 열 수 없으면 파일을 두고 로그에 남김.
+  4. 빼는 파일은 저장된 뒤 짧은 둘째 묶음에서, 그사이 되살아나지 않았으면 _trash/ 로 옮김.
+     옮기지 못하면 파일은 제자리에 남음 (기록 · files 표는 이미 저장됨).
 """
 from __future__ import annotations
 
@@ -19,6 +24,7 @@ import logging
 import os
 import re
 import shutil
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -84,23 +90,53 @@ class _Item:
 
 
 class Staged:
-    """디스크에 먼저 쓴 첨부 — 묶음이 저장되지 않으면 undo() 로 처음 그대로."""
+    """기록과 함께 저장하는 첨부. 순서: prepare → (묶음 안) with st: write · apply_db → (저장된 뒤, 새 묶음 안) trash.
+    with 안에서 실패하면 잠금을 쥔 채 처음 그대로 되돌림. COMMIT 이 실패하면 새 묶음 안에서 undo_uncommitted."""
 
     def __init__(self, root: Path, ops: FileOps):
         self.root = Path(root)
         self.ops = ops
+        self.pairs: list[tuple[dict, str]] = []
         self.items: list[_Item] = []
-        self._undo: list[tuple[Path, bytes | None]] = []
+        self._undo: list[tuple[_Item, Path | None]] = []          # (쓴 첨부, 이전 내용을 둔 _versions 파일)
+        self._audit0 = 0
         self.trash_failed: list[str] = []
 
-    def write(self, max_mb: float) -> "Staged":
-        pairs = check(self.ops.put, max_mb)
+    def __enter__(self) -> "Staged":
+        return self
+
+    def __exit__(self, et, e, tb) -> bool:
+        if et:
+            self.undo()
+        return False
+
+    @property
+    def written(self) -> bool:
+        """되돌릴 수 있는 쓴 첨부가 있는지."""
+        return bool(self._undo)
+
+    @property
+    def drops(self) -> list[str]:
+        """뺄 첨부 id — 모양이 틀린 것 · 같은 저장에서 다시 넣는 것은 뺌."""
+        put = {r["id"] for r, _ in self.pairs}
+        return [f for f in self.ops.drop if isinstance(f, str) and FILE_ID_RE.match(f) and f not in put]
+
+    def prepare(self, max_mb: float) -> "Staged":
+        """묶음을 열기 전: 요청만 보고 하는 검사 — files/ 는 읽지도 쓰지도 않음."""
+        self.pairs = check(self.ops.put, max_mb)
         seen = set()
-        for r, body in pairs:                                     # 먼저 모두 봄 — 거부면 아무것도 쓰지 않음
-            p = path_of(self.root, r["id"])
+        for r, _ in self.pairs:
             if r["id"] in seen:
                 raise AttachRefused(f"같은 첨부가 두 번 들어 있습니다: {r['id']}")
             seen.add(r["id"])
+        return self
+
+    def write(self, max_mb: float | None = None) -> "Staged":
+        """묶음 (저장 잠금) 안에서: 지금 있는 내용을 보고 씀. max_mb 를 주면 prepare 부터."""
+        if max_mb is not None:
+            self.prepare(max_mb)
+        for r, body in self.pairs:                                # 먼저 모두 봄 — 거부면 아무것도 쓰지 않음
+            p = path_of(self.root, r["id"])
             prev = p.read_bytes() if p.exists() else None
             if prev is not None and prev != body.encode() and r["id"] not in self.ops.replace:
                 raise AttachRefused(f"같은 번호의 첨부가 이미 있어 저장하지 않았습니다 (덮어쓰지 않음): {r.get('name') or r['id']}")
@@ -110,13 +146,14 @@ class Staged:
                 if not it.changed:
                     continue
                 it.path.parent.mkdir(parents=True, exist_ok=True)
+                vp = None
                 if it.prev is not None:                           # v6: 바뀐 내용 → 이전 내용을 _versions 에
                     v = self.root / "_versions"
                     v.mkdir(parents=True, exist_ok=True)
                     vp = v / f"{it.rec['id']}_{_stamp()}.json"
-                    self._undo.append((vp, None))
+                self._undo.append((it, vp))
+                if vp:
                     shutil.copy2(it.path, vp)
-                self._undo.append((it.path, it.prev))
                 _write_atomic(it.path, it.body.encode())
         except BaseException:
             self.undo()
@@ -124,19 +161,35 @@ class Staged:
         return self
 
     def undo(self) -> None:
-        """쓴 첨부를 되돌림 — 새 파일은 지우고, 바뀐 파일은 예전 내용으로 (임시 파일 → os.replace), 보관본은 지움."""
-        for p, prev in reversed(self._undo):
+        """쓴 첨부를 되돌림 — 새 파일은 지우고, 바뀐 파일은 예전 내용으로 (임시 파일 → os.replace), 보관본은 지움. 저장 잠금 안에서만."""
+        for it, vp in reversed(self._undo):
             try:
-                if prev is None:
-                    p.unlink(missing_ok=True)
+                if it.prev is None:
+                    it.path.unlink(missing_ok=True)
                 else:
-                    _write_atomic(p, prev, ".undo")
+                    _write_atomic(it.path, it.prev, ".undo")
+                if vp:
+                    vp.unlink(missing_ok=True)
             except OSError:
-                log.exception("첨부 되돌리기 실패: %s", p)
+                log.exception("첨부 되돌리기 실패: %s", it.path)
         self._undo = []
+
+    def undo_uncommitted(self, c) -> None:
+        """COMMIT 이 실패한 뒤 새 묶음 (c) 안에서 되돌림. 그사이 잠금을 놓았으므로 지금도 이 저장이 쓴 내용이고,
+        그 첨부를 저장했다는 이력이 새로 없을 때만 (다른 사람이 저장함 · COMMIT 은 됐는데 응답만 잃음). 아니면 보관본까지 그대로 둠."""
+        mine = []
+        for it, vp in self._undo:
+            same = it.path.exists() and it.path.read_bytes() == it.body.encode()
+            if same and not c.execute("SELECT 1 FROM audit WHERE coll='files' AND rec_id=? AND id>?", (it.rec["id"], self._audit0)).fetchone():
+                mine.append((it, vp))
+            else:
+                log.warning("그사이 저장된 첨부라 되돌리지 않음: %s", it.path)
+        self._undo = mine
+        self.undo()
 
     def apply_db(self, c, db, user, now: str) -> None:
         """files 표 · 변경 이력 (v6 put_many 다음 delete_many 와 같음). 묶음 (c) 안에서."""
+        self._audit0 = c.execute("SELECT COALESCE(MAX(id),0) n FROM audit").fetchone()["n"]
         c.execute(FILES_DDL)
         for it in self.items:
             r, fid = it.rec, it.rec["id"]
@@ -156,23 +209,21 @@ class Staged:
                 db.audit(c, user=user, action="file.restore", coll="files", rec_id=fid, label=label, detail={"size": size})
             elif replaced:
                 db.audit(c, user=user, action="file.replace", coll="files", rec_id=fid, label=label, detail={"size": size, "kept": "_versions"})
-        put_ids = {it.rec["id"] for it in self.items}
-        for fid in self.ops.drop:
-            if not isinstance(fid, str) or not FILE_ID_RE.match(fid) or fid in put_ids:   # 다시 넣는 첨부는 지우지 않음 (trash 와 같게)
-                continue
+        for fid in self.drops:
             row = c.execute("SELECT name,deleted FROM files WHERE id=?", (fid,)).fetchone()
             if row and not row["deleted"]:
                 c.execute("UPDATE files SET deleted=1, deleted_at=?, deleted_by=? WHERE id=?", (now, user["name"], fid))
                 db.audit(c, user=user, action="file.delete", coll="files", rec_id=fid, label=row["name"] or fid)
 
-    def trash(self) -> None:
-        """묶음이 저장된 뒤: 뺀 첨부 파일을 _trash/ 로 (v6 delete_many). 못 옮기면 제자리에 둠."""
-        put_ids = {it.rec["id"] for it in self.items}
-        for fid in self.ops.drop:
-            if not isinstance(fid, str) or not FILE_ID_RE.match(fid) or fid in put_ids:
-                continue
+    def trash(self, c=None) -> None:
+        """저장된 뒤: 뺀 첨부 파일을 _trash/ 로 (v6 delete_many). 못 옮기면 제자리에 둠.
+        c: 새 묶음 — 그사이 다른 저장이 되살린 첨부는 옮기지 않음 (files 줄이 없는 예전 파일은 옮김)."""
+        for fid in self.drops:
             p = path_of(self.root, fid)
             if not p.exists():
+                continue
+            row = c.execute("SELECT deleted FROM files WHERE id=?", (fid,)).fetchone() if c is not None else None
+            if row and not row["deleted"]:
                 continue
             try:
                 t = self.root / "_trash"
@@ -184,7 +235,7 @@ class Staged:
 
 
 def _write_atomic(p: Path, data: bytes, suffix: str = ".tmp") -> None:
-    tmp = p.with_suffix(suffix)
+    tmp = p.with_suffix(f".{uuid.uuid4().hex[:8]}{suffix}")       # 겹친 저장이 같은 임시 파일을 쓰지 않게
     try:
         with open(tmp, "wb") as fh:
             fh.write(data)

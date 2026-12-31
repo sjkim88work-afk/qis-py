@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import getpass
 import json
+import logging
 import os
 import re
 import sqlite3
 import uuid
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from . import checks, docno
 from .relational import REL_VERSION, Relational
 from ..paths import DB_NAME, ConfigError, db_path as _db_path, read_qis_json
 
+log = logging.getLogger("qis.writer")
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "sapicks")
 DOCS = ("settings", "bom")
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -380,7 +383,8 @@ class Writer:
 
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
         """guard (함께 쓰기 · 서버): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
-        files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
+        files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부. 한 묶음 (저장 잠금) 안에서 권한 · rev 확인 → 파일 → files 표 · 이력 → 기록.
+        거부 · 실패하면 묶음을 닫기 전에 파일도 되돌림. 뺀 파일은 저장된 뒤 짧은 둘째 묶음에서 _trash 로.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
         저장할 수 없는 사용자의 첨부가 주인 기록의 거부로 걸러지지 않으면 AttachRefused (아무것도 저장하지 않음).
@@ -389,11 +393,11 @@ class Writer:
         results, warns, rule_warns = [], [], []
         st = None
         if files:
-            from .attach import Staged
-            st = Staged(self.files_root, files).write(float(self.cfg.get("max_file_mb", 30.0)))
-        saved = keep = False
+            from .attach import Staged, path_of
+            st = Staged(self.files_root, files).prepare(float(self.cfg.get("max_file_mb", 30.0)))
+        keep = False
         try:
-            with self.db.tx() as c:
+            with self.db.tx() as c, st or nullcontext():        # st: 안에서 실패하면 잠금을 놓기 전에 파일을 되돌림
                 if self.checked:
                     self.user = self._load_user(c) or {**(self.user or NOBODY), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
                     seq0 = self.db.seq()
@@ -405,6 +409,7 @@ class Writer:
                     if st and not any((owners is None or k in owners) for k in bad):     # 주인 기록이 거부되면 아래에서 첨부도 저장하지 않음
                         self._may_attach()
                 if st:
+                    st.write()
                     c.execute("SAVEPOINT att")
                     st.apply_db(c, self.db, self.user, now())
                 results = self._run(c, changes)
@@ -414,18 +419,19 @@ class Writer:
                         keep = True
                     else:                                   # 주인 기록 하나라도 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
                         c.execute("ROLLBACK TO att")       # 주인 기록은 모두 저장하지 않음 — 저장된 주인이 없는 첨부를 가리키지 않게
+                        st.undo()
                         is_own = [owners is None or (ch.get("coll"), ch.get("id")) in owners for ch in changes]
                         rest = iter(self._run(c, [ch for ch, o in zip(changes, is_own) if not o]))
                         results = [(r if not r.get("ok") else self._reject(c, ch, "linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다"))
                                    if o else next(rest) for ch, r, o in zip(changes, results, is_own)]
                     c.execute("RELEASE att")
                 seq = self.db.seq()                         # COMMIT 뒤에 읽으면 그사이 다른 사람의 저장까지 읽은 것이 됨
-            saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
-        finally:
-            if st and not saved:
-                st.undo()
-        if st and saved:
-            st.trash()
+        except BaseException:
+            if st and st.written:                           # COMMIT 이 실패함 (그 앞의 실패는 묶음 안에서 이미 되돌림)
+                self._after_commit(st.undo_uncommitted, "COMMIT 이 실패한 저장의 첨부를 되돌리지 못함")
+            raise
+        if st and keep and st.drops and not self._after_commit(st.trash, "뺀 첨부를 _trash 로 옮기지 못함"):
+            st.trash_failed = [f for f in st.drops if path_of(self.files_root, f).exists()]
         for r in results:
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
@@ -435,8 +441,18 @@ class Writer:
         if self.checked:
             out["seq0"] = seq0
         if st:
-            out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
+            out["files"] = {"saved": keep, "trash_failed": st.trash_failed}
         return out
+
+    def _after_commit(self, fn, fail: str) -> bool:
+        """첨부 파일을 마저 정리하는 짧은 묶음 — 실패해도 로그만 남김 (저장의 결과는 이미 정해짐)."""
+        try:
+            with self.db.tx() as c:
+                fn(c)
+            return True
+        except Exception:
+            log.exception(fail)
+            return False
 
     def _may_attach(self) -> None:
         """함께 쓰기 · 서버: 저장할 수 없는 사용자의 첨부는 기록 없이 (또는 주인 없이) 와도 거부."""
