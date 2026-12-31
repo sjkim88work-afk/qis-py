@@ -5,6 +5,9 @@
   python -m qis_server import <qis.db> [--allow-missing]     쓰던 데이터를 빈 서버 DB 로 옮김 (첨부는 qis.db 옆의 files 폴더)
   python -m qis_server backup              지금 백업 (서버가 켜져 있어도 됨)
   python -m qis_server restore <백업 폴더>  백업을 빈 DB 와 빈 데이터 폴더로 되살림 (비어 있지 않으면 거부)
+  python -m qis_server clearfiles          옮기다 멈춘 첨부 폴더를 옆으로 옮김 (DB 가 비어 있을 때만)
+  python -m qis_server usedb <이름>         마지막으로 쓴 DB 가 아닌 것 (설정의 DB) 으로 켜는 것을 한 번 허락함
+  python -m qis_server removeold <이름>     쓰지 않는 옛 DB 와 그 폴더를 지움 (이름을 한 번 더 물어봄)
 
 환경변수: QIS_SERVER_DB_URL (PostgreSQL 주소) · QIS_SERVER_DATA (데이터 폴더, 기본 /data) ·
 QIS_SERVER_BACKUP (백업 폴더, 기본 /backup — 서버가 매일 새벽 2시에 백업함) ·
@@ -67,6 +70,7 @@ def _serve(host: str, port: int, wait_db: float = 0) -> int:
     from qis.write.relational import Relational
     from qis.write.writer import MODES
 
+    from . import place
     from .app import SafeFormatter, create_app, where
     from .pg import DBError
 
@@ -88,6 +92,10 @@ def _serve(host: str, port: int, wait_db: float = 0) -> int:
     except DBError as e:
         return fail(e)
     try:
+        try:
+            place.check(db, _data())
+        except (place.PlaceError, DBError, psycopg.Error) as e:
+            return fail(e if isinstance(e, (place.PlaceError, DBError)) else type(e).__name__)
         try:
             Relational(db).ensure()                         # 옛 판이 만든 관계형 표면 다시 만듦
         except (DBError, psycopg.Error) as e:
@@ -233,9 +241,40 @@ def _clearfiles() -> int:
     return 0
 
 
+def _place(cmd: str, name: str) -> int:
+    from . import place
+    from .pg import DBError, PostgresDB
+    if not (url := _url()):
+        return 1
+    try:
+        db = PostgresDB(url)
+        try:
+            if cmd == "usedb":
+                now = db.q1("SELECT current_database() d")["d"]
+                if name != now:
+                    raise place.PlaceError(f"설정의 DB 는 {now} 입니다 — .env 의 QIS_DB_NAME 을 먼저 고치세요")
+                if not place.allow(db, _data()):
+                    raise place.PlaceError("데이터 폴더에 적을 수 없습니다")
+                print(f"다음에 서버를 켜면 {name} 을 씁니다")
+                return 0
+            old = place.Old(url, db, _data(), name)
+        finally:
+            db.close()
+        print("지울 것:\n" + "\n".join(f"  {x}" for x in old.what) + f"\n지우면 되돌릴 수 없습니다. 지우려면 이름 ({name}) 을 한 번 더 넣으세요: ", end="", flush=True)
+        if sys.stdin.readline().strip() != name:
+            raise place.PlaceError("넣은 이름이 다릅니다")
+        old.remove()
+    except (DBError, place.PlaceError) as e:
+        print(f"{'허락하지' if cmd == 'usedb' else '지우지'} 않았습니다: {e}", file=sys.stderr)
+        return 1
+    print("지웠습니다")
+    return 0
+
+
 def _restore(src: str, damaged_ok: bool) -> int:
     from .backup import Damaged, RestoreError, read, restore
     from .pg import DBError, PostgresDB
+    from .place import allow
     if not (url := _url()):
         return 1
     try:
@@ -244,6 +283,7 @@ def _restore(src: str, damaged_ok: bool) -> int:
         db = PostgresDB(url)
         try:
             r = restore(Path(src), db, _data(), allow_damaged=damaged_ok)
+            allow(db, _data())
         finally:
             db.close()
     except Damaged as e:
@@ -288,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("src", help="백업 폴더의 위치 (qis_날짜_시각)")
     p.add_argument("--allow-damaged", action="store_true", help="백업의 첨부가 손상됐거나 없어도 되살림")
     sub.add_parser("clearfiles", help="옮기다 멈춘 첨부 폴더를 옆으로 옮김 (DB 가 비어 있을 때만)")
+    sub.add_parser("usedb", help="마지막으로 쓴 DB 가 아닌 것으로 켜는 것을 한 번 허락함").add_argument("name", help="설정에 적은 DB 의 이름")
+    sub.add_parser("removeold", help="쓰지 않는 옛 DB 와 그 폴더를 지움").add_argument("name", help="옛 DB 의 이름 (또는 clearfiles 가 만든 files_old_… 폴더)")
     a = ap.parse_args(argv)
     if a.cmd == "serve":
         return _serve(a.host, a.port, a.wait_db)
@@ -299,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
         return _restore(a.src, a.allow_damaged)
     if a.cmd == "clearfiles":
         return _clearfiles()
+    if a.cmd in ("usedb", "removeold"):
+        return _place(a.cmd, a.name)
     return _import(a.src, a.allow_missing)
 
 

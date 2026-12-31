@@ -136,20 +136,13 @@ def test_limits_fit_the_server():
 def test_guide_uses_real_commands():
     guide = (ROOT / "docs" / "서버_설치.md").read_text(encoding="utf-8")
     cmds = re.findall(r"python -m qis_server (\w+)(.*)", guide)
-    assert {c for c, _ in cmds} == {"useradd", "import", "backup", "restore", "clearfiles"}
+    assert {c for c, _ in cmds} == {"useradd", "import", "backup", "restore", "clearfiles", "usedb", "removeold"}
     for c, rest in cmds:
         for opt in re.findall(r"--[a-z-]+", rest):
             r = subprocess.run([sys.executable, "-m", "qis_server", c, "--help"], cwd=ROOT, capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
             assert opt in r.stdout, (c, opt)
     for name in re.findall(r"^#? ?([A-Z_]+)=", text(".env.example"), re.M):
         assert name in guide or name in text("compose.yaml"), name
-
-
-def test_guide_never_removes_the_live_files():
-    """첨부를 지우는 명령은 지금 쓰는 폴더인지 먼저 보는 것뿐."""
-    guide = (ROOT / "docs" / "서버_설치.md").read_text(encoding="utf-8")
-    removes = [x for x in guide.splitlines() if "rm -rf" in x]
-    assert removes and all('case "$QIS_SERVER_DATA" in' in x or "files_old_" in x for x in removes)
 
 
 def test_health_check_logs_in_as_the_server():
@@ -159,5 +152,5 @@ def test_health_check_logs_in_as_the_server():
 
 
 def test_scripts_are_readable_by_the_shell():
-    for sh in [ROOT / "tools" / "server_smoke.sh"]:
+    for sh in [ROOT / "tools" / "server_smoke.sh", DEPLOY / "update.sh"]:
         assert subprocess.run(["bash", "-n", str(sh)], capture_output=True).returncode == 0

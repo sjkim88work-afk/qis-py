@@ -158,6 +158,18 @@ dc up -d --wait --wait-timeout 300
 health >/dev/null
 python3 "$ROOT/tools/server_smoke.py" restored
 
+say "9-1. 옛 DB 로는 켜지지 않고, 옛것만 지울 수 있음"
+old=(-e QIS_SERVER_DB_URL=postgresql://qis_app@db:5432/qis -e QIS_SERVER_DATA=/data/qis)
+if timeout 120 docker compose -p qis-smoke --env-file "$WORK/env" -f "$ROOT/deploy/server/compose.yaml" run --rm -T "${old[@]}" app python -m qis_server serve 2> "$WORK/said"; then
+  die "옛 DB 로 켜짐"
+fi
+grep -F "마지막으로 쓴 DB 는 qis2" "$WORK/said"
+if echo qis2 | dc exec -T app python -m qis_server removeold qis2 2> "$WORK/said"; then die "쓰는 데이터를 지움"; fi
+grep -F "지금 쓰는" "$WORK/said"
+echo qis | dc exec -T app python -m qis_server removeold qis
+test "$(sql postgres "SELECT string_agg(datname, ' ') FROM pg_database WHERE datname LIKE 'qis%'")" = qis2
+dc exec -T app sh -c 'test ! -e /data/qis && test -d /data/qis2/files'
+
 say "10. 큰 저장 하나와 메모리 (알아 두려는 것 — 기준은 없음)"
 python3 "$ROOT/tools/server_smoke.py" big
 dc exec -T app sh -c 'echo "app 컨테이너 최대: $(($(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0) / 1048576))MiB (파일 캐시 포함)"; { grep -h VmHWM /proc/[0-9]*/status 2>/dev/null || true; } | sort -k2 -n | tail -1'

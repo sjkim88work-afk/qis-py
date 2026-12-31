@@ -13,3 +13,6 @@ venv/
 .DS_Store
 deploy/server/.env
 deploy/server/certs/
+deploy/server/.env-*
+deploy/server/certs-*/
+deploy/server/.previous*
