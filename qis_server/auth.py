@@ -2,9 +2,10 @@
 
 · 비밀번호는 scrypt 해시로, 로그인 열쇠는 SHA-256 해시로만 DB 에 둠. 원문은 이력 · 로그 · 오류 글에도 없음
 · 로그인 실패는 까닭 (없는 아이디 · 틀림 · 잠김 · 중지) 을 가리지 않고 같은 글 · 같은 계산. 까닭은 변경 이력에만
-· 틀린 횟수는 로그인 · 관리자 화면 · 비밀번호 바꾸기를 합쳐 셈. 저장 묶음 안에서 세어 한꺼번에 와도 정확함
+· 틀린 횟수는 로그인 · 관리자 화면 · 비밀번호 바꾸기를 합쳐 셈. 그 사용자의 줄을 쥐고 세어 한꺼번에 와도 정확함
 · 비밀번호 계산은 오래 걸려 DB 묶음 밖에서 함. 그사이 바뀐 것 (비밀번호 · 권한 · 중지) 은 묶음 안에서 다시 확인
-· 사용자를 바꾸는 일은 모두 저장 잠금 (db.tx) 안 — DB 가 바쁘면 DBError 가 그대로 나감
+· 사용자를 바꾸는 일은 모두 저장 잠금 (db.tx) 안 — DB 가 바쁘면 DBError 가 그대로 나감.
+  로그인만은 저장 잠금 없이 (db.short_tx) 그 사용자의 줄만 쥠 — 긴 저장 중에도 로그인할 수 있게
 · 확인하는 비밀번호는 무엇이 와도 짧은 글자로 scrypt 한 번 — 계산 없이 빠르게 되풀이할 수 없음
 """
 from __future__ import annotations
@@ -32,6 +33,7 @@ PW_MIN, PW_MAX, NAME_MAX = 8, 200, 100
 USERNAME = re.compile(r"[A-Za-z0-9가-힣._-]{2,40}")      # DB 의 lower() 가 대소문자를 아는 글자만 (영문)
 TOUCH = timedelta(minutes=5)        # 마지막 사용 시각을 적는 간격
 UNLOCK = timedelta(minutes=10)      # 관리자 화면을 열어 두는 시간
+ROW_LOCK = " FOR UPDATE"            # 그 사용자의 줄을 묶음이 끝날 때까지 쥠
 
 LOGIN_FAILED = "아이디 또는 비밀번호가 맞지 않거나, 여러 번 틀려 로그인이 잠시 잠겼습니다"
 WRONG = "비밀번호가 맞지 않거나, 여러 번 틀려 잠시 잠겼습니다"
@@ -153,8 +155,8 @@ class Auth:
         self._dummy = _hash(secrets.token_urlsafe(16))              # 없는 아이디도 같은 계산을 하게
 
     # ---- 읽기 (묶음 안에서 부르면 그 묶음으로 읽음) ----
-    def _by_name(self, username: str):
-        return self.db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (username,)) if username else None
+    def _by_name(self, username: str, lock: str = ""):
+        return self.db.q1(f"SELECT * FROM users WHERE lower(username)=lower(?){lock}", (username,)) if username else None
 
     def _same(self, pw, u) -> bool:
         """u 의 비밀번호인지. 어떤 값이 와도 (없는 아이디 · 너무 긴 글자 · 읽을 수 없는 해시) 짧은 글자로 scrypt 를 한 번 함."""
@@ -173,7 +175,7 @@ class Auth:
             return
         try:
             new = _hash(_nfc(pw))
-            with self.db.tx() as c:                                 # 그사이 바뀐 비밀번호는 덮지 않음
+            with self.db.short_tx() as c:                           # 그사이 바뀐 비밀번호는 덮지 않음
                 c.execute("UPDATE users SET pw_hash=? WHERE id=? AND pw_hash=?", (new, u["id"], u["pw_hash"]))
         except Exception as e:
             log.warning("사용자 %s 의 비밀번호 해시를 새로 만들지 못함 (%s)", u["id"], type(e).__name__)
@@ -234,15 +236,16 @@ class Auth:
             token = None
             u = self._by_name(username)
             same = self._same(password, u)
-            with self.db.tx() as c:
-                now_u = self._by_name(username)
+            with self.db.short_tx() as c:
+                now_u = self._by_name(username, ROW_LOCK)
                 if now_u and (u is None or u["pw_hash"] != now_u["pw_hash"]):
                     continue                                        # 확인하는 사이 비밀번호가 바뀜 — 새 것으로 다시
                 if now_u is None:                                   # 적은 글자는 남기지 않음 (아이디 칸에 비밀번호를 넣기도 함)
                     self._audit(c, None, "login.fail", "없는 아이디", ip=ip)
                 elif self._judge(c, now_u, same, now_u["username"], ip):
                     token, now = secrets.token_urlsafe(32), self._clock()
-                    c.execute("DELETE FROM sessions WHERE expires_at<=?", (_ts(now),))
+                    c.execute("DELETE FROM sessions WHERE token_hash IN "      # 다른 묶음이 쥔 줄은 다음 로그인이 치움
+                              "(SELECT token_hash FROM sessions WHERE expires_at<=? FOR UPDATE SKIP LOCKED)", (_ts(now),))
                     c.execute("INSERT INTO sessions(token_hash,user_id,created_at,last_seen,expires_at) VALUES(?,?,?,?,?)",
                               (_token_hash(token), now_u["id"], _ts(now), _ts(now), _ts(now + self._idle)))
                     self._audit(c, now_u, "login", now_u["username"], ip=ip)
@@ -278,6 +281,7 @@ class Auth:
             u = who()
             same = self._same(password, u)
             with self.db.tx() as c:
+                c.execute(f"SELECT 1 FROM users WHERE id=?{ROW_LOCK}", (u["id"],))        # 로그인과 겹쳐도 틀린 횟수가 빠지지 않게
                 now_u = who()
                 if now_u["pw_hash"] != u["pw_hash"]:
                     continue

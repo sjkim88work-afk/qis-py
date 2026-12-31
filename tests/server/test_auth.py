@@ -219,7 +219,7 @@ def test_rehash_never_overwrites_a_newer_password(env, monkeypatch):
 
 @pytest.mark.parametrize("broken", ["slot", "write"])
 def test_login_survives_a_failed_rehash(env, monkeypatch, caplog, broken):
-    old, real = env.row(env.kim)["pw_hash"], env.db.tx
+    old, real = env.row(env.kim)["pw_hash"], env.db.short_tx
     monkeypatch.setattr(A, "COST", (2 ** 5, 8, 1))
 
     def no_slot(pw):
@@ -229,7 +229,7 @@ def test_login_survives_a_failed_rehash(env, monkeypatch, caplog, broken):
         if env.db.q("SELECT * FROM sessions"):                      # 로그인은 저장됨 — 그다음 쓰기
             raise DBError(f"못 씀 {env.pw['kim']}")
         return real(**kw)
-    monkeypatch.setattr(*((A, "_hash", no_slot) if broken == "slot" else (env.db, "tx", no_write)))
+    monkeypatch.setattr(*((A, "_hash", no_slot) if broken == "slot" else (env.db, "short_tx", no_write)))
     assert env.auth.session(env.login("kim"))["id"] == env.kim["id"] and env.row(env.kim)["pw_hash"] == old
     assert len(caplog.records) == 1 and env.pw["kim"] not in caplog.text
 
@@ -425,6 +425,32 @@ def test_session_does_not_wait_for_a_save(env, clock, sql):
     with env.db.tx() as c, ThreadPoolExecutor(1) as ex:             # 저장 중 (그 세션의 줄까지 쥐고 있어도)
         c.execute(sql)
         assert ex.submit(env.auth.session, t).result(timeout=5)["id"] == env.kim["id"]
+
+
+def test_login_does_not_wait_for_a_save(env, clock, monkeypatch):
+    """긴 저장이 저장 잠금을 쥐고 있어도 로그인 · 거부가 바로 끝남 (지난 세션 치우기 · 새 세기의 해시까지)."""
+    env.login("kim")
+    clock.go(hours=13)
+    with env.db.tx() as c, ThreadPoolExecutor(1) as ex:
+        c.execute("DELETE FROM sessions")                           # 저장이 그 세션의 줄을 쥐고 있어도
+        monkeypatch.setattr(A, "COST", (2 ** 5, 8, 1))
+        token = ex.submit(env.login, "kim").result(timeout=5)
+        ex.submit(env.wrong).result(timeout=5)
+        assert ex.submit(code, env.auth.login, "nobody", new_pw(), "").result(timeout=5) == "login"
+        assert ex.submit(env.auth.session, token).result(timeout=5)["id"] == env.kim["id"]
+    assert env.row(env.kim)["pw_hash"].startswith("scrypt$32$") and env.row(env.kim)["fail_count"] == 1
+
+
+def test_login_and_unlock_failures_at_once_are_all_counted(env, monkeypatch):
+    """저장 잠금 밖의 로그인과 잠금 안의 관리자 화면이 겹쳐도 틀린 횟수가 빠지지 않음."""
+    token, real = env.login("boss"), Auth._judge
+
+    def slow(self, *a, **k):
+        time.sleep(0.05)
+        return real(self, *a, **k)
+    monkeypatch.setattr(Auth, "_judge", slow)
+    together(*[lambda: env.auth.login("boss", new_pw(), ""), lambda: env.auth.unlock(token, new_pw())] * 2)
+    assert env.row(env.boss)["fail_count"] == 4
 
 
 def test_logout(env):
