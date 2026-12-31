@@ -17,7 +17,7 @@ import qis_server.auth as A
 from qis.write.attach import AttachRefused, FileOps
 from qis.write.writer import STOPPED
 from qis_server.auth import SYSTEM, Auth, AuthError
-from qis_server.pg import PostgresDB
+from qis_server.pg import DBError, PostgresDB
 
 REAL_COST = A.COST
 
@@ -137,15 +137,126 @@ def test_password_length_limits_are_inclusive(env):
         assert env.auth.login(f"u{i}x", pw, "")[0]
 
 
-def test_too_long_password_is_never_hashed(env, monkeypatch):
-    t = env.login("kim")
-    monkeypatch.setattr(A.hashlib, "scrypt", lambda *a, **k: pytest.fail("해시함"))
-    long = "x" * 201
-    assert code(env.auth.login, "kim", long, "") == code(env.auth.login, "nobody", long, "") == "login"
+@pytest.fixture()
+def work(monkeypatch):
+    """scrypt 를 부른 기록 [(비밀번호 바이트 수, (n, r, p))]."""
+    calls, real = [], A.hashlib.scrypt
+    monkeypatch.setattr(A.hashlib, "scrypt", lambda pw, **k: (calls.append((len(pw), (k["n"], k["r"], k["p"]))), real(pw, **k))[1])
+    return calls
+
+
+@pytest.mark.parametrize("n", [201, 800, 801, 100_000])
+def test_too_long_password_costs_one_short_hash(env, work, n):
+    """확인할 때는 다른 실패와 같은 계산을 한 번 — 계산 없이 빠르게 되풀이할 수 없게."""
+    kim, boss, long = env.login("kim"), env.login("boss"), "가" * n
+    for fn, args, want in ((env.auth.login, ("kim", long, ""), "login"), (env.auth.login, ("nobody", long, ""), "login"),
+                           (env.auth.unlock, (boss, long), "invalid")):
+        work.clear()
+        assert code(fn, *args) == want
+        assert [c for _, c in work] == [A.COST] and work[0][0] < 100
+    work.clear()
+    assert code(env.auth.change_password, env.kim, long, new_pw(), kim) == "invalid"
+    assert len(work) == 2 and max(size for size, _ in work) < 100   # 새 비밀번호와 지금 비밀번호
+    assert (env.row(env.kim)["fail_count"], env.row(env.boss)["fail_count"]) == (2, 1)
+
+
+def test_new_too_long_password_is_never_hashed(env, work):
+    t, long = env.login("kim"), "x" * 201
+    work.clear()
     assert code(env.auth.create_user, env.boss, "new", "새", "viewer", long) == "invalid"
     assert code(env.auth.change_password, env.kim, env.pw["kim"], long, t) == "invalid"
     assert code(env.auth.reset_password, env.boss, env.kim["id"], long) == "invalid"
-    assert env.row(env.kim)["fail_count"] == 1                      # 틀린 비밀번호로 셈
+    assert work == []
+
+
+@pytest.fixture()
+def full(monkeypatch):
+    """계산 자리가 모두 찬 때."""
+    monkeypatch.setattr(A, "SLOT_WAIT", 0.05)
+    for _ in range(A.HASHES_AT_ONCE):
+        assert A._slots.acquire(timeout=5)
+    yield
+    A._slots.release(A.HASHES_AT_ONCE)
+
+
+def test_wait_for_a_slot_is_limited(env, request):
+    assert A.SLOT_WAIT == 10
+    kim, boss = env.login("kim"), env.login("boss")
+    before = env.db.q("SELECT * FROM audit")
+    request.getfixturevalue("full")
+    for fn, args in ((env.auth.login, ("kim", new_pw(), "")), (env.auth.login, ("nobody", new_pw(), "")), (env.auth.unlock, (boss, new_pw())),
+                     (env.auth.change_password, (env.kim, new_pw(), new_pw(), kim)), (env.auth.reset_password, (env.boss, env.kim["id"], new_pw()))):
+        e = fails(fn, *args)
+        assert e.code == "busy" and "잠시 뒤" in str(e)
+    assert env.db.q("SELECT * FROM audit") == before and env.row(env.kim)["fail_count"] == env.row(env.boss)["fail_count"] == 0
+
+
+def test_login_rehashes_with_the_cost_of_now(env, work, monkeypatch):
+    old = env.row(env.kim)["pw_hash"]
+    monkeypatch.setattr(A, "COST", (2 ** 5, 8, 1))
+    env.wrong()
+    assert env.row(env.kim)["pw_hash"] == old
+    env.login("kim")
+    new = env.row(env.kim)["pw_hash"]
+    assert new.startswith("scrypt$32$8$1$")
+    work.clear()
+    assert env.auth.session(env.login("kim")) and env.row(env.kim)["pw_hash"] == new and len(work) == 1
+
+
+def test_rehash_never_overwrites_a_newer_password(env, monkeypatch):
+    monkeypatch.setattr(A, "COST", (2 ** 5, 8, 1))
+    fresh, real = new_pw(), A._hash
+
+    def slow(pw):
+        if pw == env.pw["kim"]:
+            env.auth.reset_password(env.boss, env.kim["id"], fresh)
+        return real(pw)
+    monkeypatch.setattr(A, "_hash", slow)
+    env.login("kim")
+    assert code(env.auth.login, "kim", env.pw["kim"], "") == "login"
+    assert env.auth.login("kim", fresh, "")
+
+
+@pytest.mark.parametrize("broken", ["slot", "write"])
+def test_login_survives_a_failed_rehash(env, monkeypatch, caplog, broken):
+    old, real = env.row(env.kim)["pw_hash"], env.db.tx
+    monkeypatch.setattr(A, "COST", (2 ** 5, 8, 1))
+
+    def no_slot(pw):
+        raise AuthError("busy", "x")
+
+    def no_write(**kw):
+        if env.db.q("SELECT * FROM sessions"):                      # 로그인은 저장됨 — 그다음 쓰기
+            raise DBError(f"못 씀 {env.pw['kim']}")
+        return real(**kw)
+    monkeypatch.setattr(*((A, "_hash", no_slot) if broken == "slot" else (env.db, "tx", no_write)))
+    assert env.auth.session(env.login("kim"))["id"] == env.kim["id"] and env.row(env.kim)["pw_hash"] == old
+    assert len(caplog.records) == 1 and env.pw["kim"] not in caplog.text
+
+
+SALT, H = "A" * 22 + "==", "A" * 43 + "="
+
+
+@pytest.mark.parametrize("stored", [
+    "", "x", "scrypt$16$8$1", f"scrypt$a$8$1${SALT}${H}", f"scrypt$16$8$1$*${H}", f"scrypt$16$8$1${SALT}$", f"bcrypt$16$8$1${SALT}${H}",
+    f"scrypt$17$8$1${SALT}${H}", f"scrypt$-16$8$1${SALT}${H}", f"scrypt$16$0$1${SALT}${H}", f"scrypt$16$8$0${SALT}${H}",
+    f"scrypt${2 ** 20}$8$1${SALT}${H}", f"scrypt$16$8$100000${SALT}${H}", f"scrypt$16$100000$1${SALT}${H}", f"scrypt$65536$1$1${SALT}${H}"])
+def test_unusable_stored_hash_fails_like_a_wrong_password(env, work, caplog, stored):
+    with env.db.tx() as c:
+        c.execute("UPDATE users SET pw_hash=? WHERE id=?", (stored, env.kim["id"]))
+    work.clear()
+    e = fails(env.auth.login, "kim", env.pw["kim"], "")
+    assert (e.code, str(e)) == ("login", A.LOGIN_FAILED) and [c for _, c in work] == [A.COST]
+    assert env.row(env.kim)["fail_count"] == 1
+    [r] = caplog.records
+    assert r.args == (env.kim["id"],) and (len(stored) < 5 or stored not in r.getMessage())
+
+
+def test_memory_cap_is_fixed(env, monkeypatch):
+    seen, real = [], A.hashlib.scrypt
+    monkeypatch.setattr(A.hashlib, "scrypt", lambda pw, **k: (seen.append(k["maxmem"]), real(pw, **k))[1])
+    env.login("kim")
+    assert seen == [128 * 2 ** 20]
 
 
 def test_nfc_and_nfd_are_the_same(env):
@@ -264,6 +375,17 @@ def test_password_changed_while_checking(env, monkeypatch):
     assert env.auth.login("kim", fresh, "")[1]["must_change"] is True
 
 
+def test_stopped_while_checking(env, monkeypatch):
+    real = A.hashlib.scrypt
+
+    def slow(*a, **k):
+        env.auth.update_user(env.boss, env.kim["id"], None, None, False)
+        return real(*a, **k)
+    monkeypatch.setattr(A.hashlib, "scrypt", slow)
+    assert code(env.auth.login, "kim", env.pw["kim"], "") == "login"
+    assert env.db.q("SELECT * FROM sessions") == [] and env.audit("login") == []
+
+
 # ---------------------------------------------------------------- 세션
 def test_session_unknown(env):
     for t in (None, "", "x", 3, "\ud800", secrets.token_urlsafe(32)):
@@ -372,6 +494,21 @@ def test_unlock_is_for_admins(env):
     env.auth.unlock(t, env.pw["two"])
     env.auth.update_user(env.boss, two["id"], None, "editor", None)
     assert env.auth.is_unlocked(t) is False and env.auth.session(t)["role"] == "editor"      # 다음 요청부터
+
+
+def test_role_change_closes_the_admin_screen(env):
+    """관리자에서 뺐다가 10분 안에 다시 넣어도 닫혀 있음."""
+    two = env.add("two", "둘", "admin", env.boss)
+    ts, boss = [env.login("two") for _ in range(2)], env.login("boss")
+    for t in ts:
+        env.auth.unlock(t, env.pw["two"])
+    env.auth.unlock(boss, env.pw["boss"])
+    env.auth.update_user(env.boss, two["id"], "새이름", None, None)
+    assert env.auth.is_unlocked(ts[0])                              # 이름만 바꾼 것은 상관없음
+    for role in ("editor", "admin"):
+        env.auth.update_user(env.boss, two["id"], None, role, None)
+    assert [env.auth.is_unlocked(t) for t in ts] == [False] * 2 and env.auth.session(ts[0])["role"] == "admin"
+    assert env.auth.is_unlocked(boss)
 
 
 def test_every_password_check_counts_to_one_lock(env):

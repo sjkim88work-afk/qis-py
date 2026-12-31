@@ -5,6 +5,7 @@
 · 틀린 횟수는 로그인 · 관리자 화면 · 비밀번호 바꾸기를 합쳐 셈. 저장 묶음 안에서 세어 한꺼번에 와도 정확함
 · 비밀번호 계산은 오래 걸려 DB 묶음 밖에서 함. 그사이 바뀐 것 (비밀번호 · 권한 · 중지) 은 묶음 안에서 다시 확인
 · 사용자를 바꾸는 일은 모두 저장 잠금 (db.tx) 안 — DB 가 바쁘면 DBError 가 그대로 나감
+· 확인하는 비밀번호는 무엇이 와도 짧은 글자로 scrypt 한 번 — 계산 없이 빠르게 되풀이할 수 없음
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 import threading
@@ -21,8 +23,11 @@ from datetime import datetime, timedelta, timezone
 from qis.shared import ROLES
 from qis.write.writer import NOBODY
 
-COST = (2 ** 15, 8, 3)              # scrypt 의 n · r · p — 한 번에 32MB. 해시마다 함께 적어 두어 나중에 바꿔도 됨
+log = logging.getLogger("qis.server.auth")
+COST = (2 ** 15, 8, 3)              # scrypt 의 n · r · p — 한 번에 32MB. 바꾸면 옛 해시는 그 사람이 다음에 로그인할 때 새로 만듦
+MAXMEM = 128 * 2 ** 20              # DB 에 적힌 값이 무엇이든 한 번에 이보다 많이 쓰지 않음
 HASHES_AT_ONCE = 4                  # 한꺼번에 계산하는 수 — 로그인이 몰려도 메모리 · CPU 를 다 쓰지 않게
+SLOT_WAIT = 10                      # 그 차례를 기다리는 시간 (초)
 PW_MIN, PW_MAX, NAME_MAX = 8, 200, 100
 USERNAME = re.compile(r"[A-Za-z0-9가-힣._-]{2,40}")      # DB 의 lower() 가 대소문자를 아는 글자만 (영문)
 TOUCH = timedelta(minutes=5)        # 마지막 사용 시각을 적는 간격
@@ -30,13 +35,15 @@ UNLOCK = timedelta(minutes=10)      # 관리자 화면을 열어 두는 시간
 
 LOGIN_FAILED = "아이디 또는 비밀번호가 맞지 않거나, 여러 번 틀려 로그인이 잠시 잠겼습니다"
 WRONG = "비밀번호가 맞지 않거나, 여러 번 틀려 잠시 잠겼습니다"
+CROWDED = "한꺼번에 로그인하는 사람이 많습니다 — 잠시 뒤 다시 하세요"
 NO_SESSION = "로그인이 끝났습니다 — 다시 로그인하세요"
 
 _slots = threading.BoundedSemaphore(HASHES_AT_ONCE)
 
 
 class AuthError(Exception):
-    """거부. code: login (로그인이 필요함 · 실패) · forbidden (권한 없음) · invalid (값이 틀림). 글을 그대로 보여도 됨."""
+    """거부. code: login (로그인이 필요함 · 실패) · forbidden (권한 없음) · invalid (값이 틀림) ·
+    busy (계산이 몰려 하지 않음 — 틀린 횟수로 세지 않음). 글을 그대로 보여도 됨."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -78,8 +85,12 @@ def _role(v) -> str:
 
 # ---------------------------------------------------------------- 비밀번호
 def _scrypt(pw: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    with _slots:
-        return hashlib.scrypt(pw.encode("utf-8", "surrogatepass"), salt=salt, n=n, r=r, p=p, maxmem=256 * n * r, dklen=32)
+    if not _slots.acquire(timeout=SLOT_WAIT):
+        raise AuthError("busy", CROWDED)
+    try:
+        return hashlib.scrypt(pw.encode("utf-8", "surrogatepass"), salt=salt, n=n, r=r, p=p, maxmem=MAXMEM, dklen=32)
+    finally:
+        _slots.release()
 
 
 def _hash(pw: str) -> str:
@@ -88,12 +99,17 @@ def _hash(pw: str) -> str:
     return "$".join(("scrypt", *map(str, COST), base64.b64encode(salt).decode(), base64.b64encode(h).decode()))
 
 
-def _same(pw, stored: str) -> bool:
-    pw = _nfc(pw)
-    if len(pw) > PW_MAX:
-        return False
-    _, n, r, p, salt, h = stored.split("$")
-    return hmac.compare_digest(_scrypt(pw, base64.b64decode(salt), int(n), int(r), int(p)), base64.b64decode(h))
+def _parts(stored: str) -> tuple | None:
+    """저장된 해시 → (n, r, p), salt, 해시. 읽을 수 없거나 계산할 수 없는 값이면 None."""
+    try:
+        kind, *cost, salt, h = stored.split("$")
+        n, r, p = map(int, cost)
+        salt, h = (base64.b64decode(x, validate=True) for x in (salt, h))
+    except ValueError:
+        return None
+    ok = (kind == "scrypt" and 1 <= r <= 32 and 1 <= p <= 16 and 2 <= n < 2 ** (16 * r) and n & (n - 1) == 0
+          and 128 * r * (n + p + 2) <= MAXMEM and len(h) == 32)
+    return ((n, r, p), salt, h) if ok else None
 
 
 def _new_hash(pw, username: str) -> str:
@@ -139,6 +155,28 @@ class Auth:
     # ---- 읽기 (묶음 안에서 부르면 그 묶음으로 읽음) ----
     def _by_name(self, username: str):
         return self.db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (username,)) if username else None
+
+    def _same(self, pw, u) -> bool:
+        """u 의 비밀번호인지. 어떤 값이 와도 (없는 아이디 · 너무 긴 글자 · 읽을 수 없는 해시) 짧은 글자로 scrypt 를 한 번 함."""
+        stored = _parts(u["pw_hash"]) if u else None
+        if u and stored is None:
+            log.warning("사용자 %s 의 비밀번호 해시를 읽을 수 없음", u["id"])
+        pw = _nfc(pw)
+        fits = 0 < len(pw) <= PW_MAX
+        cost, salt, h = stored or _parts(self._dummy)
+        same = hmac.compare_digest(_scrypt(pw if fits else "-", salt, *cost), h)
+        return same and fits and stored is not None
+
+    def _rehash(self, u, pw: str) -> None:
+        """맞은 비밀번호의 해시를 지금의 세기로 — 옛 세기가 남으면 걸린 시간으로 있는 아이디를 알 수 있음. 못 해도 로그인은 그대로."""
+        if _parts(u["pw_hash"])[0] == COST:
+            return
+        try:
+            new = _hash(_nfc(pw))
+            with self.db.tx() as c:                                 # 그사이 바뀐 비밀번호는 덮지 않음
+                c.execute("UPDATE users SET pw_hash=? WHERE id=? AND pw_hash=?", (new, u["id"], u["pw_hash"]))
+        except Exception as e:
+            log.warning("사용자 %s 의 비밀번호 해시를 새로 만들지 못함 (%s)", u["id"], type(e).__name__)
 
     def _by_id(self, uid):
         r = self.db.q1("SELECT * FROM users WHERE id=?", (uid,))
@@ -193,8 +231,9 @@ class Auth:
         """(로그인 열쇠, 사용자). 실패는 모두 같은 AuthError('login')."""
         username = _username(username)
         while True:
+            token = None
             u = self._by_name(username)
-            same = _same(password, u["pw_hash"] if u else self._dummy)
+            same = self._same(password, u)
             with self.db.tx() as c:
                 now_u = self._by_name(username)
                 if now_u and (u is None or u["pw_hash"] != now_u["pw_hash"]):
@@ -207,8 +246,10 @@ class Auth:
                     c.execute("INSERT INTO sessions(token_hash,user_id,created_at,last_seen,expires_at) VALUES(?,?,?,?,?)",
                               (_token_hash(token), now_u["id"], _ts(now), _ts(now), _ts(now + self._idle)))
                     self._audit(c, now_u, "login", now_u["username"], ip=ip)
-                    return token, _user(now_u)
-            raise AuthError("login", LOGIN_FAILED)
+            if token is None:
+                raise AuthError("login", LOGIN_FAILED)
+            self._rehash(now_u, password)
+            return token, _user(now_u)
 
     def session(self, token: str) -> dict | None:
         """이 열쇠의 지금 사용자. 쓸 때마다 idle_hours 가 다시 시작됨. 진행 중인 저장을 기다리지 않음."""
@@ -235,7 +276,7 @@ class Auth:
         """who(): 이 일을 할 수 있는 지금의 사용자 (아니면 AuthError) · done(c, u): 맞으면 같은 묶음에서 할 일."""
         while True:
             u = who()
-            same = _same(password, u["pw_hash"])
+            same = self._same(password, u)
             with self.db.tx() as c:
                 now_u = who()
                 if now_u["pw_hash"] != u["pw_hash"]:
@@ -318,6 +359,8 @@ class Auth:
                       (new["name"], new["role"], new["state"], _ts(self._clock()), uid))
             if (old["role"], old["state"]) == ("admin", "on") and not self.db.q1("SELECT 1 x FROM users WHERE role='admin' AND state='on'"):
                 raise AuthError("invalid", "관리자가 한 명은 있어야 합니다")        # 묶음이 취소되어 원래대로
+            if "role" in ch:                                        # 관리자에서 뺐다가 곧 다시 넣어도 비밀번호를 다시 묻게
+                c.execute("UPDATE sessions SET admin_until=NULL WHERE user_id=?", (uid,))
             if new["state"] != "on":
                 c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
             self._audit(c, me, "user.update", _label(new), uid=uid, detail=ch)
