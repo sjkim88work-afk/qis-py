@@ -1,0 +1,9 @@
+# 서버 이미지 (deploy/server/Dockerfile) 에 보낼 것만 적음 — 화면 코드 · 시험 · 데이터 · .env 는 들어가지 않음
+*
+!qis
+!qis_server
+!requirements-server.txt
+qis/ui
+qis/remote
+qis/resources
+**/__pycache__

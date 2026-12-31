@@ -1,0 +1,28 @@
+# HTTPS 를 받아 app 으로 넘김. 값은 compose.yaml 이 .env 에서 넣음
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	# IP 로 접속하면 이름을 보내지 않음
+	default_sni {$QIS_HOST}
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$QIS_HOST}:8443 {
+	# internal: Caddy 가 만든 인증서 (PC 마다 뿌리 인증서를 넣음) · 또는 "/certs/server.crt /certs/server.key"
+	tls {$QIS_TLS}
+
+	# 저장 하나는 100MiB 까지 — 넘은 것은 app 이 까닭을 적어 거부함. 시간 한도는 두지 않음 (app 이 정함)
+	request_body {
+		max_size 101MiB
+	}
+
+	reverse_proxy app:8000 {
+		transport http {
+			# 쉬던 연결이 끊기는 때에 저장을 보내 결과를 모르게 되는 일이 없게
+			keepalive off
+		}
+	}
+}

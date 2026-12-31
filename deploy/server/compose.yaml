@@ -1,0 +1,87 @@
+# QIS 서버 — 설치 방법은 docs/서버_설치.md, 설정은 .env (견본: .env.example)
+#
+#   PC ──https 8443──> web (Caddy) ──> app (QIS 서버) ──> db (PostgreSQL)
+#
+# 밖으로 여는 포트는 web 의 8443 하나. 장비를 다시 켜면 모두 저절로 켜지고, app 은 db 가 답할 때까지 기다림.
+name: qis
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:                                          # 로그가 디스크를 채우지 않게
+    driver: json-file
+    options: {max-size: 10m, max-file: "5"}
+
+services:
+  db:
+    <<: *common
+    image: postgres:16-bookworm
+    environment:
+      TZ: Asia/Seoul
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      POSTGRES_PASSWORD: ${QIS_DB_ADMIN_PASSWORD:?.env 에 QIS_DB_ADMIN_PASSWORD 를 적으세요}
+      QIS_DB_PASSWORD: ${QIS_DB_PASSWORD:?.env 에 QIS_DB_PASSWORD 를 적으세요}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./db-init.sql:/docker-entrypoint-initdb.d/10-qis.sql:ro
+    networks: [back]
+    stop_grace_period: 2m
+    healthcheck:                                    # -h: 처음 준비하는 동안의 임시 서버는 이 주소로 답하지 않음
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "qis_app", "-d", "qis"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  app:
+    <<: *common
+    image: ${QIS_IMAGE:-qis-server}
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+    init: true                                      # DB 를 기다리는 중에도 멈추라는 신호를 바로 받게
+    cap_drop: [ALL]
+    environment:
+      TZ: Asia/Seoul
+      QIS_SERVER_DB_URL: postgresql://qis_app@db:5432/${QIS_DB_NAME:-qis}
+      PGPASSWORD: ${QIS_DB_PASSWORD:?.env 에 QIS_DB_PASSWORD 를 적으세요}
+      QIS_SERVER_DATA: /data/${QIS_DB_NAME:-qis}    # DB 와 첨부가 늘 짝이 맞게 — 되살린 DB 는 첨부도 새 폴더
+      QIS_SERVER_BACKUP: /backup
+      QIS_SERVER_RULES: ${QIS_RULES:-warn}
+      QIS_SERVER_PROXIES: ${QIS_SUBNET:-172.30.77.0/28}       # web 이 알려 주는 PC 의 주소를 믿음
+    volumes:
+      - data:/data
+      - type: bind
+        source: ${QIS_BACKUP_DIR:?.env 에 QIS_BACKUP_DIR (백업을 둘 폴더) 를 적으세요}
+        target: /backup
+        bind: {create_host_path: false}             # 폴더가 없으면 켜지 않음 — 빠진 디스크 자리에 백업하지 않게
+    networks: [front, back]
+    depends_on:
+      db: {condition: service_healthy}
+    stop_grace_period: 6m                           # 하던 저장을 마칠 때까지 (서버는 300초까지 기다림)
+
+  web:
+    <<: *common
+    image: caddy:2
+    environment:
+      QIS_HOST: ${QIS_HOST:?.env 에 QIS_HOST (PC 가 접속할 이름이나 IP) 를 적으세요}
+      QIS_TLS: ${QIS_TLS:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy:/data
+    ports: ["${QIS_PORT:-8443}:8443"]
+    networks: [front]
+    depends_on: [app]
+
+networks:
+  front:
+    ipam:
+      config: [{subnet: "${QIS_SUBNET:-172.30.77.0/28}"}]
+  back:
+    internal: true                                  # DB 는 밖으로도 나가지 못함
+
+volumes:
+  db:
+  data:
+  caddy:

@@ -52,6 +52,15 @@ jobs:
         run: |
           python -m pytest tests/server -q -rs | tee server.txt
           if grep -qE '[0-9]+ skipped' server.txt; then echo "건너뛴 시험이 있습니다"; exit 1; fi
+  container:                                      # 서버 설치 (deploy/server) — 이미지 · HTTPS · 저장 · 백업 · 되살리기. 하는 일은 모두 스크립트에
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash tools/server_smoke.sh
   build:
     strategy:
       fail-fast: false

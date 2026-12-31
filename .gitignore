@@ -11,3 +11,5 @@ data/
 .venv/
 venv/
 .DS_Store
+deploy/server/.env
+deploy/server/certs/
