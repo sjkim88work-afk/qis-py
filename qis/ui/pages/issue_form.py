@@ -404,7 +404,7 @@ class IssueDialog(LinkedDefects, QDialog):
             r = _reason(self, q["title"], body, "종결 사유", q["ph"])
             if r is None:
                 return ""
-            self._save(again.build(self.db, self, "save", lambda: IF.close_issue(self.db, self.iid, r)))
+            self._save(again.build(self.db, self, ("close", r), lambda: IF.close_issue(self.db, self.iid, r)))
         elif k == "defect":
             self.add_defect()
         elif k == "qrqc":
@@ -485,7 +485,7 @@ class IssueDialog(LinkedDefects, QDialog):
     def reopen(self) -> bool:
         no = (self.db.by_id("issues", self.iid) or {}).get("no")
         r = _reason(self, f"{no} 이슈를 다시 열까요?", "", "다시 여는 사유", "예: 동일 현상 재발")
-        return r is not None and self._save(again.build(self.db, self, "save", lambda: IF.reopen_issue(self.db, self.iid, r)))
+        return r is not None and self._save(again.build(self.db, self, ("reopen", r), lambda: IF.reopen_issue(self.db, self.iid, r)))
 
     def delete(self) -> bool:
         if not delete_issue(self, self.db, self.writer, self.iid, self.notify):

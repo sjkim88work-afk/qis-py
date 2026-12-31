@@ -19,7 +19,7 @@ def db(monkeypatch):
     from qis.domain import defect_form as DF
     ticks = iter(range(100))
     monkeypatch.setattr(DF, "_now_iso", lambda: f"t{next(ticks)}")
-    return NS(revs={}, trying=None)
+    return NS(revs={}, trying=None, read_no=0)
 
 
 def press(db, owner, make, **how):
@@ -58,7 +58,7 @@ def test_shown_or_refused_and_read_again_builds_new(db):
     two = press(db, w, made, unsure=True)
     assert not set(ids(one)) & set(ids(two))
     assert press(db, w, made) == two == press(db, w, made)      # 거부됐지만 아직 새로 읽지 않음
-    db.revs = dict(db.revs)
+    db.read_no += 1
     assert press(db, w, made) != two
 
 
@@ -72,7 +72,7 @@ def test_owners_and_other_changes_do_not_mix(db):
 
 
 def test_solo_never_replays():
-    db, w = NS(revs=None, trying=None), NS()
+    db, w = NS(revs=None, trying=None, read_no=0), NS()
     one = press(db, w, made, unsure=True)
     assert press(db, w, made) != one and not vars(w)
 
@@ -84,3 +84,37 @@ def test_tape_ends_with_the_build(db):
     with pytest.raises(ValueError):
         again.build(db, NS(), "k", bad)
     assert uid() != uid() and Db.trying is None
+
+
+def test_other_kind_of_record_never_gets_the_id(db):
+    """같은 열쇠로 다른 종류의 기록을 만들면 앞의 번호를 쓰지 않음."""
+    w = NS()
+    act = lambda: NS(changes=[("actions", (i := uid()), {"id": i})])  # noqa: E731
+    log = lambda: NS(changes=[("cases", "c1", {"id": "c1", "logs": [{"id": uid()}]})])  # noqa: E731
+    one = press(db, w, act, unsure=True)
+    two = press(db, w, log, unsure=True)
+    assert two[0][2]["logs"][0]["id"] != one[0][1]
+    three = press(db, w, act)
+    assert three[0][1] not in (one[0][1], two[0][2]["logs"][0]["id"])
+
+
+def test_only_its_own_key_is_settled(db):
+    w = NS()
+    one = press(db, w, made, unsure=True)
+    b = again.build(db, w, "other", made)
+    again.settle(db, b.changes, ok=True, unsure=False)
+    assert press(db, w, made) == one
+
+
+def test_new_clock_after_a_read_or_minutes(db, monkeypatch):
+    w, now = NS(), [1000.0]
+    monkeypatch.setattr(again.time, "time", lambda: now[0])
+    one = press(db, w, made, unsure=True)
+    now[0] += 60
+    assert press(db, w, made, unsure=True) == one
+    db.read_no += 1
+    two = press(db, w, made, unsure=True)
+    assert ids(two) == ids(one) and two != one and press(db, w, made, unsure=True) == two
+    now[0] += again.FRESH + 1
+    three = press(db, w, made, unsure=True)
+    assert ids(three) == ids(one) and three != two

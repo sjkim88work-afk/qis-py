@@ -297,6 +297,7 @@ class MainWindow(QMainWindow):
         try:
             if self.store.seq() == self.db.seq:
                 self._title()
+                self.db.read_no += 1
                 self._seen()
                 return False
             new = Db.from_store(self.store, lock=self.writer is not None)

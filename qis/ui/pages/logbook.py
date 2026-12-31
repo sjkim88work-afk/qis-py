@@ -139,7 +139,7 @@ class ListDialog(QDialog):
 
     def add(self) -> bool:
         name = " ".join(self.e_new.text().split())
-        if not self._save(again.build(self.db, self, "kinds", lambda: ST.add_log_item(self.db, self.which, self.kind, name))):
+        if not self._save(again.build(self.db, self, ("add", self.which, self.kind, name), lambda: ST.add_log_item(self.db, self.which, self.kind, name))):
             return False
         self.last = name
         self.e_new.clear()
@@ -150,7 +150,7 @@ class ListDialog(QDialog):
         if not it:
             return False
         name = it[0].text()
-        if not self._save(again.build(self.db, self, "kinds", lambda: ST.del_log_item(self.db, self.which, self.kind, name))):
+        if not self._save(again.build(self.db, self, ("del", self.which, self.kind, name), lambda: ST.del_log_item(self.db, self.which, self.kind, name))):
             return False
         if self.last == name:
             self.last = ""
@@ -646,17 +646,17 @@ class LogDialog(QDialog):
             q = (f"이 기록을 삭제할까요?\n\n{G.lg_when(x)} · {x.get('kind') or ''}{' · 취소됨' if x.get('void') else ''}\n{str(x.get('text') or '')[:60]}\n\n"
                  "삭제하면 실행 기록과 기록 출력에서 바로 사라집니다.")
             if QMessageBox.question(self, "기록 삭제", q) == QMessageBox.Yes:
-                self._persist(self._built(lambda bk: G.del_log(self.db, bk, i)))
+                self._persist(self._built(("del", x.get("id")), lambda bk: G.del_log(self.db, bk, i)))
         else:
-            b = self._built(lambda bk: G.move_log(self.db, bk, i, -1 if k == "up" else 1))
+            b = self._built(("move", k, self.book.own[i].get("id")), lambda bk: G.move_log(self.db, bk, i, -1 if k == "up" else 1))
             if self._persist(b):
                 self.select_own(i)
 
-    def _built(self, make):
-        """make(기록장) 의 저장 묶음. 두 번 만들 수 있으므로 사본으로 — 새 건 (deferred) 은 저장하지 않고 self.book 에 바로."""
+    def _built(self, what: tuple, make):
+        """make(기록장) 의 저장 묶음. what: 하는 일과 그 기록 · 적은 내용. 두 번 만들 수 있으므로 사본으로 — 새 건 (deferred) 은 저장하지 않고 self.book 에 바로."""
         if self.deferred or self.db.revs is None:
             return make(self.book)
-        return again.build(self.db, self, "log", lambda: make(copy.deepcopy(self.book)))
+        return again.build(self.db, self, what, lambda: make(copy.deepcopy(self.book)))
 
     def commit(self) -> bool:
         """쓰는 칸의 '저장' — 새 기록 · 수정 · 취소 처리."""
@@ -667,16 +667,17 @@ class LogDialog(QDialog):
         coll, oid = self.coll, self.did
         if kind == "add":
             n = G.ncr_target(self.db, self.book) if (not self.to_ncr.isHidden() and self.to_ncr.isChecked()) else None
-            b = self._built(lambda bk: G.add_log(self.db, bk, **self._values(), to_ncr=n is not None))
+            v = self._values()
+            b = self._built(("add", again.mark(v), n is not None), lambda bk: G.add_log(self.db, bk, **v, to_ncr=n is not None))
             if n is not None:
                 coll, oid = "ncrs", n["id"]
         elif kind == "edit":
-            b = self._built(lambda bk: G.edit_log(self.db, bk, self.mode[1], **self._values(), reason=self.e_reason.text()))
+            b = self._built(("edit", self.book.own[self.mode[1]].get("id")), lambda bk: G.edit_log(self.db, bk, self.mode[1], **self._values(), reason=self.e_reason.text()))
             if not b.error and not b.changes and not b.message:      # 바뀐 것 없음 — 그냥 닫음
                 self._mode(None)
                 return True
         else:
-            b = self._built(lambda bk: G.void_log(self.db, bk, self.mode[1], self.e_reason.text()))
+            b = self._built(("void", self.book.own[self.mode[1]].get("id")), lambda bk: G.void_log(self.db, bk, self.mode[1], self.e_reason.text()))
         if self.deferred and self.ev is not None and not b.error:
             self.pending.update({r["id"]: r for r in self.ev.new_recs()})
         if not self._persist(b, files, coll, oid):

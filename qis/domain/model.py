@@ -275,6 +275,7 @@ class Db:
 
     data_dir = None                   # 데이터 폴더 (첨부 저장소 files/ — 출력의 사진 · 첨부 파일 이름). 화면(MainWindow)이 넣음
     trying = None                     # 마지막에 만든 저장 묶음 (qis/domain/again.py)
+    read_no = 0                       # 새로 읽은 (또는 물어보니 바뀐 것이 없던) 횟수
     server_files = None               # 서버의 첨부 (qis.remote.RemoteFiles) — 있으면 data_dir 대신 씀
 
     def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None,
@@ -438,6 +439,7 @@ class Db:
         """새로 읽은 내용으로 바꿈 — 화면들이 쥔 이 객체는 그대로 (함께 쓰기: 다른 사람이 저장한 뒤)."""
         for k in ("c", "settings", "bom", "stored", "read_drops", "revs", "seq"):
             setattr(self, k, getattr(new, k))
+        self.read_no += 1
         self.changed()
 
     def changed(self) -> None:

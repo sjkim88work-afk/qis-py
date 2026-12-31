@@ -5,13 +5,18 @@
   · build() 로 묶음을 만들며 쓴 번호와 시각을 적어 두고 (Tape)
   · 답을 받지 못했으면 (settle(…, unsure=True)) 다음에 만들 때 같은 번호 · 시각을 차례대로 다시 줌 → 내용이 그대로면 똑같은 묶음
   · 그사이 내용이 바뀌었으면 시각은 새로, 번호는 그대로 → 처음 것이 이미 들어가 있어도 두 건이 되지 않음
+  · 새로 읽어 보니 들어가지 않았거나 (read_no) 몇 분이 지났으면 (FRESH) 시각은 새로 — 옛 시각이 '만든 때' 로 남지 않게
+번호는 같은 일에만 다시 줌: 열쇠 (key) 에 하는 일과 그 대상을 넣을 것. 다른 일이 물려받으면 앞의 기록과 번호가 겹쳐 저장되지 않는다.
 혼자 쓰기 · 공유 폴더에서는 저장의 결과를 모르는 일이 없어 적어 둔 것을 다시 쓰지 않음.
 """
 from __future__ import annotations
 
+import hashlib
 import threading
+import time
 from dataclasses import dataclass, field
 
+FRESH = 300                                     # 이보다 오래된 시각은 다시 쓰지 않음 (초)
 _here = threading.local()                       # tape: 지금 만드는 묶음의 Tape
 
 
@@ -23,12 +28,14 @@ class Tape:
     clocks: dict = field(default_factory=dict)
     changes: list = field(default_factory=list)
     sent: dict = field(default_factory=dict)    # 저장됐는지 모르는 기록 → 그때의 rev
-    refused: dict | None = None                 # 다시 보냈다가 거부됨 — 그때의 db.revs
+    born: float = 0.0                           # clocks 를 처음 찍은 때
+    read_no: int = 0                            # 그때까지 새로 읽은 횟수 (db.read_no)
+    refused: int | None = None                  # 다시 보냈다가 거부됨 — 그때의 db.read_no
     at: int = 0
 
-    def shown(self, revs: dict) -> bool:
+    def shown(self, revs: dict, read_no: int) -> bool:
         """새로 읽은 기록으로 그 저장의 결과를 앎 — 새 기록이 있었으면 그 기록이 생겼는지로 (다른 기록은 남도 고칠 수 있음)."""
-        if self.refused is not None and self.refused is not revs:
+        if self.refused is not None and self.refused != read_no:
             return True                         # 거부된 뒤 새로 읽음 — 들어갔으면 이미 보임 (그사이 지워졌으면 같은 번호로는 늘 거부됨)
         new = [k for k, rev in self.sent.items() if not rev]
         return any(k in revs for k in new) if new else any(revs.get(k, 0) > rev for k, rev in self.sent.items())
@@ -73,25 +80,56 @@ def changes_of(out) -> list:
     return list(getattr(out, "changes", None) or [])
 
 
+def mark(*what) -> str:
+    """긴 내용 (가져온 표 …) 을 열쇠에 넣을 짧은 글로."""
+    return hashlib.sha256(repr(what).encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _kinds(changes: list, ids: list) -> dict:
+    """번호 → 그 번호를 가진 것이 놓인 자리 (coll, 칸 이름들) — 기록 · 그 안의 진행 기록 · 조치 … 를 가림."""
+    want, out = set(ids), {}
+
+    def walk(x, at: tuple) -> None:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                for i in (k, v if k == "id" else None):
+                    if isinstance(i, str) and i.removeprefix("c_") in want:
+                        out.setdefault(i.removeprefix("c_"), at if k == "id" else (*at, "*"))
+                walk(v, (*at, k))
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v, at)
+    for coll, i, d in changes:
+        walk({"id": i, **(d or {})}, (coll,))
+    return out
+
+
 def build(db, owner, key, make, given=None):
     """make() 의 결과 — save_changes 에 넘길 묶음. owner: 답을 모르는 동안 기억할 곳 — 창 (창마다 따로) 또는 db (어디서 누르든 같은 일).
-    key: owner 안에서 어떤 일인지. given: 만들 때 따로 넘기는 새 기록의 id (창의 _new_id).
+    key: owner 안에서 어떤 일을 무엇에 하는지 — 기록 하나를 담은 창의 저장은 "save" 로 충분 (내용을 고쳐도 같은 기록). given: 만들 때 따로 넘기는 새 기록의 id (창의 _new_id).
     make 는 두 번 불릴 수 있음: 부를 때마다 같은 결과를 내고 다른 것을 바꾸지 않아야 함."""
     if db.revs is None:
         return make()
     tries = owner.__dict__.setdefault("_tries", {})
     old = tries.get(key)
-    if old is not None and old.shown(db.revs):
+    if old is not None and old.shown(db.revs, db.read_no):
         del tries[key]
         old = None
-    t = db.trying = Tape(tries, key)
+    t = db.trying = Tape(tries, key, born=time.time(), read_no=db.read_no)
     if old is None:
         return t.play(make)
     saved = {i for _, i in db.revs}
-    t.ids, t.clocks, t.sent = [i for i in old.ids if i != given and i not in saved], dict(old.clocks), dict(old.sent)
+    t.ids, t.sent = [i for i in old.ids if i != given and i not in saved], dict(old.sent)
+    if old.read_no == db.read_no and abs(t.born - old.born) < FRESH:
+        now, t.clocks, t.born = t.born, dict(old.clocks), old.born
+        out = t.play(make)
+        if t.changes and all(ch in old.changes for ch in t.changes):      # 함께 가던 정리된 기록은 그사이 저장돼 빠질 수 있음
+            return out
+        t.clocks, t.born = {}, now
     out = t.play(make)
-    if t.changes != old.changes:
-        t.clocks.clear()
+    was, now = _kinds(old.changes, t.ids), _kinds(t.changes, t.ids)
+    if any(was.get(i, k) != k for i, k in now.items()):          # 다른 종류의 기록이 앞의 번호를 받음 → 모두 새 번호로
+        t.ids, t.sent = [], {}
         out = t.play(make)
     return out
 
@@ -110,4 +148,4 @@ def settle(db, changes: list, ok: bool, unsure: bool) -> None:
     elif ok:
         t.tries.pop(t.key, None)
     elif t.key in t.tries:
-        t.tries[t.key].refused = db.revs
+        t.tries[t.key].refused = db.read_no

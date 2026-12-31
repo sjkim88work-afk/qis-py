@@ -1212,6 +1212,186 @@ def test_import_again_from_a_new_window(srv, a, boxes):
     assert same_bytes(srv) and count(srv, "suppliers") == n + 2
 
 
+# 모르는 저장 뒤의 다른 일 — 앞의 번호를 물려받지 않고, 앞의 것을 잊지도 않음
+NO_ANSWER = [lose(), lambda forward: None]                           # 들어갔는데 답을 잃음 · 가지도 않음
+
+
+@pytest.fixture(params=[(0, 0), (1, 0), (0, 1), (1, 1)], ids=["arrived", "lost", "arrived-tidied", "lost-tidied"])
+def case(request, srv, a, boxes, monkeypatch):
+    """RCA 창 · 방금 만든 RCA 하나. w.unsure(): 다음 저장의 결과를 모름. tidied: 읽을 때 정리된 기록이 다음 저장에 함께 감."""
+    from qis.domain import rca_new as N
+    from qis.ui.pages import rca_case
+    monkeypatch.setattr(rca_case, "_confirm", lambda *x, **k: True)
+    d = N.new_case(a.db, {"Title": "RCA"})
+    assert save_changes(a.db, a.w, d.changes)[0]
+    w = rca_case.CaseDialog(a.db, a.w, d.ret)
+    if request.param[1]:
+        x = next(x for x in a.db.c["defects"] if x["id"] == "d3")
+        a.db.put("defects", {**x, "memo": "정리"})
+        a.db.stored["defects"]["d3"]["memo"] = ""
+    w.arrived = not request.param[0]
+    w.unsure = lambda: setattr(srv.gate, "plan", [("/api/sync", NO_ANSWER[request.param[0]])] * 2)
+    srv.gate.seen.clear()
+    yield w
+    w.deleteLater()
+
+
+def acts(srv, w) -> list:
+    return sorted(x["Title"] for x in (json.loads(r["data"]) for r in srv.rows("SELECT data FROM records WHERE coll='actions' AND deleted=0", ()))
+                  if x.get("CaseId") == w.cid)
+
+
+def test_another_action_after_an_unknown_one(srv, a, boxes, case):
+    n = len(acts(srv, case))
+    case.unsure()
+    assert not case.add_act() and "확인하지 못했습니다" in boxes[-1]
+    told = len(boxes)
+    assert case.ghost("발생대책", "볼트 교체", "") is True and len(boxes) == told and "등록했습니다" in case.msg.text()
+    assert "볼트 교체" in acts(srv, case) and len(acts(srv, case)) == n + 1 + case.arrived
+    log = [x for x in srv.rec("cases", case.cid)["Log"] if "볼트 교체" in x["text"]]
+    assert len(log) == 1 and srv.rec("actions", log[0]["actId"])["Title"] == "볼트 교체"
+
+
+def test_two_ghosts_after_an_unknown_one(srv, a, boxes, case):
+    case.unsure()
+    assert not case.ghost("발생대책", "가", "")
+    first = case.ghost("발생대책", "나", "")
+    if case.arrived:                                                # 첫 저장이 RCA 기록도 고쳤으므로 거부되고 알림 → 새로 읽은 뒤에는 됨
+        assert not first and "앞서 보낸 저장이" in boxes[-1] and acts(srv, case).count("나") == 0
+        a.pull()
+        assert case.ghost("발생대책", "나", "")
+    else:
+        assert first and case.ghost("발생대책", "가", "")
+    assert acts(srv, case).count("가") == 1 and acts(srv, case).count("나") == 1
+
+
+@pytest.mark.parametrize("between", ["field", "ghost", "analysis"])
+def test_add_again_after_another_save_makes_one(srv, a, boxes, case, between):
+    """모르는 '+ 조치 추가' → 다른 저장이 됨 → 다시 '+ 조치 추가' — 조치는 하나."""
+    n = len(acts(srv, case))
+    case.unsure()
+    assert not case.add_act()
+    assert {"field": lambda: case.set("Title", "고침"), "ghost": lambda: case.ghost("발생대책", "나", ""),
+            "analysis": lambda: case.ana_add("5why")}[between]()
+    assert case.add_act() is True, boxes[-1]
+    assert len(acts(srv, case)) == n + 1 + (between == "ghost") and acts(srv, case).count("") == 1
+    a.pull()
+    assert case.add_act() and acts(srv, case).count("") == 2       # 결과를 본 뒤에는 새 조치
+
+
+def test_action_list_remembers_each_edit(srv, a, boxes, case):
+    """조치 목록 — 한 칸의 결과를 모르는 채 다른 조치를 고쳐도, 다시 고친 것이 거부되지 않음."""
+    from qis.ui.pages.rca import RcaPage
+    assert case.add_act() and case.add_act()
+    x, y = [r["id"] for r in a.db.c["actions"] if r.get("CaseId") == case.cid]
+    page = RcaPage(a.db, a.w)
+    case.unsure()
+    assert not page.act_set(x, "ActionStatus", "완료")
+    assert page.act_set(y, "Owner", "이") and page.act_set(y, "ActionStatus", "완료")
+    assert page.act_set(x, "ActionStatus", "완료"), boxes[-1]
+    assert [srv.rec("actions", i)["ActionStatus"] for i in (x, y)] == ["완료"] * 2
+    page.deleteLater()
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_two_log_entries_on_purpose(srv, a, boxes, arrived):
+    from qis.ui.pages.logbook import LogDialog
+    from qis.ui.pages.ncr_actions import Actions
+    assert a.save("issues", issue("ix1"))[0] and a.save("ncrs", {"id": "nx1", "no": "N-1", **NCR, "notifyDate": "2026-11-20"})[0]
+    w = LogDialog(a.db, a.w, "ix1", kind="issue")
+    act = Actions(None, a.db, a.w, boxes.append, lambda: None, ask=lambda *x, **k: True)
+
+    def write(text):
+        w._mode(("add",))
+        w.e_text.setPlainText(text)
+        return w.commit()
+
+    def nudge(text):
+        return act.nudge("nx1", {"method": "전화", "party": "협력사", "text": text})
+    for go, coll, rid in ((write, "issues", "ix1"), (nudge, "ncrs", "nx1")):
+        srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+        assert not go("하나")
+        if not go("둘"):
+            assert arrived and "앞서 보낸 저장이" in "".join(boxes)
+            a.pull()
+            w._reload()
+            assert go("둘")
+        logs = [x for x in srv.rec(coll, rid)["logs"] if x["text"] in ("하나", "둘")]
+        assert sorted(x["text"] for x in logs) == (["둘", "하나"] if arrived else ["둘"]) and len({x["id"] for x in logs}) == len(logs)
+        if not arrived:
+            assert go("하나") and len({x["id"] for x in srv.rec(coll, rid)["logs"]}) == len(srv.rec(coll, rid)["logs"])
+    w.deleteLater()
+
+
+def test_another_file_after_an_unknown_import(srv, a, boxes):
+    from qis.ui.pages.master_imp import MasterImportDialog
+
+    def go(name):
+        w = MasterImportDialog(a.db, "sup", a.w)
+        w.paste.setPlainText(f"업체명\t담당자\n{name}\t김")
+        w._pasted()
+        return w.apply()
+    unsure(srv)
+    assert not go("새회사하나") and go("새회사둘") and go("새회사하나"), boxes
+    names = [json.loads(r["data"])["name"] for r in srv.rows("SELECT data FROM records WHERE coll='suppliers' AND deleted=0", ())]
+    assert names.count("새회사하나") == names.count("새회사둘") == 1
+
+
+@pytest.mark.parametrize("how", ["read", "same", "later", "now"])
+def test_created_time_of_a_late_second_press(srv, a, boxes, monkeypatch, how):
+    """가지 않은 저장을 한참 뒤 다시 누름 — 만든 시각은 다시 누른 때. 바로 누르면 같은 바이트."""
+    from qis.domain import again, defect_form as DF
+    monkeypatch.setattr(DF, "_now_iso", lambda: "2026-11-20T00:00:00.000Z")
+    w = _issue(a)
+    srv.gate.plan = [("/api/sync", NO_ANSWER[1])] * 2
+    assert not w.save()
+    rid = json.loads(srv.gate.paths()[0][3])["changes"][-1]["id"]
+    monkeypatch.setattr(DF, "_now_iso", lambda: "2026-11-20T09:00:00.000Z")
+    if how == "read":
+        a.pull()
+    elif how == "same":
+        a.db.read_no += 1                                           # 주 창이 물어봤더니 바뀐 것이 없음
+    elif how == "later":
+        real = again.time.time
+        monkeypatch.setattr(again.time, "time", lambda: real() + 9 * 3600)
+    assert w.save() is True
+    assert srv.rec("issues", rid)["createdAt"][11:13] == ("00" if how == "now" else "09") and same_bytes(srv) == (how == "now")
+    w.deleteLater()
+
+
+def test_check_without_news_counts_as_a_read(srv, main, a):
+    n = main.db.read_no
+    main.built("report")._rev_pending.clear()
+    assert not main.pull() and main.db.read_no == n + 1
+
+
+@pytest.mark.parametrize("why", ["conflict", "forbidden"])
+def test_refused_new_record_is_told(srv, a, b, boxes, why):
+    """고친 기록과 함께 새로 만든 기록이 거부됨 — 조용히 빠지지 않고, 묶음 전체를 저장하지 않고 알림."""
+    assert a.save("issues", issue("ix1"))[0]
+    b.save("actions", {"id": "ac9", "Title": "남의 것"})
+    if why == "forbidden":
+        real = a.w.sync
+
+        def sync(ch, **k):
+            out = real([c for c in ch if c["coll"] != "actions"], **{**k, "guard": None})
+            return {**out, "results": [*out["results"], {"coll": "actions", "id": "ac9", "ok": False, "error": "forbidden", "message": "권한 없음"}]}
+        a.w.sync = sync
+    ok, err, _ = save_changes(a.db, a.w, [("issues", "ix1", issue("ix1", title="고침")), ("actions", "ac9", {"id": "ac9", "Title": "내 것"})], main=("issues", "ix1"))
+    assert not ok and err
+    if why == "conflict":
+        assert srv.rec("issues", "ix1")["title"] != "고침" and srv.rec("actions", "ac9")["Title"] == "남의 것"
+
+
+def test_refused_tidied_record_stays_quiet(srv, a, b):
+    """읽을 때 정리된 다른 기록이 거부된 것은 전과 같이 말하지 않음."""
+    assert a.save("issues", issue("ix1"))[0] and a.save("issues", issue("ix2"))[0]
+    b.pull()
+    assert b.save("issues", issue("ix2", title="남이 고침"))[0]
+    got = save_changes(a.db, a.w, [("issues", "ix1", issue("ix1", title="고침")), ("issues", "ix2", issue("ix2", title="정리"))], main=("issues", "ix1"))
+    assert got == (True, "", []) and srv.rec("issues", "ix1")["title"] == "고침"
+
+
 # ---------------------------------------------------------------- 주 창: 저장됐는지 모를 때 저절로 다시 보내지 않음
 @pytest.fixture()
 def main(srv, a, boxes, tmp_path):

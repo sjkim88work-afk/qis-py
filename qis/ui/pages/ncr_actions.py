@@ -41,8 +41,9 @@ class Actions:
         self.on_start = on_start or (lambda: None)      # 빠른 처리를 시작할 때 (목록: 앞의 '지금 평가하기' 단추를 숨김 — 다른 NCR 을 가리키지 않게)
         self.ask = ask or (lambda title, body, ok, alt="": ask_box(parent, title, body, ok, alt))
 
-    def _built(self, nid: str, make):
-        return again.build(self.db, self.db, ("ncrs", nid), make)
+    def _built(self, nid: str, what: tuple, make):
+        """what: 하는 일과 적은 내용 — 내용이 다른 독촉 둘은 서로 다른 기록."""
+        return again.build(self.db, self.db, ("ncrs", nid, *what), make)
 
     def _save(self, b, nid: str, main: bool = True, undo: bool = False) -> bool:
         if b.error:
@@ -78,7 +79,7 @@ class Actions:
         if not self.ask(A.question(self.db, "notify", nid), f"{n.get('no')} · {sup_name(self.db, n.get('supplierId'))}\n\n"
                         f"오늘({self.db.today}) 날짜로 통보 완료를 기록하고, 대책 요청일 · 회신 기한을 다시 계산합니다.", "통보 완료"):
             return False
-        return self._save(self._built(nid, lambda: A.quick_notify(self.db, nid)), nid)
+        return self._save(self._built(nid, ("quick_notify",), lambda: A.quick_notify(self.db, nid)), nid)
 
     def reply(self, nid: str) -> bool:
         """회신 접수 (회신이 있고 보완요청이면 재회신 접수)."""
@@ -96,7 +97,7 @@ class Actions:
             return False
         if not r:
             return False
-        return self._save(self._built(nid, lambda: A.quick_reply(self.db, nid)), nid)
+        return self._save(self._built(nid, ("quick_reply",), lambda: A.quick_reply(self.db, nid)), nid)
 
     def nudge(self, nid: str, values: dict | None = None) -> bool:
         """독촉 기록 — 창에서 방법 · 상대 · 내용을 고르고 저장 (values 를 주면 창 없이: 시험용)."""
@@ -111,7 +112,7 @@ class Actions:
                 return False
             values, mail = dlg.values(), dlg.mail.isChecked() if dlg.mail else False
         v = {**d, **values}
-        b = self._built(nid, lambda: A.nudge(self.db, nid, v["method"], v["party"], v["text"]))
+        b = self._built(nid, ("nudge", v["method"], v["party"], v["text"]), lambda: A.nudge(self.db, nid, v["method"], v["party"], v["text"]))
         if b.error:
             QMessageBox.warning(self.parent, "저장 전 확인", b.error)
             return False
@@ -133,7 +134,7 @@ class Actions:
         if not self.ask(q, "· 이번 검증 결과(무효)와 검증 LOT는 이력으로 남깁니다\n· 대책서 회신 · 승인을 비우고 오늘 날짜로 대책서를 다시 요청합니다\n"
                            "· 에스컬레이션 횟수에 계속 포함됩니다", "재대책 요청"):
             return False
-        return self._save(self._built(nid, lambda: A.rework(self.db, nid)), nid)
+        return self._save(self._built(nid, ("rework",), lambda: A.rework(self.db, nid)), nid)
 
     def force(self, nid: str, values: dict | None = None) -> bool:
         """강제 종결 — 창에서 사유를 고르고 저장 (values 를 주면 창 없이: 시험용)."""
@@ -145,7 +146,7 @@ class Actions:
             if not dlg.exec():
                 return False
             values = dlg.values()
-        return self._save(self._built(nid, lambda: A.force_close(self.db, nid, values["reason"], values.get("text", ""))), nid, undo=True)
+        return self._save(self._built(nid, ("force_close", values["reason"], values.get("text", "")), lambda: A.force_close(self.db, nid, values["reason"], values.get("text", ""))), nid, undo=True)
 
     def unforce(self, nid: str) -> bool:
         self.on_start()
@@ -154,7 +155,7 @@ class Actions:
         n = self.db.by_id("ncrs", nid)
         if not self.ask(f"{n.get('no')} 강제 종결을 취소할까요?", "강제 종결 전 단계로 돌아갑니다. 강제 종결했던 기록은 이력에 남습니다.", "강제 종결 취소"):
             return False
-        return self._save(self._built(nid, lambda: A.unforce(self.db, nid)), nid)
+        return self._save(self._built(nid, ("unforce",), lambda: A.unforce(self.db, nid)), nid)
 
     def delete(self, nid: str) -> bool:
         self.on_start()
@@ -163,7 +164,7 @@ class Actions:
             return False
         if not self.ask(q, "\n".join(A.delete_info(self.db, nid)) + "\n\n삭제 후 10초 안에 되돌릴 수 있습니다. 첨부 파일은 남겨 둡니다.", "삭제"):
             return False
-        return self._save(self._built(nid, lambda: A.delete_ncr(self.db, nid)), nid, undo=True)
+        return self._save(self._built(nid, ("delete_ncr",), lambda: A.delete_ncr(self.db, nid)), nid, undo=True)
 
     def rca(self, nid: str) -> str:
         """RCA 요청 · 열기. 돌려줌: 한 일 (open · link · none · new · '')."""
@@ -176,7 +177,7 @@ class Actions:
             if dlg is not None and dlg.changed:
                 self.refresh()
         elif k == "link" and self.can():
-            if self._save(self._built(nid, lambda: A.rca_link(self.db, nid)), nid):
+            if self._save(self._built(nid, ("rca_link",), lambda: A.rca_link(self.db, nid)), nid):
                 self.notify(f"RCA {t['case'].get('CaseNo') or ''} 에 이 NCR 을 연결했습니다 (연결 불량의 RCA)")
         elif k == "none":
             QMessageBox.information(self.parent, "RCA", t["message"])

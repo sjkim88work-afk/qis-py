@@ -191,7 +191,7 @@ class CheckView(QWidget):
         body = [*(f"{K.sup_name(db, p)} · {day}" for p, day in ok), "", "계획일은 그 달의 마지막 평일로 넣습니다. 날짜가 정해지면 심사 창에서 고치세요.", *left]
         if not _confirm(self, f"{y}년 심사 계획 {len(ok)}건을 만들까요?", "\n".join(body), ok="만들기"):
             return False
-        b = again.build(db, db, ("make_plans", y), lambda: K.make_plans(db, y))
+        b = again.build(db, db, ("make_plans", y, tuple((p.get("id"), day) for p, day in ok)), lambda: K.make_plans(db, y))
         t = Track(db, self.writer)
         done, err, warns = t.save(b.changes, main=[(c, i) for c, i, _d in b.changes]) if not b.error else (False, b.error, [])
         if not done:

@@ -61,6 +61,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패.
     서버에 저장할 때 (qis.remote.RemoteWriter) 는 답이 올 때까지 기다림. 연결 · 로그인 · 서버의 거부는 (False, 글, []) — 메모리는 그대로."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
+    if mains is not None and db.revs is not None:        # 이번에 새로 만든 기록은 늘 주된 기록 — 거부됐는데 저장했다고 하지 않게
+        mains += [(c, i) for c, i, d in changes if d is not None and not db.revs.get((c, i)) and (c, i) not in mains]
     # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
     # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
     drops = set(getattr(db, "read_drops", []))
@@ -144,7 +146,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     again.settle(db, changes, ok=not main_err, unsure=False)
-    return not main_err, "\n".join(main_err), notes
+    return not main_err, "\n".join(main_err if db.revs is None else dict.fromkeys(main_err)), notes
 
 
 class DefectForm(QDialog):

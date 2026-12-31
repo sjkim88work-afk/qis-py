@@ -281,7 +281,7 @@ class MasterImportDialog(_Base):
         if self.readonly_reason:
             QMessageBox.information(self, "보기 전용", self.readonly_reason)
             return False
-        res = again.build(self.db, self.db, "master_imp", lambda: MI.mi_apply(self.db, self.st, self.now, self.ids))
+        res = again.build(self.db, self.db, ("master_imp", self.kind, again.mark(self.st.rows)), lambda: MI.mi_apply(self.db, self.st, self.now, self.ids))
         b = res.built
         if b.error:
             QMessageBox.information(self, "등록하지 않았습니다", b.error)
