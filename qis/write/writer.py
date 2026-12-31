@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import getpass
 import json
+import logging
 import os
 import re
 import sqlite3
 import uuid
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,12 +24,15 @@ from . import checks, docno
 from .relational import REL_VERSION, Relational
 from ..paths import DB_NAME, ConfigError, db_path as _db_path, read_qis_json
 
+log = logging.getLogger("qis.writer")
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections", "saudits", "sapicks")
 DOCS = ("settings", "bom")
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
 MODES = ("warn", "enforce", "off")
 SOLO_USER = "local"
+STOPPED = "사용이 중지된 계정입니다 — 관리자에게 말하세요"
+NOBODY = {"id": None, "username": "", "name": "", "role": ""}      # load_user 가 찾지 못한 사용자
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
              "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
@@ -105,12 +110,6 @@ def diff(old: dict | None, new: dict | None) -> dict:
     return out
 
 
-def _json_text(col: str, key: str) -> str:
-    if not col.replace("_", "").isalnum() or not key.replace("_", "").isalnum():
-        raise ValueError("허용되지 않는 이름")
-    return f"json_extract({col},'$.{key}')"
-
-
 class _Conn:
     """v6 SqliteDB 와 같은 연결 설정 · 묶음 (relational.py 가 쓰는 q · q1 · tx · get_meta 포함)."""
 
@@ -130,7 +129,8 @@ class _Conn:
         self.conn.execute("PRAGMA synchronous=FULL")
         self.conn.execute("PRAGMA foreign_keys=ON")
 
-    def tx(self):
+    def tx(self, *, recover: bool = False):
+        """recover: 실패한 저장을 되돌리는 묶음 (서버의 DB 는 더 오래 기다림) — 여기서는 같음."""
         conn = self.conn
 
         class _Tx:
@@ -138,18 +138,22 @@ class _Conn:
                 conn.execute("BEGIN IMMEDIATE")
                 return conn
 
+            def _rollback(self_):
+                """묶음을 거둠. SQLite 가 이미 끝냈을 수 있음 (디스크 가득 등). 여기의 오류가 처음 까닭을 가리지 않게."""
+                if conn.in_transaction:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except Exception:
+                        log.exception("ROLLBACK 실패")
+
             def __exit__(self_, et, e, tb):
                 if et:
-                    conn.execute("ROLLBACK")
+                    self_._rollback()
                     return False
                 try:
                     conn.execute("COMMIT")
                 except BaseException:                   # COMMIT 자체가 실패 (디스크 가득 등) — 묶음을 확실히 거두고 알림
-                    if conn.in_transaction:
-                        try:
-                            conn.execute("ROLLBACK")
-                        except Exception:
-                            pass
+                    self_._rollback()
                     raise
                 return False
         return _Tx()
@@ -166,6 +170,12 @@ class _Conn:
 
     def has_table(self, name: str) -> bool:
         return self.q1("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)) is not None
+
+    def json_text(self, col: str, key: str) -> str:
+        """JSON 열의 한 항목을 글자로 꺼내는 SQL (DB 마다 다름)."""
+        if not col.replace("_", "").isalnum() or not key.replace("_", "").isalnum():
+            raise ValueError("허용되지 않는 이름")
+        return f"json_extract({col},'$.{key}')"
 
     def next_seq(self, c) -> int:
         s = int(c.execute("SELECT v FROM meta WHERE k='seq'").fetchone()["v"]) + 1
@@ -221,6 +231,7 @@ class Writer:
         self.data_dir = Path(data_dir).resolve()
         self._args = (rules_mode, user_name)           # 다시 열 때 (reopen) 같은 값으로
         self.account = account
+        self._load_user = None        # 저장할 때마다 지금의 사용자를 묻는 함수 (c) → dict. 혼자 쓰기는 없음
         try:
             self.cfg = load_cfg(self.data_dir)
             self.db_path = _db_path(self.data_dir) if account is None else self.data_dir / DB_NAME
@@ -259,7 +270,8 @@ class Writer:
             self.rel = Relational(db)
             if account is not None:
                 from ..shared import member
-                self.user = member(db.conn, account)
+                self._load_user = lambda c: member(c, account)
+                self.user = self._load_user(db.conn)
                 if not self.user:
                     raise WriteError(f"등록되지 않은 계정입니다: {account}")
                 if rel != REL_VERSION:
@@ -276,6 +288,30 @@ class Writer:
         except BaseException:
             self.db.close()
             raise
+
+    @classmethod
+    def for_server(cls, db, data_dir, cfg: dict, load_user) -> "Writer":
+        """서버용: 이미 연 DB (_Conn 과 같은 메서드) 로 저장. 요청마다 새로 만듦 — 만들 때는 DB 에 묻거나 쓰지 않음.
+        load_user(c): 저장 묶음 안에서 지금의 사용자 {id, username, name, role, state}. 저장은 함께 쓰기와 같게 확인 (checked).
+        안전 사본은 만들지 않고, DB 는 부른 쪽이 닫음."""
+        w = cls.__new__(cls)
+        w.data_dir = Path(data_dir).resolve()
+        w.cfg = {**CFG_DEFAULTS, **cfg}
+        w.account = w.today = w.user = w.last_backup = None
+        w.backup = w._backed_up = False
+        w._load_user = load_user
+        w.db = db
+        w.rel = Relational(db)
+        return w
+
+    @property
+    def checked(self) -> bool:
+        """저장할 때 rev · 권한을 확인하는지 (함께 쓰기 · 서버)."""
+        return self._load_user is not None
+
+    @property
+    def _for_server(self) -> bool:
+        return self.checked and self.account is None
 
     # ---- 사용자 (v6 auth.ensure_local_user) ----
     def _ensure_user(self, name: str) -> dict:
@@ -351,69 +387,102 @@ class Writer:
         return self.save(coll, rid, None)
 
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
-        """guard (함께 쓰기): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
-        files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
+        """guard (함께 쓰기 · 서버): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
+        files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부. 한 묶음 (저장 잠금) 안에서 권한 · rev 확인 → 파일 → files 표 · 이력 → 기록.
+        거부되면 묶음을 닫기 전에, DB 오류면 새 묶음에서 확인하고 파일도 되돌림. 뺀 파일은 저장된 뒤 짧은 둘째 묶음에서 _trash 로.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
-        결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
+        저장할 수 없는 사용자의 첨부가 주인 기록의 거부로 걸러지지 않으면 AttachRefused (아무것도 저장하지 않음).
+        결과의 seq: 이 저장까지의 순번. 결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
         self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
         st = None
         if files:
-            from .attach import Staged
-            st = Staged(self.files_root, files).write(float(self.cfg.get("max_file_mb", 30.0)))
-        saved = keep = False
+            from .attach import Staged, path_of
+            st = Staged(self.files_root, files).prepare(float(self.cfg.get("max_file_mb", 30.0)))
+        keep = refused = False
+
+        def own_ok(rs: list) -> bool:
+            return all(r.get("ok") for ch, r in zip(changes, rs) if owners is None or (ch.get("coll"), ch.get("id")) in owners)
         try:
-            with self.db.tx() as c:
-                if self.account is not None:
-                    from ..shared import member
-                    self.user = member(c, self.account) or {**self.user, "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
+            with self.db.tx() as c, st or nullcontext():        # st: 안에서 거부되면 잠금을 놓기 전에 파일을 되돌림
+                if self.checked:
+                    self.user = self._load_user(c) or {**(self.user or NOBODY), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
                     seq0 = self.db.seq()
                     bad = {(ch.get("coll"), ch.get("id")): why for ch in changes if (why := self._refuse(c, ch))}
                     if any(guard is None or k in guard for k in bad):
                         return {"seq": seq0, "seq0": seq0, "warnings": [], "results": [
                             self._reject(c, ch, *bad.get((ch.get("coll"), ch.get("id")), ("linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다")))
                             for ch in changes], **({"files": {"saved": False, "trash_failed": []}} if st else {})}
+                    refused = any(owners is None or k in owners for k in bad)     # 주인 기록이 거부될 것 → 첨부는 쓰지도 않음
+                    if st and not refused:
+                        self._may_attach()
                 if st:
                     c.execute("SAVEPOINT att")
-                    st.apply_db(c, self.db, self.user, now())
-                results = self._run(c, changes)
+                results = self._with_files(c, st, changes) if st and not refused else self._run(c, changes)
                 if st:
-                    own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
-                    if all(r.get("ok") for r in own):
+                    if refused and own_ok(results):         # 같은 기록을 이어 고친 묶음 — 차례로 저장하니 거부되지 않음
+                        c.execute("ROLLBACK TO att")
+                        results = self._with_files(c, st, changes)
+                    if own_ok(results):
                         keep = True
                     else:                                   # 주인 기록 하나라도 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
                         c.execute("ROLLBACK TO att")       # 주인 기록은 모두 저장하지 않음 — 저장된 주인이 없는 첨부를 가리키지 않게
+                        st.undo()
                         is_own = [owners is None or (ch.get("coll"), ch.get("id")) in owners for ch in changes]
                         rest = iter(self._run(c, [ch for ch, o in zip(changes, is_own) if not o]))
                         results = [(r if not r.get("ok") else self._reject(c, ch, "linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다"))
                                    if o else next(rest) for ch, r, o in zip(changes, results, is_own)]
                     c.execute("RELEASE att")
-            saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
-        finally:
-            if st and not saved:
-                st.undo()
-        if st and saved:
-            st.trash()
-        seq = self.db.seq()
+                seq = self.db.seq()                         # COMMIT 뒤에 읽으면 그사이 다른 사람의 저장까지 읽은 것이 됨
+        except BaseException:
+            if st and st.written:                           # DB 오류 · COMMIT 실패 · 중단 (거부는 묶음 안에서 이미 되돌림)
+                self._after_commit(st.undo_uncommitted, "실패한 저장의 첨부를 되돌리지 못함", recover=True)
+            raise
+        if st and keep and st.drops and not self._after_commit(st.trash, "뺀 첨부를 _trash 로 옮기지 못함"):
+            st.trash_failed = [f for f in st.drops if path_of(self.files_root, f).exists()]
         for r in results:
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
         if len(rule_warns) > 3:
             warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
         out = {"seq": seq, "results": results, "warnings": warns}
-        if self.account is not None:
+        if self.checked:
             out["seq0"] = seq0
         if st:
-            out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
+            out["files"] = {"saved": keep, "trash_failed": st.trash_failed}
         return out
 
+    def _with_files(self, c, st, changes: list) -> list:
+        """첨부 파일 → files 표 · 이력 → 기록."""
+        st.write(c=c)
+        st.apply_db(c, self.db, self.user, now())
+        return self._run(c, changes)
+
+    def _after_commit(self, fn, fail: str, recover: bool = False) -> bool:
+        """첨부 파일을 마저 정리하는 짧은 묶음 — 실패해도 로그만 남김 (저장의 결과는 이미 정해짐)."""
+        try:
+            with self.db.tx(recover=recover) as c:
+                fn(c)
+            return True
+        except Exception:
+            log.exception(fail)
+            return False
+
+    def _may_attach(self) -> None:
+        """함께 쓰기 · 서버: 저장할 수 없는 사용자의 첨부는 기록 없이 (또는 주인 없이) 와도 거부."""
+        from ..shared import denied
+        from .attach import AttachRefused
+        why = STOPPED if self.user.get("state") != "on" else denied(self.user, "files", "", None, None)
+        if why:
+            raise AttachRefused(why)
+
     def _refuse(self, c, ch) -> tuple[str, str] | None:
-        """함께 쓰기: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
+        """함께 쓰기 · 서버: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
         from ..shared import denied
         coll, rid, new = ch.get("coll"), ch.get("id"), ch.get("data")
         if self.user.get("state") != "on":
-            return "forbidden", "사용이 중지된 계정입니다 — 관리자에게 말하세요"
+            return "forbidden", STOPPED
         row = c.execute("SELECT rev,data,deleted,updated_by FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
         cur = json.loads(row["data"]) if row and row["data"] and not row["deleted"] else None
         if (cur is None and new is None) or (cur is not None and new is not None and not diff(cur, new)):
@@ -422,6 +491,8 @@ class Writer:
         if why:
             return "forbidden", why
         if (row["rev"] if row else 0) != ch.get("rev", 0):
+            if not row:                                   # 예전 백업으로 복원한 뒤 등
+                return "conflict", "이 기록은 DB 에 없습니다. 저장하지 않았습니다.\n입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 여세요."
             return "conflict", (f"{row['updated_by'] or '다른 사람'} 님이 이 기록을 먼저 고쳤습니다. 덮어쓰지 않도록 저장하지 않았습니다.\n"
                                 "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 고치세요.")
         return None
@@ -434,7 +505,7 @@ class Writer:
     def _run(self, c, changes: list) -> list:
         out = []
         for ch in changes:
-            why = self._refuse(c, ch) if self.account is not None else None
+            why = self._refuse(c, ch) if self.checked else None
             if why:
                 out.append(self._reject(c, ch, *why))
                 continue
@@ -524,7 +595,7 @@ class Writer:
         codes, warns, renumbered = [], [], False
         vs = checks.new_violations(coll, cur, result, self.today)
         vs += self._duplicates(c, coll, rid, cur, result)
-        if (enforce or self.account is not None) and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
+        if (enforce or self.checked) and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
             old = result.get("no")
             st = c.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
             others = [json.loads(r["data"]) for r in c.execute(
@@ -554,11 +625,13 @@ class Writer:
         val = result.get(key)
         if not isinstance(val, str) or not val.strip() or (cur and cur.get(key) == val):
             return []
-        n = c.execute(f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {_json_text('data', key)}=?",
+        n = c.execute(f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {self.db.json_text('data', key)}=?",
                       (coll, rid, val)).fetchone()["n"]
         return [checks.Violation(code, msg.format(val))] if n else []
 
     def close(self) -> None:
+        if self._for_server:                            # DB 는 부른 쪽 것
+            return
         try:
             self.db.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         except sqlite3.Error:
@@ -568,6 +641,8 @@ class Writer:
     def reopen(self) -> None:
         """닫은 뒤 같은 데이터 폴더의 DB 를 다시 엶 (복원 · 가져오기 뒤, 또는 실패해서 되돌린 뒤). 화면들이 같은 Writer 를 계속 씀.
         열 수 없으면 WriteError — 이때 연결은 닫힌 채."""
+        if self._for_server:
+            raise WriteError("서버에서는 DB 를 다시 열지 않습니다")
         self.close()
         rules_mode, user_name = self._args
         self.__init__(self.data_dir, rules_mode=rules_mode, user_name=user_name, backup=self.backup, today=self.today, account=self.account)
