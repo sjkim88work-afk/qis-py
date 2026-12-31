@@ -31,7 +31,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..flow import FlowRow
 from ..help import TermHint
-from ..widgets import add_title, page, panel, toolbar
+from ..widgets import add_title, Combo, page, panel, toolbar
 from .defect_form import save_changes
 from ..gone import gone
 
@@ -178,7 +178,7 @@ class RcaPage(ActRunner, QWidget):
         for k, items in (("status", [("", "상태 전체")] + [(x, x) for x in RL.STATUS]), ("stage", [("", "단계 전체")] + [(x, x) for x in RL.CZ_STAGES]),
                          ("tier", [("", "TIER 전체")] + [(x, x) for x in RL.TIERS]), ("ball", [("", "처리할 쪽 전체")] + [(x, x) for x in RL.BALL]),
                          ("late", [("", "지연 전체"), ("1", "지연만")])):
-            cb = QComboBox()
+            cb = Combo()
             for val, lab in items:
                 cb.addItem(lab, val)
             cb.currentIndexChanged.connect(lambda _=0, k=k, cb=cb: self._set(**{k: cb.currentData()}))

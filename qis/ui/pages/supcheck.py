@@ -10,7 +10,7 @@ from html import escape
 
 from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtGui import QColor, QIntValidator
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import attach as A
@@ -70,7 +70,7 @@ class CheckView(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(8)
         bar, h = toolbar()
-        self.year = QComboBox()
+        self.year = Combo()
         self.year.currentIndexChanged.connect(lambda _: self.fill())
         h.addWidget(self.year)
         self.msg = QLabel(textFormat=Qt.RichText, wordWrap=True)
@@ -449,7 +449,7 @@ class SelfDialog(_Form):
         c = K.cfg(db, str(p.get("year")))
         self.months = K.slots(c, p, K.judge(c, p).key)
         top = QHBoxLayout()
-        self.pick = QComboBox()
+        self.pick = Combo()
         for m in self.months:
             self.pick.addItem(K.self_state(db, p, m).t, m)
         cur = next((m for m in self.months if K.self_state(db, p, m).key != "done"), self.months[-1])

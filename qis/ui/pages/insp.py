@@ -15,7 +15,7 @@ from typing import Callable
 
 from PySide6.QtCore import QDate, QRegularExpression, Qt, QTimer
 from PySide6.QtGui import QColor, QRegularExpressionValidator
-from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -167,9 +167,9 @@ class InspPage(QWidget):
         v.addLayout(kr)
         box, pv = list_panel()
         bar, bh = toolbar()
-        self.model = QComboBox()
+        self.model = Combo()
         self.model.currentIndexChanged.connect(lambda _: self._pick("model", self.model.currentData()))
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in IN.STATUS_OPTS:
             self.status.addItem(lab, val)
         self.status.currentIndexChanged.connect(lambda _: self._pick("status", self.status.currentData()))

@@ -8,7 +8,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+from PySide6.QtWidgets import (QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
 from ...i18n import tr
@@ -22,7 +22,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import EmptyBox, list_panel, page, segment, toolbar
+from ..widgets import Combo, EmptyBox, list_panel, page, segment, toolbar
 from ..theme import T
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -239,19 +239,19 @@ class DefectsPage(QWidget):
         self.period = PeriodPick(lambda: db.today)
         self.d_from, self.d_to = self.period.d_from, self.period.d_to
         bh.addWidget(self.period)
-        self.sup = QComboBox()
+        self.sup = Combo()
         self.sup.addItem("전체 협력사", "")
         for sp in sorted(db.c["suppliers"], key=lambda x: str(x.get("name") or "")):
             self.sup.addItem(str(or_(sp.get("name"), sp.get("id"))), sp.get("id"))
-        self.typ = QComboBox()
+        self.typ = Combo()
         self.typ.addItem("전체 유형", "")
         for t in S.get("defectTypes") or []:
             self.typ.addItem(t, t)
-        self.sev = QComboBox()
+        self.sev = Combo()
         self.sev.addItem("전체 심각도", "")
         for g in ("A", "B", "C"):
             self.sev.addItem(f"{g} ({R.RESP[g]})", g)
-        self.status = QComboBox()
+        self.status = Combo()
         for val, lab in L.STATUS_OPTS:
             self.status.addItem(lab, val)
         self.q = QLineEdit(placeholderText="검색 (부품 · 납품일 · 내용 · 담당)")

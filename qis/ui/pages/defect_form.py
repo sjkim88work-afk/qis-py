@@ -27,6 +27,7 @@ from ...write.writer import diff
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
+from .. import guard
 from ..fit import fit_dialog
 from ..help import with_hint
 from ..flow import FlowRow
@@ -188,7 +189,6 @@ class DefectForm(QDialog):
         cancel.clicked.connect(self.reject)
         bar.addWidget(cancel)
         self.save_btn = QPushButton("저장", objectName="primary")
-        self.save_btn.setDefault(True)
         self.save_btn.setVisible(not self.ro)
         self.save_btn.clicked.connect(self.save)
         bar.addWidget(self.save_btn)
@@ -198,6 +198,17 @@ class DefectForm(QDialog):
         if self.ro:
             for wdg in self.w.values():
                 wdg.setEnabled(False)
+        self._first = None if self.ro else (guard.snapshot(self), self._photo_state())      # 닫을 때 바뀐 것이 있는지 견줌
+
+    def _photo_state(self) -> tuple:
+        return list(self.photos.ids()), sorted(map(str, self.photos.dirty))
+
+    def reject(self) -> None:
+        """취소 · Esc · ✕ — 쓰던 내용이 있으면 먼저 물음 (2026-12-31 사용성 점검: Esc 가 묻지 않고 버렸음)."""
+        if self._first is not None and (guard.changed(self, self._first[0]) or self._photo_state() != self._first[1]) \
+                and not guard.discard_ok(self):
+            return
+        super().reject()
 
     # ---- 칸 만들기 ----
     def _group(self, title: str, note: str = "", fg4: bool = False, box: QGroupBox | None = None) -> AutoGrid:

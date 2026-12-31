@@ -576,7 +576,7 @@ class MasterPage(QWidget):
         self.part_q = QLineEdit(placeholderText=M.PART_SEARCH)
         self.part_q.setMinimumWidth(200)
         self.part_q.textChanged.connect(self._part_q)
-        self.part_sup, self.part_model, self.part_bom = QComboBox(), QComboBox(), QComboBox()
+        self.part_sup, self.part_model, self.part_bom = Combo(), Combo(), Combo()
         for x, lab in (("", "BOM 전체"), ("y", "BOM에 있음"), ("n", "BOM에 없음")):
             self.part_bom.addItem(lab, x)
         self.part_clear = QPushButton("필터 해제")

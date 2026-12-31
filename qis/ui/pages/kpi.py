@@ -134,7 +134,7 @@ class KpiPage(ActRunner, QWidget):
         box, pv = list_panel()
         bar, bh = toolbar()
         bh.addWidget(QLabel("<b>연도</b>"))
-        self.year_box = QComboBox()
+        self.year_box = Combo()
         self.year_box.currentIndexChanged.connect(self._year)
         bh.addWidget(self.year_box)
         bh.addStretch(1)

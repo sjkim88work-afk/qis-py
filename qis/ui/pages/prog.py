@@ -27,7 +27,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
 from ..flow import FlowRow
 from ..fit import fit_dialog
-from ..widgets import add_title, page, panel, segment, toolbar
+from ..widgets import add_title, Combo, page, panel, segment, toolbar
 from ..gone import gone
 from .prog_views import BoardView, TimelineView
 from .todo import TodoBox
@@ -102,15 +102,15 @@ class ProgPage(ActRunner, QWidget):
             b.clicked.connect(lambda _=False, i=i: self.chip(i))
             th.addWidget(b)
             self.chips.append(b)
-        self.kind = QComboBox()
+        self.kind = Combo()
         for val, lab in PG.KINDS:
             self.kind.addItem(lab, val)
         self.kind.currentIndexChanged.connect(lambda _: self._set(kind=self.kind.currentData()))
         th.addWidget(self.kind)
-        self.sup = QComboBox()
+        self.sup = Combo()
         self.sup.currentIndexChanged.connect(lambda _: self._set(sup=self.sup.currentData()))
         th.addWidget(self.sup)
-        self.owner = QComboBox()
+        self.owner = Combo()
         self.owner.currentIndexChanged.connect(lambda _: self._set(owner=self.owner.currentData()))
         th.addWidget(self.owner)
         self.q = QLineEdit(placeholderText="검색 (부품 · 번호 · 협력사)")
@@ -120,7 +120,7 @@ class ProgPage(ActRunner, QWidget):
         self._deb.timeout.connect(lambda: self._set(q=self.q.text()))
         self.q.textChanged.connect(lambda _: self._deb.start())
         th.addWidget(self.q)
-        self.zoom = QComboBox(toolTip="타임라인 간격")
+        self.zoom = Combo(toolTip="타임라인 간격")
         for lab, px in (("월 간격", 4), ("주 간격", 10), ("넓게", 22)):
             self.zoom.addItem(lab, px)
         self.zoom.setCurrentIndex(1)
