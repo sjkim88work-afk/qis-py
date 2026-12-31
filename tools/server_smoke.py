@@ -65,7 +65,7 @@ def main(what: str) -> None:
         c.post("/api/admin/unlock", {"password": os.environ["QIS_SMOKE_PW2"]})
         b = c.post("/api/admin/backup")
         end = time.monotonic() + 120
-        while b["running"]:
+        while b["running"] or (b["last"] or {}).get("reason") != "manual":     # 저절로 하던 백업에는 방금 저장한 것이 없을 수 있음
             assert time.monotonic() < end, "백업이 끝나지 않음"
             time.sleep(0.5)
             b = c.get("/api/admin/backup")

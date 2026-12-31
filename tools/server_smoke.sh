@@ -18,6 +18,17 @@ say() { printf '\n=== %s\n' "$*"; }
 die() { echo "실패: $*" >&2; exit 1; }
 sql() { dc exec -T db psql -U postgres -v ON_ERROR_STOP=1 -tAc "$2" "$1"; }
 
+# 저절로 하는 백업과 겹치면 끝나기를 기다렸다가 다시
+backup() {
+  for _ in $(seq 120); do
+    if dc exec -T app python -m qis_server backup 2> "$WORK/said"; then return; fi
+    grep -qF "다른 백업을 하는 중" "$WORK/said" || break
+    sleep 1
+  done
+  cat "$WORK/said" >&2
+  die "백업하지 못함"
+}
+
 finish() {
   code=$?
   if [ "$code" != 0 ]; then
@@ -27,6 +38,7 @@ finish() {
   fi
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   docker run --rm -u 0 -v "$WORK:/work" "$QIS_IMAGE" sh -c 'rm -rf /work/backup' >/dev/null 2>&1 || true      # 주인이 10001 인 폴더
+  docker image rm "$QIS_IMAGE" >/dev/null 2>&1 || true
   rm -rf "$WORK"
   exit "$code"
 }
@@ -86,7 +98,8 @@ say "5. 밖으로 연 포트는 하나, 프로그램은 관리자 권한이 없�
 open=$(docker ps --filter label=com.docker.compose.project=qis-smoke --format '{{.Ports}}' | tr ',' '\n' | grep -F -- '->' | sed 's/.*:\([0-9]*\)->.*/\1/' | sort -u)
 test "$open" = "$PORT" || die "열린 포트: $open"
 test "$(dc exec -T app id -u)" = 10001
-dc exec -T app sh -c 'cat /proc/[0-9]*/status' | awk '/^Uid:/ && $2 != 10001 { bad = 1 } END { exit bad }' || die "10001 이 아닌 프로세스가 있음"
+# 읽는 사이 끝난 프로세스는 넘어감
+dc exec -T app sh -c 'cat /proc/[0-9]*/status 2>/dev/null || true' | awk '/^Uid:/ { n++; if ($2 != 10001) bad = 1 } END { exit bad || !n }' || die "10001 이 아닌 프로세스가 있음"
 test "$(sql qis "SELECT rolsuper OR rolcreatedb OR rolcreaterole FROM pg_roles WHERE rolname='qis_app'")" = f
 test "$(sql qis "SELECT pg_encoding_to_char(encoding) || ' ' || datcollate FROM pg_database WHERE datname='qis'")" = "UTF8 C"
 # 저장하다 끊긴 제 연결을 끝낼 수 있어야 함 (qis_server/pg.py)
@@ -94,10 +107,18 @@ dc exec -T app python - <<'IN'
 import os
 import psycopg
 url = os.environ["QIS_SERVER_DB_URL"]
-with psycopg.connect(url) as a, psycopg.connect(url, autocommit=True) as b:
-    pid = a.execute("SELECT pg_backend_pid()").fetchone()[0]
-    assert b.execute("SELECT pg_terminate_backend(%s, 5000)", (pid,)).fetchone()[0]
-print("제 연결을 끝낼 수 있음")
+a, b = (psycopg.connect(url, autocommit=True) for _ in range(2))
+pid = a.execute("SELECT pg_backend_pid()").fetchone()[0]
+assert b.execute("SELECT pg_terminate_backend(%s, 5000)", (pid,)).fetchone()[0]
+try:
+    a.execute("SELECT 1")
+except psycopg.OperationalError:
+    print("제 연결을 끝낼 수 있음")
+else:
+    raise SystemExit("끝낸 연결이 살아 있음")
+finally:
+    a.close()
+    b.close()
 IN
 
 say "6. 첫 관리자 → 로그인 → 첨부가 있는 저장 → 백업"
@@ -110,7 +131,7 @@ echo "백업: $NAME"
 WEB=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(dc ps -q web)")
 test "$(sql qis "SELECT COUNT(*) FROM audit WHERE action='login' AND ip IS NOT NULL AND ip <> '$WEB'")" -gt 0 || die "PC 의 주소가 이력에 없음"
 test "$(sql qis "SELECT COUNT(*) FROM audit WHERE ip = '$WEB'")" = 0 || die "PC 의 주소 대신 web 의 주소를 적음"
-dc exec -T app python -m qis_server backup
+backup
 
 say "7. 장비를 다시 켠 것처럼 한꺼번에 다시 시작"
 docker restart $(dc ps -q) >/dev/null
@@ -139,13 +160,20 @@ python3 "$ROOT/tools/server_smoke.py" restored
 
 say "10. 큰 저장 하나와 메모리 (알아 두려는 것 — 기준은 없음)"
 python3 "$ROOT/tools/server_smoke.py" big
-dc exec -T app sh -c 'echo "app 컨테이너 최대: $(($(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0) / 1048576))MiB (파일 캐시 포함)"; grep -h VmHWM /proc/[0-9]*/status | sort -k2 -n | tail -1'
+dc exec -T app sh -c 'echo "app 컨테이너 최대: $(($(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0) / 1048576))MiB (파일 캐시 포함)"; { grep -h VmHWM /proc/[0-9]*/status 2>/dev/null || true; } | sort -k2 -n | tail -1'
 
 say "11. 멈추면 하던 일을 마치고 끝남"
 dc stop app
 test "$(docker inspect -f '{{.State.ExitCode}}' "$(dc ps -aq app)")" = 0 || die "app 이 스스로 끝나지 않음"
 
-say "12. 로그에 비밀번호가 없음"
+say "12. DB 의 상태 검사는 서버 프로그램의 사용자가 들어갈 수 있는지 봄"
+probe=()
+while IFS= read -r x; do probe+=("$x"); done < <(docker inspect -f '{{range .Config.Healthcheck.Test}}{{println .}}{{end}}' "$(dc ps -q db)" | sed '/^$/d; 1d')
+dc exec -T db "${probe[@]}" >/dev/null
+sql postgres "ALTER ROLE qis_app NOLOGIN" >/dev/null
+if dc exec -T db "${probe[@]}" >/dev/null 2>&1; then die "들어갈 수 없는데 정상이라고 함"; fi
+
+say "13. 로그에 비밀번호가 없음"
 dc logs --no-color > "$WORK/log" 2>&1
 for pw in "$DB_PW" "$ADMIN_PW" "$PW1" "$PW2"; do
   if grep -qF "$pw" "$WORK/log"; then die "로그에 비밀번호가 있음"; fi

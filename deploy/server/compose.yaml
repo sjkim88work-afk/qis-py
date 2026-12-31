@@ -26,8 +26,9 @@ services:
       - ./db-init.sql:/docker-entrypoint-initdb.d/10-qis.sql:ro
     networks: [back]
     stop_grace_period: 2m
-    healthcheck:                                    # -h: 처음 준비하는 동안의 임시 서버는 이 주소로 답하지 않음
-      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "qis_app", "-d", "qis"]
+    healthcheck:                                    # 서버 프로그램의 사용자로 그 DB 에 들어가 봄 — db-init.sql 이 돌지 못했으면 healthy 가 되지 않음.
+                                                    # -h: 처음 준비하는 동안의 임시 서버는 이 주소로 답하지 않음
+      test: ["CMD", "psql", "-X", "-w", "-qtA", "-h", "127.0.0.1", "-U", "qis_app", "-d", "${QIS_DB_NAME:-qis}", "-c", "SELECT 1"]
       interval: 5s
       timeout: 5s
       retries: 30
