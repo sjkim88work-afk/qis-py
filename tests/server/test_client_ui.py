@@ -1,6 +1,7 @@
 """서버 방식의 화면 — 기다리기 (qis/ui/waiting.py) · 로그인 · 주 창 · 관리자 · 설정 · 조회 API. 진짜 uvicorn 서버로."""
 from __future__ import annotations
 
+import gc
 import json
 import threading
 import time
@@ -73,6 +74,8 @@ def calm(qapp):
     yield
     from qis.ui import waiting as W
     W.WATCH.clear()
+    gc.collect()                                                    # waiting.install 이 끈 것을 되돌림
+    gc.enable()
     assert not W.busy()
     if SLOT:
         raise SLOT[0]
@@ -1377,6 +1380,43 @@ def test_second_click_is_not_a_second_save(srv, a, ui, qapp):  # noqa: F811
     assert n == [True, True]
     w.close()
     w.deleteLater()
+
+
+# ---------------------------------------------------------------- 화면 부품은 화면 스레드에서만 지움
+def test_other_threads_do_not_collect_qt_objects(srv, a, ui, qapp):  # noqa: F811
+    """파이썬의 쓰레기 모으기는 할당하던 스레드에서 돎 — 네트워크 스레드가 버려진 화면 부품을 지우면 Qt 가 죽음."""
+    class Part:
+        def __init__(self):
+            self.me = self
+
+        def __del__(self):
+            where.append(threading.current_thread() is threading.main_thread())
+    where = []
+
+    def churn():
+        keep = [Part() for _ in range(5000)]
+        del keep
+        return len([[i] for i in range(200_000)])
+    a.client.run(churn)
+    t = threading.Thread(target=churn)                              # 조회 API 의 스레드처럼 이 모듈이 모르는 것
+    t.start()
+    t.join()
+    until(lambda: len(where) >= 5000)
+    assert all(where)
+
+
+def test_the_worker_is_gone_when_the_wait_ends(srv, a, ui, qapp):  # noqa: F811
+    """기다림 (QObject) 의 마지막 참조를 일하는 스레드가 놓지 않게 — 결과를 돌려줄 때 그 스레드는 끝나 있음."""
+    got = []
+    names = lambda: [t.name for t in threading.enumerate() if t.name in ("qis-server", "qis-check", "qis-send")]  # noqa: E731
+    for _ in range(30):
+        a.client.run(lambda: None)
+        assert not names()
+    ui.background(a.client, lambda: 1, lambda r, e: got.append(names()))
+    until(lambda: got)
+    ui.send(a.client, lambda: 1, lambda r, e: got.append(names()), True)
+    until(lambda: len(got) == 2)
+    assert got == [[], []]
 
 
 # ---------------------------------------------------------------- 뒤에서 읽은 것을 넣다가 난 오류

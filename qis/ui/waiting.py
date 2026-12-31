@@ -10,9 +10,11 @@
 · 기다리는 동안 닫기는 받지 않고, 새 요청은 거부함 (한 번에 하나). 타이머로 하는 일은 busy() 를 보고 미룸
 · 로그인이 끝났으면 요청하던 스레드가 화면 스레드에 로그인 창을 부탁함. 그 창의 요청만 겹쳐서 기다림.
   화면 스레드는 잠금을 쥐거나 기다리지 않고, 뒤의 일 (background · 조회 API) 은 로그인 창을 부탁하지도 기다리지도 않음
+· 화면 부품은 화면 스레드에서만 지워지게: 파이썬의 쓰레기 모으기를 화면 스레드의 타이머로 하고 (_collect), 일하는 스레드가 끝난 뒤에 결과를 씀
 """
 from __future__ import annotations
 
+import gc
 import logging
 import threading
 import time
@@ -28,6 +30,7 @@ from ..remote import Client, Refused
 from .gone import gone
 
 log = logging.getLogger("qis.ui")
+GC_MS = 1000
 SHOW_MS = 500                 # 이만큼 기다린 뒤에 창을 띄움
 T_KEEP = "저장은 도중에 멈출 수 없습니다. 입력한 내용은 그대로 있습니다."
 TEXT = {"read": ("서버에서 읽는 중…", ""), "save": ("서버에 저장하는 중…", T_KEEP), "work": ("서버에 저장하는 중…", T_KEEP),
@@ -53,6 +56,23 @@ class _Bridge(QObject):
     def __init__(self):
         super().__init__()
         self.call.connect(self._do, Qt.QueuedConnection)
+        self.gc_at = 0.0                    # 모두 훑는 것은 이때부터
+        self.gc_timer = QTimer(self, interval=GC_MS)
+        self.gc_timer.timeout.connect(self._collect)
+        self.gc_timer.start()
+
+    def _collect(self) -> None:
+        """파이썬이 저절로 하던 것 (세대마다 정해진 수를 넘으면) 을 화면 스레드에서. 저절로 하게 두면 아무 스레드에서나 돌고,
+        네트워크 스레드가 버려진 화면 부품을 지우다가 프로그램이 죽음. 모두 훑는 데 걸린 시간은 전체의 1% 까지만."""
+        n, top = gc.get_count(), gc.get_threshold()
+        if n[2] > top[2] and time.monotonic() >= self.gc_at:
+            t = time.monotonic()
+            gc.collect()
+            self.gc_at = time.monotonic() + 100 * (time.monotonic() - t)
+        elif n[1] > top[1]:
+            gc.collect(1)
+        elif n[0] > top[0]:
+            gc.collect(0)
 
     def _do(self, fn) -> None:
         fn()
@@ -116,11 +136,13 @@ class _Wait(QObject):
         _stack.append(self)
         try:
             self.timer.start()
-            threading.Thread(target=self._work, name="qis-server", daemon=True).start()
+            t = threading.Thread(target=self._work, name="qis-server", daemon=True)
+            t.start()
             while not self.done:
                 self.loop.exec(QEventLoop.ExcludeUserInputEvents)
                 if not self.done:           # 프로그램이 끝나는 중이면 고리가 바로 끝남
                     time.sleep(0.01)
+            t.join()                        # 할 일은 끝났음 — 이 QObject 의 마지막 참조를 그 스레드가 놓지 않게
         finally:
             self.timer.stop()
             if self.win is not None:
@@ -218,6 +240,7 @@ def install(client: Client) -> None:
     global _ui, _bridge
     if _bridge is None or not isValid(_bridge) or _ui != threading.get_ident():
         _ui, _bridge = threading.get_ident(), _Bridge()
+    gc.disable()                            # 대신 _Bridge._collect
     client.runner = _run
     if client.on_login is None:
         def again():
@@ -278,8 +301,9 @@ def background(client: Client, work: Callable, done: Callable) -> None:
                 out = work()
         except Exception as e:  # noqa: BLE001 — 어떤 오류든 화면이 보고 정함
             err = e
-        _post(lambda: done(out, err))
-    threading.Thread(target=go, name="qis-check", daemon=True).start()
+        _post(lambda: (t.join(), done(out, err)))           # 화면을 쥔 참조를 그 스레드가 마지막으로 놓지 않게
+    t = threading.Thread(target=go, name="qis-check", daemon=True)
+    t.start()
 
 
 class Sending:
@@ -289,6 +313,7 @@ class Sending:
         self.client, self.work, self.done, self.person = client, work, done, person
         self.result = self.error = None
         self.end, self.told = threading.Event(), False
+        self.thread = threading.Thread(target=self.go, name="qis-send", daemon=True)
 
     def go(self) -> None:
         try:
@@ -308,6 +333,7 @@ class Sending:
             QTimer.singleShot(20, lambda: self.finish())
             return
         self.told = True
+        self.thread.join()
         _count += 1
         _tell("save", self.error)
         self.done(self.result, self.error)
@@ -325,7 +351,7 @@ def send(client: Client, work: Callable, done: Callable, person: bool) -> Sendin
     global _count
     _count += 1
     s = Sending(client, work, done, person)
-    threading.Thread(target=s.go, name="qis-send", daemon=True).start()
+    s.thread.start()
     return s
 
 
