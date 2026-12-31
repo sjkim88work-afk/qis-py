@@ -1767,6 +1767,24 @@ def test_ncr_tells_when_its_defect_changed(srv, a, b, boxes, monkeypatch, how):
     w.deleteLater()
 
 
+@pytest.mark.parametrize("how", NL.BROKEN)
+def test_changed_link_is_not_dropped(srv, a, b, boxes, monkeypatch, how):
+    """연결을 풀거나 이을 다른 기록을 남이 먼저 고침 — 한쪽만 저장되지 않고, 어느 기록 때문인지 알림. 새로 읽은 뒤에는 됨."""
+    def live():
+        return {(r["coll"], r["id"]): json.loads(r["data"]) for r in srv.rows("SELECT coll,id,data FROM records WHERE deleted=0")}
+    assert NL.mesh(a)
+    (coll, rid), name = NL.BROKEN[how]
+    b.pull()
+    assert b.save(coll, {**b.db.by_id(coll, rid), "memo": "이가 고침"})[0]
+    old = live()
+    assert not NL.do(a, how, monkeypatch)
+    assert "이 기록을 먼저 고쳤습니다" in boxes[-1] and name in boxes[-1] and live() == old
+    a.pull()
+    assert NL.do(a, how, monkeypatch), boxes
+    got = live()
+    assert got != old and not NL.dead_links(got) and got.get((coll, rid), {"memo": "이가 고침"})["memo"] == "이가 고침"
+
+
 def test_no_settings_note_when_nothing_was_saved(srv, a, b, boxes):
     assert a.save("issues", issue("ix1"))[0]
     b.pull()

@@ -3703,6 +3703,7 @@
 "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다": "A related record was refused, so this record was not saved",
 "규칙 확인 알림이 {}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요": "There are {} more rule messages — see Administration › Change history",
 "사용이 중지된 계정입니다 — 관리자에게 말하세요": "This account is stopped — contact an administrator",
+"저장하지 못한 기록: {}": "Not saved: {}",
 "{} 님이 이 기록을 먼저 고쳤습니다. 덮어쓰지 않도록 저장하지 않았습니다.": "{} changed this record first. It was not saved, to avoid overwriting.",
 "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 고치세요.": "Copy your text, close the window, then open it again and edit.",
 "다른 사람": "Another person",

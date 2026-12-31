@@ -769,9 +769,7 @@ class NcrDialog(QDialog):
         files = FileOps(put=[A.strip_new(x) for b in boxes for x in b.new_recs()], drop=[i for b in boxes for i in b.removed])
         if self.logw is not None:
             self.logw.add_files(files)
-        # 잇거나 푸는 불량도 함께 저장돼야 함 — 남이 먼저 고친 불량이 말없이 빠지면 NCR 에만 이어짐 (함께 쓰기)
-        main = [("ncrs", r.nid), *(F.relinked(self.db, r.nid, r.changes) if self.db.revs is not None else [])]
-        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=main, files=files)
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("ncrs", r.nid), files=files)
         if not ok:
             if not self.f.nid:
                 self._new_id = r.nid

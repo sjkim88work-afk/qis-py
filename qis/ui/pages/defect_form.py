@@ -23,9 +23,10 @@ from ...domain import defect_list as L
 from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
 from ...domain.model import sup_referenced
+from ...domain.relink import relinked
 from ...remote import RemoteError, Unconfirmed
 from ...domain import again
-from ...write.writer import diff
+from ...write.writer import COLL_NAME, diff, label_of
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
@@ -60,23 +61,38 @@ def built_or_wait(parent, db: Db, key, make, wait: str, by=None):
         return None
 
 
+def _name(db: Db, coll: str, rid: str, data: dict | None) -> str:
+    """기록의 종류와 문서번호 — 'NCR NCR-2612-001 제목'."""
+    if coll == "doc":
+        return label_of(coll, rid, None)
+    t = label_of(coll, rid, db.by_id(coll, rid) or data) or rid
+    return f"{COLL_NAME.get(coll, coll)} {t[:60]}{'…' if len(t) > 60 else ''}"
+
+
+def _names(v: list[str], n: int = 5) -> str:
+    return ", ".join(v[:n]) + (f" 외 {len(v) - n}건" if len(v) > n else "")
+
+
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files=None) -> tuple[bool, str, list[str]]:
     """묶음을 저장하고 메모리(Db)에 반영. 돌려줌: (성공, 거부 문구, 알림).
 
     main = 사용자가 지금 고친 기록 (coll, id). 묶음에는 읽을 때의 정리 · 동기화로 바뀐 다른 기록도 함께 들어간다 (v6 과 같음).
     main 이 저장됐으면 성공 — 함께 보낸 다른 기록이 거부된 것은 알림으로만 알린다 (그 기록은 메모리에 넣지 않고 다음 저장 때 다시 보냄).
+    함께 쓰기에서는 새로 만든 기록과 연결이 바뀌는 기록 (relink.relinked) 도 main 으로 봄 — 하나라도 거부되면 묶음 전체를 저장하지 않음.
     main 이 없으면 모두 저장돼야 성공. main 은 (coll, id) 하나 또는 그 목록 (함께 저장돼야 하는 기록 — 예: 이슈에서 등록한 불량과 그 이슈).
     files (qis.write.attach.FileOps): 함께 저장할 첨부 — main 이 거부되면 첨부도 저장하지 않음 (files/ · qis.db 처음 그대로).
     첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패.
     서버에 저장할 때 (qis.remote.RemoteWriter) 는 답이 올 때까지 기다림. 연결 · 로그인 · 서버의 거부는 (False, 글, []) — 메모리는 그대로."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
-    if mains is not None and db.revs is not None:        # 이번에 새로 만든 기록은 늘 주된 기록 — 거부됐는데 저장했다고 하지 않게 (설정은 아래에서 알림)
-        mains += [(c, i) for c, i, d in changes if d is not None and c != "doc" and not db.revs.get((c, i)) and (c, i) not in mains]
+    if mains is not None and db.revs is not None:        # 새로 만든 기록 · 연결이 바뀌는 기록은 늘 주된 기록 — 거부됐는데 저장했다고 하지 않게 (설정은 아래에서 알림)
+        more = [(c, i) for c, i, d in changes if d is not None and c != "doc" and not db.revs.get((c, i))] + relinked(db, changes)
+        mains += [k for k in dict.fromkeys(more) if k not in mains]
     # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
     # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
     drops = set(getattr(db, "read_drops", []))
     held = [ch for ch in changes if ch[2] is None and (ch[0], ch[1]) in drops]
     main_err, side, saved, notes, lost = [], [], set(), [], []
+    refused: dict[str, list[str]] = {}           # 함께 쓰기: 거부 문구 → 그 기록들 (어느 기록 때문인지 알림)
 
     def send(chs: list, files=None) -> None:
         payload = [{"coll": c, "id": i, "data": d} for c, i, d in chs]
@@ -98,8 +114,10 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             if not r.get("ok"):
                 m = r.get("message") or "저장하지 못했습니다"
                 if mains is None or (coll, rid) in mains:
-                    if r.get("error") != "linked" or db.revs is None:
+                    if db.revs is None:
                         main_err.append(m)
+                    elif r.get("error") != "linked":
+                        refused.setdefault(m, []).append(_name(db, coll, rid, data))
                 elif db.revs is not None and coll == "doc":
                     lost.append(f"설정에 더하려던 것 (새 담당자 등) 은 저장하지 못했습니다 (고친 기록은 저장됨) — {m}")
                 elif db.revs is not None and r.get("error") in ("conflict", "forbidden", "linked"):
@@ -154,6 +172,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
                 again.settle(db, changes, ok=False, unsure=isinstance(e, Unconfirmed))
                 return False, str(e), []
             notes.append(f"겹친 협력사 정리는 하지 못했습니다 (고친 기록은 저장됨, 다음 저장 때 다시 함) — {e}")
+    main_err += [f"저장하지 못한 기록: {_names(v)}\n{m}" for m, v in refused.items()]
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
     if not main_err:                             # 주된 기록이 거부됐으면 '고친 기록은 저장됨' 이 아님
@@ -161,7 +180,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     again.settle(db, changes, ok=not main_err, unsure=False)
-    return not main_err, "\n".join(main_err if db.revs is None else dict.fromkeys(main_err)), notes
+    return not main_err, "\n".join(main_err), notes
 
 
 class _Sent:

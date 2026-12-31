@@ -38,16 +38,15 @@ def seq0(db: Db) -> int:
     return getattr(db, "case_seq", 0)
 
 
-def save_new(parent, db: Db, writer, d, notify: Callable[[str], None], src: tuple | None = None) -> str | None:
-    """만든 RCA 묶음을 저장. 돌려줌: 저장한 RCA id (거부 · 저장할 것 없음이면 None).
-    src: RCA 를 요청한 기록 (coll, id) — 남이 먼저 고쳤으면 연결만 말없이 빠지지 않게 함께 거부됨 (함께 쓰기)."""
+def save_new(parent, db: Db, writer, d, notify: Callable[[str], None]) -> str | None:
+    """만든 RCA 묶음을 저장. 돌려줌: 저장한 RCA id (거부 · 저장할 것 없음이면 None)."""
     if d is None:
         return None
     if not d.changes or not d.ret:
         if d.toast:
             notify(d.toast)
         return None
-    ok, err, side = save_changes(db, writer, d.changes, main=[("cases", d.ret), *([src] if src and db.revs is not None else [])])
+    ok, err, side = save_changes(db, writer, d.changes, main=("cases", d.ret))
     if not ok:
         QMessageBox.warning(parent, "저장하지 못했습니다", err)
         return None
@@ -84,7 +83,7 @@ def from_defect(parent, db: Db, writer, did: str, notify: Callable[[str], None] 
         return False
     if k == "new" and not ask(parent, p["ask"]):
         return False
-    cid = save_new(parent, db, writer, _built(parent, db, lambda: N.from_defect(db, did, seq0=seq0(db))), notify, ("defects", did))
+    cid = save_new(parent, db, writer, _built(parent, db, lambda: N.from_defect(db, did, seq0=seq0(db))), notify)
     if not cid:
         return False
     _open(parent, db, writer, cid, notify)
@@ -98,7 +97,7 @@ def from_ncr(parent, db: Db, writer, nid: str, notify: Callable[[str], None] = l
         return False
     if not ask(parent, N.ncr_ask(db, nid)):
         return False
-    cid = save_new(parent, db, writer, _built(parent, db, lambda: N.from_ncr(db, nid, seq0=seq0(db))), notify, ("ncrs", nid))
+    cid = save_new(parent, db, writer, _built(parent, db, lambda: N.from_ncr(db, nid, seq0=seq0(db))), notify)
     if not cid:
         return False
     _open(parent, db, writer, cid, notify)
