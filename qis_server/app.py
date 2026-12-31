@@ -1,0 +1,354 @@
+"""서버 API 의 틀 — create_app(db, data_dir, cfg). 주소마다 하는 일은 routes.py.
+
+· 확인 순서: 프로그램의 판 (X-QIS-Api) → 로그인 → 비밀번호를 바꿔야 함 → 권한 → 관리자 화면. 모두 지난 뒤에야 본문을 읽음
+· 오래 걸리는 일 (DB · 파일 · 비밀번호 계산 · JSON · 압축) 은 모두 작업 스레드에서. 스레드 묶음이 일마다 따로라
+  멈춘 저장이 아무리 많아도 확인 · 읽기 · 로그인은 답함
+· 오류의 답은 늘 {error, message}. 예외의 글 · SQL · 주소는 답에도 로그에도 넣지 않음 (로그에는 종류와 난 자리만)
+· 같은 저장 (request_id) 이 다시 오면 다시 하지 않고 앞의 답을 줌
+"""
+from __future__ import annotations
+
+import asyncio
+import gzip
+import hashlib
+import ipaddress
+import json
+import logging
+import re
+import threading
+import time
+import traceback
+from collections import OrderedDict, deque
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import quote
+
+import psycopg
+from fastapi import FastAPI, Request, Response
+from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
+
+from qis.write.attach import AttachRefused
+
+from . import API
+from . import routes as R
+from .auth import NO_SESSION, Auth, AuthError
+from .pg import BUSY, DBError
+from .routes import Refuse, Req
+
+log = logging.getLogger("qis.server")
+POOLS = {"health": 2, "read": 16, "bulk": 4, "login": 8, "account": 8, "save": 16}      # 스레드 묶음 → 한꺼번에 도는 수. bulk: 큰 답 (메모리)
+QUEUE_WAIT = 30                 # 차례를 이보다 오래 기다린 일은 하지 않음 (초)
+GZIP_MIN = 1024                 # 이보다 큰 답만 압축
+GZIP_LEVEL = 1                  # 첨부 (base64) 가 대부분이라 더 올려도 거의 줄지 않고 느려지기만 함
+CROWDED = "요청이 몰려 처리하지 못했습니다 — 잠시 뒤 다시 하세요"
+NO_DB = "서버가 DB 를 쓸 수 없습니다 — 잠시 뒤 다시 하세요"
+
+
+# ---------------------------------------------------------------- 오류
+def where(e: BaseException | None) -> str:
+    """예외의 종류와 난 자리 — 글 (값이 들어 있을 수 있음) 은 뺌."""
+    out = []
+    while e is not None and len(out) < 4:
+        at = " < ".join(f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in reversed(traceback.extract_tb(e.__traceback__)[-8:]))
+        out.append(f"{type(e).__name__} ({at})")
+        e = e.__cause__ or e.__context__
+    return " ← ".join(out)
+
+
+class SafeFormatter(logging.Formatter):
+    """log.exception 이 적는 것도 종류와 자리만."""
+
+    def format(self, record) -> str:
+        record.exc_text = None                  # 다른 formatter 가 적어 둔 것을 쓰지 않게
+        return super().format(record)
+
+    def formatException(self, ei) -> str:
+        return where(ei[1])
+
+
+AUTH_STATUS = {"login": 401, "forbidden": 403, "invalid": 400, "busy": 503}
+
+
+def refusal(e: Exception) -> tuple[int, str, str]:
+    """예외 → (상태, 코드, 글)."""
+    if isinstance(e, Refuse):
+        return e.status, e.code, str(e)
+    if isinstance(e, AuthError):
+        return AUTH_STATUS[e.code], e.code, str(e)
+    if isinstance(e, AttachRefused):
+        return 400, "attach_refused", str(e)
+    if isinstance(e, (DBError, psycopg.Error)):
+        busy = isinstance(e, DBError) and str(e) == BUSY
+        if not busy:
+            log.warning("DB 오류: %s", where(e))
+        return 503, "unavailable", BUSY if busy else NO_DB
+    if isinstance(e, HTTPException) and e.status_code == 404:
+        return refusal(R.not_found())
+    if isinstance(e, HTTPException) and e.status_code == 405:
+        return 405, "method_not_allowed", "이 주소에서 할 수 없는 요청입니다"
+    log.error("처리하지 못한 오류: %s", where(e))
+    return 500, "error", "서버에서 오류가 났습니다 — 관리자에게 말하세요"
+
+
+# ---------------------------------------------------------------- 답
+def dump(v) -> bytes:
+    try:
+        return json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode()
+    except UnicodeEncodeError:                  # 짝이 없는 글자가 든 옛 기록
+        return json.dumps(v, separators=(",", ":")).encode()
+
+
+def respond(status: int, body: bytes, gz: bool) -> Response:
+    head = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
+    if gz and len(body) > GZIP_MIN:
+        body = gzip.compress(body, GZIP_LEVEL, mtime=0)
+        head["Content-Encoding"] = "gzip"
+    return Response(body, status, head, "application/json")
+
+
+def takes_gzip(request: Request) -> bool:
+    return any(re.fullmatch(r"\s*gzip\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*)\s*)?", x) for x in request.headers.get("accept-encoding", "").split(","))
+
+
+# ---------------------------------------------------------------- 기억하는 것
+class Tries:
+    """주소마다 최근 로그인 실패 — 많으면 비밀번호를 보기도 전에 거부. 성공은 세지 않음."""
+
+    def __init__(self, limit: int = 20, within: float = 600, keep: int = 4096):
+        self.limit, self.within, self.keep, self.clock = limit, within, keep, time.monotonic
+        self.at: OrderedDict[str, deque] = OrderedDict()        # 주소 → 실패한 때. 오래 조용한 주소부터 버림
+        self._mu = threading.Lock()
+
+    def check(self, ip: str) -> None:
+        with self._mu:
+            q = self.at.get(ip) or ()
+            while q and q[0] <= self.clock() - self.within:
+                q.popleft()
+            if len(q) >= self.limit:
+                raise Refuse(429, "too_many", "이 PC 에서 로그인을 너무 많이 틀렸습니다 — 10분 뒤 다시 하세요")
+
+    def failed(self, ip: str) -> None:
+        with self._mu:
+            self.at.setdefault(ip, deque(maxlen=self.limit)).append(self.clock())
+            self.at.move_to_end(ip)
+            while len(self.at) > self.keep:
+                self.at.popitem(last=False)
+
+
+class Answers:
+    """끝난 저장의 답 — 답을 받지 못한 클라이언트가 같은 request_id 로 다시 보내면 그대로 줌. 하는 중이면 그 답을 함께 기다림.
+    오류로 끝난 것은 남기지 않음 (다시 하면 다시 돎). 서버를 다시 켜면 비워짐."""
+
+    def __init__(self, keep: int = 256, max_bytes: int = 64 * R.MB):
+        self.keep, self.max_bytes, self._bytes = keep, max_bytes, 0
+        self.running: dict = {}                 # (사용자, 번호) → (본문의 해시, Future)
+        self.done: OrderedDict = OrderedDict()  # (사용자, 번호) → (본문의 해시, 답)
+        self._mu = threading.Lock()
+
+    def put(self, key, digest: bytes, body: bytes) -> None:
+        self.done[key] = (digest, body)
+        self._bytes += len(body)
+        while len(self.done) > self.keep or (self._bytes > self.max_bytes and len(self.done) > 1):
+            self._bytes -= len(self.done.popitem(last=False)[1][1])
+
+    def once(self, key, digest: bytes, submit, fn) -> Future:
+        """fn() → 답 (bytes) 을 한 번만. submit(일): 스레드 묶음에 넣고 Future 를 줌."""
+        def work():
+            body = None
+            try:
+                body = fn()
+                return body
+            finally:
+                with self._mu:
+                    self.running.pop(key, None)
+                    if body is not None:
+                        self.put(key, digest, body)
+        with self._mu:
+            known = self.running.get(key) or self.done.get(key)
+            if known is None:
+                fut = submit(work)
+                self.running[key] = (digest, fut)
+        if known is None:                       # 잠금 밖에서 — 이미 끝났으면 여기서 바로 부름
+            fut.add_done_callback(lambda f: self._drop(key, f))           # 차례가 오지 않아 work 가 돌지 않은 것
+            return fut
+        if known[0] != digest:
+            raise Refuse(400, "invalid", "같은 요청 번호로 다른 내용이 왔습니다")
+        if isinstance(known[1], Future):
+            return known[1]
+        fut = Future()
+        fut.set_result(known[1])
+        return fut
+
+    def _drop(self, key, fut: Future) -> None:
+        with self._mu:
+            if key in self.running and self.running[key][1] is fut:
+                del self.running[key]
+
+
+# ---------------------------------------------------------------- 서버
+class Server:
+    """여러 요청이 함께 쓰는 것 — app.state.server."""
+
+    def __init__(self, db, data_dir, cfg: dict):
+        self.db, self.data_dir, self.cfg = db, Path(data_dir).resolve(), cfg
+        self.proxies = []
+        for x in cfg.get("trusted_proxies") or ():
+            try:
+                self.proxies.append(ipaddress.ip_network(x, strict=False))
+            except ValueError:
+                raise ValueError(f"프록시의 주소를 읽을 수 없습니다: {x}") from None
+        self.auth, self.tries, self.answers = Auth(db), Tries(), Answers()
+        self._pools = {k: ThreadPoolExecutor(n, f"qis-{k}") for k, n in POOLS.items()}
+
+    def submit(self, pool: str, fn, *a) -> Future:
+        until = time.monotonic() + QUEUE_WAIT
+
+        def go():
+            if time.monotonic() > until:
+                raise Refuse(503, "busy", CROWDED)
+            return fn(*a)
+        return self._pools[pool].submit(go)
+
+    async def run(self, pool: str, fn, *a):
+        return await done(self.submit(pool, fn, *a))
+
+    def close(self) -> None:
+        """하던 일이 끝날 때까지 기다림."""
+        for p in self._pools.values():
+            p.shutdown()
+
+    def address(self, request: Request) -> str:
+        """클라이언트의 주소. 프록시가 적은 것 (X-Forwarded-For 의 마지막) 은 믿는 프록시가 보냈을 때만."""
+        peer = request.client.host if request.client else ""
+        sent = ",".join(request.headers.getlist("x-forwarded-for")).rsplit(",", 1)[-1]
+        ip, real = _ip(peer), _ip(sent.strip())
+        return str(real if real and ip and any(ip in n for n in self.proxies) else ip or peer)
+
+    # ---- 확인 (스레드에서) ----
+    def allow(self, r: R.Route, token: str) -> dict:
+        user = self.auth.session(token) if token else None
+        if user is None:
+            raise Refuse(401, "login", NO_SESSION)
+        if user["must_change"] and not r.any_time:
+            raise Refuse(403, "must_change", "먼저 비밀번호를 바꾸세요")
+        if R.RANK[user["role"]] < R.RANK[r.role]:
+            raise Refuse(403, "forbidden", "관리자만 할 수 있습니다" if r.role == "admin" else "조회 권한은 저장할 수 없습니다")
+        if r.unlock and not self.auth.is_unlocked(token):
+            raise Refuse(403, "locked", "관리자 화면을 쓰려면 비밀번호를 다시 넣으세요")
+        return user
+
+
+def _ip(s: str):
+    try:
+        ip = ipaddress.ip_address(s)
+    except ValueError:
+        return None
+    return getattr(ip, "ipv4_mapped", None) or ip
+
+
+async def done(fut: Future):
+    """스레드의 일을 기다림. 기다리던 요청이 없어져도 일 (저장) 은 끝까지 함."""
+    return await asyncio.shield(asyncio.wrap_future(fut))
+
+
+def bearer(request: Request) -> str:
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    return token.strip() if kind.lower() == "bearer" else ""
+
+
+async def read_body(request: Request, limit: int) -> bytearray:
+    too_large = Refuse(413, "too_large", f"보낸 내용이 너무 큽니다 (최대 {limit // R.MB}MB)")
+    said = request.headers.get("content-length", "")
+    if re.fullmatch(r"[0-9]+", said) and (len(said) > 15 or int(said) > limit):
+        raise too_large
+    out = bytearray()
+    async for part in request.stream():
+        out += part
+        if len(out) > limit:
+            raise too_large
+    return out
+
+
+async def _sync(srv: Server, req: Req, raw: bytearray, gz: bool) -> Response:
+    """저장: 모양을 확인하고, 같은 번호의 저장이 없을 때만 함."""
+    def read():
+        req.body = R.parse(raw)
+        return R.request_id(req), R.sync_args(req), hashlib.sha256(raw).digest()
+    rid, args, digest = await srv.run("read", read)
+    raw, req.body, uid = None, None, req.user["id"]              # 큰 본문을 저장이 끝날 때까지 들고 있지 않게
+    fut = srv.answers.once((uid, rid), digest, lambda work: srv.submit("save", work), lambda: dump(R.sync(srv, uid, args)))
+    return await srv.run("read", respond, 200, await done(fut), gz)
+
+
+def _endpoint(srv: Server, r: R.Route):
+    async def endpoint(request: Request) -> Response:
+        req = Req(srv, srv.address(request), bearer(request), at=request.path_params, query=request.scope["query_string"].decode("latin-1"),
+                  path=(request.scope.get("raw_path") or quote(request.scope["path"]).encode()).decode("latin-1"))
+        if r.login:
+            req.user = await srv.run("read", srv.allow, r, req.token)
+        gz = takes_gzip(request)
+        if r.run is R.sync:
+            return await _sync(srv, req, await read_body(request, r.body), gz)
+        raw = await read_body(request, r.body) if r.body else None
+
+        def work():
+            if r.body:
+                req.body = R.parse(raw)
+            return respond(200, dump(r.run(req)), gz)
+        return await srv.run(r.pool, work)
+    return endpoint
+
+
+class Front:
+    """모든 요청의 맨 앞: 판이 다른 클라이언트를 거부하고, 올라온 예외를 정해진 모양의 답으로 바꿈."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        started = False
+
+        async def watch(m) -> None:
+            nonlocal started
+            started = True
+            await send(m)
+        try:
+            path = scope["path"]
+            if (path == "/api" or path.startswith("/api/")) and path != "/api/health" \
+                    and Request(scope).headers.get("x-qis-api", "").strip() != str(API):
+                raise Refuse(426, "old_client", "프로그램과 서버의 판이 다릅니다 — 프로그램을 업데이트하세요")
+            await self.app(scope, receive, watch)
+        except ClientDisconnect:
+            pass
+        except Exception as e:
+            status, code, message = refusal(e)
+            if not started:
+                await respond(status, dump({"error": code, "message": message}), False)(scope, receive, send)
+
+
+def create_app(db, data_dir: Path, cfg: dict) -> FastAPI:
+    """db: 연 PostgresDB (닫는 것은 부른 쪽) · data_dir: 첨부가 있는 데이터 폴더 ·
+    cfg: 저장의 설정 (qis.write.writer.CFG_DEFAULTS) 과 trusted_proxies (믿는 프록시의 주소 목록)."""
+    srv = Server(db, data_dir, cfg)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        yield
+        await asyncio.to_thread(srv.close)
+
+    async def refused(_request, e: HTTPException):              # 없는 주소 · 방법
+        status, code, message = refusal(e)
+        res = respond(status, dump({"error": code, "message": message}), False)
+        res.headers.update({k: v for k, v in (e.headers or {}).items() if k.lower() == "allow"})
+        return res
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False, lifespan=lifespan,
+                  exception_handlers={HTTPException: refused})
+    app.state.server = srv
+    app.add_middleware(Front)
+    for r in R.ROUTES:
+        app.add_api_route(r.path, _endpoint(srv, r), methods=[r.method], response_model=None, name=r.run.__name__)
+    return app

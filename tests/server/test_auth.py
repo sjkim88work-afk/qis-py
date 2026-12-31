@@ -441,6 +441,46 @@ def test_login_does_not_wait_for_a_save(env, clock, monkeypatch):
     assert env.row(env.kim)["pw_hash"].startswith("scrypt$32$") and env.row(env.kim)["fail_count"] == 1
 
 
+@pytest.mark.parametrize("what", ["stop", "reset", "role"])
+@pytest.mark.parametrize("first", ["login", "admin"])
+def test_login_crossing_an_admin_change(env, monkeypatch, first, what):
+    """로그인과 중지 · 초기화 · 권한 변경이 DB 묶음 안에서 겹침 — 뒤의 것이 앞의 것을 기다렸다가 그 결과를 봄."""
+    uid, fresh, real = env.kim["id"], new_pw(), Auth._audit
+    change = {"stop": lambda: env.auth.update_user(env.boss, uid, None, None, False), "reset": lambda: env.auth.reset_password(env.boss, uid, fresh),
+              "role": lambda: env.auth.update_user(env.boss, uid, None, "viewer", None)}[what]
+    held, go = threading.Event(), threading.Event()
+
+    def audit(self, c, user, action, *a, **k):
+        real(self, c, user, action, *a, **k)
+        if (action == "login") == (first == "login") and not held.is_set():      # 먼저 온 쪽을 COMMIT 바로 앞에서 세움
+            held.set()
+            assert go.wait(10)
+
+    def login():
+        try:
+            return env.auth.login("kim", env.pw["kim"], "")
+        except AuthError as e:
+            return e
+    monkeypatch.setattr(Auth, "_audit", audit)
+    with ThreadPoolExecutor(2) as ex:
+        a = ex.submit(login if first == "login" else change)
+        assert held.wait(10)
+        b = ex.submit(change if first == "login" else login)
+        time.sleep(0.3)
+        assert not b.done()
+        go.set()
+        got = (a if first == "login" else b).result(10)
+        (b if first == "login" else a).result(10)
+    if first == "admin" and what != "role":
+        assert isinstance(got, AuthError) and got.code == "login"
+        assert env.db.q("SELECT * FROM sessions") == [] and len(env.audit("login.fail")) == 1 and env.audit("login") == []
+        return
+    token, user = got
+    assert user["role"] == ("viewer" if (first, what) == ("admin", "role") else "editor") and len(env.audit("login")) == 1
+    now = env.auth.session(token)
+    assert now["role"] == "viewer" if what == "role" else now is None            # 먼저 만든 세션도 중지 · 초기화가 끝냄
+
+
 def test_login_and_unlock_failures_at_once_are_all_counted(env, monkeypatch):
     """저장 잠금 밖의 로그인과 잠금 안의 관리자 화면이 겹쳐도 틀린 횟수가 빠지지 않음."""
     token, real = env.login("boss"), Auth._judge
