@@ -460,6 +460,8 @@ class Writer:
         if why:
             return "forbidden", why
         if (row["rev"] if row else 0) != ch.get("rev", 0):
+            if not row:                                   # 예전 백업으로 복원한 뒤 등
+                return "conflict", "이 기록은 DB 에 없습니다. 저장하지 않았습니다.\n입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 여세요."
             return "conflict", (f"{row['updated_by'] or '다른 사람'} 님이 이 기록을 먼저 고쳤습니다. 덮어쓰지 않도록 저장하지 않았습니다.\n"
                                 "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 고치세요.")
         return None

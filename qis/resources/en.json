@@ -3705,6 +3705,8 @@
 "{} 님이 이 기록을 먼저 고쳤습니다. 덮어쓰지 않도록 저장하지 않았습니다.": "{} changed this record first. It was not saved, to avoid overwriting.",
 "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 고치세요.": "Copy your text, close the window, then open it again and edit.",
 "다른 사람": "Another person",
+"이 기록은 DB 에 없습니다. 저장하지 않았습니다.": "This record is not in the DB. It was not saved.",
+"입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 여세요.": "Copy your text, close the window, then open it again.",
 "알 수 없는 기록입니다": "Unknown record",
 "기록 형식이 올바르지 않습니다": "The record format is not correct",
 "기록이 너무 큽니다 (최대 {}MB)": "The record is too large (limit {} MB)",

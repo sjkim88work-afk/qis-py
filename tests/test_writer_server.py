@@ -197,6 +197,40 @@ def test_conflict(share, db):  # noqa: F811
     assert tables(share) == before
 
 
+@pytest.mark.parametrize("files", [False, True])
+def test_record_missing_from_db_is_a_conflict(share, open_as, files):  # noqa: F811
+    """읽어 둔 기록이 DB 에 없음 (예전 백업으로 복원한 뒤 등) — 새로 만들지 않고 알림."""
+    w = open_as(KIM)
+    before = everything(share)
+    r = w.sync([put("issues", "gone", 7, title="x")], **({"files": new_drop_replace()} if files else {}))
+    x = r["results"][0]
+    assert (x["ok"], x["error"], x["rev"], x["data"]) == (False, "conflict", 0, None)
+    assert "DB 에 없습니다" in x["message"] and "먼저 고쳤습니다" not in x["message"]
+    assert r["seq"] == r["seq0"] == w.db.seq()
+    assert everything(share) == before
+
+
+@pytest.mark.parametrize("gone", [True, False])
+def test_bundle_with_missing_record_acts_like_other_conflicts(share, open_as, gone):  # noqa: F811
+    """gone=False 는 지금까지의 낡은 판 — 둘이 같게 움직임."""
+    w = open_as(KIM)
+    if not gone:
+        assert w.sync([put("issues", "old", 0, title="처음")])["results"][0]["ok"]
+    bad, good = put("issues", "gone" if gone else "old", 7, title="x"), put("issues", "i1", 0, title="새 기록")
+
+    def errors(**kw):
+        return [x.get("error", "") for x in w.sync([bad, good], **kw)["results"]]
+    before = everything(share)
+    assert errors() == ["conflict", "linked"]
+    assert errors(guard=[("issues", bad["id"])]) == ["conflict", "linked"]
+    assert errors(files=new_drop_replace(), owners=[("issues", bad["id"])], guard=[]) == ["conflict", ""]     # 주인이 아닌 기록만 저장
+    after = everything(share)
+    assert after[1] == before[1] and after[0]["files"] == before[0]["files"]
+    assert len(after[0]["records"]) == len(before[0]["records"]) + 1 and rec(share, "issues", "i1")["title"] == "새 기록"
+    good["rev"], good["data"] = 1, {"id": "i1", "title": "고침"}
+    assert errors(guard=I1) == ["conflict", ""]
+
+
 # ---------------------------------------------------------------- 사용자
 def test_role_checked_inside_tx(share, db):  # noqa: F811
     seen = []
