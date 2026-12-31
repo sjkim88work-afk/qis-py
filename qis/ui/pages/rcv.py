@@ -101,6 +101,9 @@ def _month(e: QLineEdit) -> str:
     return t if _MONTH.match(t) else ""
 
 
+T_MANY = "서버에는 한 번에 1,000건까지 저장할 수 있습니다. 그보다 많으면 파일을 나눠서 가져오세요."
+
+
 class _Base(QDialog):
     def __init__(self, db: Db, writer, parent, notify, readonly_reason: str):
         super().__init__(parent)
@@ -112,7 +115,10 @@ class _Base(QDialog):
         self.cur = ""
         self.msg = ""
 
-    def _ro(self, v: QVBoxLayout) -> None:
+    def _ro(self, v: QVBoxLayout, many: bool = False) -> None:
+        """many: 여러 건을 한 번에 등록하는 창."""
+        if many and hasattr(self.writer, "client"):
+            v.addWidget(QLabel(T_MANY, objectName="attachWarn", wordWrap=True))
         if self.readonly_reason:
             v.addWidget(QLabel("보기 전용 — " + self.readonly_reason, objectName="muted", wordWrap=True))
 
@@ -199,7 +205,7 @@ class RlImportDialog(_Base):
         fit_dialog(self, 1040, 820, "rcv_lines")
         self.st = R.RlState()
         v = QVBoxLayout(self)
-        self._ro(v)
+        self._ro(v, many=True)
         v.addWidget(QLabel(R.RL_HELP, objectName="muted", wordWrap=True))
         row = FlowRow()
         self.file_btn = QPushButton("파일 선택 (.xlsx / .csv)", objectName="primary")
@@ -335,7 +341,7 @@ class RiImportDialog(_Base):
         fit_dialog(self, 1040, 820, "rcv_month")
         self.st = R.ri_open(db)
         v = QVBoxLayout(self)
-        self._ro(v)
+        self._ro(v, many=True)
         v.addWidget(QLabel(R.RI_HELP, objectName="muted", wordWrap=True))
         fg = FlowRow()
         fg.addWidget(QLabel("월이 없을 때 적용할 월"))

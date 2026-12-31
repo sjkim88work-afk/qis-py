@@ -3,7 +3,7 @@
 - 조회 · 작성자의 PC 에서도 관리자가 자기 계정으로 로그인할 수 있음. 여기서 한 일은 로그인한 관리자의 이름으로 이력에 남음.
 - 비밀번호가 없는 관리자는 자기 계정의 PC 에서만 처음 비밀번호를 정함 (다른 PC 에서 먼저 정해 가로채지 못하게).
 - 10분 동안 아무 일도 하지 않으면 저절로 로그아웃.
-일은 qis/shared.py 가 함.
+일은 qis/shared.py 가 함. 서버 방식의 화면은 아래 ServerAdminPage — 일은 서버가 함.
 """
 from __future__ import annotations
 
@@ -11,11 +11,14 @@ import sqlite3
 import time
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from ... import shared as S
+from ...remote import RemoteError
+from ...remote.client import encode
 from ..gone import gone
+from ..login_dlg import pw_edit
 from ..widgets import Combo
 
 IDLE_MS = 600_000             # 이만큼 쓰지 않으면 로그아웃
@@ -235,3 +238,246 @@ class AdminPage(QWidget):
             self.dlg.exec()
         finally:
             self.dlg = None
+
+
+# ---------------------------------------------------------------- 서버 방식
+T_OPEN = "사용자를 관리하려면 내 비밀번호를 다시 넣으세요. 10분 뒤에는 다시 묻습니다."
+T_FIRST_PW = "정해 준 비밀번호는 본인에게 직접 알려 주세요. 처음 로그인할 때 새 비밀번호를 정하게 됩니다."
+
+
+class PasswordDialog(QDialog):
+    """비밀번호 하나를 넣어 do(비밀번호) 를 함. 서버가 거부하면 그 글을 보이고 창은 그대로."""
+
+    def __init__(self, parent, title: str, text: str, label: str, do):
+        super().__init__(parent)
+        self.do = do
+        self.setWindowTitle(title)
+        self.setMinimumWidth(400)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 20, 24, 18)
+        v.setSpacing(8)
+        v.addWidget(QLabel(text, wordWrap=True, textFormat=Qt.PlainText))
+        self.pw = pw_edit("비밀번호")
+        v.addWidget(self.pw)
+        self.msg = QLabel(objectName="attachWarn", wordWrap=True, textFormat=Qt.PlainText)
+        self.msg.hide()
+        v.addWidget(self.msg)
+        h = QHBoxLayout()
+        h.addStretch(1)
+        no = QPushButton("취소", autoDefault=False)
+        no.clicked.connect(self.reject)
+        self.ok = QPushButton(label, objectName="primary", default=True)
+        self.ok.clicked.connect(self._ok)
+        h.addWidget(no)
+        h.addWidget(self.ok)
+        v.addLayout(h)
+
+    def _ok(self) -> None:
+        pw = self.pw.text()
+        self.pw.clear()
+        try:
+            self.do(pw)
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            self.msg.show()
+            self.pw.setFocus()
+            return
+        self.accept()
+
+
+class ServerAdminPage(QWidget):
+    """서버의 사용자 관리 — 관리자가 비밀번호를 다시 넣어야 열림 (서버가 10분 동안 열어 둠). 도중에 닫히면 다시 묻고, 쓰던 것은 그대로."""
+
+    def __init__(self, host):
+        super().__init__(objectName="page")
+        self.host, self.client = host, host.client
+        self.users: list[dict] | None = None              # None: 아직 열지 않음
+        self.rows: dict[int, tuple[QLineEdit, QComboBox]] = {}
+        self.dlg = None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.sc = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        v.addWidget(self.sc)
+        self._draw()
+
+    # ---- 그리기 ----
+    def refresh(self) -> None:
+        """화면을 다시 열 때 — 열려 있으면 목록을 새로 읽음."""
+        if self.users is not None:
+            self._load()
+
+    def _typed(self) -> dict:
+        """저장하지 않은 칸 {사용자: (이름, 권한)}."""
+        was = {u["id"]: u for u in self.users or []}
+        now = {i: (n.text(), r.currentData()) for i, (n, r) in self.rows.items()}
+        return {i: x for i, x in now.items() if x != (was[i]["name"], was[i]["role"])}
+
+    def _draw(self, typed: dict | None = None, note: str = "") -> None:
+        add = [e.text() for e in (self.add_id, self.add_name, self.add_pw)] + [self.add_role.currentData()] if self.rows else None
+        self.btn: dict[str, QPushButton] = {}
+        self.rows = {}
+        body = QWidget()
+        self.v = QVBoxLayout(body)
+        self.v.setContentsMargins(28, 16, 28, 16)
+        self.msg = QLabel(note, wordWrap=True, textFormat=Qt.PlainText)
+        self._closed() if self.users is None else self._opened(typed or {}, add)
+        self.v.addWidget(self.msg)
+        self.v.addStretch(1)
+        old = self.sc.takeWidget()
+        if old is not None:
+            gone(old)
+        self.sc.setWidget(body)
+
+    def _btn(self, key: str, label: str, fn) -> QPushButton:
+        b = self.btn[key] = QPushButton(label)
+        b.clicked.connect(lambda _=False: fn())
+        return b
+
+    def _closed(self) -> None:
+        box = QFrame(objectName="panel", maximumWidth=460)
+        g = QVBoxLayout(box)
+        g.addWidget(QLabel("<b>관리자 화면 열기</b>"))
+        g.addWidget(QLabel(T_OPEN, wordWrap=True, objectName="muted"))
+        self.pw = pw_edit("비밀번호")
+        self.pw.returnPressed.connect(self.open_)
+        g.addWidget(self.pw)
+        b = self._btn("open", "열기", self.open_)
+        b.setObjectName("primary")
+        g.addWidget(b, 0, Qt.AlignLeft)
+        self.v.addWidget(box)
+
+    def _opened(self, typed: dict, add: list | None) -> None:
+        self.v.addWidget(QLabel("<b>사용자</b>"))
+        box = QFrame(objectName="panel")
+        grid = QGridLayout(box)
+        self.v.addWidget(box)
+        for c, t in enumerate(("아이디", "이름", "권한", "상태", "")):
+            grid.addWidget(QLabel(t, objectName="muted"), 0, c)
+        for i, u in enumerate(self.users, 1):
+            uid, on = u["id"], u["state"] == "on"
+            n, r = typed.get(uid, (u["name"], u["role"]))
+            name, role = QLineEdit(n), self._roles(r)
+            self.rows[uid] = (name, role)
+            acts = QWidget()
+            h = QHBoxLayout(acts)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.addWidget(self._btn(f"save:{u['username']}", "저장", lambda u=u: self.save(u)))
+            if on:
+                h.addWidget(self._btn(f"off:{u['username']}", "중지", lambda u=u: self.stop(u)))
+            else:
+                h.addWidget(self._btn(f"on:{u['username']}", "다시 사용", lambda u=u: self._patch(u, "다시 쓸 수 있게 했습니다.", active=True)))
+            h.addWidget(self._btn(f"reset:{u['username']}", "비밀번호 초기화", lambda u=u: self.reset(u)))
+            h.addStretch(1)
+            state = QLabel(("첫 로그인 전" if u["must_change"] else S.STATES["on"]) if on else S.STATES["off"])
+            for c, w in enumerate((QLabel(u["username"], textFormat=Qt.PlainText), name, role, state, acts)):
+                grid.addWidget(w, i, c)
+
+        self.v.addWidget(QLabel("<b>사용자 추가</b>"))
+        box = QFrame(objectName="panel")
+        g = QVBoxLayout(box)
+        g.addWidget(QLabel(T_FIRST_PW, wordWrap=True, objectName="muted"))
+        h = QHBoxLayout()
+        a = add or ["", "", "", "editor"]
+        self.add_id, self.add_name, self.add_pw, self.add_role = QLineEdit(a[0], placeholderText="아이디"), QLineEdit(a[1], placeholderText="이름"), \
+            pw_edit("첫 비밀번호"), self._roles(a[3])
+        self.add_pw.setText(a[2])
+        for w in (self.add_id, self.add_name, self.add_role, self.add_pw):
+            h.addWidget(w, 1)
+        h.addWidget(self._btn("add", "추가", self.add))
+        g.addLayout(h)
+        self.v.addWidget(box)
+
+        self.v.addWidget(QLabel("<b>변경 이력</b>"))
+        box = QFrame(objectName="panel")
+        h = QHBoxLayout(box)
+        h.addWidget(QLabel(T_AUDIT, wordWrap=True, objectName="muted"), 1)
+        h.addWidget(self._btn("audit", "변경 이력 보기", self.open_audit))
+        self.v.addWidget(box)
+        self.v.addWidget(QLabel("내 비밀번호는 설정 › 서버에서 바꿉니다.", objectName="muted"))
+
+    @staticmethod
+    def _roles(now: str) -> QComboBox:
+        c = Combo()
+        for k, lb in S.ROLES.items():
+            c.addItem(lb, k)
+        c.setCurrentIndex(c.findData(now))
+        return c
+
+    # ---- 서버에 묻기 ----
+    def _ask(self, method: str, path: str, body: dict | None = None) -> dict:
+        """관리자 화면이 그사이 닫혔으면 비밀번호를 다시 묻고 한 번 더."""
+        parts = None if body is None else [encode(body)]
+        try:
+            return self.client.ask(method, "/api/admin/" + path, parts)
+        except RemoteError as e:
+            if getattr(e, "code", "") != "locked" or not self._password("관리자 화면 열기", T_OPEN, "열기", self._unlock):
+                raise
+        return self.client.ask(method, "/api/admin/" + path, parts)
+
+    def _password(self, title: str, text: str, label: str, do) -> bool:
+        self.dlg = PasswordDialog(self.window(), title, text, label, do)
+        try:
+            return self.dlg.exec() == QDialog.Accepted
+        finally:
+            self.dlg = None
+
+    def _unlock(self, pw: str) -> None:
+        self.client.post("/api/admin/unlock", {"password": pw})
+
+    def _load(self, note: str = "", skip: int | None = None) -> None:
+        """목록을 새로 읽어 그림. 쓰던 칸은 그대로 (skip: 방금 저장한 사용자). 읽지 못하면 화면도 그대로."""
+        try:
+            users = self._ask("GET", "users")["users"]
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            return
+        typed = self._typed()
+        typed.pop(skip, None)
+        self.users = users
+        self._draw(typed, note)
+
+    def _do(self, fn, note: str, skip: int | None = None) -> bool:
+        try:
+            fn()
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            return False
+        self._load(note, skip)
+        return True
+
+    # ---- 일 ----
+    def open_(self) -> None:
+        pw = self.pw.text()
+        self.pw.clear()
+        self._do(lambda: self._unlock(pw), "")
+
+    def _patch(self, u: dict, note: str, **ch) -> None:
+        self._do(lambda: self._ask("PATCH", f"users/{u['id']}", ch), note, u["id"] if "name" in ch else None)
+
+    def save(self, u: dict) -> None:
+        name, role = self.rows[u["id"]]
+        self._patch(u, "저장했습니다.", name=name.text(), role=role.currentData())
+
+    def stop(self, u: dict) -> None:
+        if ASK[0](self.window(), f"{u['name']} ({u['username']}) 사용자를 중지할까요?\n\n쓰고 있으면 로그인이 바로 끝나고, 다시 사용으로 바꿀 때까지 로그인할 수 없습니다."):
+            self._patch(u, "중지했습니다.", active=False)
+
+    def reset(self, u: dict) -> None:
+        if self._password("비밀번호 초기화", f"{u['name']} ({u['username']}) 사용자의 새 비밀번호를 넣으세요. 지금 로그인은 모두 끝납니다.\n\n{T_FIRST_PW}", "초기화",
+                          lambda pw: self._ask("POST", f"users/{u['id']}/password", {"password": pw})):
+            self._load("비밀번호를 초기화했습니다.")
+
+    def add(self) -> None:
+        body = {"username": self.add_id.text(), "name": self.add_name.text(), "role": self.add_role.currentData(), "password": self.add_pw.text()}
+        try:
+            self._ask("POST", "users", body)
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            return
+        for e in (self.add_id, self.add_name, self.add_pw):
+            e.clear()
+        self._load("사용자를 추가했습니다.")
+
+    def open_audit(self) -> None:
+        from .audit_dlg import AuditDialog
+        AuditDialog(self.client, self.window(), self.host.db).exec()

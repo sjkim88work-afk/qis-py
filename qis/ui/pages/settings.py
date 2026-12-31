@@ -102,11 +102,14 @@ class SettingsPage(QWidget):
                 b.clicked.connect(lambda _=False, key=k: self.go_tab(key))
                 sv.addWidget(b)
                 self.nav_btns[k] = b
-        b = QPushButton("함께 쓰기", checkable=True)          # v6 에 없는 탭 (qis/shared.py) — ST.NAV 는 v6 과 같게 둠
-        b.setStyleSheet(self.nav_btns["backup"].styleSheet())
-        b.clicked.connect(lambda _=False: self.go_tab("shared"))
-        sv.addWidget(b)
-        self.nav_btns["shared"] = b
+        server, user = getattr(host, "client", None) is not None, getattr(host, "user", None)
+        for k, lb, on in (("shared", "함께 쓰기", not server), ("server", "서버", server or user is None)):      # v6 에 없는 탭 — ST.NAV 는 v6 과 같게 둠
+            b = QPushButton(lb, checkable=True)
+            b.setStyleSheet(self.nav_btns["backup"].styleSheet())
+            b.clicked.connect(lambda _=False, key=k: self.go_tab(key))
+            sv.addWidget(b)
+            b.setVisible(on)
+            self.nav_btns[k] = b
         sv.addStretch(1)
         h.addWidget(side)
         right = QVBoxLayout()
@@ -158,6 +161,12 @@ class SettingsPage(QWidget):
             self.title.setText("<h2>함께 쓰기</h2>")
             from .shared_tab import SharedPane
             self.pane = SharedPane(self.host)
+            v.addWidget(self.pane)
+        elif self.tab == "server":
+            self.view = {"title": "서버", "groups": [], "help": ""}
+            self.title.setText("<h2>서버</h2>")
+            from .server_tab import ServerPane
+            self.pane = ServerPane(self.host)
             v.addWidget(self.pane)
         elif self.tab == "backup":
             self.view = {"title": ST.TITLE["backup"], "groups": [], "help": ""}

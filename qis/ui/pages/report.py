@@ -14,6 +14,7 @@ from ...domain import dash_report as DR
 from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..month import MonthEdit
+from .. import waiting
 from ..widgets import add_title, grow_text, page, NoteLabel
 
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
@@ -150,7 +151,8 @@ class ReportPage(QWidget):
         r = DR.get_review(self.db, m)
         pend = self._rev_pending.get(m, {})
         self.rev_title.setText(f"월간 특이사항 · 검토 의견 ({m})")
-        self.rev_saved.setText("저장하지 못한 글이 있습니다 — 다시 저장합니다" if pend else DR.review_saved_text(r))
+        self.rev_saved.setText(DR.review_saved_text(r) if not pend else "저장하지 못한 글입니다 — 필요하면 복사해 두세요" if self.ro else
+                               "저장하지 못한 글이 있습니다 — 다시 저장합니다")
         for e, k in ((self.rev_issues, "issues"), (self.rev_opinion, "opinion")):
             e.blockSignals(True)
             e.setPlainText(pend[k] if k in pend else str((r or {}).get(k) or ""))
@@ -185,6 +187,9 @@ class ReportPage(QWidget):
         self._rev_timer.stop()
         if not self.rev_unsaved() or self.ro:
             return True
+        if waiting.busy():                     # 서버의 답을 기다리는 중 — 끝난 뒤에 저장
+            self._rev_timer.start()
+            return False
         from ...domain.defect_form import now_iso, uid
         from .defect_form import save_changes
         ok_all = True
@@ -223,6 +228,12 @@ class ReportPage(QWidget):
                 self.month.blockSignals(False)
                 return
         self.refresh()
+
+    def lock_writing(self, why: str) -> None:
+        """쓰는 사이 조회 권한으로 바뀜 — 저장하지 못한 글은 복사할 수 있게 그대로 둠."""
+        self._rev_timer.stop()
+        self.writer, self.ro, self.readonly_reason = None, True, why
+        self._rev_fill()
 
     def fill_summary(self) -> None:
         """자동 요약 초안 (v6 fillSummary) — 쓴 특이사항이 있으면 물은 뒤 그 아래에 붙임."""

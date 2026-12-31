@@ -68,6 +68,9 @@ class SupAuditPage(QWidget):
         top.addWidget(QLabel("협력사 심사 계획 · 보고서 · 지적 사항 — 지적은 불량 NCR 과 따로 관리합니다", objectName="muted", wordWrap=True), 1)
         self.b_move = QPushButton()
         self.b_move.clicked.connect(self.move_ncrs)
+        if hasattr(writer, "client"):                           # 옮기기 전에 이 PC 에서 백업해야 하는 일
+            self.b_move.setEnabled(False)
+            self.b_move.setToolTip("서버를 쓰는 동안에는 옮길 수 없습니다 — 옮기기 전에 전체 백업을 만들어야 하는 일입니다")
         top.addWidget(self.b_move)
         self.b_new = QPushButton("+ 심사 계획 등록", objectName="primary")
         self.b_new.clicked.connect(lambda: self.open(None))

@@ -721,7 +721,8 @@ class DeleteDialog(QDialog):
             v.addWidget(QLabel("연결된 NCR · RCA가 없습니다.", objectName="muted"))
         self.chk = QCheckBox("연결된 문서와 함께 삭제되는 내용을 확인했습니다")
         v.addWidget(self.chk)
-        v.addWidget(QLabel("삭제하기 전 DB 사본이 backup/db 에 있습니다 (이번 실행의 첫 저장 전).", objectName="muted"))
+        if db.server_files is None:
+            v.addWidget(QLabel("삭제하기 전 DB 사본이 backup/db 에 있습니다 (이번 실행의 첫 저장 전).", objectName="muted"))
         h = QHBoxLayout()
         h.addStretch(1)
         no = QPushButton("취소")

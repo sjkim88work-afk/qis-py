@@ -1,6 +1,7 @@
 """변경 이력 창 — v6.1 관리 화면 '변경 이력' 탭 (qis/web/admin.html renderAudit) 을 창으로.
 
 기간 · 종류 · 동작 · 검색 → 조회. 최근 것부터 200줄씩 ('더 보기'). 대상을 누르면 그 기록 1건의 이력만. CSV 로 저장.
+서버 방식에서는 서버에 물음. 관리자가 아니면 기록 하나를 골라 그 이력만 (서버가 그렇게만 줌).
 읽기만 함 — 이력은 누구도 고치거나 지울 수 없음 (audit 표 트리거).
 """
 from __future__ import annotations
@@ -14,6 +15,8 @@ from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QHeaderView, Q
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ...domain import audit as AU
+from ...remote import Client
+from ...write.writer import label_of
 from ..dates import DateField
 from ..fit import fit_dialog
 from ..flow import FlowRow
@@ -21,6 +24,9 @@ from ..rich import HtmlDelegate, HTML_ROLE
 from ..theme import T
 from ..widgets import Combo
 
+NOT_RECORDS = ("files", "users", "photos", "photos_meta_only")
+PICK_MAX = 200
+T_FIND = "종류를 고르고 번호 · 품번 · 이름으로 기록을 찾으면 그 기록의 이력이 보입니다. 전체 이력은 관리자만 볼 수 있습니다."
 HELP = "모든 등록 · 수정 · 삭제가 기록됩니다. 이력은 누구도 고치거나 지울 수 없습니다. 고치기 전 내용은 기록마다 이전 버전으로 보관됩니다."
 
 
@@ -47,27 +53,36 @@ def _chg_html(it: dict) -> str:
 
 
 class AuditDialog(QDialog):
-    def __init__(self, db_path: Path, parent=None):
+    def __init__(self, db_path: Path | Client, parent=None, db=None):
+        """db_path: qis.db 파일, 또는 서버 연결. db: 서버에서 관리자가 아닐 때 기록을 고를 목록."""
         super().__init__(parent)
+        self.client = db_path if isinstance(db_path, Client) else None
+        self.db = db if self.client is not None and self.client.user["role"] != "admin" else None      # 있으면 기록 하나씩만
         self.setWindowTitle("변경 이력")
-        self.db_path = Path(db_path)
+        self.db_path = None if self.client is not None else Path(db_path)
         self.f = AU.empty_filter()
         self.items: list[dict] = []
         self.more = False
         v = QVBoxLayout(self)
         v.addWidget(QLabel("<b>변경 이력</b>"))
-        v.addWidget(QLabel(HELP, wordWrap=True, objectName="muted"))
+        v.addWidget(QLabel(HELP if self.db is None else T_FIND, wordWrap=True, objectName="muted"))
         row = FlowRow()
         self.d_from, self.d_to = DateField(), DateField()
         self.coll = Combo()
-        self.coll.addItem("모든 종류", "")
+        if self.db is None:
+            self.coll.addItem("모든 종류", "")
         for k, lb in AU.COLL.items():
-            self.coll.addItem(lb, k)
+            if self.db is None or k not in NOT_RECORDS:
+                self.coll.addItem(lb, k)
+        self.pick = Combo()                                     # 찾은 기록
+        self.pick.setMinimumWidth(260)
+        self.pick.setVisible(self.db is not None)
+        self.pick.currentIndexChanged.connect(self._picked)
         self.act = Combo()
         self.act.addItem("모든 동작", "")
         for k, lb in AU.ACT.items():
             self.act.addItem(lb, k)
-        self.q = QLineEdit(placeholderText="검색 (NCR 번호 · 부품 · 내용)")
+        self.q = QLineEdit(placeholderText="검색 (NCR 번호 · 부품 · 내용)" if self.db is None else "기록 찾기 (번호 · 품번 · 이름)")
         self.q.setMinimumWidth(220)
         self.q.returnPressed.connect(self.search)
         self.one = QPushButton("기록 1건만 ✕")
@@ -80,7 +95,7 @@ class AuditDialog(QDialog):
         b_reset.clicked.connect(self.reset)
         b_csv = QPushButton("CSV")
         b_csv.clicked.connect(self.save_csv)
-        for w in (self.d_from, QLabel("~"), self.d_to, self.coll, self.act, self.q, self.one, b_go, b_reset, b_csv):
+        for w in (self.d_from, QLabel("~"), self.d_to, self.coll, self.act, self.q, self.pick, self.one, b_go, b_reset, b_csv):
             row.addWidget(w)
         v.addLayout(row)
         self.table = QTableWidget(0, len(AU.HEAD))
@@ -116,10 +131,32 @@ class AuditDialog(QDialog):
 
     def search(self) -> None:
         self._read_filters()
+        if self.db is not None:
+            self._find()
+        self.load()
+
+    def _find(self) -> None:
+        """찾는 글이 든 기록을 목록에. 이력은 고른 기록 하나의 것."""
+        coll, q = self.f["coll"], self.f["q"].casefold()
+        self.f["q"] = ""
+        recs = {"settings": {}, "bom": {}} if coll == "doc" else {x["id"]: x for x in self.db.c.get(coll) or []}
+        found = [(label_of(coll, i, x) or i, i) for i, x in recs.items() if q in (label_of(coll, i, x) or i).casefold()]
+        self.pick.blockSignals(True)
+        self.pick.clear()
+        for lb, i in sorted(found, reverse=True)[:PICK_MAX]:
+            self.pick.addItem(lb, i)
+        self.pick.blockSignals(False)
+        self.f["id"] = self.pick.currentData() or ""
+
+    def _picked(self) -> None:
+        self.f["id"] = self.pick.currentData() or ""
         self.load()
 
     def reset(self) -> None:
         self.f = AU.empty_filter()
+        self.pick.blockSignals(True)
+        self.pick.clear()
+        self.pick.blockSignals(False)
         self.d_from.set_iso("")
         self.d_to.set_iso("")
         self.coll.setCurrentIndex(0)
@@ -134,13 +171,18 @@ class AuditDialog(QDialog):
     def load(self, more: bool = False) -> None:
         before = self.items[-1]["id"] if more and self.items else 0
         try:
-            items = AU.query(self.db_path, self.f, before_id=before)
+            if self.db is not None and not self.f["id"]:
+                items = []
+            elif self.client is not None:
+                items = self.client.get("/api/audit", before_id=before, limit=AU.PAGE, **{k: v for k, v in self.f.items() if v})["items"]
+            else:
+                items = AU.query(self.db_path, self.f, before_id=before)
         except Exception as e:  # noqa: BLE001 — 어떤 실패든 화면에 알림
             self.count.setText(f"불러오지 못했습니다 — {e}")
             return
         self.items = self.items + items if more else items
         self.more = len(items) == AU.PAGE
-        self.one.setVisible(bool(self.f.get("id")))
+        self.one.setVisible(bool(self.f.get("id")) and self.db is None)
         self._fill()
 
     def _fill(self) -> None:
@@ -148,7 +190,7 @@ class AuditDialog(QDialog):
         t.setRowCount(0)
         t.setRowCount(len(self.items) or 1)
         if not self.items:
-            it = QTableWidgetItem("이력이 없습니다")
+            it = QTableWidgetItem("이력이 없습니다" if self.db is None or self.f["id"] else "찾은 기록이 없습니다")
             it.setForeground(Qt.gray)
             t.setItem(0, 0, it)
             t.setSpan(0, 0, 1, len(AU.HEAD))
@@ -159,7 +201,7 @@ class AuditDialog(QDialog):
             cls = "bad" if act in ("delete", "file.delete", "login.fail") else "ok" if act == "create" else ""
             color = T["red"] if cls == "bad" else T["ok"] if cls == "ok" else T["sub"]
             coll = x.get("coll") or ""
-            link = bool(x.get("rec_id") and coll and coll not in ("files", "users"))
+            link = self.db is None and bool(x.get("rec_id") and coll and coll not in ("files", "users"))
             label = escape(str(x.get("label") or x.get("rec_id") or ""))
             cells = [
                 (AU.fmt(x.get("ts")), None),
@@ -186,7 +228,7 @@ class AuditDialog(QDialog):
         self.b_more.setVisible(self.more)
 
     def _clicked(self, r: int, c: int) -> None:
-        if c != 4 or r >= len(self.items):
+        if c != 4 or r >= len(self.items) or self.db is not None:
             return
         x = self.items[r]
         coll = x.get("coll") or ""

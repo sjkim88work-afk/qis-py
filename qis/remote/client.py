@@ -14,6 +14,7 @@ import re
 import ssl
 import threading
 import zlib
+from contextlib import contextmanager
 from typing import Callable
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -28,6 +29,7 @@ T_CERT = "서버에 연결할 수 없습니다 — 서버의 인증서를 믿을
 T_BAD = "서버의 답을 읽을 수 없습니다 — 서버 주소를 확인하세요"
 T_LOGIN = "로그인이 끝났습니다 — 다시 로그인하세요"
 T_OTHER = "다른 아이디로 로그인했습니다 — 처음 로그인한 아이디로 다시 로그인하세요"
+T_OLD = "프로그램과 서버의 판이 다릅니다 — 프로그램을 업데이트하세요"
 T_VALUE = "보낼 수 없는 글자나 숫자가 들어 있습니다"
 
 
@@ -105,6 +107,10 @@ class Client:
         # 요청한 스레드에서, 다른 요청의 로그인을 막은 채 부름: 화면을 띄운다면 다른 스레드에서 묻는 일이 없게 할 것.
         # 그 안에서 한 로그인은 같은 사용자인지 본 뒤에야 다른 요청이 씀 (login() 을 부른 스레드가 이어서 하는 요청은 바로)
         self.on_login: Callable[[], bool] | None = None
+        # 요청을 어디서 할지 — 화면이 걸어 둠 (qis/ui/waiting.py). (할 일, 종류) → 할 일의 결과. 없으면 부른 스레드에서 바로.
+        # 종류: 'read' · 'save' (기록의 저장) · 'work' (그 밖에 바꾸는 일) · 'login'
+        self.runner: Callable | None = None
+        self._here = threading.local()
 
     def __repr__(self) -> str:
         return f"<Client {self.url}>"
@@ -114,7 +120,28 @@ class Client:
         """로그인한 사용자 {id, username, name, role, state, must_change}."""
         return self._who[1]
 
+    def run(self, work: Callable, what: str = "read"):
+        """요청이 들어 있는 일을 함 — 화면이 기다리는 자리. 여러 번 물어야 하는 일은 통째로 넘겨 한 번만 기다리게."""
+        return self.runner(work, what) if self.runner else work()
+
+    @contextmanager
+    def quiet(self):
+        """이 스레드의 요청은 다시 로그인하지 않음 (on_login 을 부르지도, 다른 스레드의 로그인을 기다리지도 않음) — 뒤에서 도는 일."""
+        old, self._here.quiet = getattr(self._here, "quiet", False), True
+        try:
+            yield self
+        finally:
+            self._here.quiet = old
+
     # ---- 부르는 것 ----
+    def check(self) -> None:
+        """QIS 서버에 닿는지, 판이 맞는지 (로그인 없이)."""
+        api = self.get("/api/health").get("api")
+        if type(api) is not int:
+            raise Refused("bad_answer", T_BAD)
+        if api != API:
+            raise Outdated(T_OLD)
+
     def get(self, path: str, **q) -> dict:
         return self.ask("GET", path + (f"?{urlencode(q)}" if q else ""))
 
@@ -123,27 +150,69 @@ class Client:
 
     def login(self, username: str, password: str) -> dict:
         """돌려줌: 사용자. 틀리면 Refused (code 'login')."""
-        out = self._once("POST", "/api/login", [encode({"username": username, "password": password})], "")
+        out = self.run(lambda: self._once("POST", "/api/login", [encode({"username": username, "password": password})], ""), "login")
         token, user = out.get("token"), out.get("user")
         if not isinstance(token, str) or not re.fullmatch(r"[\x21-\x7e]+", token) or not isinstance(user, dict) or "id" not in user:
             raise Refused("bad_answer", T_BAD)
-        if self._asking:
-            self._held = threading.get_ident(), (token, user)
-        else:
-            self._who = (token, user)
+        self._keep((token, user))
         return dict(user)
+
+    def _keep(self, who: tuple) -> None:
+        if self._asking:
+            self._held = threading.get_ident(), who
+        else:
+            self._who = who
+
+    def change_password(self, old: str, new: str) -> None:
+        """내 비밀번호. on_login 안에서 부르면 방금 한 로그인으로 (다른 요청의 잠금을 기다리지 않음)."""
+        parts = [encode({"old": old, "new": new})]
+        if self._asking and self._held:
+            who = self._held[1]
+            self.run(lambda: self._once("POST", "/api/password", parts, who[0]), "work")
+        else:
+            self.ask("POST", "/api/password", parts)
+            who = self._who
+        self._keep((who[0], {**(who[1] or {}), "must_change": False}))
+
+    def logout(self) -> None:
+        """로그인을 끝냄. 되지 않아도 조용히 — 서버의 로그인은 오래 쓰지 않으면 저절로 끝남."""
+        (token, user), self._who = self._who, ("", self.user)
+        if token:
+            try:
+                self._once("POST", "/api/logout", [], token)
+            except RemoteError:
+                pass
+
+    def fetch(self, path: str, params: dict) -> tuple[int, dict]:
+        """조회 API (qis/api_v1.py) 의 요청을 서버에 대신 물음 → (상태, 답). 부른 스레드에서, 로그인을 묻지 않고."""
+        try:
+            with self.quiet():
+                return 200, self._ask("GET", path + (f"?{urlencode(params)}" if params else ""), None)
+        except Refused as e:
+            status = {"not_found": 404, "invalid": 400}.get(e.code, 503)
+            return status, {"error": e.code if status != 503 else "unavailable", "message": str(e)}
+        except RemoteError as e:
+            return 503, {"error": "unavailable", "message": str(e)}
 
     def ask(self, method: str, path: str, parts: list[bytes] | None = None) -> dict:
         """요청 하나. parts: 본문의 조각들 (GET 은 None). 로그인이 끝났으면 on_login 을 한 번 부르고 같은 요청을 한 번 더 보냄."""
-        held, who = self._held, self._who
-        if held and held[0] == threading.get_ident():
+        return self.run(lambda: self._ask(method, path, parts), "read" if method == "GET" or path == "/api/files/get" else "work")
+
+    def _ask(self, method: str, path: str, parts: list[bytes] | None) -> dict:
+        quiet, held, who = getattr(self._here, "quiet", False), self._held, self._who
+        if held and held[0] == threading.get_ident() and not quiet:
             who = held[1]
         try:
             return self._once(method, path, parts, who[0])
         except Refused as e:
             if e.code != "login":
                 raise
-        self._login_again(who)
+        if quiet:
+            new = self._who                                     # 그사이 화면에서 다시 로그인했으면 그것으로
+            if new[0] == who[0] or (who[1] or {}).get("id") != (new[1] or {}).get("id"):
+                raise NeedLogin(T_LOGIN)
+        else:
+            self._login_again(who)
         try:
             return self._once(method, path, parts, self._who[0])
         except Refused as e:
