@@ -609,6 +609,30 @@ def test_commit_done_but_answer_lost_keeps_files(people):
     check_files(d, fo1="KIM", fo3="N")
 
 
+def test_put_back_missing_file_is_recorded(people):
+    """files 줄은 살아 있는데 디스크에 없던 파일을 다시 넣음 — 이력이 남고, COMMIT 뒤 응답만 잃어도 파일이 남음."""
+    d, make = people
+    path_of(d / "files", "fo1").unlink()
+    w = make(KIM)
+    fail_commit(w.db, really=True)
+    with pytest.raises(sqlite3.OperationalError):
+        w.sync([], files=FileOps(put=[att("fo1", "T1")]))
+    check_files(d, fo1="T1", fo2="T2")
+    last = rows(d, "SELECT action, rec_id, name FROM audit ORDER BY id")[-1]
+    assert last == {"action": "file.restore", "rec_id": "fo1", "name": "김"}
+
+
+def test_put_back_missing_file_failed_commit(people):
+    d, make = people
+    path_of(d / "files", "fo1").unlink()
+    before = everything(d)
+    w = make(KIM)
+    fail_commit(w.db)
+    with pytest.raises(sqlite3.OperationalError):
+        w.sync([], files=FileOps(put=[att("fo1", "T1")]))
+    assert everything(d) == before
+
+
 # DB 가 스스로 묶음을 끝냄 (디스크 가득 · 끊긴 연결): 잠금이 없으므로 새 묶음에서 확인하고 되돌림
 def fill_db(w, gap=lambda: None) -> list:
     """w 의 DB 를 더 커질 수 없게 함 (진짜 'database or disk is full'). 실패한 바로 뒤, 되돌리기 전에 gap() 을 부름. 돌려줌: 그 결과."""

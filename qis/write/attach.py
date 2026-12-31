@@ -3,7 +3,7 @@
 Writer.sync(changes, files=FileOps) 가 기록과 함께 쓴다. v6 과 같은 것:
   - 파일 내용 = 첨부 기록을 json.dumps(ensure_ascii=False, separators=(",", ":")) 한 글자 (키 순서 그대로).
   - 한도: id 모양 (FILE_ID_RE) · 내용 max_file_mb (기본 30MB). 같은 내용이 이미 있으면 할 일 없음.
-    바뀐 내용이면 이전 파일을 _versions/<id>_<시각>.json 에 보관 (file.replace). 지운 것을 다시 넣으면 file.restore.
+    바뀐 내용이면 이전 파일을 _versions/<id>_<시각>.json 에 보관 (file.replace). 지운 것 · 파일이 없어진 것을 다시 넣으면 file.restore.
   - 빼기: 파일을 _trash/<id>_<시각>.json 으로 옮기고 files 표에 '지움' (file.delete). 지우지는 않음.
   - 이력 순서: 넣기 → 빼기 → 기록 (v6 은 photoPut · photoDel 을 기다린 뒤 기록을 저장).
 v6 과 다른 점 (데이터 안전 — v6 은 첨부를 따로 먼저 저장해서, 기록이 거부되면 첨부만 남음):
@@ -212,7 +212,7 @@ class Staged:
             label = r.get("name") or ("사진" if kind != "doc" else fid)
             if not old:
                 db.audit(c, user=user, action="file.add", coll="files", rec_id=fid, label=label, detail={"size": size, "kind": kind})
-            elif old["deleted"]:
+            elif old["deleted"] or it.prev is None:               # 지웠던 것 · 파일이 없어졌던 것을 다시 넣음 (undo_uncommitted 가 이 이력을 봄)
                 db.audit(c, user=user, action="file.restore", coll="files", rec_id=fid, label=label, detail={"size": size})
             elif replaced:
                 db.audit(c, user=user, action="file.replace", coll="files", rec_id=fid, label=label, detail={"size": size, "kept": "_versions"})
