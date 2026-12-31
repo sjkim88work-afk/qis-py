@@ -254,7 +254,8 @@ def test_empty_db(tmp_path, boxes):
 
 
 @pytest.mark.parametrize("env", ["적음"], indirect=True)
-def test_main_window_badges_and_filters(env):
+def test_main_window_badges_and_filters(env, monkeypatch):
+    monkeypatch.setattr("qis.domain.model._clock", lambda: TODAY)      # 주 창은 DB 를 스스로 읽어 이 PC 의 오늘을 씀
     win = MainWindow(env["store"], env["writer"])
     db = win.db
     want = D.nav_counts(db)
