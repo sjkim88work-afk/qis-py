@@ -528,13 +528,68 @@ def test_killed_between_the_two_renames(opt, fake, tmp_path, what):
     r = fake.run(cmd)
     mv.unlink()
     assert r.returncode != 0 and not (opt / "qis").exists()
-    (line,) = re.findall(r"sudo mv \S+ \S+", r.stdout)
+    (line,) = re.findall(r"\[ -e \S+ \] \|\| sudo mv \S+ \S+", r.stdout)
     (left,) = [p for p in opt.iterdir() if p.name.startswith("qis-old" if what == "update" else "qis-bad")]
     again = fake.run(cmd if what == "update" else f"bash {left}/deploy/server/update.sh back")
     assert again.returncode == 1 and line in again.stderr
     assert fake.run(line).returncode == 0 and (opt / "qis" / "V").read_text() == ("v1" if what == "update" else "v2")
+    was = tree(opt)
+    assert fake.run(line).returncode == 0 and tree(opt) == was      # 두 번 해도 폴더 안으로 들어가지 않음
     r = fake.run(cmd)
     assert r.returncode == 0 and (opt / "qis" / "V").read_text() == ("v2" if what == "update" else "v1"), r.stderr
+
+
+@pytest.mark.parametrize("name", ["qis-bad", "qis-old"])
+def test_update_from_a_folder_put_aside(opt, fake, name):
+    """켜지지 않던 판 · 옛 판의 폴더에서 하면 그 판이 다시 들어감 — 거부."""
+    version(opt, "qis-new", "v2")
+    update(opt, fake)
+    if name == "qis-bad":
+        assert back(opt, fake).returncode == 0
+    (d,) = opt.glob(f"{name}-*")
+    if name == "qis-old":                                           # 설정이 없는 폴더여도
+        (d / "deploy" / "server" / ".env").unlink()
+        shutil.rmtree(d / "deploy" / "server" / "certs")
+    was = tree(opt)
+    r = fake.run(f"bash {d}/deploy/server/update.sh")
+    assert r.returncode == 1 and "바꾸지 않았습니다" in r.stderr and d.name in r.stderr and tree(opt) == was
+
+
+def test_guide_recovers_with_the_line_on_the_screen():
+    eight = part("## 8.", "## 9.")
+    assert eight.count("[ -e /opt/qis ] || sudo mv") == 2 and not re.search(r"`sudo mv", GUIDE)
+
+
+def test_guide_checks_damaged_files_before_removing_backups():
+    for a, b in (("**다른 장비로 복사**", "## 7."), ("백업 폴더가 있는 디스크에 자리를", "\n- **")):
+        assert "손상된 첨부" in part(a, b) and "먼저 해결한 뒤" in part(a, b)
+
+
+def sql(cmd: str) -> str:
+    return re.search(r'-c "(.+?)"', cmd, re.S)[1]
+
+
+def test_guide_shows_where_logins_come_from(two, opened):  # noqa: F811
+    """5장: 이력에 남은 로그인의 주소 — 실제 로그인을 하고 그 명령의 SQL 을 돌림."""
+    from qis_server.auth import SYSTEM, Auth, AuthError
+    (cmd,) = [x for x in blocks(GUIDE) if "login.fail" in x]
+    db = opened(make_conninfo(PG_URL, dbname=two[1]))
+    a = Auth(db)
+    a.create_user(SYSTEM, "kim", "김", "editor", "Pw-long-enough-1")
+    a.login("kim", "Pw-long-enough-1", "192.168.0.23")
+    with pytest.raises(AuthError):
+        a.login("kim", "x", "192.168.0.24")
+    assert [r["ip"] for r in db.q(sql(cmd))] == ["192.168.0.24", "192.168.0.23"]
+
+
+def test_guide_measures_what_grows(two, fake, opened, tmp_path):  # noqa: F811
+    nine = [x for x in blocks(part("## 9.", "## 10.")) if "_trash" in x or "pg_database_size" in x]
+    files = "\n".join(x for c in nine for x in c.splitlines() if "_trash" in x)
+    (tmp_path / "data" / two[1] / "files" / "_trash").mkdir()
+    r = fake.run(files)
+    assert r.returncode == 0 and "_trash" in r.stdout and "_versions" not in r.stdout, r.stderr      # 아직 없는 폴더는 건너뜀
+    (size,) = [x for c in nine for x in c.splitlines() if "pg_database_size" in x]
+    assert two[1] in [r["datname"] for r in opened(make_conninfo(PG_URL, dbname=two[1])).q(sql(size))]
 
 
 def test_the_guide_stops_at_a_failed_build(opt, tmp_path):
