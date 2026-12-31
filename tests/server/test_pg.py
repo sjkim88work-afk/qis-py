@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 import shutil
+import socket
 import sqlite3
 import subprocess
 import threading
@@ -633,6 +634,162 @@ def test_idle_holder_is_ended_during_an_attachment_save(pg_url, tmp_path):
         assert writer(db, tmp_path).sync([put("issues", "i1", 1, title="다시")])["results"][0]["ok"]
     finally:
         db.close()
+
+
+class Proxy:
+    """DB 앞의 TCP 중계 — cut(): 클라이언트 쪽만 끊음. DB 서버는 끊긴 줄 모르고 잠금을 쥔 채 기다림."""
+
+    def __init__(self, host, port):
+        self._to, self._ends = (host, port), []
+        self._srv = socket.create_server(("127.0.0.1", 0))
+        self.port = self._srv.getsockname()[1]
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                a = self._srv.accept()[0]
+            except OSError:
+                return
+            b = socket.create_connection(self._to)
+            self._ends.append((a, b))
+            for x, y in ((a, b), (b, a)):
+                threading.Thread(target=self._pump, args=(x, y), daemon=True).start()
+
+    @staticmethod
+    def _pump(x, y):
+        try:
+            while data := x.recv(65536):
+                y.sendall(data)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _drop(s):
+        try:
+            s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        s.close()
+
+    def cut(self):
+        for a, _ in self._ends:
+            self._drop(a)
+
+    def close(self):
+        self._drop(self._srv)
+        for pair in self._ends:
+            for s in pair:
+                self._drop(s)
+
+
+@pytest.fixture()
+def cut_db(pg, pg_url, tmp_path):
+    """(중계, 중계를 거쳐 연 DB 를 만드는 함수). 첨부 fo1 (T1) 과 그 이슈 i1 (rev 1) 이 있음. pg 는 중계를 거치지 않음."""
+    assert writer(pg, tmp_path).sync([put("issues", "i1", 0, title="처음", files=["fo1"])],
+                                     files=FileOps(put=[att("fo1", "T1")]), owners=I1)["files"]["saved"]
+    info = conninfo_to_dict(pg_url)
+    proxy, done = Proxy(info["host"], int(info.get("port") or 5432)), []
+
+    def make(**limits):
+        done.append(PostgresDB(make_conninfo(pg_url, host="127.0.0.1", port=proxy.port), **limits))
+        return done[-1]
+    yield proxy, make
+    for db in done:
+        db.close()
+    proxy.close()
+
+
+def cut_while_saving(proxy, db, d, ops, then=lambda: None) -> float:
+    """첨부 파일을 쓴 뒤 기록을 저장하기 전에 연결이 끊긴 저장. 돌려줌: 걸린 시간."""
+    w = writer(db, d)
+    real, wrote = w._run, []
+
+    def run(c, changes):
+        wrote.extend(live(d, r["id"]) == content(r["id"], "NEW") for r in ops.put)
+        proxy.cut()
+        then()
+        return real(c, changes)
+    w._run = run
+    t = time.monotonic()
+    with pytest.raises(psycopg.OperationalError):
+        w.sync([put("issues", "i1", 1, title="고침", files=["fo1"])], files=ops, owners=I1)
+    assert wrote == [True] * len(ops.put)
+    return time.monotonic() - t
+
+
+@pytest.mark.parametrize("ops", [swap("NEW"), FileOps(put=[att("fn1", "NEW")])], ids=["replace", "new"])
+def test_lost_session_is_ended_and_files_undone(cut_db, pg, tmp_path, ops):
+    proxy, make = cut_db
+    before, files = dump(pg.q), tree(tmp_path)
+    db = make(lock_wait=1, idle_limit=60)
+    assert cut_while_saving(proxy, db, tmp_path, ops) < 3
+    assert dump(pg.q) == before and tree(tmp_path) == files
+    assert writer(db, tmp_path).sync([put("issues", "i1", 1, title="다시")])["results"][0]["ok"]
+
+
+def test_longer_wait_alone_also_recovers(cut_db, pg, tmp_path, monkeypatch):
+    proxy, make = cut_db
+    before, files = dump(pg.q), tree(tmp_path)
+    monkeypatch.setattr(PostgresDB, "_end_lost", lambda *a: None, raising=False)
+    db = make(lock_wait=0.3, idle_limit=1.5)
+    assert 1 < cut_while_saving(proxy, db, tmp_path, swap("NEW")) < 5             # DB 서버가 끝낼 때까지 기다림
+    assert dump(pg.q) == before and tree(tmp_path) == files
+
+
+@pytest.mark.parametrize("lock_wait", [0.3, 5])
+def test_recovery_completes_while_other_saves_queue(cut_db, pg, tmp_path, monkeypatch, lock_wait):
+    """lock_wait 0.3: 기다리던 저장은 모두 거부됨 · 5: 모두 저장됨. 어느 쪽이든 첨부는 되돌아옴."""
+    proxy, make = cut_db
+    monkeypatch.setattr(PostgresDB, "_end_lost", lambda *a: None, raising=False)
+    db = make(lock_wait=lock_wait, idle_limit=1.5)
+
+    def save(n):
+        try:
+            return writer(db, tmp_path).sync([put("issues", f"q{n}", 0, title="x")])["results"][0]["ok"]
+        except DBError:
+            return False
+    with ThreadPoolExecutor(5) as ex:
+        fs = []
+        assert cut_while_saving(proxy, db, tmp_path, swap("NEW"), lambda: fs.extend(ex.submit(save, n) for n in range(5))) < 6
+        assert live(tmp_path, "fo1") == content("fo1", "T1") and kept(tmp_path, "fo1") == []
+        got = [f.result(8) for f in fs]
+    assert got == [lock_wait == 5] * 5
+    assert len(pg.q("SELECT 1 FROM records WHERE id LIKE 'q%'")) == sum(got)
+
+
+def session(c) -> tuple:
+    r = c.execute("SELECT pid, backend_start::text t FROM pg_stat_activity WHERE pid=pg_backend_pid()").fetchone()
+    return r["pid"], r["t"]
+
+
+def test_only_the_very_lost_session_is_ended(pg, pg_url, caplog):
+    other = PostgresDB(pg_url)
+    try:
+        with pg.tx() as c, other.read_tx() as o:
+            mine, theirs = session(c), session(o)
+        assert pg._lost == []                                       # 잘 끝난 묶음 · 거부된 묶음은 끊긴 것이 아님
+        with pytest.raises(ZeroDivisionError), pg.tx():
+            1 / 0
+        assert pg._lost == []
+        pg._lost.append((theirs[0], mine[1]))                       # 번호를 다른 연결이 다시 씀 (시작 시각이 다름)
+        with pg.tx() as c:
+            pg.next_seq(c)
+        assert pg._lost == [] and idle_pid(other) == theirs[0]
+        with pytest.raises(psycopg.OperationalError), pg.tx() as c:
+            lost = session(c)
+            kill(lost[0])
+            pg.next_seq(c)
+        assert pg._lost == [lost]
+        pg._lost[:] = [(theirs[0], "시각 아님")]                    # 끝내지 못해도 저장은 그대로
+        with pg.tx() as c:
+            pg.next_seq(c)
+        assert pg.seq() == 2 and idle_pid(other) == theirs[0]
+    finally:
+        other.close()
+    assert "끊긴 저장의 연결을 끝내지 못함 (" in caplog.text
+    info = conninfo_to_dict(PG_URL)
+    assert not [k for k in ("host", "user", "dbname", "password") if info.get(k) and info[k] in caplog.text]
 
 
 def test_commit_done_but_answer_lost(pg, tmp_path):

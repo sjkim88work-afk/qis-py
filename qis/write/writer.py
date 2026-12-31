@@ -129,7 +129,8 @@ class _Conn:
         self.conn.execute("PRAGMA synchronous=FULL")
         self.conn.execute("PRAGMA foreign_keys=ON")
 
-    def tx(self):
+    def tx(self, *, recover: bool = False):
+        """recover: 실패한 저장을 되돌리는 묶음 (서버의 DB 는 더 오래 기다림) — 여기서는 같음."""
         conn = self.conn
 
         class _Tx:
@@ -436,7 +437,7 @@ class Writer:
                 seq = self.db.seq()                         # COMMIT 뒤에 읽으면 그사이 다른 사람의 저장까지 읽은 것이 됨
         except BaseException:
             if st and st.written:                           # DB 오류 · COMMIT 실패 · 중단 (거부는 묶음 안에서 이미 되돌림)
-                self._after_commit(st.undo_uncommitted, "실패한 저장의 첨부를 되돌리지 못함")
+                self._after_commit(st.undo_uncommitted, "실패한 저장의 첨부를 되돌리지 못함", recover=True)
             raise
         if st and keep and st.drops and not self._after_commit(st.trash, "뺀 첨부를 _trash 로 옮기지 못함"):
             st.trash_failed = [f for f in st.drops if path_of(self.files_root, f).exists()]
@@ -458,10 +459,10 @@ class Writer:
         st.apply_db(c, self.db, self.user, now())
         return self._run(c, changes)
 
-    def _after_commit(self, fn, fail: str) -> bool:
+    def _after_commit(self, fn, fail: str, recover: bool = False) -> bool:
         """첨부 파일을 마저 정리하는 짧은 묶음 — 실패해도 로그만 남김 (저장의 결과는 이미 정해짐)."""
         try:
-            with self.db.tx() as c:
+            with self.db.tx(recover=recover) as c:
                 fn(c)
             return True
         except Exception:

@@ -4,7 +4,8 @@
 · read_tx(): 한 시점의 내용을 읽는 묶음. 저장을 기다리지도 막지도 않음
 · 묶음은 연 스레드의 것: 그 안에서 부른 q · q1 · get_meta · seq 는 그 묶음의 연결로 읽음 (저장 전의 내용도 보임).
   다른 스레드는 다른 연결로 저장된 내용만 읽음
-· 저장 잠금은 정한 시간까지만 기다림. 말없이 끊기거나 멈춘 저장은 DB 서버가 끝내고 잠금을 놓음
+· 저장 잠금은 정한 시간까지만 기다림. 말없이 끊기거나 멈춘 저장은 DB 서버가 끝내고 잠금을 놓음.
+  이 서버가 알아챈 끊긴 저장은 다음 저장이 잠금을 기다리기 전에 바로 끝냄
 · 쉬는 사이 끊긴 연결은 다음에 쓸 때 새로 엶. 묶음 안에서 실패한 문장은 다시 하지 않음
 · SQL 은 SQLite 처럼 ? 로 적은 것을 여기서 바꿔 보냄
 · DB 주소 · 비밀번호는 오류 글 · 로그 · repr 에 나오지 않음
@@ -93,7 +94,10 @@ def _open(url: str, idle_limit: float):
         opt = {**CONNECT, **conninfo_to_dict(url), "client_encoding": "utf8"}
         given = opt.get("options") or os.environ.get("PGOPTIONS", "")         # 주소의 것을 뒤에 — 같은 항목이면 주소가 이김
         opt["options"] = f"{SERVER_SIDE.format(int(idle_limit * 1000))} {given}"
-        return psycopg.connect(**opt, autocommit=True, row_factory=dict_row)
+        conn = psycopg.connect(**opt, autocommit=True, row_factory=dict_row)
+        r = conn.execute("SELECT pid, backend_start::text t FROM pg_stat_activity WHERE pid=pg_backend_pid()").fetchone()
+        conn.qis_session = (r["pid"], r["t"])                     # 끊긴 뒤에 DB 서버 쪽 연결을 가려낼 값 (번호는 다시 쓰이므로 시작 시각까지)
+        return conn
     except Exception as e:
         why = _why(e)
     raise DBError(f"PostgreSQL 에 연결할 수 없습니다 — {why}")        # except 밖에서: 원래 오류 (주소가 든 글) 를 달고 가지 않게
@@ -130,12 +134,14 @@ class PostgresDB:
         """lock_wait: 저장 잠금을 기다리는 시간 · idle_limit: 묶음을 연 채 아무 말이 없으면 DB 서버가 끝내는 시간 ·
         dump_limit: 백업 한 번의 시간 (모두 초)."""
         self._lock_wait, self._dump_limit = lock_wait, dump_limit
+        self._recover_wait = idle_limit + 30                      # 끊긴 저장을 DB 서버가 끝낼 때까지보다 길게
         self._connect = lambda: _open(url, idle_limit)                  # 주소는 속성에 두지 않음 (vars · repr 에 보이지 않게)
         self._env = lambda: _libpq_env(url)
         self._local = threading.local()                           # .c: 이 스레드가 연 묶음
         self._save = threading.Lock()                             # 이 서버 안의 저장 차례 — 기다리는 스레드가 연결까지 차지하지 않게
-        self._mu = threading.Lock()                               # _idle · _closed
+        self._mu = threading.Lock()                               # _idle · _lost · _closed
         self._idle: list = []
+        self._lost: list = []                                     # 저장하다 끊긴 연결의 qis_session — 잠금을 쥔 채 남아 있을 수 있음
         self._closed = False
         try:
             self._prepare()
@@ -188,6 +194,8 @@ class PostgresDB:
         conn = self._take()
         c = _Tx(conn)
         try:
+            if lock_until is not None:
+                self._end_lost(conn)
             conn.execute(begin)
             try:
                 if lock_until is not None:
@@ -206,7 +214,20 @@ class PostgresDB:
                 raise
         finally:
             self._local.c = c._conn = None
+            if lock_until is not None and conn.info.transaction_status != TransactionStatus.IDLE:
+                with self._mu:
+                    self._lost.append(conn.qis_session)
             self._give(conn)
+
+    def _end_lost(self, conn) -> None:
+        """저장하다 끊긴 우리 연결이 DB 서버에 남아 있으면 끝냄 — 잠금을 놓게. 못 해도 저장은 그대로 이어감 (잠금을 기다림)."""
+        with self._mu:
+            lost, self._lost = self._lost, []
+        for pid, started in lost:
+            try:
+                conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid=%s AND backend_start=%s::timestamptz", (pid, started))
+            except psycopg.Error as e:
+                log.warning("끊긴 저장의 연결을 끝내지 못함 (%s)", type(e).__name__)
 
     @staticmethod
     def _lock(conn, until: float) -> None:
@@ -223,13 +244,15 @@ class PostgresDB:
             raise RuntimeError("묶음 안에서 다시 묶음을 열 수 없습니다")
 
     @contextmanager
-    def tx(self):
+    def tx(self, *, recover: bool = False):
         """저장 묶음: 모두 저장되거나 모두 취소. 저장 잠금은 묶음이 끝날 때까지 쥠.
         잠금을 lock_wait 안에 얻지 못하면 묶음을 시작하지 않고 DBError.
+        recover: 실패한 저장을 되돌리는 묶음 — 끊긴 저장이 끝날 때까지 더 오래 기다림.
         나가다가 (COMMIT) 연결이 끊긴 오류면 저장됐을 수도 있음."""
         self._no_nesting()
-        until = time.monotonic() + self._lock_wait                # 두 잠금을 합친 시간
-        if not self._save.acquire(timeout=self._lock_wait):
+        wait = self._recover_wait if recover else self._lock_wait
+        until = time.monotonic() + wait                           # 두 잠금을 합친 시간
+        if not self._save.acquire(timeout=wait):
             raise DBError(BUSY)
         try:
             # READ COMMITTED: 잠금을 기다린 뒤의 문장이 앞 저장을 보게 (DB 의 기본값이 달라도)

@@ -61,8 +61,10 @@ class OnlyAllowed:
         real_tx = real.tx
 
         class Bundle:
+            def __init__(self, **kw):
+                self._t = real_tx(**kw)
+
             def __enter__(self):
-                self._t = real_tx()
                 return Tx(self._t.__enter__())
 
             def __exit__(self, *a):
@@ -357,13 +359,13 @@ def before_tx(db, fn, nth=1) -> list:
     """db 의 nth 번째 묶음이 열리기 바로 전에 fn() 을 한 번 부름 (그 안의 묶음은 세지 않음). 돌려줌: 그 결과."""
     real, got, n = db.tx, [], [0]
 
-    def tx():
+    def tx(**kw):
         n[0] += 1
         if n[0] == nth and not got:
             got.append(None)
             n[0] = -99
             got[0] = fn()
-        return real()
+        return real(**kw)
     db.tx = tx
     return got
 
@@ -480,8 +482,10 @@ def test_refused_files_are_undone_under_the_lock(people, monkeypatch):
     real = w.db.tx
 
     class Bundle:
+        def __init__(self, **kw):
+            self._t = real(**kw)
+
         def __enter__(self):
-            self._t = real()
             return self._t.__enter__()
 
         def __exit__(self, *a):
@@ -541,8 +545,10 @@ def fail_commit(db, really=False) -> None:
     real, left = db.tx, [1]
 
     class Bundle:
+        def __init__(self, **kw):
+            self._t = real(**kw)
+
         def __enter__(self):
-            self._t = real()
             return self._t.__enter__()
 
         def __exit__(self, et, e, tb):
@@ -572,6 +578,20 @@ def test_failed_commit_undoes_files(people):
         w.sync(change("김"), files=all_ops(), owners=I1)
     assert everything(d) == before
     check_files(d, fo1="T1b", fo2="T2")
+
+
+def test_only_the_undo_waits_longer(people):
+    """되돌리기 묶음만 recover — 저장 · _trash 묶음은 보통 때의 제한."""
+    _, make = people
+    w = make(KIM)
+    real, seen = w.db.tx, []
+    w.db.tx = lambda **kw: seen.append(bool(kw.get("recover"))) or real(**kw)
+    assert w.sync([], files=FileOps(drop=["fo2"]))["files"]["saved"]
+    assert seen == [False, False]
+    fail_commit(w.db)
+    with pytest.raises(sqlite3.OperationalError):
+        w.sync(change("김"), files=swap("KIM"), owners=I1)
+    assert seen == [False, False, False, True]
 
 
 def test_failed_commit_leaves_what_others_saved_since(people):
@@ -713,8 +733,10 @@ def test_connection_lost_around_the_file_write(people, sql, gap):
             return self._c.execute(q, args)
 
     class Bundle:
+        def __init__(self, **kw):
+            self._t = real(**kw)
+
         def __enter__(self):
-            self._t = real()
             return Lost(self._t.__enter__())
 
         def __exit__(self, *a):
@@ -794,8 +816,10 @@ def other_saves_after_commit(db, other) -> list:
     real, got = db.tx, []
 
     class Bundle:
+        def __init__(self, **kw):
+            self._t = real(**kw)
+
         def __enter__(self):
-            self._t = real()
             return self._t.__enter__()
 
         def __exit__(self, *a):
