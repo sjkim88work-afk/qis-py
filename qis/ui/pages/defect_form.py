@@ -76,7 +76,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
     drops = set(getattr(db, "read_drops", []))
     held = [ch for ch in changes if ch[2] is None and (ch[0], ch[1]) in drops]
-    main_err, side, saved, notes = [], [], set(), []
+    main_err, side, saved, notes, lost = [], [], set(), [], []
 
     def send(chs: list, files=None) -> None:
         payload = [{"coll": c, "id": i, "data": d} for c, i, d in chs]
@@ -101,7 +101,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
                     if r.get("error") != "linked" or db.revs is None:
                         main_err.append(m)
                 elif db.revs is not None and coll == "doc":
-                    notes.append(f"설정에 더하려던 것 (새 담당자 등) 은 저장하지 못했습니다 (고친 기록은 저장됨) — {m}")
+                    lost.append(f"설정에 더하려던 것 (새 담당자 등) 은 저장하지 못했습니다 (고친 기록은 저장됨) — {m}")
                 elif db.revs is not None and r.get("error") in ("conflict", "forbidden", "linked"):
                     pass                         # 읽을 때 정리된 다른 기록 — 다른 사람이 먼저 고쳤거나 관리자가 저장할 것. 새로 읽으면 맞춰짐
                 else:
@@ -154,6 +154,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             notes.append(f"겹친 협력사 정리는 하지 못했습니다 (고친 기록은 저장됨, 다음 저장 때 다시 함) — {e}")
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
+    if not main_err:                             # 주된 기록이 거부됐으면 '고친 기록은 저장됨' 이 아님
+        notes += lost
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     again.settle(db, changes, ok=not main_err, unsure=False)

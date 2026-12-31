@@ -520,7 +520,10 @@ class CaseDialog(ActRunner, QDialog):
         return bool(nid) and self.apply(self._built(("link_ncr", nid), lambda: L.link_ncr(self.db, self.cid, nid)), also=(("ncrs", nid),))
 
     def unlink_ncr(self) -> bool:
-        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)), also=(("ncrs", (self.c or {}).get("NcrId")),))
+        nid = (self.c or {}).get("NcrId")
+        if not nid:
+            return False
+        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)), also=(("ncrs", nid),))
 
     def issue_ncr(self):
         """'연결 불량으로 NCR 발행' — NCR 이 없는 첫 연결 불량으로 불량에서 NCR 발행 (v6 ncrFromDefect)."""

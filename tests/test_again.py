@@ -118,3 +118,28 @@ def test_new_clock_after_a_read_or_minutes(db, monkeypatch):
     now[0] += again.FRESH + 1
     three = press(db, w, made, unsure=True)
     assert ids(three) == ids(one) and three != two
+
+
+def test_missing_records_make_it_another_import(db):
+    """앞에서 보낸 기록이 빠지면 다른 것 — 그사이 저장된 것만 빠질 수 있음."""
+    def go(*names, tidied=True, **how):
+        def make():
+            ch = [("parts", uid(), {"no": x}) for x in names]
+            return NS(changes=ch + [("defects", "d1", {"memo": "정리"})] * tidied)
+        b = again.build(db, db, "k", make, wait="기다림")
+        again.settle(db, b.changes, **{"ok": False, "unsure": True, **how})
+        return b.changes
+    db.revs = {("defects", "d1"): 3}
+    one = go("가", "나", "다")
+    for other in ("가나", "가다", "나다", "나가다", "가나라", "가나다라", ""):
+        with pytest.raises(again.Unsettled):
+            go(*other)
+    with pytest.raises(again.Unsettled):
+        go("가", "나", "다", tidied=False)
+    db.revs[("defects", "d1")] = 4                                  # 정리된 기록은 다른 저장에 함께 저장됨
+    assert go("가", "나", "다", tidied=False) == one[:3]
+    db.read_no += 1                                                 # 새로 읽어 보니 들어가지 않음 → 고친 것도 됨
+    two = go("가", "나", tidied=False)
+    assert go("가", "나", tidied=False) == two                       # 처음에 보낸 '다' 는 이제 셈하지 않음
+    with pytest.raises(again.Unsettled):
+        go("가", tidied=False)

@@ -47,6 +47,13 @@ class Tape:
         new = [k for k, rev in self.sent.items() if not rev]
         return any(k in revs for k in new) if new else any(revs.get(k, 0) > rev for k, rev in self.sent.items())
 
+    def same(self, changes: list, revs: dict) -> bool:
+        """changes 가 이 묶음과 같은 저장인지. 보낸 것이 빠졌으면 다른 저장 (한 줄을 뺀 표 · 되돌려 놓은 칸 …) — 그 뒤 저장된 것만 빠져도 됨:
+        읽을 때 정리돼 함께 가던 기록은 다른 저장에, 새 협력사는 부품보다 먼저 저장됨."""
+        new = {(c, i) for c, i, _ in changes}
+        gone = ((c, i) for c, i, _ in self.changes if (c, i) in self.sent and (c, i) not in new)
+        return all(ch in self.changes for ch in changes) and all(revs.get(k, 0) > self.sent[k] for k in gone)
+
     def play(self, make):
         _here.tape, self.at = self, 0
         try:
@@ -131,10 +138,11 @@ def build(db, owner, key, make, given=None, wait: str = "", by=None):
     if old.read_no == db.read_no:
         now, t.clocks, t.born = t.born, dict(old.clocks), old.born
         out = t.play(make)
-        same = all(ch in old.changes for ch in t.changes)       # 함께 가던 정리된 기록은 그사이 저장돼 빠질 수 있음
+        same = old.same(t.changes, db.revs)
         if t.changes and same and abs(now - old.born) < FRESH:
             return out
-        if wait and not same and (by is None or by is not old.by):
+        stop = getattr(getattr(out, "built", out), "error", "")   # 보낼 것이 없음 (빈 표 …) — 그 까닭을 그대로 알림
+        if wait and not same and not stop and (by is None or by is not old.by):
             db.trying = None
             raise Unsettled(wait)
         t.clocks, t.born = {}, now

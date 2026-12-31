@@ -13,6 +13,7 @@ import subprocess
 import threading
 import time
 
+import ncr_links as NL
 import pytest
 import test_shared as TS
 import uvicorn
@@ -1370,11 +1371,11 @@ def _typed(a, rows, db=None):
     return w.save()
 
 
-IMPORTS = {"sup": (_master("sup", "업체명\t담당자"), "suppliers", "name", ["새하나", "새둘"]),
-           "part": (_master("part", "품번\t품명"), "parts", "partNo", ["NP-1", "NP-2"]),
-           "lines": (_lines, "receipts", "inspNo", ["T-1", "T-2"]),
-           "months": (_months, "receipts", "month", ["2031-01", "2031-02"]),
-           "typed": (_typed, "receipts", "qty", ["7771", "7772"])}
+IMPORTS = {"sup": (_master("sup", "업체명\t담당자"), "suppliers", "name", ["새하나", "새둘", "새셋"]),
+           "part": (_master("part", "품번\t품명"), "parts", "partNo", ["NP-1", "NP-2", "NP-3"]),
+           "lines": (_lines, "receipts", "inspNo", ["T-1", "T-2", "T-3"]),
+           "months": (_months, "receipts", "month", ["2031-01", "2031-02", "2031-03"]),
+           "typed": (_typed, "receipts", "qty", ["7771", "7772", "7773"])}
 
 
 @pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
@@ -1408,6 +1409,72 @@ def test_same_import_and_another_kind(srv, a, boxes, arrived):
     assert IMPORTS["part"][0](a, ["NP-1"])
 
 
+# 고친 것: 뺀 줄 · 바꾼 순서 · 다른 줄 · 지운 칸 (칸은 직접 입력만)
+EDITS = {"last": lambda r: r[:2], "middle": lambda r: [r[0], r[2]], "first": lambda r: r[1:], "swap": lambda r: [r[1], r[0], r[2]],
+         "replace": lambda r: [*r[:2], r[2][:-1] + "9"], "empty": lambda r: [r[0], "", r[2]], "all": lambda r: [""] * 3}
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
+@pytest.mark.parametrize(("kind", "edit"), [(k, e) for k in IMPORTS for e in EDITS if k == "typed" or e not in ("empty", "all")])
+def test_import_with_a_row_taken_out_waits_too(srv, a, boxes, monkeypatch, kind, edit, arrived):
+    """모르는 채 줄을 빼거나 바꿔 다시 가져옴 → 같은 것으로 보지 않음. 처음 그대로면 다시 보냄."""
+    from qis.ui.pages import rcv as UR
+    monkeypatch.setattr(UR, "_confirm", lambda *x, **k: True)
+    go, coll, key, rows = IMPORTS[kind]
+    was, new = names(srv, coll, key), EDITS[edit](rows)
+    srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+    assert not go(a, rows) and "확인하지 못했습니다" in boxes[-1]
+    sent, before = len(srv.gate.paths()), names(srv, coll, key)
+    assert before == sorted(was + rows * arrived)
+    if (kind, edit) == ("months", "swap"):                          # 달 순서로 만들어 줄의 순서는 뜻이 없음 — 처음 것과 같음
+        assert go(a, new) and same_bytes(srv) and names(srv, coll, key) == sorted(was + rows)
+        return
+    assert not go(a, new) and "앞서 보낸 가져오기" in boxes[-1], boxes
+    assert len(srv.gate.paths()) == sent and names(srv, coll, key) == before
+    if edit == "last":                                              # 처음 그대로 다시 누름
+        assert go(a, rows) and same_bytes(srv) and names(srv, coll, key) == sorted(was + rows)
+        return
+    a.pull()
+    told = len(boxes)
+    assert go(a, new) and len(boxes) == told, boxes
+    if kind == "typed":                                             # 적지 않은 칸은 저장돼 있는 값 그대로
+        want = [x for x in [*new, *rows[len(new):] * arrived] if x]
+    else:
+        want = {*rows, *new} if arrived else new
+    assert names(srv, coll, key) == sorted([*was, *want])
+
+
+@pytest.mark.parametrize("back", [1, 2], ids=["one", "all"])
+def test_quantity_put_back_waits_too(srv, a, boxes, back):
+    """있던 수량 둘을 고친 결과를 모르는 채 되돌려 놓고 다시 저장 — 저장했다고 하지 않음."""
+    assert _typed(a, ["7771", "7772"])
+    unsure(srv)
+    assert not _typed(a, ["8881", "8882"])
+    new = ["8881", "7772"] if back == 1 else ["7771", "7772"]
+    assert not _typed(a, new) and "앞서 보낸 가져오기" in boxes[-1] and {"8881", "8882"} <= set(names(srv, "receipts", "qty"))
+    a.pull()
+    assert _typed(a, new) and set(new) <= set(names(srv, "receipts", "qty")) and "8882" not in names(srv, "receipts", "qty")
+
+
+@pytest.mark.parametrize("which", ["sup", "part"])
+def test_parts_with_new_suppliers(srv, a, boxes, which):
+    """새 협력사 → 부품, 두 번에 나눠 저장. 어느 쪽의 답을 잃어도 줄을 빼면 기다리고, 그대로면 이어 감."""
+    from qis.ui.pages.master_imp import MasterImportDialog
+    n, m = count(srv, "suppliers"), count(srv, "parts")
+
+    def go(rows):
+        w = MasterImportDialog(a.db, "part", a.w)
+        w.paste.setPlainText("\n".join(["품번\t품명\t협력사", *(f"NP-{x}\t이름\t새업체{x}" for x in rows)]))
+        w._pasted()
+        return w.apply()
+    srv.gate.plan = [("/api/sync", lambda forward: forward())] * (which == "part") + [("/api/sync", lose())] * 2
+    assert not go("12") and "확인하지 못했습니다" in boxes[-1]
+    was = count(srv, "suppliers"), count(srv, "parts")
+    assert not go("1") and "앞서 보낸 가져오기" in boxes[-1] and (count(srv, "suppliers"), count(srv, "parts")) == was
+    assert go("12"), boxes[-1]
+    assert (count(srv, "suppliers"), count(srv, "parts")) == (n + 2, m + 2)
+
+
 def test_blocked_import_in_the_main_window(srv, main, a, boxes, qapp):
     """알림대로 창을 닫고 새로 고쳐지면 됨 (주 창의 확인)."""
     main.built("report")._rev_pending.clear()
@@ -1419,7 +1486,8 @@ def test_blocked_import_in_the_main_window(srv, main, a, boxes, qapp):
 
 
 @pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
-def test_corrected_plans_wait_for_the_answer(srv, a, boxes, monkeypatch, arrived):
+@pytest.mark.parametrize("fewer", [False, True], ids=["more", "fewer"])
+def test_corrected_plans_wait_for_the_answer(srv, a, boxes, monkeypatch, arrived, fewer):
     from qis.ui.pages import supcheck as V
     monkeypatch.setattr(V, "_confirm", lambda *x, **k: True)
     y = str(int(a.db.today[:4]) + 1)
@@ -1432,16 +1500,24 @@ def test_corrected_plans_wait_for_the_answer(srv, a, boxes, monkeypatch, arrived
         rec = {**r.record, "pts": {p: 3 for p in r.record["pts"]} or dict.fromkeys(keys, 3), "site": ["real", "doc"], "safe": "N", "month": 5}
         assert a.save("sapicks", rec)[0]
     pick(0)
+    if fewer:
+        pick(1)
     c = V.CheckView(a.db, a.w)
     monkeypatch.setattr(c, "y", lambda: y)
     assert V.K.to_plan(a.db, y)[0], V.K.ranked(a.db, y)
+    plan = [p for p, _ in V.K.to_plan(a.db, y)[0]]
     srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
     assert not c.make_plans() and "확인하지 못했습니다" in boxes[-1]
-    pick(1)
-    assert not c.make_plans() and "앞서 만든 심사 계획" in boxes[-1] and count(srv, "saudits") == arrived
+    if fewer:                                                       # 맨 끝의 계획을 뺌
+        assert save_changes(a.db, a.w, [("sapicks", plan[-1]["id"], None)], main=("sapicks", plan[-1]["id"]))[0]
+    else:
+        pick(1)
+    made = arrived * (1 + fewer)
+    assert not c.make_plans() and "앞서 만든 심사 계획" in boxes[-1] and count(srv, "saudits") == made
     a.pull()
-    assert c.make_plans(), boxes[-1]
-    assert names(srv, "saudits", "supplierId") == sorted(sups)
+    if not (fewer and arrived):
+        assert c.make_plans(), boxes[-1]
+    assert names(srv, "saudits", "supplierId") == sorted(sups if arrived or not fewer else [plan[0]["supplierId"]])
     c.deleteLater()
 
 
@@ -1519,6 +1595,41 @@ def test_rca_window_tells_when_the_other_record_changed(srv, a, b, boxes, case, 
           "verdict": lambda: case.verdict("사내", ["dx1"], ""), "link_ncr": lambda: case.link_ncr("nx1"), "delete": case.delete_case}[what]
     assert not go() and "이 기록을 먼저 고쳤습니다" in boxes[-1]
     assert srv.rec(coll, rid) == old and srv.rec("cases", case.cid) == case_
+
+
+@pytest.mark.parametrize("how", ["new", "add", "remove", "from_defect", "rca"])
+def test_ncr_tells_when_its_defect_changed(srv, a, b, boxes, monkeypatch, how):
+    """남이 먼저 고친 불량을 NCR 에 잇거나 품 — 한쪽만 이어진 채 저장됐다고 하지 않음. 새로 읽은 뒤에는 됨."""
+    assert NL.link_case(a, how)
+    b.pull()
+    assert b.save("defects", {**b.db.by_id("defects", "dx1"), "memo": "이가 고침"})[0]
+    old, n = [srv.rec("defects", i) for i in ("dx1", "dx2")], names(srv, "ncrs", "defectIds")
+    w = NL.window(a, how)
+    w.set("title", "쓰던 제목")
+    assert not w.save() and "이 기록을 먼저 고쳤습니다" in boxes[-1]
+    assert [srv.rec("defects", i) for i in ("dx1", "dx2")] == old and names(srv, "ncrs", "defectIds") == n
+    a.pull()
+    assert w.f.values["title"] == "쓰던 제목" and w.save(), boxes[-1]      # 창에 쓴 것은 그대로
+    linked = {"new": ["dx1", "dx2"], "remove": ["dx2"], "add": ["dx2", "dx1"], "from_defect": ["dx2", "dx1"], "rca": ["dx1"]}[how]
+    rec = srv.rec("ncrs", w.saved_id)
+    assert rec["title"] == "쓰던 제목" and rec["defectIds"] == linked and names(srv, "ncrs", "defectIds").count(str(linked)) == 1
+    assert [srv.rec("defects", i)["ncrId"] == w.saved_id for i in ("dx1", "dx2")] == [i in linked for i in ("dx1", "dx2")]
+    assert srv.rec("defects", "dx1")["memo"] == "이가 고침"
+    w.deleteLater()
+
+
+def test_no_settings_note_when_nothing_was_saved(srv, a, b, boxes):
+    assert a.save("issues", issue("ix1"))[0]
+    b.pull()
+    assert b.save("issues", issue("ix1", title="이가 고침"))[0]
+    st = {**a.db.settings, "owners": [*(a.db.settings.get("owners") or []), "새담당"]}
+    ok, err, notes = save_changes(a.db, a.w, [("issues", "ix1", issue("ix1", title="고침")), ("doc", "settings", st)], main=("issues", "ix1"))
+    assert not ok and "이 기록을 먼저 고쳤습니다" in err and notes == [] and "새담당" not in json.dumps(srv.rec("doc", "settings"), ensure_ascii=False)
+
+
+def test_unlink_ncr_without_one_does_nothing(srv, a, boxes, case):
+    old = srv.rec("cases", case.cid)
+    assert not case.unlink_ncr() and not boxes and not srv.gate.paths() and srv.rec("cases", case.cid) == old
 
 
 @pytest.mark.parametrize("has", [True, False], ids=["settings", "no-settings"])

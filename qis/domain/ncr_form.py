@@ -805,6 +805,13 @@ def save_ncr(db: Db, f: NcrForm, now: str | None = None, new_id: str | None = No
     return Saved(changes=_changed(db, colls), record=n, message=msg, notes=notes, nid=n["id"], follow=follow)
 
 
+def relinked(db: Db, nid: str, changes: list) -> list[tuple[str, str]]:
+    """저장할 묶음에서 이 NCR 에 새로 잇거나 푸는 불량 [("defects", id)]."""
+    was = db.stored.get("defects", {})
+    return [(c, i) for c, i, d in changes if c == "defects" and d is not None
+            and (d.get("ncrId") == nid) != ((was.get(i) or {}).get("ncrId") == nid)]
+
+
 def _cz_sync_ncr(colls: dict, n: dict, touch) -> None:
     """v6 czSyncNcr — 연결 불량이 RCA 사건에 묶여 있으면 사건에도 이 NCR 을 연결."""
     cases = {c.get("id"): c for c in colls.get("cases", [])}
