@@ -105,12 +105,6 @@ def diff(old: dict | None, new: dict | None) -> dict:
     return out
 
 
-def _json_text(col: str, key: str) -> str:
-    if not col.replace("_", "").isalnum() or not key.replace("_", "").isalnum():
-        raise ValueError("허용되지 않는 이름")
-    return f"json_extract({col},'$.{key}')"
-
-
 class _Conn:
     """v6 SqliteDB 와 같은 연결 설정 · 묶음 (relational.py 가 쓰는 q · q1 · tx · get_meta 포함)."""
 
@@ -167,6 +161,12 @@ class _Conn:
     def has_table(self, name: str) -> bool:
         return self.q1("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)) is not None
 
+    def json_text(self, col: str, key: str) -> str:
+        """JSON 열의 한 항목을 글자로 꺼내는 SQL (DB 마다 다름)."""
+        if not col.replace("_", "").isalnum() or not key.replace("_", "").isalnum():
+            raise ValueError("허용되지 않는 이름")
+        return f"json_extract({col},'$.{key}')"
+
     def next_seq(self, c) -> int:
         s = int(c.execute("SELECT v FROM meta WHERE k='seq'").fetchone()["v"]) + 1
         c.execute("UPDATE meta SET v=? WHERE k='seq'", (str(s),))
@@ -221,6 +221,7 @@ class Writer:
         self.data_dir = Path(data_dir).resolve()
         self._args = (rules_mode, user_name)           # 다시 열 때 (reopen) 같은 값으로
         self.account = account
+        self._load_user = None        # 저장할 때마다 지금의 사용자를 묻는 함수 (c) → dict. 혼자 쓰기는 없음
         try:
             self.cfg = load_cfg(self.data_dir)
             self.db_path = _db_path(self.data_dir) if account is None else self.data_dir / DB_NAME
@@ -259,7 +260,8 @@ class Writer:
             self.rel = Relational(db)
             if account is not None:
                 from ..shared import member
-                self.user = member(db.conn, account)
+                self._load_user = lambda c: member(c, account)
+                self.user = self._load_user(db.conn)
                 if not self.user:
                     raise WriteError(f"등록되지 않은 계정입니다: {account}")
                 if rel != REL_VERSION:
@@ -276,6 +278,30 @@ class Writer:
         except BaseException:
             self.db.close()
             raise
+
+    @classmethod
+    def for_server(cls, db, data_dir, cfg: dict, load_user) -> "Writer":
+        """서버용: 이미 연 DB (_Conn 과 같은 메서드) 로 저장. 요청마다 새로 만듦 — 만들 때는 DB 에 묻거나 쓰지 않음.
+        load_user(c): 저장 묶음 안에서 지금의 사용자 {id, username, name, role, state}. 저장은 함께 쓰기와 같게 확인 (checked).
+        안전 사본은 만들지 않고, DB 는 부른 쪽이 닫음."""
+        w = cls.__new__(cls)
+        w.data_dir = Path(data_dir).resolve()
+        w.cfg = {**CFG_DEFAULTS, **cfg}
+        w.account = w.today = w.user = w.last_backup = None
+        w.backup = w._backed_up = False
+        w._load_user = load_user
+        w.db = db
+        w.rel = Relational(db)
+        return w
+
+    @property
+    def checked(self) -> bool:
+        """저장할 때 rev · 권한을 확인하는지 (함께 쓰기 · 서버)."""
+        return self._load_user is not None
+
+    @property
+    def _for_server(self) -> bool:
+        return self.checked and self.account is None
 
     # ---- 사용자 (v6 auth.ensure_local_user) ----
     def _ensure_user(self, name: str) -> dict:
@@ -351,7 +377,7 @@ class Writer:
         return self.save(coll, rid, None)
 
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
-        """guard (함께 쓰기): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
+        """guard (함께 쓰기 · 서버): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
         files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
@@ -365,9 +391,8 @@ class Writer:
         saved = keep = False
         try:
             with self.db.tx() as c:
-                if self.account is not None:
-                    from ..shared import member
-                    self.user = member(c, self.account) or {**self.user, "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
+                if self.checked:
+                    self.user = self._load_user(c) or {**(self.user or {}), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
                     seq0 = self.db.seq()
                     bad = {(ch.get("coll"), ch.get("id")): why for ch in changes if (why := self._refuse(c, ch))}
                     if any(guard is None or k in guard for k in bad):
@@ -402,14 +427,14 @@ class Writer:
         if len(rule_warns) > 3:
             warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
         out = {"seq": seq, "results": results, "warnings": warns}
-        if self.account is not None:
+        if self.checked:
             out["seq0"] = seq0
         if st:
             out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
         return out
 
     def _refuse(self, c, ch) -> tuple[str, str] | None:
-        """함께 쓰기: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
+        """함께 쓰기 · 서버: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
         from ..shared import denied
         coll, rid, new = ch.get("coll"), ch.get("id"), ch.get("data")
         if self.user.get("state") != "on":
@@ -434,7 +459,7 @@ class Writer:
     def _run(self, c, changes: list) -> list:
         out = []
         for ch in changes:
-            why = self._refuse(c, ch) if self.account is not None else None
+            why = self._refuse(c, ch) if self.checked else None
             if why:
                 out.append(self._reject(c, ch, *why))
                 continue
@@ -524,7 +549,7 @@ class Writer:
         codes, warns, renumbered = [], [], False
         vs = checks.new_violations(coll, cur, result, self.today)
         vs += self._duplicates(c, coll, rid, cur, result)
-        if (enforce or self.account is not None) and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
+        if (enforce or self.checked) and action in ("create", "restore") and coll in docno.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
             old = result.get("no")
             st = c.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
             others = [json.loads(r["data"]) for r in c.execute(
@@ -554,11 +579,13 @@ class Writer:
         val = result.get(key)
         if not isinstance(val, str) or not val.strip() or (cur and cur.get(key) == val):
             return []
-        n = c.execute(f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {_json_text('data', key)}=?",
+        n = c.execute(f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {self.db.json_text('data', key)}=?",
                       (coll, rid, val)).fetchone()["n"]
         return [checks.Violation(code, msg.format(val))] if n else []
 
     def close(self) -> None:
+        if self._for_server:                            # DB 는 부른 쪽 것
+            return
         try:
             self.db.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         except sqlite3.Error:
@@ -568,6 +595,8 @@ class Writer:
     def reopen(self) -> None:
         """닫은 뒤 같은 데이터 폴더의 DB 를 다시 엶 (복원 · 가져오기 뒤, 또는 실패해서 되돌린 뒤). 화면들이 같은 Writer 를 계속 씀.
         열 수 없으면 WriteError — 이때 연결은 닫힌 채."""
+        if self._for_server:
+            raise WriteError("서버에서는 DB 를 다시 열지 않습니다")
         self.close()
         rules_mode, user_name = self._args
         self.__init__(self.data_dir, rules_mode=rules_mode, user_name=user_name, backup=self.backup, today=self.today, account=self.account)
