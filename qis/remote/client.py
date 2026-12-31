@@ -100,8 +100,10 @@ class Client:
                 raise ValueError(f"인증서 파일을 읽을 수 없습니다: {ca}") from None
         self._who: tuple[str, dict | None] = ("", None)         # (열쇠, 사용자) — 함께 바뀜
         self._login_mu, self._asking = threading.RLock(), False
+        self._held: tuple[int, tuple] | None = None             # on_login 이 한 로그인 (그 스레드, (열쇠, 사용자)) — 같은 사용자인지 보기 전
         # 로그인이 끝났을 때 다시 로그인하는 함수 — login() 을 부르고 됐는지 돌려줌.
-        # 요청한 스레드에서, 다른 요청의 로그인을 막은 채 부름: 화면을 띄운다면 다른 스레드에서 묻는 일이 없게 할 것
+        # 요청한 스레드에서, 다른 요청의 로그인을 막은 채 부름: 화면을 띄운다면 다른 스레드에서 묻는 일이 없게 할 것.
+        # 그 안에서 한 로그인은 같은 사용자인지 본 뒤에야 다른 요청이 씀 (login() 을 부른 스레드가 이어서 하는 요청은 바로)
         self.on_login: Callable[[], bool] | None = None
 
     def __repr__(self) -> str:
@@ -125,12 +127,17 @@ class Client:
         token, user = out.get("token"), out.get("user")
         if not isinstance(token, str) or not re.fullmatch(r"[\x21-\x7e]+", token) or not isinstance(user, dict) or "id" not in user:
             raise Refused("bad_answer", T_BAD)
-        self._who = (token, user)
+        if self._asking:
+            self._held = threading.get_ident(), (token, user)
+        else:
+            self._who = (token, user)
         return dict(user)
 
     def ask(self, method: str, path: str, parts: list[bytes] | None = None) -> dict:
         """요청 하나. parts: 본문의 조각들 (GET 은 None). 로그인이 끝났으면 on_login 을 한 번 부르고 같은 요청을 한 번 더 보냄."""
-        who = self._who
+        held, who = self._held, self._who
+        if held and held[0] == threading.get_ident():
+            who = held[1]
         try:
             return self._once(method, path, parts, who[0])
         except Refused as e:
@@ -151,18 +158,17 @@ class Client:
             if self._who[0] == who[0]:                          # 아니면 기다리는 사이 다른 스레드가 로그인함
                 if self._asking or self.on_login is None:       # 로그인 창이 떠 있는 사이의 다른 요청
                     raise NeedLogin(T_LOGIN)
-                self._asking = True
+                self._asking, self._held = True, None
                 try:
                     ok = self.on_login()
+                    new = self._held and self._held[1]
                 finally:
-                    self._asking = False
-                    other = who[1] is not None and self._who[1]["id"] != who[1]["id"]
-                    if other:
-                        self._who = who
-                if other:
-                    raise NeedLogin(T_OTHER)
-                if not ok or self._who[0] == who[0]:
+                    self._asking, self._held = False, None
+                if not ok or not new:
                     raise NeedLogin(T_LOGIN)
+                if who[1] is not None and new[1]["id"] != who[1]["id"]:
+                    raise NeedLogin(T_OTHER)
+                self._who = new
             elif who[1] is not None and self._who[1]["id"] != who[1]["id"]:
                 raise NeedLogin(T_OTHER)
 
@@ -178,7 +184,7 @@ class Client:
         if status != 200 and isinstance(code, str) and isinstance(message, str):
             if status == 426:
                 raise Outdated(message)
-            raise Refused(code, message, unsure=code == "unavailable")
+            raise Refused(code, message, unsure=status >= 500 and code != "busy")       # busy 만 '하지 않았음' 이 분명함
         log.warning("서버의 답을 읽을 수 없음: %s %s → %s", method, path.partition("?")[0], status)
         if status in (502, 503, 504):                           # 앞의 프록시가 서버에 닿지 못함
             raise Offline(T_DOWN, unsure=True)

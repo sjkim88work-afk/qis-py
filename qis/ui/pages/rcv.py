@@ -19,6 +19,7 @@ from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import rcv as R
 from ...domain import xlsx as X
@@ -319,7 +320,7 @@ class RlImportDialog(_Base):
         self.more.setText(v["more"])
 
     def apply(self) -> bool:
-        return self._save(R.rl_apply(self.db, self.st))
+        return self._save(again.build(self.db, self.db, "rl_apply", lambda: R.rl_apply(self.db, self.st)))
 
 
 # ---- 월별 입고수량 가져오기 ----
@@ -494,7 +495,7 @@ class RiImportDialog(_Base):
         q = R.ri_confirm(self.db, self.st)
         if q and not _confirm(self, q["title"], "\n".join(q["items"]), ok=q["ok"]):
             return False
-        return self._save(R.ri_commit(self.db, self.st))
+        return self._save(again.build(self.db, self.db, "ri_commit", lambda: R.ri_commit(self.db, self.st)))
 
 
 # ---- 직접 입력 · 수정 ----
@@ -585,7 +586,7 @@ class ReceiptsDialog(_Base):
         q = R.receipts_confirm(self.db, m, vals)
         if q and not _confirm(self, q["title"], "\n".join([q["msg"], *q["items"], q["note"]]), ok=q["ok"]):
             return False
-        return self._save(R.save_receipts(self.db, m, vals))
+        return self._save(again.build(self.db, self.db, "receipts", lambda: R.save_receipts(self.db, m, vals)))
 
 
 def run(dlg: QDialog) -> bool:

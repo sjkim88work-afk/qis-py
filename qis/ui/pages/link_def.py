@@ -6,6 +6,7 @@ from html import escape
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidgetItem, QVBoxLayout
 
+from ...domain import again
 from ...domain import Db
 from ...domain import link_def as LD
 from ..fit import fit_dialog
@@ -98,7 +99,7 @@ class LinkDefectDialog(QDialog):
             self.set_on(rid, rid not in self.ids)
 
     def save(self) -> bool:
-        b = LD.set_links(self.db, self.kind, self.rid, self.ids)
+        b = again.build(self.db, self, "save", lambda: LD.set_links(self.db, self.kind, self.rid, self.ids))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False

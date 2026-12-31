@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 from .. import attach as A
 from ..domain.defect_form import now_iso
 from ..files import Files, NoFiles
-from ..remote import RemoteError, RemoteFiles
+from ..remote import RemoteError, RemoteFiles, Unreadable
 from .fit import fit_dialog
 from .flow import FlowRow
 from .gone import gone
@@ -349,16 +349,18 @@ class AttachBox(QFrame):
     # ---- 내용 ----
     def load(self, ids) -> None:
         """id → 기록 (저장소에서). 없는 첨부는 자리만 둠 — 기록의 id 는 그대로 남음 (v6 은 저장할 때 뺌 — 여기서는 지우지 않음).
-        서버에서 받지 못한 첨부 (_unread) 도 자리만 두고 뺄 수 없게 함 — 없는 첨부로 알고 지우지 않게."""
-        gone_, why = {"_missing": True}, ""
+        서버에서 받지 못한 첨부 (_unread) 도 자리만 둠. 연결이 끊긴 것이면 뺄 수 없게 함 (_offline) — 없는 첨부로 알고 지우지 않게."""
+        gone_, why, bad, tail = {"_missing": True}, "", (), "첨부는 그대로 있습니다. 창을 닫았다가 다시 여세요."
         try:
             got = {r.get("id"): r for r in (self.store.get_many(list(ids or [])) if self.store else [])}
+        except Unreadable as e:                  # 읽은 것은 보임
+            got, bad, why, tail = {r.get("id"): r for r in e.got}, e.ids, str(e), ""
         except RemoteError as e:
-            got, gone_, why = {}, {"_missing": True, "_unread": True}, str(e)
-        self.lost.setText(f"첨부를 불러오지 못했습니다 — {why}\n첨부는 그대로 있습니다. 창을 닫았다가 다시 여세요." if why else "")
+            got, gone_, why = {}, {"_missing": True, "_unread": True, "_offline": True}, str(e)
+        self.lost.setText(f"첨부를 불러오지 못했습니다 — {why}\n{tail}".strip() if why else "")
         self.lost.setVisible(bool(why))
         # 저장소에서 읽은 것은 새 첨부가 아님 — 신속대응 · 정기검사 파일은 v6 처럼 isNew:true 를 품고 저장되므로 뺌
-        self.items = [{k: v for k, v in got[i].items() if k != "isNew"} if i in got else {"id": i, **gone_} for i in (ids or [])]
+        self.items = [{k: v for k, v in got[i].items() if k != "isNew"} if i in got else {"id": i, **gone_, **({"_unread": True} if i in bad else {})} for i in (ids or [])]
         self.removed, self.dirty = [], set()
         self.render()
 
@@ -435,7 +437,7 @@ class AttachBox(QFrame):
         if not self.editable or not (0 <= i < len(self.items)):
             return False
         r = self.items[i]
-        if r.get("_unread"):
+        if r.get("_offline"):
             self.notify("불러오지 못한 첨부는 뺄 수 없습니다 — 창을 닫았다가 다시 여세요")
             return False
         if self.mode == "photo":
@@ -627,10 +629,12 @@ class PhotoPicker(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         st = store_of(db)
         ids = list(dict.fromkeys(ids or []))
+        lost = ""
         try:
             self.recs = st.get_many(ids) if st and ids else []
         except RemoteError as e:
-            self.recs, missing = [], f"사진을 불러오지 못했습니다 — {e}"
+            self.recs, lost = getattr(e, "got", []), f"사진을 불러오지 못했습니다 — {e}"
+            missing = lost
         self.boxes: dict[str, QCheckBox] = {}
         if not ids or not self.recs:
             v.addWidget(QLabel(empty if not ids else missing, objectName="muted", wordWrap=True))
@@ -659,6 +663,8 @@ class PhotoPicker(QWidget):
         self.note = QLabel(objectName="muted")
         f.addWidget(self.note)
         v.addWidget(row)
+        if lost:
+            v.addWidget(QLabel(lost, objectName="attachWarn", wordWrap=True))
         self._count()
 
     def _toggle(self, fid: str, on: bool) -> None:

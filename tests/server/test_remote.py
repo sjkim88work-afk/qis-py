@@ -29,7 +29,7 @@ import qis_server.auth as A
 import qis_server.routes as R
 from qis.db import Store
 from qis.domain import Db
-from qis.remote import Client, NeedLogin, Offline, Outdated, Refused, RemoteError, RemoteFiles, RemoteStore, RemoteWriter, Unconfirmed
+from qis.remote import Client, NeedLogin, Offline, Outdated, Refused, RemoteError, RemoteFiles, RemoteStore, RemoteWriter, Unconfirmed, Unreadable
 from qis.ui.pages.defect_form import save_changes
 from qis.write.attach import FileOps
 from qis_server.auth import SYSTEM
@@ -51,6 +51,7 @@ class Gate:
 
     def __init__(self, to: int = 0, tls=None):
         self.to, self.tls, self.seen, self.plan, self.port = to, tls, [], [], 0
+        self.rule = lambda path: None           # 계획이 없을 때: 주소 → 할 일 (늘)
         self.open()
 
     def open(self):
@@ -99,7 +100,8 @@ class Gate:
                     with socket.create_connection(("127.0.0.1", self.to)) as up:
                         up.sendall(head + body)
                         return b"".join(iter(lambda: up.recv(65536), b""))
-                out = act[1](forward) if act else forward()
+                rule = self.rule(path)
+                out = act[1](forward) if act else rule(forward) if rule else forward()
                 if out:
                     s.sendall(out)
         except OSError:
@@ -954,6 +956,11 @@ def test_no_report_without_its_photos(srv, a, boxes, monkeypatch, kind):
     srv.gate.close()
     assert go() == "" and len(made) == 1 and DOWN in boxes[-1] and not NP.busy()
     srv.gate.open()
+    (srv.dir / "files" / "ph" / "ph1.json").unlink()                # 목록에는 있는데 파일이 없음
+    assert go() == "" and len(made) == 1 and "읽지 못했습니다" in boxes[-1]
+    with srv.pg.tx() as c:
+        c.execute("UPDATE files SET deleted=1 WHERE id='ph1'")      # 지운 첨부 — 전처럼 빼고 만듦
+    assert go() == "x.pdf" and PNG not in made[-1]
 
 
 def test_a3_and_inspection_while_down(srv, a, boxes, monkeypatch):
@@ -974,10 +981,24 @@ def test_a3_and_inspection_while_down(srv, a, boxes, monkeypatch):
     assert IP._files_of(a.db, ["ph1"]) == ({}, "")
 
 
+def unsure(srv, start="/api/sync"):
+    """저장은 되지만 답을 두 번 다 잃음."""
+    srv.gate.plan = [(start, lose()), (start, lose())]
+
+
+def count(srv, coll) -> int:
+    return srv.rows("SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0", (coll,))[0]["n"]
+
+
+def same_bytes(srv) -> bool:
+    return len({x[3] for x in srv.gate.paths()}) == 1
+
+
 def _issue(a):
     from qis.ui.pages.issue_form import IssueFormDialog
     w = IssueFormDialog(a.db, a.w)
     w.w["title"].setText("두 번 누름")
+    w.contain.setChecked(True)
     return w
 
 
@@ -992,6 +1013,7 @@ def _sup(a):
     from qis.ui.pages.master import SupDialog
     w = SupDialog(a.db, a.w)
     w.ed["name"].setText("두 번 누름")
+    w.add_contact() if hasattr(w, "add_contact") else None
     return w
 
 
@@ -1002,17 +1024,389 @@ def _part(a):
     return w
 
 
-@pytest.mark.parametrize(("coll", "make"), [("issues", _issue), ("ncrs", _ncr), ("suppliers", _sup), ("parts", _part)])
-def test_pressing_save_again_in_a_window_makes_one(srv, a, boxes, coll, make):
-    """저장됐는지 모르는 채 창에서 다시 누름 — 새 기록이 둘이 되지 않음."""
-    n = len(srv.rows("SELECT 1 FROM records WHERE coll=?", (coll,)))
+def _qrqc(a):
+    from qis.ui.pages.qrqc_form import QrqcFormDialog
+    w = QrqcFormDialog(a.db, a.w)
+    w.w["part"].setText("래치")
+    w.w["line"].setEditText("1라인")
+    w.w["issue"].setPlainText("두 번 누름")
+    return w
+
+
+def _case(a):
+    from qis.ui.pages import rca_new
+    w = rca_new.NewCaseDialog(a.db, a.w)
+    w.w["Title"].setText("두 번 누름")
+    w.save = w.register
+    return w
+
+
+def _defect(a):
+    """이슈에서 등록한 불량 — 이슈의 '분류' 기록이 함께 생김."""
+    from qis.ui.pages.defect_form import DefectForm
+    assert a.save("issues", issue("i9"))[0]
+    a.srv.gate.seen.clear()
+    w = DefectForm(a.db, a.w, issue_id="i9")
+    w.lack = None
+    return w
+
+
+WINDOWS = [("issues", _issue), ("ncrs", _ncr), ("suppliers", _sup), ("parts", _part), ("qrqcs", _qrqc), ("cases", _case), ("defects", _defect)]
+
+
+@pytest.mark.parametrize(("coll", "make"), WINDOWS)
+def test_pressing_save_again_in_a_window_makes_one(srv, a, boxes, monkeypatch, coll, make):
+    """저장됐는지 모르는 채 창에서 다시 누름 — 저장됐다고 답하고, 같은 바이트이고, 기록은 하나."""
+    from qis.domain import defect_form as DF
+    monkeypatch.setattr(DF, "missing", lambda *x: [])
+    n = count(srv, coll)
     w = make(a)
-    srv.gate.plan = [("/api/sync", lose()), ("/api/sync", lose())]
+    unsure(srv)
     assert not w.save() and "확인하지 못했습니다" in boxes[-1]
     time.sleep(0.01)
-    w.save()
-    assert len(srv.rows("SELECT 1 FROM records WHERE coll=?", (coll,))) == n + 1
+    assert w.save() is True, boxes[-1]
+    assert len(srv.gate.paths()) == 3 and same_bytes(srv) and count(srv, coll) == n + 1
     w.deleteLater()
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_changed_input_after_an_unknown_save(srv, a, boxes, arrived):
+    """모르는 채 내용을 고쳐 다시 누름 — 새로 만들어 보냄. 처음 것이 들어가 있으면 막고 알리고, 아니면 고친 내용으로 하나."""
+    w = _issue(a)
+    n = count(srv, "issues")
+    act = lose() if arrived else (lambda forward: None)
+    srv.gate.plan = [("/api/sync", act)] * 2
+    assert not w.save()
+    first = json.loads(srv.gate.paths()[0][3])["changes"][-1]["data"]
+    time.sleep(0.01)
+    w.w["title"].setText("고침")
+    assert w.save() is not arrived
+    again = json.loads(srv.gate.paths()[-1][3])["changes"][-1]["data"]
+    assert again["title"] == "고침" and again["id"] == first["id"] and again["updatedAt"] != first["updatedAt"]
+    assert count(srv, "issues") == n + 1 and (not arrived or "앞서 보낸 저장이" in boxes[-1])
+    w.deleteLater()
+
+
+@pytest.fixture()
+def rca(monkeypatch, boxes):
+    from qis.ui.pages import rca_new
+    opened = []
+    monkeypatch.setattr(rca_new, "ask", lambda *x, **k: True)
+    monkeypatch.setattr(rca_new, "_open", lambda parent, db, writer, cid, *x, **k: opened.append(cid))
+    return opened
+
+
+@pytest.mark.parametrize("src", ["defect", "ncr", "issue", "qrqc"])
+def test_rca_request_makes_one_case(srv, a, boxes, rca, src):
+    from qis.ui.pages import rca_new
+    d = {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": [], "ncrId": "nx1" if src == "ncr" else ""}
+    ch = [("defects", "dx1", d), ("ncrs", "nx1", {"id": "nx1", "no": "N-1", **NCR, "defectIds": ["dx1"] if src == "ncr" else []}), ("issues", "ix1", issue("ix1")),
+          ("qrqcs", "qx1", {"id": "qx1", "no": "Q-1", "date": "2026-11-20", "part": "래치", "issue": "걸림", "crit": {}, "logs": []})]
+    assert save_changes(a.db, a.w, ch)[0]
+    n = count(srv, "cases")
+    srv.gate.seen.clear()
+    go, rid = {"defect": (rca_new.from_defect, "dx1"), "ncr": (rca_new.from_ncr, "nx1"), "issue": (rca_new.from_issue, "ix1"),
+               "qrqc": (rca_new.from_qrqc, "qx1")}[src]
+    unsure(srv)
+    assert not go(None, a.db, a.w, rid) and "확인하지 못했습니다" in boxes[-1] and not rca
+    time.sleep(0.01)
+    assert go(None, a.db, a.w, rid) is True, boxes[-1]
+    assert same_bytes(srv) and count(srv, "cases") == n + 1 and a.db.by_id("cases", rca[0])
+
+
+def test_rca_request_after_a_refresh(srv, a, boxes, rca):
+    """모르는 채 새로 읽음 — 이미 있는 RCA 를 엶. 연결을 풀고 다시 요청하면 새 RCA."""
+    from qis.ui.pages import rca_new
+    a.save("defects", {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": []})
+    n = count(srv, "cases")
+    unsure(srv)
+    assert not rca_new.from_defect(None, a.db, a.w, "dx1")
+    a.pull()
+    rca_new.from_defect(None, a.db, a.w, "dx1")
+    assert count(srv, "cases") == n + 1 and rca == [a.db.by_id("defects", "dx1")["caseId"]]
+    assert a.save("defects", {**a.db.by_id("defects", "dx1"), "caseId": ""})[0]
+    assert rca_new.from_defect(None, a.db, a.w, "dx1") is True and count(srv, "cases") == n + 2
+
+
+def test_rca_request_after_the_first_was_deleted(srv, a, b, boxes, rca):
+    """들어간 줄 모르던 RCA 를 다른 사람이 지움 — 같은 번호로 끝없이 거부되지 않음."""
+    from qis.ui.pages import rca_new
+    d = {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": []}
+    a.save("defects", d)
+    unsure(srv)
+    assert not rca_new.from_defect(None, a.db, a.w, "dx1")
+    b.pull()
+    cid = b.db.by_id("defects", "dx1")["caseId"]
+    assert save_changes(b.db, b.w, [("cases", cid, None), ("defects", "dx1", {**b.db.by_id("defects", "dx1"), "caseId": ""})])[0]
+    n = count(srv, "cases")
+    for _ in range(2):
+        a.pull()
+        if rca_new.from_defect(None, a.db, a.w, "dx1"):
+            break
+    assert count(srv, "cases") == n + 1 and rca and rca[0] != cid
+
+
+@pytest.mark.parametrize("what", ["action", "analysis", "field", "delete"])
+def test_pressing_again_in_the_rca_window(srv, a, boxes, monkeypatch, what):
+    from qis.domain import rca_new as N
+    from qis.ui.pages import rca_case
+    monkeypatch.setattr(rca_case, "_confirm", lambda *x, **k: True)
+    d = N.new_case(a.db, {"Title": "RCA"})
+    assert save_changes(a.db, a.w, d.changes)[0]
+    w = rca_case.CaseDialog(a.db, a.w, d.ret)
+    srv.gate.seen.clear()
+    n = count(srv, "actions")
+    go = {"action": w.add_act, "analysis": lambda: w.ana_add("5why"), "field": lambda: w.set("Title", "고침"), "delete": w.delete_case}[what]
+    unsure(srv)
+    assert not go()
+    time.sleep(0.01)
+    assert go(), boxes[-1]
+    assert same_bytes(srv) and count(srv, "actions") == n + (what == "action")
+    w.deleteLater()
+
+
+def test_pressing_again_in_the_logbook(srv, a, boxes):
+    """진행 기록 추가 — 기록 번호 · 쓴 시각은 누를 때마다 생김."""
+    from qis.ui.pages.ncr_actions import Actions
+    assert a.save("ncrs", {"id": "nx1", "no": "N-1", **NCR, "notifyDate": "2026-11-20"})[0]
+    srv.gate.seen.clear()
+    act = Actions(None, a.db, a.w, boxes.append, lambda: None, ask=lambda *x, **k: True)
+    unsure(srv)
+    v = {"method": "전화", "party": "협력사", "text": "독촉"}
+    assert not act.nudge("nx1", v)
+    time.sleep(0.01)
+    assert act.nudge("nx1", v), boxes[-1]
+    assert same_bytes(srv) and len(srv.rec("ncrs", "nx1")["logs"]) == 1
+
+
+def test_pressing_again_in_the_log_window(srv, a, boxes):
+    """기록 창 — 기록 번호 · 쓴 시각. 두 번 만들어도 화면의 기록장에 두 줄이 되지 않음."""
+    from qis.ui.pages.logbook import LogDialog
+    assert a.save("issues", issue("ix1"))[0]
+    srv.gate.seen.clear()
+    w = LogDialog(a.db, a.w, "ix1", kind="issue")
+    w._mode(("add",))
+    w.e_text.setPlainText("전화함")
+    unsure(srv)
+    assert not w.commit() and "확인하지 못했습니다" in boxes[-1]
+    time.sleep(0.01)
+    assert w.commit(), boxes[-1]
+    assert same_bytes(srv) and [x["text"] for x in srv.rec("issues", "ix1")["logs"]].count("전화함") == 1
+    w.deleteLater()
+
+
+def test_import_again_from_a_new_window(srv, a, boxes):
+    """가져오기 창은 저장하지 못하면 닫힘 — 다시 열어 같은 것을 가져와도 두 번 등록되지 않음."""
+    from qis.ui.pages.master_imp import MasterImportDialog
+    n = count(srv, "suppliers")
+
+    def go():
+        w = MasterImportDialog(a.db, "sup", a.w)
+        w.paste.setPlainText("업체명\t담당자\n새회사하나\t김\n새회사둘\t이")
+        w._pasted()
+        return w.apply()
+    unsure(srv)
+    assert not go()
+    time.sleep(0.01)
+    assert go(), boxes
+    assert same_bytes(srv) and count(srv, "suppliers") == n + 2
+
+
+# ---------------------------------------------------------------- 주 창: 저장됐는지 모를 때 저절로 다시 보내지 않음
+@pytest.fixture()
+def main(srv, a, boxes, tmp_path):
+    from qis.ui.main_window import MainWindow
+    m = MainWindow(a.store, a.w, data_dir=tmp_path / "pc", user=a.client.user, local_dir=tmp_path / "pc")
+    m.go("report")
+    rep = m.built("report")
+    rep._rev_pending[rep._rev_shown] = {"issues": "쓰던 글"}
+    srv.gate.seen.clear()
+    yield m
+    m.pull_timer.stop()
+    rep._rev_timer.stop()
+    rep._rev_pending.clear()
+    m.deleteLater()
+
+
+def turn(qapp, sec):
+    end = time.monotonic() + sec
+    while time.monotonic() < end:
+        qapp.processEvents()
+        time.sleep(0.001)
+
+
+def test_no_save_loop_while_the_db_is_down(srv, main, qapp):
+    no_db = say(503, json.dumps({"error": "unavailable", "message": "DB"}).encode())
+    srv.gate.rule = lambda path: no_db
+    assert not main.built("report").rev_flush()
+    turn(qapp, 1)
+    assert len(srv.gate.seen) == 2 and main.built("report").rev_unsaved()
+    for _ in range(5):                                              # 20초마다의 확인: 물어보기만 하고 저장은 다시 보내지 않음
+        assert not main.pull()
+    turn(qapp, 0.3)
+    assert len(srv.gate.paths()) == 2 and len(srv.gate.seen) == 7
+    srv.gate.rule = lambda path: None
+    main.pull()
+    assert not main.built("report").rev_unsaved() and count(srv, "reviews") == 1
+
+
+def test_no_save_loop_when_the_server_is_gone(srv, main, a, qapp, monkeypatch):
+    tries, real = [], a.client._exchange
+    monkeypatch.setattr(a.client, "_exchange", lambda *x: tries.append(x[1]) or real(*x))
+    srv.gate.plan = [("/api/sync", lose(srv.gate.close))]
+    assert not main.built("report").rev_flush()
+    turn(qapp, 1)
+    assert tries == ["/api/sync"] * 2
+    for _ in range(3):
+        main.pull()
+    assert tries == ["/api/sync"] * 2 + ["/api/seq"] * 3
+    srv.gate.open()
+    main.pull()
+    assert not main.built("report").rev_unsaved() and count(srv, "reviews") == 1
+
+
+def test_only_saves_fail(srv, main, qapp):
+    """읽기는 되고 저장의 답만 늘 잃음 — 확인 한 번에 저장 한 번 (두 번 보냄) 까지."""
+    srv.gate.rule = lambda path: (lambda f: None) if path == "/api/sync" else None
+    for n in range(1, 4):
+        main.pull()
+        turn(qapp, 0.3)
+        assert len(srv.gate.paths()) == 2 * n
+
+
+def test_conflict_while_reads_fail(srv, main, b, qapp):
+    """먼저 고친 사람이 있어 저장은 거부되는데 새로 읽을 수 없음 — 되풀이하지 않음."""
+    rep = main.built("report")
+    assert rep.rev_flush()
+    b.pull()
+    r = b.db.c["reviews"][-1]
+    assert b.save("reviews", {**r, "issues": "이의 글"})[0]
+    rep._rev_pending[rep._rev_shown] = {"issues": "내 글"}
+    srv.gate.seen.clear()
+    srv.gate.rule = lambda path: say(500, b"x") if path.startswith("/api/changes") else None
+    main.pull()
+    turn(qapp, 0.5)
+    assert len(srv.gate.paths()) <= 2 and len(srv.gate.seen) < 12
+    srv.gate.rule = lambda path: None
+    main.pull()
+    turn(qapp, 0.5)
+    text = srv.rec("reviews", r["id"])["issues"]
+    assert "이의 글" in text and "내 글" in text and not rep.rev_unsaved()
+
+
+# ---------------------------------------------------------------- 검토에서 나온 것
+def test_other_users_login_is_never_used(srv, a):
+    """다시 로그인하는 사이 다른 스레드의 요청이 확인하지 않은 로그인으로 나가지 않음."""
+    end_sessions(srv)
+    srv.gate.seen.clear()
+    heads = []
+
+    def wrong():
+        a.client.on_login = None                                    # 다른 스레드는 다시 묻지 않음
+        a.client.login("lee", srv.pw["lee"])
+        t = threading.Thread(target=lambda: heads.append(ask()))
+        t.start()
+        t.join(1)
+        return True
+
+    def ask():
+        try:
+            return a.client.get("/api/seq")
+        except NeedLogin as e:
+            return str(e)
+    old = a.client._who
+    a.client.on_login = wrong
+    with pytest.raises(NeedLogin, match="다른 아이디"):
+        a.client.get("/api/seq")
+    turn_until(lambda: heads)
+    assert a.client._who == old
+    sent = {line for x in srv.gate.paths("/api/seq") for line in x[2].split("\r\n") if line.startswith("Authorization")}
+    assert sent == {f"Authorization: Bearer {old[0]}"}
+
+
+def turn_until(fn, sec=5):
+    end = time.monotonic() + sec
+    while not fn() and time.monotonic() < end:
+        time.sleep(0.01)
+    assert fn()
+
+
+def test_requests_inside_the_login_use_the_new_login(srv, a):
+    """로그인 창이 이어서 하는 요청 (비밀번호 바꾸기) 은 새 로그인으로."""
+    end_sessions(srv)
+    seen = []
+
+    def go():
+        a.client.login("kim", srv.pw["kim"])
+        seen.append(a.client.get("/api/seq"))
+        return True
+    a.client.on_login = go
+    assert a.client.get("/api/seq") == seen[0]
+
+
+@pytest.mark.parametrize("status", [500, 504])
+def test_server_error_after_saving_is_unknown(srv, a, status):
+    err = say(status, json.dumps({"error": "error", "message": "오류"}).encode())
+    srv.gate.plan = [("/api/sync", lambda f: (f(), err(f))[1])]
+    assert a.save("issues", issue())[0] and len(srv.gate.paths()) == 2
+    srv.gate.plan = [("/api/sync", lambda f: err(f))] * 2
+    ok, why, _ = a.save("issues", issue("i2"))
+    assert not ok and "확인하지 못했습니다" in why
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_kept_request_is_dropped_after_a_refresh(srv, a, arrived):
+    act = lose() if arrived else (lambda forward: None)
+    srv.gate.plan = [("/api/sync", act)] * 2
+    big = FileOps(put=[att("fz1", "YQ==" * 20000)])
+    assert not a.save("issues", issue(), files=big)[0]
+    assert a.w._kept.request is not None
+    fresh = Db.from_store(a.store)
+    a.w.seen(fresh.revs)                                            # 창은 그대로인데 뒤에서 새로 읽음
+    assert a.w._kept is None if arrived else a.w._kept.request is None
+    n = len(srv.gate.paths())
+    assert a.save("issues", later(issue()), files=big)[0]            # 같은 내용 → 저장됨으로
+    assert len(srv.gate.paths()) == n + 1 and len(srv.rows("SELECT 1 FROM audit WHERE rec_id='new1'")) == 1
+
+
+def test_main_window_drops_the_kept_request(srv, main, a):
+    srv.gate.plan = [("/api/sync", lose())] * 2
+    assert not a.save("issues", issue())[0]
+    main.built("report")._rev_pending.clear()
+    assert main.pull() and a.w._kept is None and main.db.by_id("issues", "new1")
+
+
+# ---------------------------------------------------------------- 서버가 읽지 못한 첨부
+def test_unreadable_attachments(srv, a, boxes):
+    from qis.ui.attach_box import AttachBox, PhotoPicker
+    pic = [{"id": f"ph{i}", "name": f"{i}.png", "data": PNG} for i in range(3)]
+    ids = ["ph0", "ph1", "ph2"]
+    a.save("issues", issue(photos=ids), files=FileOps(put=pic))
+    (srv.dir / "files" / "ph" / "ph1.json").unlink()
+    with pytest.raises(Unreadable, match="1개") as e:
+        a.db.files.get_many(["none1", *ids])
+    assert e.value.ids == ["ph1"] and [x["id"] for x in e.value.got] == ["ph0", "ph2"]
+    with pytest.raises(Unreadable):
+        a.db.files.get("ph1")
+    box = AttachBox(a.db, [*ids, "none1"], mode="photo", notify=boxes.append)
+    assert [x.get("name") for x in box.items] == ["0.png", None, "2.png", None] and "1개" in texts(box)
+    assert box.items[1]["_unread"] and not box.items[3].get("_unread")
+    box.open(1)
+    assert "읽지 못했습니다" in boxes[-1]
+    pick = PhotoPicker(a.db, ids, missing="사진 없음")
+    assert set(pick.boxes) == {"ph0", "ph2"} and "읽지 못했습니다" in texts(pick)
+
+
+def test_lost_attachment_can_be_removed(srv, a, boxes, monkeypatch):
+    """서버에서 파일이 사라진 첨부는 기록에서 뺄 수 있음 — 아니면 보고서를 영영 만들지 못함."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from qis.ui.attach_box import UI, AttachBox
+    monkeypatch.setitem(UI, "confirm", lambda *x: True)
+    a.save("issues", issue(photos=["ph1"]), files=FileOps(put=[{"id": "ph1", "name": "a.png", "data": PNG}]))
+    (srv.dir / "files" / "ph" / "ph1.json").unlink()
+    box = AttachBox(a.db, ["ph1"], mode="photo", notify=boxes.append)
+    assert box.remove(0) and box.ids() == []
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)      # 바뀐 줄이 창보다 먼저 지워지게
 
 
 def test_month_review_is_one_record(srv, a, qapp):
@@ -1024,6 +1418,6 @@ def test_month_review_is_one_record(srv, a, qapp):
     page._rev_pending[month] = {"issues": "글"}
     assert not page.rev_flush()
     time.sleep(0.01)
-    page.rev_flush()
+    assert page.rev_flush() and same_bytes(srv)
     assert len(srv.rows("SELECT 1 FROM records WHERE coll='reviews' AND data LIKE ?", (f'%"{month}"%',))) == 1
     page._rev_timer.stop()

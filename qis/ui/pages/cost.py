@@ -10,6 +10,7 @@ from typing import Callable
 from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import cost as C
 from ...domain import defect_list as L
@@ -221,7 +222,7 @@ class CostDialog(QDialog):
     def save(self) -> bool:
         if self.ro:
             return False
-        b = C.save_cost(self.db, self.f)
+        b = again.build(self.db, self, "save", lambda: C.save_cost(self.db, self.f))
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", self.f.did))
         if not ok:
             QMessageBox.critical(self, "저장하지 못했습니다", err)

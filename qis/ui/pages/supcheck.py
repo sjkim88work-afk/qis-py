@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QFrame, QGridLay
                                QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import attach as A
+from ...domain import again
 from ...domain import Db
 from ...domain import supcheck as K
 from ...domain.js import add_days
@@ -190,7 +191,7 @@ class CheckView(QWidget):
         body = [*(f"{K.sup_name(db, p)} · {day}" for p, day in ok), "", "계획일은 그 달의 마지막 평일로 넣습니다. 날짜가 정해지면 심사 창에서 고치세요.", *left]
         if not _confirm(self, f"{y}년 심사 계획 {len(ok)}건을 만들까요?", "\n".join(body), ok="만들기"):
             return False
-        b = K.make_plans(db, y)
+        b = again.build(db, db, ("make_plans", y), lambda: K.make_plans(db, y))
         t = Track(db, self.writer)
         done, err, warns = t.save(b.changes, main=[(c, i) for c, i, _d in b.changes]) if not b.error else (False, b.error, [])
         if not done:
@@ -415,7 +416,7 @@ class PickDialog(_Form):
                 **{k: e.toPlainText() for k, e in self.text.items()}}
 
     def save(self) -> bool:
-        b = K.save(self.db, self.rid, self.value(), new_id=self._new_id)
+        b = again.build(self.db, self, "save", lambda: K.save(self.db, self.rid, self.value(), new_id=self._new_id), given=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -426,7 +427,7 @@ class PickDialog(_Form):
     def delete(self) -> bool:
         if self.ro or not self.rid or not _confirm(self, *K.delete_ask(self.db, self.rid), ok="빼기"):
             return False
-        b = K.delete(self.db, self.rid)
+        b = again.build(self.db, self, "delete", lambda: K.delete(self.db, self.rid))
         t = Track(self.db, self.writer)
         ok, err, warns = t.save(b.changes, main=(K.COLL, self.rid)) if not b.error else (False, b.error, [])
         if not ok:
@@ -521,7 +522,7 @@ class SelfDialog(_Form):
         return {**{k: d.iso() for k, d in self.d.items()}, "result": self.res.currentData(), "note": self.note.toPlainText(), "docs": self.docs.ids()}
 
     def save(self) -> bool:
-        b = K.save_self(self.db, self.rid, self.m, self.value())
+        b = again.build(self.db, self, "save", lambda: K.save_self(self.db, self.rid, self.m, self.value()))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -560,7 +561,7 @@ class CfgDialog(_Form):
         return {"w": {k: num(e) for k, e in self.w.items()}, **{k: num(e) for k, e in self.n.items()}}
 
     def save(self) -> bool:
-        changes, err = K.save_cfg(self.db, self.y, self.value())
+        changes, err = again.build(self.db, self, "save", lambda: K.save_cfg(self.db, self.y, self.value()))
         if err:
             QMessageBox.warning(self, "저장 전 확인", err)
             return False

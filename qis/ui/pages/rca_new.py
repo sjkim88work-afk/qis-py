@@ -10,6 +10,7 @@ from typing import Callable
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QVBoxLayout)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import qrqc_rca as QR
 from ...domain import rca_case as C
@@ -53,6 +54,12 @@ def save_new(parent, db: Db, writer, d, notify: Callable[[str], None]) -> str | 
     return d.ret
 
 
+def _key(db: Db, did: str) -> tuple:
+    """RCA 요청 하나를 가리키는 것 — NCR 에 묶인 불량은 그 NCR 로 (어느 단추로 다시 눌러도 같은 요청)."""
+    nid = (db.by_id("defects", did) or {}).get("ncrId")
+    return ("rca", "ncrs", nid) if nid and db.by_id("ncrs", nid) else ("rca", "defects", did)
+
+
 def _open(parent, db: Db, writer, cid: str, notify, readonly_reason: str = ""):
     from .rca_case import open_case_window
     return open_case_window(parent, db, writer, cid, notify=notify, readonly_reason=readonly_reason)
@@ -72,7 +79,7 @@ def from_defect(parent, db: Db, writer, did: str, notify: Callable[[str], None] 
         return False
     if k == "new" and not ask(parent, p["ask"]):
         return False
-    cid = save_new(parent, db, writer, N.from_defect(db, did, seq0=seq0(db)), notify)
+    cid = save_new(parent, db, writer, again.build(db, db, _key(db, did), lambda: N.from_defect(db, did, seq0=seq0(db))), notify)
     if not cid:
         return False
     _open(parent, db, writer, cid, notify)
@@ -86,7 +93,7 @@ def from_ncr(parent, db: Db, writer, nid: str, notify: Callable[[str], None] = l
         return False
     if not ask(parent, N.ncr_ask(db, nid)):
         return False
-    cid = save_new(parent, db, writer, N.from_ncr(db, nid, seq0=seq0(db)), notify)
+    cid = save_new(parent, db, writer, again.build(db, db, ("rca", "ncrs", nid), lambda: N.from_ncr(db, nid, seq0=seq0(db))), notify)
     if not cid:
         return False
     _open(parent, db, writer, cid, notify)
@@ -103,7 +110,7 @@ def from_issue(parent, db: Db, writer, iid: str, notify: Callable[[str], None] =
         return False
     if not ask(parent, q):
         return False
-    d = N.from_issue(db, iid, seq0=seq0(db))
+    d = again.build(db, db, ("rca", "issues", iid), lambda: N.from_issue(db, iid, seq0=seq0(db)))
     if not d.changes or not d.ret:
         return False
     ok, err, side = save_changes(db, writer, d.changes, main=[("cases", d.ret), ("issues", iid)])
@@ -129,7 +136,7 @@ def from_qrqc(parent, db: Db, writer, rid: str, notify: Callable[[str], None] = 
         return False
     if not ask(parent, p["ask"]):
         return False
-    d = QR.handover(db, rid, seq0=seq0(db))
+    d = again.build(db, db, ("rca", "qrqcs", rid), lambda: QR.handover(db, rid, seq0=seq0(db)))
     ok, err, side = save_changes(db, writer, d.changes, main=[("cases", d.ret), ("qrqcs", rid)])
     if not ok:
         QMessageBox.warning(parent, "저장하지 못했습니다", err)
@@ -218,7 +225,7 @@ class NewCaseDialog(QDialog):
             return False
         if "ask" in chk and not ask(self, chk["ask"]):
             return False
-        cid = save_new(self, self.db, self.writer, N.new_case(self.db, form, seq0=seq0(self.db)), self.notify)
+        cid = save_new(self, self.db, self.writer, again.build(self.db, self, "save", lambda: N.new_case(self.db, form, seq0=seq0(self.db))), self.notify)
         if not cid:
             return False
         self.saved_id = cid

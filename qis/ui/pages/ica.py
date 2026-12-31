@@ -11,6 +11,7 @@ from typing import Callable
 from PySide6.QtWidgets import (QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db, rules as R
 from ...domain import contain as K
 from ...domain import ica as I
@@ -214,7 +215,7 @@ class IcaDialog(QDialog):
             return False
         for k in I.TEXT8:
             self.f.values[k] = self.w[k].toPlainText()
-        if not self._apply(I.save_ica(self.db, self.f)):
+        if not self._apply(again.build(self.db, self, "save", lambda: I.save_ica(self.db, self.f))):
             return False
         self.accept()
         return True
@@ -228,7 +229,7 @@ class IcaDialog(QDialog):
              "이 창에서 저장하지 않은 변경은 버립니다.")
         if QMessageBox.question(self, "재대책", q) != QMessageBox.Yes:
             return False
-        if not self._apply(I.rework(self.db, self.f.did)):
+        if not self._apply(again.build(self.db, self, "rework", lambda: I.rework(self.db, self.f.did))):
             return False
         self.reopen = True
         self.accept()

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFram
                                QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from ...i18n import tr_html
+from ...domain import again
 from ...domain import Db
 from ...domain import dash as D
 from ...domain import dash_report as DR
@@ -382,7 +383,7 @@ class KpiPage(ActRunner, QWidget):
         a = K.PRESET_ASK
         if not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
             return False
-        r = K.kpi_preset(self.db, self.ids)
+        r = again.build(self.db, self, "preset", lambda: K.kpi_preset(self.db, self.ids))
         tr = Track(self.db, self.writer)
         ok, err, warns = tr.save(r.changes, main=("doc", "settings"))
         if not ok:
@@ -493,7 +494,7 @@ class KpiEditDialog(QDialog):
         return f
 
     def save(self) -> bool:
-        r = K.kpi_save(self.db, self.key, self.values(), self.year, self.ids)
+        r = again.build(self.db, self, "save", lambda: K.kpi_save(self.db, self.key, self.values(), self.year, self.ids))
         if r.error:
             QMessageBox.warning(self, "확인하세요", r.error)
             return False
@@ -510,7 +511,7 @@ class KpiEditDialog(QDialog):
         a = K.del_ask(self.db, self.key)
         if a is None or not _confirm(self, a["title"], a["msg"], ok=a["ok"]):
             return False
-        r = K.kpi_del(self.db, self.key)
+        r = again.build(self.db, self, "delete", lambda: K.kpi_del(self.db, self.key))
         t = Track(self.db, self.writer)
         ok, err, warns = t.save(r.changes, main=("doc", "settings"))
         if not ok:

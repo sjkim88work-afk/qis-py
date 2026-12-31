@@ -238,19 +238,25 @@ def sync(srv, uid: int, args: dict) -> dict:
 
 
 def files_get(r: Req) -> Iterator[bytes]:
-    """답의 JSON 을 조각으로. 파일은 하나씩 읽어 확인하고 글자 그대로 넘김 — 모두 풀어 들고 있으면 메모리를 몇 배로 씀."""
+    """답의 JSON 을 조각으로. 파일은 하나씩 읽어 확인하고 글자 그대로 넘김 — 모두 풀어 들고 있으면 메모리를 몇 배로 씀.
+    missing: 없거나 지운 첨부. unreadable: 있어야 하는데 읽지 못한 것 (목록에 있는데 파일이 없음 · 깨진 파일 · 폴더에 닿지 못함)."""
     ids = _list(r.field("ids"), "ids", FILES_AT_ONCE)
     if not ids or not all(map(_is_file_id, ids)):
         raise _bad("ids")
     ids = list(dict.fromkeys(ids))
-    gone = {x["id"] for x in r.srv.db.q(f"SELECT id FROM files WHERE deleted=1 AND id IN ({','.join('?' * len(ids))})", ids)}
-    rest, missing, total = [], [], 0
+    known = {x["id"]: x["deleted"] for x in r.srv.db.q(f"SELECT id, deleted FROM files WHERE id IN ({','.join('?' * len(ids))})", ids)}
+    root = r.srv.data_dir / "files"
+    if not root.is_dir() and (not r.srv.data_dir.is_dir() or r.srv.db.q("SELECT 1 FROM files WHERE deleted=0 LIMIT 1")):
+        log.warning("첨부 폴더에 닿을 수 없음")
+        known = {i: 0 for i in ids} | {i: 1 for i, gone in known.items() if gone}          # 목록에 없는 옛 첨부도 있는지 알 수 없음
+    rest, missing, unreadable, total = [], [], [], 0
     yield b'{"files":['
     for i in ids:
-        p = path_of(r.srv.data_dir / "files", i)
+        if known.get(i):
+            missing.append(i)
+            continue
+        p = path_of(root, i)
         try:
-            if i in gone:
-                raise FileNotFoundError
             size = p.stat().st_size
             if total and total + size > FILES_MAX:
                 rest.append(i)
@@ -258,18 +264,19 @@ def files_get(r: Req) -> Iterator[bytes]:
             raw = p.read_bytes()
             if not isinstance(json.loads(raw.decode("utf-8")), dict):
                 raise ValueError
-        except FileNotFoundError:
-            missing.append(i)
         except (ValueError, RecursionError, OSError) as e:          # 하나를 읽지 못해도 나머지는 줌
+            if isinstance(e, FileNotFoundError) and i not in known:
+                missing.append(i)
+                continue
             log.warning("첨부 파일을 읽을 수 없음: %s (%s)", i, type(e).__name__)
-            missing.append(i)
+            unreadable.append(i)
         else:
             if total:
                 yield b","
             total += size
             yield raw
             del raw
-    yield b'],"rest":%s,"missing":%s}' % (json.dumps(rest).encode(), json.dumps(missing).encode())
+    yield b'],' + json.dumps({"rest": rest, "missing": missing, "unreadable": unreadable})[1:].encode()
 
 
 def audit_list(r: Req) -> dict:

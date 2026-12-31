@@ -630,7 +630,7 @@ def test_files_get(env, monkeypatch):
     (p.parent / "fo8.json").write_text("{", encoding="utf-8")
     ask = lambda *ids: env.ask("view", "POST", "/api/files/get", {"ids": list(ids)})  # noqa: E731
     r = ask("fo1", "fo3", "none", "fo0", "fo1", "fo8").json()
-    assert r == {"files": [att("fo1", "1" * 400), att("fo0", "0" * 400)], "rest": [], "missing": ["fo3", "none", "fo8"]}
+    assert r == {"files": [att("fo1", "1" * 400), att("fo0", "0" * 400)], "rest": [], "missing": ["fo3", "none"], "unreadable": ["fo8"]}
     monkeypatch.setattr(R, "FILES_MAX", 1100)
     r = ask("fo2", "fo1", "fo0").json()
     assert [f["id"] for f in r["files"]] == ["fo2", "fo1"] and r["rest"] == ["fo0"]
@@ -649,8 +649,24 @@ def test_unreadable_file_does_not_stop_the_others(env, monkeypatch, caplog):
         return real_read(self)
     monkeypatch.setattr(Path, "read_bytes", read)
     r = env.ask("view", "POST", "/api/files/get", {"ids": ["fo0", "fo1", "fo2"]})
-    assert r.json() == {"files": [att("fo0", SECRET), att("fo2", SECRET)], "rest": [], "missing": ["fo1"]}
+    assert r.json() == {"files": [att("fo0", SECRET), att("fo2", SECRET)], "rest": [], "missing": [], "unreadable": ["fo1"]}
     assert "fo1" in caplog.text and "PermissionError" in caplog.text and SECRET not in caplog.text
+
+
+def test_lost_file_and_lost_folder_are_unreadable(env):
+    """목록에 있는데 파일이 없음 · 첨부 폴더에 닿지 못함 — '없는 첨부' 로 답하지 않음."""
+    env.saved("kim", files={"put": [att(f"fo{i}") for i in range(3)]})
+    env.saved("kim", files={"drop": ["fo2"]})
+    ask = lambda *ids: {k: v for k, v in env.ask("view", "POST", "/api/files/get", {"ids": list(ids)}).json().items() if k != "files"}  # noqa: E731
+    (env.dir / "files" / "fo" / "fo1.json").unlink()
+    assert ask("fo0", "fo1", "fo2", "none") == {"rest": [], "missing": ["fo2", "none"], "unreadable": ["fo1"]}
+    (env.dir / "files").rename(env.dir / "gone")
+    assert ask("fo0", "fo2", "none") == {"rest": [], "missing": ["fo2"], "unreadable": ["fo0", "none"]}
+
+
+def test_no_attachment_yet_is_only_missing(env):
+    assert not (env.dir / "files").exists()
+    assert env.ask("view", "POST", "/api/files/get", {"ids": ["none"]}).json() == {"files": [], "rest": [], "missing": ["none"], "unreadable": []}
 
 
 @pytest.mark.parametrize("ids", [None, "fo1", [], ["a"] * 21, [1], ["../x"], ["a/b"], ["ab\n"], [""], ["_trash"], ["a\0"]])
@@ -796,6 +812,20 @@ def test_busy(env, monkeypatch):
             answers.once((1, "a"), b"d", lambda work: env.app.state.server.submit("save", work), body).result(5)
     assert not answers.running and not answers.done and not saves
     refused(env.ask("kim", "GET", "/api/seq"), 503, "busy")
+
+
+def test_saved_is_never_busy(env, monkeypatch):
+    """저장한 뒤 답을 만들 차례가 아무리 늦어도 '몰려서 하지 못함' 이 아님 — busy 는 늘 저장하지 않은 것."""
+    real = R.Writer.sync
+
+    def sync(self, *a, **k):
+        out = real(self, *a, **k)
+        monkeypatch.setattr(AP, "QUEUE_WAIT", -1)
+        return out
+    monkeypatch.setattr(R.Writer, "sync", sync)
+    body = {"request_id": "12345678", "changes": [put("issues", "i1", 0, title="x")]}
+    r = env.ask("kim", "POST", "/api/sync", body)
+    assert r.status_code == 200 and r.json()["results"][0]["ok"], r.text
 
 
 def test_log_formatter_hides_exception_text():

@@ -4584,5 +4584,6 @@
 "사진을 불러오지 못했습니다 — {}": "Could not load the photos — {}",
 "겹친 협력사 정리는 하지 못했습니다 (고친 기록은 저장됨, 다음 저장 때 다시 함) — {}": "Could not clean up the duplicate supplier (your record is saved, QIS tries again at the next save) — {}",
 "이슈의 사진을 불러오지 못해 넣지 않았습니다 — {}": "The issue photos were not added because they could not be loaded — {}",
-"첨부를 불러오지 못해 보고서를 만들지 않았습니다 — {}": "The report was not made because the attachments could not be loaded — {}"
+"첨부를 불러오지 못해 보고서를 만들지 않았습니다 — {}": "The report was not made because the attachments could not be loaded — {}",
+"첨부 {}개를 서버에서 읽지 못했습니다 — 관리자에게 첨부 파일을 확인해 달라고 하세요": "The server could not read {} attachment(s) — ask the administrator to check the attachment files"
 }

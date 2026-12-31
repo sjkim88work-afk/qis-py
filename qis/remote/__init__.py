@@ -3,8 +3,8 @@
 client.py: 요청 하나 · 로그인 · 오류 종류. store.py: 읽기 (qis.db 의 Store 자리). writer.py: 저장 (Writer 자리). files.py: 첨부 (Files 자리).
 """
 from .client import Client, NeedLogin, Offline, Outdated, Refused, RemoteError
-from .files import RemoteFiles
+from .files import RemoteFiles, Unreadable
 from .store import RemoteStore
 from .writer import RemoteWriter, Unconfirmed
 
-__all__ = ["Client", "NeedLogin", "Offline", "Outdated", "Refused", "RemoteError", "RemoteFiles", "RemoteStore", "RemoteWriter", "Unconfirmed"]
+__all__ = ["Client", "NeedLogin", "Offline", "Outdated", "Refused", "RemoteError", "RemoteFiles", "RemoteStore", "RemoteWriter", "Unconfirmed", "Unreadable"]

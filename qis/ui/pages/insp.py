@@ -18,6 +18,7 @@ from PySide6.QtGui import QColor, QRegularExpressionValidator
 from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import insp as IN
 from ... import attach as A
@@ -78,7 +79,7 @@ def _files_of(db: Db, ids: list) -> tuple[dict, str]:
     try:
         return {r.get("id"): r for r in db.files.get_many(ids)}, ""
     except RemoteError as e:
-        return {}, str(e)
+        return {r.get("id"): r for r in getattr(e, "got", [])}, str(e)
     except Exception:
         return {}, ""
 
@@ -406,7 +407,7 @@ class HistoryDialog(QDialog):
             _cell(t, i, 3, r["note"], _nl(r["note"]))
             fg = IN.file_groups(rec, files) if r["doc_n"] else []
             if fg:                                   # v6 inspFillFiles — 항목별 이름 · 누르면 열기
-                html = "<br>".join(muted(lab) + " " + ", ".join(f"<a href='{escape(fid)}'>{escape(n)}</a>" for fid, n in links) for lab, links in fg)
+                html = "<br>".join(muted(lab) + " " + ", ".join(f"<a href='{escape(fid)}'>{escape(n)}</a>" for fid, n in links) for lab, links in fg) + (f"<br>{escape(lost)}" if lost and r["doc_n"] > sum(len(x) for _, x in fg) else "")
                 _cell(t, i, 4, "", html)
                 lb = QLabel(html, textFormat=Qt.RichText, wordWrap=True)
                 lb.setAutoFillBackground(True)
@@ -489,7 +490,7 @@ class HistoryDialog(QDialog):
             items.insert(1, f"첨부 {q['files']}개 — 파일은 지우지 않고 남겨 둡니다")
         if not _confirm(self, q["title"], "\n".join(items), ok="삭제"):
             return False
-        b = IN.delete_insp(self.db, rid)
+        b = again.build(self.db, self, ("delete", rid), lambda: IN.delete_insp(self.db, rid))
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False
@@ -592,7 +593,7 @@ class InspFormDialog(QDialog):
         order = [k for k, _ in IN.INSP_ITEMS] + [""]
         for k in order:
             self.f.keep[k] = self.boxes[k].ids()
-        b = IN.save_insp(self.db, self.f, new_id=self._new_id)
+        b = again.build(self.db, self, "save", lambda: IN.save_insp(self.db, self.f, new_id=self._new_id), given=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -658,7 +659,7 @@ class ModelCyclesDialog(QDialog):
         v.addLayout(bar)
 
     def save(self) -> bool:
-        b = IN.save_model_cycles(self.db, {m: e.text() for m, e in self.inputs.items()})
+        b = again.build(self.db, self, "save", lambda: IN.save_model_cycles(self.db, {m: e.text() for m, e in self.inputs.items()}))
         if b.changes:
             ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("doc", "settings"))
             if not ok:
@@ -707,7 +708,7 @@ class PartCycleDialog(QDialog):
         v.addLayout(bar)
 
     def save(self) -> bool:
-        b = IN.save_part_cycle(self.db, self.pn.text(), self.cyc.text())
+        b = again.build(self.db, self, "save", lambda: IN.save_part_cycle(self.db, self.pn.text(), self.cyc.text()))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             self.pn.setFocus()

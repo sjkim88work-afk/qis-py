@@ -24,6 +24,7 @@ from ...domain.js import locale_num, or_
 from ...domain.model import Db as _Db  # noqa: F401
 from ...domain.model import sup_referenced
 from ...remote import RemoteError, Unconfirmed
+from ...domain import again
 from ...write.writer import diff
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
@@ -118,8 +119,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
         except AttachRefused as e:
             return False, str(e), []
         except RemoteError as e:
-            if isinstance(e, Unconfirmed) and db.on_conflict:       # 저장됐을 수 있음 → 연결되면 새로 읽어 보이게
-                db.on_conflict()
+            # 저장됐는지 모르면 (Unconfirmed) 다시 누를 때 같은 묶음을 만들게 적어 둠. 새로 읽기는 주 창의 정해진 확인에 맡김
+            again.settle(db, changes, ok=False, unsure=isinstance(e, Unconfirmed))
             return False, str(e), []
         except OSError as e:
             if not files:
@@ -135,12 +136,14 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
             send(later)
         except RemoteError as e:                 # 앞의 묶음은 저장됨. 지우기는 stored 에 남아 다음 저장 때 다시 보냄
             if not (first or files):
+                again.settle(db, changes, ok=False, unsure=isinstance(e, Unconfirmed))
                 return False, str(e), []
             notes.append(f"겹친 협력사 정리는 하지 못했습니다 (고친 기록은 저장됨, 다음 저장 때 다시 함) — {e}")
     if saved:
         db.saved(saved)                          # 메뉴 옆 숫자 등 (주 창이 등록 — 저장된 묶음 이름을 넘김)
     if side:
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
+    again.settle(db, changes, ok=not main_err, unsure=False)
     return not main_err, "\n".join(main_err), notes
 
 
@@ -454,8 +457,8 @@ class DefectForm(QDialog):
         try:
             recs = st.get_many(ids) if st else []
         except RemoteError as e:
+            recs = getattr(e, "got", [])
             self._toast(f"이슈의 사진을 불러오지 못해 넣지 않았습니다 — {e}")
-            return
         for r in recs:
             self.photos.items.append({"id": F.uid(), "name": r.get("name"), "caption": r.get("caption") or "", "data": r.get("data"),
                                       "thumb": r.get("thumb"), "createdAt": F.now_iso(), "isNew": True})
@@ -581,6 +584,22 @@ class DefectForm(QDialog):
         self.show_widget(w)
         w.setFocus()
 
+    def _built(self):
+        """저장할 묶음 — 불량과, 이 창을 연 이슈 · 신속대응 · 검사의 연결."""
+        b = F.build(self.db, self.form, new_id=self._new_id)
+        if b.error:
+            return b
+        if self.issue_id:
+            from ...domain import issue_form as IF
+            b = IF.link_defect(self.db, b, self.issue_id)
+        if self.qrqc_id:
+            from ...domain import qrqc_form as QF
+            b = QF.link_defect(self.db, b, self.qrqc_id)
+        if self.insp_id:
+            from ...domain import insp as IN
+            b = IN.link_defect(self.db, b, self.insp_id)
+        return b
+
     def save(self) -> bool:
         if self.ro:
             return False
@@ -590,25 +609,18 @@ class DefectForm(QDialog):
             self._show_missing(lack)
             return False
         self.form.photos = self.photos.ids()
-        b = F.build(self.db, self.form, new_id=self._new_id)
+        b = again.build(self.db, self, "save", self._built, given=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
         main = [("defects", b.record["id"])]
         if self.issue_id:
-            from ...domain import issue_form as IF
-            b = IF.link_defect(self.db, b, self.issue_id)
             main.append(("issues", self.issue_id))       # 이슈 연결 · '분류' 기록도 함께 저장돼야 함
         if self.qrqc_id:
-            from ...domain import qrqc_form as QF
-            b = QF.link_defect(self.db, b, self.qrqc_id)
             iid = (self.db.by_id("qrqcs", self.qrqc_id) or {}).get("issueId")
             main += [(c, k) for c, k, _ in b.changes if (c, k) in (("qrqcs", self.qrqc_id), ("issues", iid))]   # 신속대응 · 관련 이슈 연결도 함께
-        if self.insp_id:
-            from ...domain import insp as IN
-            b = IN.link_defect(self.db, b, self.insp_id)
-            if self.db.by_id("inspections", self.insp_id):
-                main.append(("inspections", self.insp_id))  # 검사 기록 연결도 함께 저장돼야 함
+        if self.insp_id and self.db.by_id("inspections", self.insp_id):
+            main.append(("inspections", self.insp_id))   # 검사 기록 연결도 함께 저장돼야 함
         ph = self.photos
         files = FileOps(put=photo_puts(ph, b.record["id"]), drop=list(ph.removed), replace=set(ph.dirty))
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=main, files=files)
@@ -642,7 +654,7 @@ class DefectForm(QDialog):
         dlg = DeleteDialog(self.db, d, self)
         if dlg.exec() != QDialog.Accepted:
             return False
-        ch = F.delete_changes(self.db, rid, del_ncr=dlg.del_ncr(), del_cases=dlg.del_cases())
+        ch = again.build(self.db, self.db, ("delete", "defects", rid), lambda: F.delete_changes(self.db, rid, del_ncr=dlg.del_ncr(), del_cases=dlg.del_cases()))
         from ..undo import Track
         t = Track(self.db, self.writer)
         ok, err, warns = t.save(ch, main=("defects", rid))

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from typing import NamedTuple
 
 from ..files import FILE_ID_RE
 from ..write.docno import NUMBERED
@@ -58,25 +59,40 @@ class _Request:
         return {(ch["coll"], ch["id"]): ch["rev"] for ch in self.changes}
 
 
+class _Kept(NamedTuple):
+    """저장됐는지 모르는 저장. request: 보낸 그대로 (첨부까지 최대 100MB) — 새로 읽은 뒤에는 놓음 (None)."""
+    digest: bytes
+    request: _Request | None
+    revs: dict
+
+
 class RemoteWriter:
     rules_mode = "warn"                 # 규칙은 서버가 봄 (서버의 QIS_SERVER_RULES) — 화면이 묻는 자리만 맞춤
 
     def __init__(self, client: Client, user: dict):
         """user: 로그인한 사용자 (client.user). 이 사용자로만 저장함."""
         self.client, self.user = client, user
-        self._kept: tuple[bytes, _Request] | None = None        # (내용의 해시, 저장됐는지 모르는 저장)
+        self._kept: _Kept | None = None
         self._doubt: dict[tuple, int] = {}                      # 저장됐는지 모르는 기록 → 그때 보낸 rev
 
     def close(self) -> None:
         self._kept = None
+
+    def seen(self, revs: dict) -> None:
+        """서버에서 새로 읽음 (revs: 지금의 판) — 저장됐는지 모르던 것을 정리하고 보낸 본문을 놓음.
+        보이지 않으면 아직 하는 중일 수도 있으므로 내용의 해시는 남김: 같은 내용을 다시 저장하면 결과를 견주어 봄."""
+        k = self._kept
+        if k:
+            self._kept = None if any(revs.get(key, 0) > rev for key, rev in k.revs.items()) else k._replace(request=None)
+        self._doubt = {key: rev for key, rev in self._doubt.items() if revs.get(key, 0) <= rev}
 
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
         """Writer.sync 와 같은 인자 · 결과 (changes 에 rev 가 있어야 함). 저장하지 못하면 RemoteError, 저장됐는지 모르면 Unconfirmed.
         오래 걸릴 수 있음: 한 번에 보내기 + READ_SAVE, 다시 보내면 그 두 배."""
         if (self.client.user or {}).get("id") != self.user["id"]:
             raise NeedLogin(T_OTHER)
-        again = self._kept is not None and self._kept[0] == _digest(changes, files, owners, guard)
-        req = self._kept[1] if again else _Request(changes, files, owners, guard)
+        again = self._kept is not None and self._kept.digest == _digest(changes, files, owners, guard)
+        req = again and self._kept.request or _Request(changes, files, owners, guard)
         unsure = again                                          # 앞서 보낸 것의 결과를 모름
         for last in (False, True):
             try:
@@ -87,7 +103,7 @@ class RemoteWriter:
                 if e.unsure and not last:
                     continue
                 if unsure:
-                    self._kept = (_digest(changes, files, owners, guard), req)
+                    self._kept = _Kept(_digest(changes, files, owners, guard), req, req.revs)
                     self._doubt.update(req.revs)
                     raise Unconfirmed(f"서버에 연결할 수 없습니다 — {T_UNSURE}" if isinstance(e, Offline) else f"{e}\n{T_UNSURE}") from None
                 if type(e) is Offline and str(e) == T_DOWN:
@@ -118,7 +134,7 @@ class RemoteWriter:
 
     def _settle(self, req: _Request, results: list) -> None:
         """답을 받은 뒤: 결과를 모르던 기록을 정리하고, 그 기록의 충돌은 다른 사람 탓으로 적지 않음 (먼저 보낸 내 저장일 수 있음)."""
-        if self._kept and (self._kept[1] is req or self._kept[1].revs.keys() & req.revs.keys()):
+        if self._kept and self._kept.revs.keys() & req.revs.keys():
             self._kept = None
         for ch, r in zip(req.changes, results):
             key, rev = (ch["coll"], ch["id"]), ch["rev"]

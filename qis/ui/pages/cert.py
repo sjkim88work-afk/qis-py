@@ -9,6 +9,7 @@ from html import escape
 from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget, QVBoxLayout,
                                QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import cert as C
 from ...write.attach import FileOps
@@ -242,7 +243,7 @@ class CertDialog(QDialog):
         if blank and not na:
             QMessageBox.information(self, "저장하지 않았습니다", "인증번호 · 인증기관 · 만료일 중 하나는 적으세요 (빈 줄은 삭제)")
             return False
-        b = C.save(self.db, self.sid, self.rs, na, ids=self.ids, files=self.docs.ids())
+        b = again.build(self.db, self, "save", lambda: C.save(self.db, self.sid, self.rs, na, ids=self.ids, files=self.docs.ids()))
         if b.error:
             QMessageBox.information(self, "저장하지 않았습니다", b.error)
             return False

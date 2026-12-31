@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QCompleter, Q
                                QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import contain as K
 from ...domain import qrqc_rca as QR
@@ -336,11 +337,16 @@ class CaseDialog(ActRunner, QDialog):
         return self.db.by_id("cases", self.cid)
 
     # ---- 저장 ----
-    def apply(self, d: C.Done, soft: bool = False) -> bool:
+    def _built(self, make: Callable[[], C.Done]) -> C.Done:
+        return again.build(self.db, self, "case", make)
+
+    def apply(self, d: C.Done | Callable[[], C.Done], soft: bool = False) -> bool:
         """하는 일의 결과를 저장하고 다시 그림. 저장할 것이 없으면 탭 · 게이트 · 안내만.
         soft: 칸을 벗어나며 저장한 경우 — 저장은 바로, 다시 그리기는 미룸 (v6 czSoft: 지금 누른 칸이 사라지지 않게)."""
         if self.ro:
             return False
+        if callable(d):
+            d = self._built(d)
         redraw = self.later.request if soft else self.refresh
         if d.toast:
             self.note(d.toast)
@@ -366,7 +372,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         self._busy = True
         try:
-            d = C.set_field(self.db, self.cid, k, v)
+            d = self._built(lambda: C.set_field(self.db, self.cid, k, v))
             if d.reopen:
                 return self.reopen(d.reopen)
             return self.apply(d, soft=True)
@@ -379,7 +385,7 @@ class CaseDialog(ActRunner, QDialog):
 
     # ---- 단계 ----
     def stage_next(self) -> bool:
-        return self.apply(C.stage_next(self.db, self.cid))
+        return self.apply(lambda: C.stage_next(self.db, self.cid))
 
     def stage_prev(self) -> bool:
         ps = C.prev_stage(self.c)
@@ -388,7 +394,7 @@ class CaseDialog(ActRunner, QDialog):
         r = _reason(self, f"{ps} 단계로 되돌릴까요?", "되돌린 사유가 이력에 남습니다.", "되돌리는 사유", "예: 원인 재분석 필요 · 대책 효과 미흡")
         if not r:
             return False
-        return self.apply(C.stage_prev(self.db, self.cid, r))
+        return self.apply(lambda: C.stage_prev(self.db, self.cid, r))
 
     def reopen(self, to_status: str = "") -> bool:
         c = self.c
@@ -398,10 +404,10 @@ class CaseDialog(ActRunner, QDialog):
         if not r:
             self.refresh()
             return False
-        return self.apply(C.reopen(self.db, self.cid, r, to_status))
+        return self.apply(lambda: C.reopen(self.db, self.cid, r, to_status))
 
     def bump(self) -> bool:
-        return self.apply(C.bump(self.db, self.cid))
+        return self.apply(lambda: C.bump(self.db, self.cid))
 
     def show_gate_now(self) -> None:
         self.show_gate = True
@@ -424,10 +430,10 @@ class CaseDialog(ActRunner, QDialog):
     def act_set(self, aid: str, f: str, v) -> bool:
         if self._drawing:
             return False
-        return self.apply(C.act_set(self.db, aid, f, v), soft=True)
+        return self.apply(lambda: C.act_set(self.db, aid, f, v), soft=True)
 
     def add_act(self) -> bool:
-        return self.apply(C.add_act(self.db, self.cid))
+        return self.apply(lambda: C.add_act(self.db, self.cid))
 
     def del_act(self, aid: str) -> bool:
         a = self.db.by_id("actions", aid)
@@ -435,21 +441,21 @@ class CaseDialog(ActRunner, QDialog):
             return False
         if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
             return False
-        return self.apply(C.del_act(self.db, aid))
+        return self.apply(lambda: C.del_act(self.db, aid))
 
     def ghost(self, cat: str, title: str, due: str) -> bool:
         if not title.strip() or self._drawing:
             return False
-        return self.apply(C.ghost_add(self.db, self.cid, cat, title, due), soft=True)
+        return self.apply(lambda: C.ghost_add(self.db, self.cid, cat, title, due), soft=True)
 
     def esc_acts(self) -> bool:
-        return self.apply(C.esc_acts(self.db, self.cid))
+        return self.apply(lambda: C.esc_acts(self.db, self.cid))
 
     def ct(self, fn, soft: bool = False) -> bool:
         """봉쇄 표를 고침 (v6 czCtSet · czCtAdd · czCtDel — 바꾸면 바로 저장). 칸 고치기는 soft (다시 그리기를 미룸)."""
         if self._drawing:
             return False
-        return self.apply(C.ct_edit(self.db, self.cid, fn), soft=soft)
+        return self.apply(self._built(lambda: C.ct_edit(self.db, self.cid, fn)), soft=soft)
 
     # ---- 닫기 ----
     def _flush(self) -> None:
@@ -470,7 +476,7 @@ class CaseDialog(ActRunner, QDialog):
         q = N.del_ask(self.db, self.cid)
         if not q or not _confirm(self, q["title"], ask_text(q), "삭제"):
             return False
-        d = N.delete_case(self.db, self.cid)
+        d = self._built(lambda: N.delete_case(self.db, self.cid))
         from ..undo import Track
         t = Track(self.db, self.writer)
         ok, err, side = t.save(d.changes, main=("cases", self.cid))
@@ -504,16 +510,16 @@ class CaseDialog(ActRunner, QDialog):
             self.refresh()
 
     def link_def(self, did: str) -> bool:
-        return bool(did) and self.apply(L.link_def(self.db, self.cid, did))
+        return bool(did) and self.apply(lambda: L.link_def(self.db, self.cid, did))
 
     def unlink_def(self, did: str) -> bool:
-        return self.apply(L.unlink_def(self.db, self.cid, did))
+        return self.apply(lambda: L.unlink_def(self.db, self.cid, did))
 
     def link_ncr(self, nid: str) -> bool:
-        return bool(nid) and self.apply(L.link_ncr(self.db, self.cid, nid))
+        return bool(nid) and self.apply(lambda: L.link_ncr(self.db, self.cid, nid))
 
     def unlink_ncr(self) -> bool:
-        return self.apply(L.unlink_ncr(self.db, self.cid))
+        return self.apply(lambda: L.unlink_ncr(self.db, self.cid))
 
     def issue_ncr(self):
         """'연결 불량으로 NCR 발행' — NCR 이 없는 첫 연결 불량으로 불량에서 NCR 발행 (v6 ncrFromDefect)."""
@@ -541,7 +547,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         if not _confirm(self, q["title"], _ask_body(q), q["ok"]):
             return False
-        d = L.apply_verdict(self.db, self.cid, ids, v, share)
+        d = self._built(lambda: L.apply_verdict(self.db, self.cid, ids, v, share))
         if not self.apply(d):
             return False
         off = L.ncr_offer(self.db, *d.ret)
@@ -556,7 +562,7 @@ class CaseDialog(ActRunner, QDialog):
         """워크시트 추가 (v6 addAna) — 추가한 워크시트가 보이게 내림."""
         if self.ro or self._drawing:
             return False
-        d = AN.add(self.db, self.cid, tool)
+        d = self._built(lambda: AN.add(self.db, self.cid, tool))
         if not self.apply(d):
             return False
         box = getattr(self, "ws_boxes", {}).get(d.ret)
@@ -565,7 +571,7 @@ class CaseDialog(ActRunner, QDialog):
         return True
 
     def ana_toggle(self, aid: str, k: str) -> bool:
-        return not self.ro and not self._drawing and self.apply(AN.toggle(self.db, self.cid, aid, k))
+        return not self.ro and not self._drawing and self.apply(lambda: AN.toggle(self.db, self.cid, aid, k))
 
     def ana_del(self, aid: str) -> bool:
         """워크시트 삭제 — 묻고, 지운 뒤 10초 동안 '되돌리기' (v6 offerUndo)."""
@@ -574,7 +580,7 @@ class CaseDialog(ActRunner, QDialog):
         q = AN.del_ask(self.db, self.cid, aid)
         if not q or not _confirm(self, q["title"], q["note"], "삭제"):
             return False
-        d = AN.delete(self.db, self.cid, aid)
+        d = self._built(lambda: AN.delete(self.db, self.cid, aid))
         if not self.apply(d) or not d.ret:
             return False
         self._undo = d.ret
@@ -587,7 +593,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         a, at = self._undo
         self._undo_off()
-        return self.apply(AN.restore(self.db, self.cid, a, at))
+        return self.apply(lambda: AN.restore(self.db, self.cid, a, at))
 
     def _undo_off(self) -> None:
         self.undo_timer.stop()
@@ -595,19 +601,19 @@ class CaseDialog(ActRunner, QDialog):
         self.b_undo.hide()
 
     def ana_add_item(self, aid: str, kind: str, parent: str = "", cat: str = "") -> bool:
-        return not self.ro and not self._drawing and self.apply(AN.add_item(self.db, self.cid, aid, kind, parent, cat))
+        return not self.ro and not self._drawing and self.apply(lambda: AN.add_item(self.db, self.cid, aid, kind, parent, cat))
 
     def ana_del_item(self, aid: str, lst: str, i: int) -> bool:
-        return not self.ro and not self._drawing and self.apply(AN.del_item(self.db, self.cid, aid, lst, i))
+        return not self.ro and not self._drawing and self.apply(lambda: AN.del_item(self.db, self.cid, aid, lst, i))
 
     def ana_apply(self, aid: str, src: str, to: str) -> bool:
-        return not self.ro and not self._drawing and self.apply(AN.apply(self.db, self.cid, aid, src, to))
+        return not self.ro and not self._drawing and self.apply(lambda: AN.apply(self.db, self.cid, aid, src, to))
 
     def ana_set(self, aid: str, path: str, v) -> bool:
         """워크시트 칸 (v6 'ana' 칸 바꾸기 → czSoft) — 저장은 바로, 다시 그리기는 미룸."""
         if self.ro or self._drawing:
             return False
-        return self.apply(AN.set_path(self.db, self.cid, aid, path, v), soft=True)
+        return self.apply(lambda: AN.set_path(self.db, self.cid, aid, path, v), soft=True)
 
     def open_prog(self) -> bool:
         from .. import nav

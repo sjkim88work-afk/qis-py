@@ -274,6 +274,7 @@ class Db:
     """
 
     data_dir = None                   # 데이터 폴더 (첨부 저장소 files/ — 출력의 사진 · 첨부 파일 이름). 화면(MainWindow)이 넣음
+    trying = None                     # 마지막에 만든 저장 묶음 (qis/domain/again.py)
     server_files = None               # 서버의 첨부 (qis.remote.RemoteFiles) — 있으면 data_dir 대신 씀
 
     def __init__(self, colls: dict[str, list[dict]], settings: dict, today: str | None = None, bom: dict | None = None,
@@ -383,7 +384,8 @@ class Db:
     def now_min(self) -> str:
         """v6 nowMin — 지금 'YYYY-MM-DDTHH:MM'. 날짜는 today 와 같음 (시험에서 오늘을 고정하면 이것도 그 날짜 — 시계는 한 곳)."""
         from datetime import datetime
-        return f"{self.today}T{datetime.now().strftime('%H:%M')}"
+        from .again import clock
+        return clock("min", lambda: f"{self.today}T{datetime.now().strftime('%H:%M')}")
 
     def memo(self, name: str) -> dict:
         """계산 결과 보관 (심각도 등). 기록을 바꾸면 changed() 를 불러 비운다. 날이 바뀌면 새로 계산."""

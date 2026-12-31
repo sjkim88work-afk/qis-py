@@ -17,6 +17,7 @@ from shiboken6 import isValid
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db, rules as R
 from ...domain import contain as K
 from ...domain import ica as I
@@ -760,7 +761,7 @@ class NcrDialog(QDialog):
         boxes = [self.docbox[k] for k in ("concDocs", "noticeDocs", "replyDocs")]       # v6 concCommit · dkCommit 순서
         for k, b in self.docbox.items():
             self.f.docs[k] = b.ids()
-        r = F.save_ncr(self.db, self.f, new_id=self._new_id, draft=draft)
+        r = again.build(self.db, self, "save", lambda: F.save_ncr(self.db, self.f, new_id=self._new_id, draft=draft), given=self._new_id)
         if r.error:
             self.go_tab(r.tab)
             QMessageBox.warning(self, "저장 전 확인", r.error)
