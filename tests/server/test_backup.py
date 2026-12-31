@@ -219,12 +219,12 @@ def test_saving_while_the_files_are_copied(src, data, box, opened, tmp_path, mon
     fill(src, data)
     real, once = B._Files.copy, []
 
-    def copy(self, rel, *a):
+    def copy(self, rel, *a, **k):
         if not once:
             once.append(1)
             assert writer(src, data).sync([put("defects", "d1", 2, supplierId="s1", date="2026-12-01", photos=["fb1"])], owners=[("defects", "d1")],
                                           files=FileOps(put=[att("fb1")], drop=["fa1"]))["files"]["saved"]
-        real(self, rel, *a)
+        real(self, rel, *a, **k)
     monkeypatch.setattr(B._Files, "copy", copy)
     r = run(src, data, box, "manual")
     assert snap(box / r["name"] / "files") == snap(data / "files")
@@ -268,6 +268,44 @@ def test_backups_while_others_save(src, data, box, opened, tmp_path):
         assert live == {json.loads(x["data"])["photos"][0] for x in to.q("SELECT data FROM records")}
 
 
+def test_saves_go_on_while_the_backup_disk_hangs(src, data, box, monkeypatch):
+    """저장을 막은 동안에는 백업 디스크에 쓰지 않음 — 그 디스크가 멈춰도 저장은 되고, 서버도 멈출 수 있음."""
+    fill(src, data)
+    go, stuck, late = threading.Event(), threading.Event(), []
+    real_tx, real_copy = src.tx, B._Files.copy
+
+    @contextmanager
+    def tx(**kw):                                               # 다 베낀 뒤, 저장을 막기 바로 앞에 붙은 첨부
+        if not late:
+            late.append(path_of(data / "files", "zz1"))
+            late[0].parent.mkdir()
+            late[0].write_text("{}")
+        with real_tx(**kw) as c:
+            yield c
+
+    def copy(self, rel, *a, **k):
+        if "zz1" in rel:
+            stuck.set()
+            go.wait(20)
+        real_copy(self, rel, *a, **k)
+    monkeypatch.setattr(src, "tx", tx)
+    monkeypatch.setattr(B._Files, "copy", copy)
+    monkeypatch.setattr(src, "_lock_wait", 1)
+    monkeypatch.setattr(B, "STOP_WAIT", 0.2, raising=False)
+    b = B.Backups(src, data, box, every=0.02)
+    b.start()
+    try:
+        assert stuck.wait(20)
+        assert writer(src, data).sync([put("issues", "i7", 0, title="멈춘 사이")])["results"][0]["ok"]
+        t = time.monotonic()
+        b.stop()
+        assert time.monotonic() - t < 3
+    finally:
+        go.set()
+        b._thread.join(20)
+    assert all(any(k.endswith("zz/zz1.json") for k in snap(box / n)) for n in names(box))
+
+
 def test_save_lock_is_held_only_for_the_changes(src, data, box, monkeypatch):
     """첨부가 많아도 저장을 막는 동안에는 베끼지 않음 (달라진 것만)."""
     root = data / "files"
@@ -288,7 +326,7 @@ def test_save_lock_is_held_only_for_the_changes(src, data, box, monkeypatch):
         held.append(time.monotonic() - t)
     monkeypatch.setattr(src, "tx", tx)
     copied = []
-    monkeypatch.setattr(B._Files, "copy", lambda self, *a: (copied.append(bool(inside)), real_copy(self, *a))[1])
+    monkeypatch.setattr(B._Files, "copy", lambda self, *a, **k: (copied.append(bool(inside)), real_copy(self, *a, **k))[1])
     run(src, data, box, "manual")
     assert len(copied) == 3000 and not any(copied) and max(held) < 1
 
@@ -301,9 +339,9 @@ def fake_backup(box, name) -> None:
     (d / "db.dump").write_text("x")
 
 
-def test_only_thirty_are_kept_and_other_files_stay(src, data, box):
+def test_old_ones_go_and_other_files_stay(src, data, box):
     for i in range(35):
-        fake_backup(box, f"qis_202601{i % 28 + 1:02d}_0200{i:02d}")
+        fake_backup(box, f"qis_2026010{i // 30 + 1}_0200{i:02d}")
     ours = names(box)
     (box / "메모.txt").write_text("x")
     (box / "qis_20250101_020000").mkdir()                       # 이름은 같지만 이 프로그램의 표시가 없음
@@ -316,6 +354,77 @@ def test_only_thirty_are_kept_and_other_files_stay(src, data, box):
     left = set(names(box))
     assert left == {*ours[6:], r["name"], "메모.txt", "qis_20250101_020000", "qis_20250102_020000_복사본", "qis_20250103_020000", "남의것.part"}
     assert r["kept"] == 30
+
+
+def test_a_busy_day_does_not_push_out_a_month(src, data, box):
+    """단추를 여러 번 눌러도 지난 30일의 백업은 하루에 하나 (그날의 마지막 것) 씩 남음."""
+    for d in range(1, 32):
+        for h in ("02", "15"):
+            fake_backup(box, f"qis_202601{d:02d}_{h}0000")
+    for i in range(40):
+        fake_backup(box, f"qis_20260201_09{i:02d}00")
+    r = run(src, data, box, "manual")
+    left = [n for n in names(box) if n != r["name"]]
+    assert left == [f"qis_202601{d:02d}_150000" for d in range(4, 32)] + [f"qis_20260201_09{i:02d}00" for i in range(11, 40)] and r["kept"] == len(left) + 1
+
+
+def refuse_note(db, k="last_backup") -> None:
+    """DB 가 백업의 결과를 받지 않음."""
+    with db.tx() as c:
+        c.execute(f"CREATE FUNCTION qis_t_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.k LIKE '{k}' THEN RAISE EXCEPTION 'no'; END IF; RETURN NEW; END $$")
+        c.execute("CREATE TRIGGER qis_t_no BEFORE INSERT OR UPDATE ON meta FOR EACH ROW EXECUTE FUNCTION qis_t_no()")
+
+
+def test_result_that_cannot_be_recorded(src, data, box):
+    """결과를 DB 에 적지 못해도 되풀이하지 않고, 옛 백업을 밀어내지 않고, 관리자 화면에 알림."""
+    fill(src, data)
+    for i in range(30):
+        fake_backup(box, f"qis_20260101_0200{i:02d}")
+    ours = names(box)
+    refuse_note(src)
+    b = B.Backups(src, data, box, every=0.02)
+    b.start()
+    try:
+        wait(lambda: len(B.finished(box)) > 30)
+        time.sleep(1.5)
+        s = b.state()
+    finally:
+        b.stop()
+    assert set(ours) < set(names(box)) and len(names(box)) == 31
+    new = names(box)[-1]
+    assert s["last"]["name"] == new and "적지 못" in s["error"]["why"] and not s["stale"]
+    again = B.Backups(src, data, box, every=0.02)               # 서버를 다시 켜 기억이 없어도 — 끝난 폴더를 봄
+    again.start()
+    time.sleep(0.5)
+    again.stop()
+    assert len(names(box)) == 31
+
+
+def test_failure_that_cannot_be_recorded(src, data, box, monkeypatch):
+    fill(src, data)
+    refuse_note(src, "last_backup%")
+    calls = []
+    monkeypatch.setattr(src, "backup_to", lambda *a, **k: calls.append(1) or (_ for _ in ()).throw(DBError("백업하지 못했습니다 — 시험")))
+    b = B.Backups(src, data, box, every=0.02)
+    b.start()
+    try:
+        wait(lambda: calls)
+        time.sleep(0.6)
+        s = b.state()
+    finally:
+        b.stop()
+    assert len(calls) == 1 and s["error"]["why"] == "시험" and s["last"] is None
+
+
+def test_due_looks_at_the_backup_folder(src, data, box, opened, tmp_path):
+    fill(src, data)
+    now = datetime.now(KST) + timedelta(seconds=1)
+    r = run(src, data, box, "auto")
+    with src.tx() as c:
+        c.execute("DELETE FROM meta WHERE k='last_backup'")
+    assert due(src, now) and not due(src, now, now.hour, box) and due(src, now + timedelta(days=1), now.hour, box)
+    restore(box / r["name"], to := opened(), tmp_path / "new")
+    assert due(to, now, now.hour, box)                          # 다른 DB 의 백업 — 되살린 DB 는 제 백업을 새로 만듦
 
 
 def test_old_ones_are_not_deleted_when_the_new_one_fails(src, data, box, monkeypatch):
@@ -346,6 +455,11 @@ def test_without_hard_links(src, data, box, monkeypatch):
         raise OSError(errno.EPERM, "x")
     monkeypatch.setattr(B.os, "link", no)
     assert snap(box / run(src, data, box, "manual")["name"] / "files") == snap(data / "files")
+    f = B._Files(data / "files", data.parent / "copy")          # 모두 저장을 막은 동안 붙은 것이어도
+    (data / "stage").mkdir()
+    f.freeze(data / "stage")
+    f.settle()
+    assert snap(data.parent / "copy") == snap(data / "files")
 
 
 # ---------------------------------------------------------------- 실패
@@ -390,6 +504,173 @@ def test_disk_full_while_copying(src, data, box, caplog, monkeypatch, no, why):
 def run_ok_after(src, data, box, monkeypatch) -> str:
     monkeypatch.undo()
     return run(src, data, box, "auto")["name"]
+
+
+def test_unexpected_error(src, data, box, caplog, monkeypatch, capsys):
+    """생각하지 못한 오류도 관리자 화면에 남고, 한 시간 쉬고, 명령은 까닭을 말하고 끝남. 오류의 글 (이름 · 내용이 들어 있을 수 있음) 은 옮기지 않음."""
+    fill(src, data)
+    calls = []
+
+    def bad(*a):
+        calls.append(1)
+        "비밀\udcff".encode()
+    monkeypatch.setattr(B._Files, "sync", bad)
+    b = B.Backups(src, data, box, every=0.02)
+    b.start()
+    try:
+        wait(lambda: calls)
+        time.sleep(0.6)
+        s = b.state()
+    finally:
+        b.stop()
+    assert len(calls) == 1 and "UnicodeEncodeError" in s["error"]["why"]
+    assert "비밀" not in failed(src, data, box, caplog, "UnicodeEncodeError") + caplog.text
+    for k, v in (("DB_URL", make_conninfo(PG_URL, dbname=src.q1("SELECT current_database() d")["d"])), ("DATA", data), ("BACKUP", box)):
+        monkeypatch.setenv(f"QIS_SERVER_{k}", str(v))
+    assert main(["backup"]) == 1 and "UnicodeEncodeError" in capsys.readouterr().err
+
+
+def test_a_name_that_is_not_utf8_in_the_list(src, data, box, monkeypatch):
+    """이름을 글자로 쓸 수 없는 파일이 있어도 목록 (backup.json) 이 써지고 그대로 읽힘."""
+    fill(src, data)
+    real = B._Files.sync
+
+    def sync(self):
+        real(self)
+        one = next(iter(self.have))
+        for d in (self.have, getattr(self, "sums", {})):
+            if one in d:
+                d["zz/\udcff.json"] = d[one]
+    monkeypatch.setattr(B._Files, "sync", sync)
+    m = json.loads((box / run(src, data, box, "manual")["name"] / "backup.json").read_text(encoding="utf-8"))
+    assert "zz/\udcff.json" in m["list"]
+
+
+def test_a_file_whose_name_is_not_utf8(src, data, box, opened, tmp_path):
+    fill(src, data)
+    odd = os.path.join(os.fsencode(data / "files"), b"zz\xff.json")
+    try:
+        with open(odd, "wb") as f:
+            f.write(b"{}")
+    except OSError:
+        pytest.skip("이 디스크는 그런 이름을 받지 않음")
+    for k in range(2):                                          # 새로 베낄 때 · 지난 백업과 이을 때
+        r = run(src, data, box, "manual")
+        there = tmp_path / f"new{k}"
+        restore(box / r["name"], opened(), there)
+        with open(os.path.join(os.fsencode(there / "files"), b"zz\xff.json"), "rb") as f:
+            assert f.read() == b"{}"
+
+
+# ---------------------------------------------------------------- 손상된 첨부
+def rot(p) -> bytes:
+    """크기와 시각은 그대로인데 내용이 달라짐 (디스크의 손상) → 그 내용."""
+    st, b = p.stat(), bytearray(p.read_bytes())
+    b[len(b) // 2] ^= 1
+    with open(p, "r+b") as f:
+        f.write(b)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    return bytes(b)
+
+
+@pytest.fixture()
+def days(monkeypatch):
+    """며칠 뒤로."""
+    def go(n: float):
+        monkeypatch.setattr(B, "stamp", lambda: (datetime.now(timezone.utc) + timedelta(days=n)).isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+    return go
+
+
+def test_damage_in_a_backup_is_found_within_a_week(src, data, box, opened, tmp_path, days):
+    """지난 백업과 이은 파일이 손상됨 — 이레 안에 찾아 원본에서 다시 베낌."""
+    fill(src, data)
+    good = snap(data / "files")
+    bad = rot(path_of(box / run(src, data, box, "auto")["name"] / "files", "fa1"))
+    found = []
+    for d in range(1, 8):
+        days(d)
+        r = run(src, data, box, "auto")
+        found.append(r.get("repaired", 0))
+    assert snap(data / "files") == good and snap(box / r["name"] / "files") == good != bad
+    assert sum(found) == 1
+    restore(box / r["name"], opened(), tmp_path / "new")
+
+
+def test_damage_in_the_live_files_does_not_reach_the_backup(src, data, box, days):
+    """원본이 손상됨 — 백업의 온전한 것을 지키고 (원본도 건드리지 않음) 고칠 때까지 알림."""
+    fill(src, data)
+    p = path_of(data / "files", "fa1")
+    good, r = p.read_bytes(), run(src, data, box, "auto")
+    keep, st = box / r["name"], p.stat()
+    bad = rot(p)
+    for d in range(1, 9):
+        days(d)
+        r = run(src, data, box, "auto")
+        assert path_of(box / r["name"] / "files", "fa1").read_bytes() == good and p.read_bytes() == bad
+    assert r["damaged"] == 1 and meta(src, "last_backup")["damaged"] == 1 and r["bad"] == {"fa/fa1.json": "live"}
+    shutil.copy2(path_of(keep / "files", "fa1"), p)             # 관리자가 백업에서 되돌려 놓음
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert run(src, data, box, "auto")["damaged"] == 0
+
+
+def test_saved_again_at_the_same_size_and_time(src, data, box, days):
+    """크기와 시각이 같아도 그사이 저장했다는 이력이 있으면 원본이 맞음."""
+    fill(src, data)
+    p = path_of(data / "files", "fa1")
+    run(src, data, box, "auto")
+    st = p.stat()
+    assert writer(src, data).sync([put("defects", "d1", 2, supplierId="s1", date="2026-12-01", qty=4, photos=["fa1"])], owners=[("defects", "d1")],
+                                  files=FileOps(put=[att("fa1", "Yw==")], replace={"fa1"}))["files"]["saved"]
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert p.stat().st_size == st.st_size
+    for d in range(1, 8):
+        days(d)
+        r = run(src, data, box, "auto")
+    assert path_of(box / r["name"] / "files", "fa1").read_bytes() == p.read_bytes() and r["damaged"] == 0
+
+
+def test_damage_on_both_sides(src, data, box, opened, tmp_path, days):
+    """둘 다 기억한 값과 다름 — 어느 쪽도 덮지 않고, 되살릴 때 손상됐다고 알림."""
+    fill(src, data)
+    a, first = path_of(data / "files", "fa1"), run(src, data, box, "auto")
+    b = path_of(box / first["name"] / "files", "fa1")
+    rot(a)
+    b.write_bytes(b.read_bytes()[:-2] + b" }")
+    os.utime(b, ns=(a.stat().st_atime_ns, a.stat().st_mtime_ns))
+    was = a.read_bytes(), b.read_bytes()
+    for d in range(1, 9):
+        days(d)
+        r = run(src, data, box, "auto")
+    assert r["bad"] == {"fa/fa1.json": "both"} and (a.read_bytes(), path_of(box / r["name"] / "files", "fa1").read_bytes()) == was
+    refuses(box / r["name"], opened(), tmp_path / "new", "손상")
+
+
+def test_linked_files_are_read_in_portions(src, data, box, days, monkeypatch):
+    """하루에 1/7 쯤만 다시 읽고, 이레면 모두 읽음. 하루에 여러 번 백업해도 그날 읽은 것은 다시 읽지 않음."""
+    for i in range(70):
+        p = path_of(data / "files", f"{i % 10:02d}x{i}")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"i": i}))
+    run(src, data, box, "auto")
+    read, real = [], B._sha
+    monkeypatch.setattr(B, "_sha", lambda p: (read.append(p.name), real(p))[1])
+    seen = set()
+    for d in range(1, 8):
+        days(d)
+        read.clear()
+        run(src, data, box, "auto")
+        assert len(set(read)) == 10 and not seen & set(read)
+        seen |= set(read)
+    assert len(seen) == 70
+    again = list(read)
+    for _ in range(7):
+        read.clear()
+        run(src, data, box, "manual")
+        again += read
+    assert not read and max(map(again.count, again)) == 2       # 원본 한 번 · 백업 한 번
+    days(20)                                                    # 오래 하지 않았으면 한꺼번에
+    run(src, data, box, "auto")
+    assert len(set(read)) == 70
 
 
 @pytest.mark.parametrize(("said", "why"), [("aborting because of server version mismatch", "판이 다름"), ("could not write: No space left on device", "쓰지 못함")])
@@ -478,7 +759,8 @@ def test_killed_half_way(new_url, opened, data, box):
     while db.backing_up():                                      # DB 서버가 끊긴 연결을 알아챔
         assert time.monotonic() < end
         time.sleep(0.05)
-    assert names(box) != left if (r := run(db, data, box, "auto")) is None else names(box) == [r["name"]]
+    r = run(db, data, box, "auto")
+    assert names(box) == [r["name"]] and names(data) == ["files"]
 
 
 def test_connection_lost_during_a_backup(src, data, box, caplog, monkeypatch):
@@ -628,11 +910,77 @@ def spoil(made, what) -> None:
         (made / "backup.json").write_text(json.dumps({**m, "schema": 99}))
 
 
-@pytest.mark.parametrize(("what", "match"), [("dump", "손상"), ("short", "손상"), ("nofile", "첨부가 모자"), ("nojson", "백업 폴더가 아닙니다"),
+@pytest.mark.parametrize(("what", "match"), [("dump", "손상"), ("short", "손상"), ("nofile", "손상되거나 없습니다"), ("nojson", "백업 폴더가 아닙니다"),
                                              ("badjson", "백업 폴더가 아닙니다"), ("new", "더 새 판")])
 def test_restore_of_a_damaged_backup(made, opened, tmp_path, what, match):
     spoil(made, what)
     refuses(made, opened(), tmp_path / "new", match)
+
+
+def test_restore_checks_every_file(made, opened, tmp_path):
+    """크기가 같은 손상도 알아챔 — 어느 기록의 첨부인지 알리고, 시켰을 때만 이어감."""
+    rot(path_of(made / "files", "fa1"))
+    next((made / "files" / "_trash").iterdir()).unlink()
+    to = opened()
+    refuses(made, to, tmp_path / "new", "손상")
+    with pytest.raises(RestoreError) as e:
+        restore(made, to, tmp_path / "new")
+    (b, gone, kept), (a, why, who) = e.value.items
+    assert (a, who) == ("fa/fa1.json", "불량 2026-12-01 (d1)") and "다름" in why and b.startswith("_trash/fa2_") and gone == "없음" and "보관본" in kept
+    out = restore(made, to, tmp_path / "new", allow_damaged=True)
+    assert [x[0] for x in out["damaged"]] == [b, a] and out["records"] == 3 and out["files"] == 2 and out["missing"] == []
+
+
+@pytest.mark.parametrize("gone", ["name", "at", "records", "audit", "schema_name", "dump", "list", "version"])
+def test_incomplete_manifest(made, opened, tmp_path, gone, monkeypatch, capsys):
+    m = json.loads((made / "backup.json").read_text())
+    if gone != "version":
+        del m[gone]
+        (made / "backup.json").write_text(json.dumps(m))
+        refuses(made, opened(), tmp_path / "new", "빠졌거나")
+    else:
+        (made / "backup.json").write_text(json.dumps({**m, "list": {"fa/fa1.json": 3}}))
+    monkeypatch.setenv("QIS_SERVER_DB_URL", "postgresql://x")
+    monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path))
+    assert main(["restore", str(made)]) == 1 and "빠졌거나" in capsys.readouterr().err
+
+
+def test_restore_that_is_done_but_not_finished(made, opened, tmp_path, monkeypatch, new_url, capsys):
+    """기록까지 되살아난 뒤의 오류 — '되살리지 않았습니다' 라고 하지 않음."""
+    monkeypatch.setenv("QIS_SERVER_DB_URL", new_url())
+    monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path / "new"))
+    monkeypatch.setattr(B, "refs", lambda d: (_ for _ in ()).throw(DBError("시험")))
+    assert main(["restore", str(made)]) == 1
+    err = capsys.readouterr().err
+    assert "되살아났지만" in err and "시험" in err and "되살리지 않았습니다" not in err
+
+
+def test_interrupted_restore_does_not_ask_to_empty(made, opened, tmp_path):
+    """남은 첨부를 지우라고 하지 않음 — 지금 쓰는 첨부 폴더를 지우게 될 수 있음."""
+    (tmp_path / "new" / "files").mkdir(parents=True)
+    (tmp_path / "new" / "files" / "x.json").write_text("{}")
+    with pytest.raises(RestoreError) as e:
+        restore(made, opened(), tmp_path / "new")
+    assert "비운" not in str(e.value) and "지우지 말고" in str(e.value) and "새 이름" in str(e.value)
+
+
+def test_clearfiles(src, data, opened, tmp_path, monkeypatch, capsys):
+    """옮기다 멈춘 첨부를 치움 — DB 가 비어 있을 때만, 지우지 않고 옆으로."""
+    fill(src, data)
+    was = snap(data)
+
+    def env(db, d):
+        monkeypatch.setenv("QIS_SERVER_DB_URL", make_conninfo(PG_URL, dbname=db.q1("SELECT current_database() d")["d"]))
+        monkeypatch.setenv("QIS_SERVER_DATA", str(d))
+    env(src, data)
+    assert main(["clearfiles"]) == 1 and "비어 있지 않습니다" in capsys.readouterr().err and snap(data) == was
+    empty, d = opened(), tmp_path / "half"
+    shutil.copytree(data, d)
+    env(empty, d)
+    assert main(["clearfiles"]) == 0
+    (moved,) = d.iterdir()
+    assert moved.name.startswith("files_old_") and snap(moved) == snap(data / "files") and moved.name in capsys.readouterr().out
+    assert main(["clearfiles"]) == 0 and "치울 것이 없습니다" in capsys.readouterr().out
 
 
 def test_restore_that_fails_leaves_nothing(made, opened, tmp_path, monkeypatch):

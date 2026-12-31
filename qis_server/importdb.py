@@ -401,7 +401,7 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path, missi
         seq = _check_source(con)
         _require_empty(db)
         if dest.exists() and any(_listing(dest)):
-            raise ImportError_(f"서버의 첨부 폴더에 이미 파일이 있습니다: {dest} — 옮기다 멈춘 것이면 비운 뒤 다시 하세요")
+            raise ImportError_(f"서버의 첨부 폴더에 이미 파일이 있습니다: {dest} — 옮기다 멈춘 것이면 clearfiles 명령으로 치운 뒤 다시 하세요 (DB 가 비어 있을 때만 됨)")
         counts, ids, nul = _survey(con)
         members = con.execute("SELECT COUNT(*) FROM members").fetchone()[0] if "members" in _tables(con) else 0
         files, skipped = _listing(folder) if folder.is_dir() else ([], [])

@@ -174,8 +174,11 @@ def _import(src: str, missing_ok: bool) -> int:
     return 0
 
 
+HURT = {"live": "서버의 파일이 손상됨 — 이 백업에는 온전한 것이 있음", "both": "서버와 백업의 파일이 모두 손상됨 — 옛 백업을 확인하거나 다시 붙이세요"}
+
+
 def _backup() -> int:
-    from .backup import BackupError, run
+    from .backup import LIVE, BackupError, owners, run
     from .pg import DBError, PostgresDB
     if not (url := _url()):
         return 1
@@ -183,6 +186,7 @@ def _backup() -> int:
         db = PostgresDB(url)
         try:
             r = run(db, _data(), _backup_dir(), "command")
+            who = owners(db.q(LIVE), r["bad"]) if r["bad"] else {}
         finally:
             db.close()
     except (DBError, BackupError) as e:
@@ -191,26 +195,63 @@ def _backup() -> int:
     print(f"백업했습니다: {r['name']} — 기록 {r['records']} · 첨부 파일 {r['files']} · {r['bytes'] / 2 ** 20:.1f}MB (남겨 둔 백업 {r['kept']}개)")
     if r["missing"]:
         print(f"파일이 없는 첨부: {r['missing']}개 — 첨부 폴더를 확인하세요")
+    if r["repaired"]:
+        print(f"지난 백업에서 손상된 첨부 {r['repaired']}개를 원본에서 다시 베꼈습니다 — 백업 디스크를 확인하세요")
+    if who:
+        print(f"손상된 첨부: {len(who)}개 — 서버의 디스크를 확인하세요")
+        for rel, x in sorted(who.items()):
+            print(f"  {rel} ← {x} : {HURT[r['bad'][rel]]}")
     return 0
 
 
-def _restore(src: str) -> int:
-    from .backup import RestoreError, read, restore
+def _damaged(items: list) -> None:
+    for rel, why, who in items:
+        print(f"  {rel} ({why}){who and ' ← ' + who}", file=sys.stderr)
+
+
+def _clearfiles() -> int:
+    from .backup import RestoreError, set_aside
+    from .pg import DBError, PostgresDB
+    if not (url := _url()):
+        return 1
+    try:
+        db = PostgresDB(url)
+        try:
+            to = set_aside(db, _data())
+        finally:
+            db.close()
+    except (DBError, RestoreError) as e:
+        print(f"아무것도 하지 않았습니다: {e}", file=sys.stderr)
+        return 1
+    print(f"첨부 폴더를 옆으로 옮겼습니다: {to}" if to else "치울 것이 없습니다")
+    return 0
+
+
+def _restore(src: str, damaged_ok: bool) -> int:
+    from .backup import Damaged, RestoreError, read, restore
     from .pg import DBError, PostgresDB
     if not (url := _url()):
         return 1
     try:
         m = read(Path(src))
-        print(f"백업 {m['name']} (기록 {m['records']} · 첨부 파일 {len(m['list'])}) 을 빈 DB 와 {_data() / 'files'} 로 되살립니다. 백업은 바꾸지 않습니다", flush=True)
+        print(f"백업 {m['name']} (기록 {m['records']} · 첨부 파일 {len(m['list'])}) 을 빈 DB 와 {_data() / 'files'} 로 되살립니다. 백업은 바꾸지 않습니다\n첨부를 모두 읽어 확인하므로 오래 걸릴 수 있습니다", flush=True)
         db = PostgresDB(url)
         try:
-            r = restore(Path(src), db, _data())
+            r = restore(Path(src), db, _data(), allow_damaged=damaged_ok)
         finally:
             db.close()
-    except (DBError, RestoreError) as e:
+    except Damaged as e:
         print(f"되살리지 않았습니다: {e}", file=sys.stderr)
+        _damaged(e.items)
+        print("다른 백업으로 하거나, 복사한 것이면 다시 복사하세요. 그래도 이 백업으로 되살리려면 --allow-damaged 를 붙여 다시 하세요", file=sys.stderr)
+        return 1
+    except (DBError, RestoreError) as e:
+        print(str(e) if getattr(e, "done", False) else f"되살리지 않았습니다: {e}", file=sys.stderr)
         return 1
     print(f"되살렸습니다\n  기록: {r['records']}\n  변경 이력: {r['audit']}\n  첨부 파일 (보관본 포함): {r['files']}")
+    if r["damaged"]:
+        print(f"손상된 채 되살렸거나 되살리지 못한 첨부: {len(r['damaged'])}개", file=sys.stderr)
+        _damaged(r["damaged"])
     print("로그인은 모두 끝났습니다 — 서버를 켠 뒤 다시 로그인하세요 (아이디와 비밀번호는 백업한 때의 것)")
     if r["missing"]:
         print(f"기록이 가리키는데 파일이 없는 첨부: {len(r['missing'])}개")
@@ -237,7 +278,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("src", help="qis.db 의 위치")
     p.add_argument("--allow-missing", action="store_true", help="원본에 파일이 없는 첨부가 있어도 옮김")
     sub.add_parser("backup", help="지금 백업")
-    sub.add_parser("restore", help="백업을 빈 DB 로 되살림").add_argument("src", help="백업 폴더의 위치 (qis_날짜_시각)")
+    p = sub.add_parser("restore", help="백업을 빈 DB 로 되살림")
+    p.add_argument("src", help="백업 폴더의 위치 (qis_날짜_시각)")
+    p.add_argument("--allow-damaged", action="store_true", help="백업의 첨부가 손상됐거나 없어도 되살림")
+    sub.add_parser("clearfiles", help="옮기다 멈춘 첨부 폴더를 옆으로 옮김 (DB 가 비어 있을 때만)")
     a = ap.parse_args(argv)
     if a.cmd == "serve":
         return _serve(a.host, a.port, a.wait_db)
@@ -246,7 +290,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "backup":
         return _backup()
     if a.cmd == "restore":
-        return _restore(a.src)
+        return _restore(a.src, a.allow_damaged)
+    if a.cmd == "clearfiles":
+        return _clearfiles()
     return _import(a.src, a.allow_missing)
 
 
