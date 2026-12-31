@@ -46,10 +46,11 @@ def _show(w):
     return w
 
 
-def test_click_on_edge_does_not_change_year(qapp):
+def test_click_on_edge_does_not_change_year(qapp, request):
     """▼ 와 글 사이 · 테두리 안쪽을 눌러도 값이 그대로 (전에는 연도가 1 올라가고, 빈 칸은 2001-01-01 이 됨)."""
     from qis.ui import theme
     from qis.ui.month import MonthEdit
+    request.addfinalizer(lambda was=theme.CURRENT[0]: theme.use(was))        # 실패해도 되돌림 — 같은 프로세스의 다음 시험에 새지 않게
     for iso in ("", "2026-05-05"):
         w = DateField(iso)
         w.setStyleSheet(theme.use("new"))
