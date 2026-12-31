@@ -134,9 +134,8 @@ class RemoteWriter:
 
     def _settle(self, req: _Request, results: list) -> None:
         """답을 받은 뒤: 결과를 모르던 기록을 정리하고, 그 기록의 충돌은 다른 사람 탓으로 적지 않음 (먼저 보낸 내 저장일 수 있음)."""
-        k = self._kept
-        if k and (k.revs == req.revs or any(r.get("ok") and (ch["coll"], ch["id"]) in k.revs for ch, r in zip(req.changes, results))):
-            self._kept = None                                   # 그 저장의 답 · 겹치는 기록이 저장됨. 겹친 기록이 거부되기만 했으면 아직 모름
+        if self._kept and self._kept.revs.keys() & req.revs.keys():
+            self._kept = None
         for ch, r in zip(req.changes, results):
             key, rev = (ch["coll"], ch["id"]), ch["rev"]
             if key not in self._doubt:

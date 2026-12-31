@@ -19,7 +19,6 @@ from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-from ...domain import again
 from ...domain import Db
 from ...domain import rcv as R
 from ...domain import xlsx as X
@@ -27,13 +26,16 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..rich import badge, muted
 from ..theme import T
-from .defect_form import save_changes
+from .defect_form import built_or_wait, save_changes
 from .issue_form import _confirm
 from .sup import _fit, _item, _table
 from ..gone import gone
 from ..widgets import Combo
 
 UI_FILE: dict[str, Callable] = {}     # 시험에서 파일 고르기를 바꿔 끼움: 'open'() → 경로 | None · 'save'(이름) → 경로 | None
+# 기준정보 · 입고 가져오기는 모두 한 가지 일로 봄 — 어느 것이든 협력사를 새로 만들 수 있어 두 곳이 생길 수 있음
+T_WAIT = ("앞서 보낸 가져오기 · 입고수량이 저장됐는지 아직 확인하지 못했습니다 — 두 번 들어가지 않도록 이번에는 저장하지 않았습니다.\n"
+          "열린 창을 모두 닫고 목록이 새로 고쳐지면, 들어갔는지 확인한 뒤 다시 하세요.")
 _MONTH = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 
 
@@ -115,6 +117,8 @@ class _Base(QDialog):
             v.addWidget(QLabel("보기 전용 — " + self.readonly_reason, objectName="muted", wordWrap=True))
 
     def _save(self, b) -> bool:
+        if b is None:
+            return False
         if b.error:
             QMessageBox.information(self, "저장하지 않았습니다", b.error)
             return False
@@ -320,7 +324,7 @@ class RlImportDialog(_Base):
         self.more.setText(v["more"])
 
     def apply(self) -> bool:
-        return self._save(again.build(self.db, self.db, ("rl_apply", again.mark(self.st.rows)), lambda: R.rl_apply(self.db, self.st)))
+        return self._save(built_or_wait(self, self.db, "import", lambda: R.rl_apply(self.db, self.st), T_WAIT))
 
 
 # ---- 월별 입고수량 가져오기 ----
@@ -495,7 +499,7 @@ class RiImportDialog(_Base):
         q = R.ri_confirm(self.db, self.st)
         if q and not _confirm(self, q["title"], "\n".join(q["items"]), ok=q["ok"]):
             return False
-        return self._save(again.build(self.db, self.db, ("ri_commit", self.st.mode, again.mark(self.st.rows)), lambda: R.ri_commit(self.db, self.st)))
+        return self._save(built_or_wait(self, self.db, "import", lambda: R.ri_commit(self.db, self.st), T_WAIT))
 
 
 # ---- 직접 입력 · 수정 ----
@@ -586,7 +590,7 @@ class ReceiptsDialog(_Base):
         q = R.receipts_confirm(self.db, m, vals)
         if q and not _confirm(self, q["title"], "\n".join([q["msg"], *q["items"], q["note"]]), ok=q["ok"]):
             return False
-        return self._save(again.build(self.db, self.db, ("receipts", m), lambda: R.save_receipts(self.db, m, vals)))
+        return self._save(built_or_wait(self, self.db, "import", lambda: R.save_receipts(self.db, m, vals), T_WAIT))
 
 
 def run(dlg: QDialog) -> bool:

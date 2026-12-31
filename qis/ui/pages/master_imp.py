@@ -27,9 +27,9 @@ from ..flow import FlowRow
 from ..rich import badge, muted
 from ..widgets import Combo, panel, toolbar
 from ..theme import T
-from .defect_form import save_changes
+from .defect_form import built_or_wait, save_changes
 from .issue_form import _confirm
-from .rcv import _Base, save_file
+from .rcv import T_WAIT, _Base, save_file
 from .sup import _fit, _item, _table
 
 _WARN = T["warn2"]
@@ -281,7 +281,9 @@ class MasterImportDialog(_Base):
         if self.readonly_reason:
             QMessageBox.information(self, "보기 전용", self.readonly_reason)
             return False
-        res = again.build(self.db, self.db, ("master_imp", self.kind, again.mark(self.st.rows)), lambda: MI.mi_apply(self.db, self.st, self.now, self.ids))
+        res = built_or_wait(self, self.db, "import", lambda: MI.mi_apply(self.db, self.st, self.now, self.ids), T_WAIT)
+        if res is None:
+            return False
         b = res.built
         if b.error:
             QMessageBox.information(self, "등록하지 않았습니다", b.error)

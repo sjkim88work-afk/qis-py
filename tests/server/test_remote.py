@@ -1287,9 +1287,15 @@ def test_action_list_remembers_each_edit(srv, a, boxes, case):
     page = RcaPage(a.db, a.w)
     case.unsure()
     assert not page.act_set(x, "ActionStatus", "완료")
-    assert page.act_set(y, "Owner", "이") and page.act_set(y, "ActionStatus", "완료")
+    assert page.act_set(y, "Owner", "이")
+    done = page.act_set(y, "ActionStatus", "완료")                  # 첫 저장이 들어갔으면 RCA 기록이 달라져 거부되고 알림
+    assert done != case.arrived and (done or "앞서 보낸 저장이" in boxes[-1])
     assert page.act_set(x, "ActionStatus", "완료"), boxes[-1]
-    assert [srv.rec("actions", i)["ActionStatus"] for i in (x, y)] == ["완료"] * 2
+    if not done:
+        a.pull()
+        assert page.act_set(y, "ActionStatus", "완료")
+    logs = srv.rec("cases", case.cid)["Log"]
+    assert [srv.rec("actions", i)["ActionStatus"] for i in (x, y)] == ["완료"] * 2 and {x, y} <= {g.get("actId") for g in logs}
     page.deleteLater()
 
 
@@ -1323,18 +1329,221 @@ def test_two_log_entries_on_purpose(srv, a, boxes, arrived):
     w.deleteLater()
 
 
-def test_another_file_after_an_unknown_import(srv, a, boxes):
-    from qis.ui.pages.master_imp import MasterImportDialog
+# 다른 창 · 단추로도 다시 할 수 있는 일 — 앞의 것의 결과를 알기 전에는 고친 것을 보내지 않음
+def names(srv, coll, key) -> list:
+    return sorted(str(json.loads(r["data"]).get(key)) for r in srv.rows("SELECT data FROM records WHERE coll=? AND deleted=0", (coll,)))
 
-    def go(name):
-        w = MasterImportDialog(a.db, "sup", a.w)
-        w.paste.setPlainText(f"업체명\t담당자\n{name}\t김")
+
+def _master(kind, head):
+    def go(a, rows, db=None):
+        from qis.ui.pages.master_imp import MasterImportDialog
+        w = MasterImportDialog(db or a.db, kind, a.w)
+        w.paste.setPlainText("\n".join([head, *(f"{x}\t{x} 이름" for x in rows)]))
         w._pasted()
         return w.apply()
+    return go
+
+
+def _lines(a, rows, db=None):
+    from qis.ui.pages.rcv import RlImportDialog
+    w = RlImportDialog(db or a.db, a.w)
+    sup = a.db.c["suppliers"][0]["name"]
+    w.paste.setPlainText("\n".join(["입고일자\t협력사\t거래명세서-순번\t검사번호\t품번\t입고량\t판정", *(f"2026-11-20\t{sup}\t{x}\t{x}\tP-1\t10\t합격" for x in rows)]))
+    w._pasted()
+    return w.apply()
+
+
+def _months(a, rows, db=None):
+    from qis.ui.pages.rcv import RiImportDialog
+    w = RiImportDialog(db or a.db, a.w)
+    sup = a.db.c["suppliers"][0]["name"]
+    w.paste.setPlainText("\n".join(["협력사\t월\t입고수량", *(f"{sup}\t{x}\t10" for x in rows)]))
+    w.read_paste()
+    return w.commit()
+
+
+def _typed(a, rows, db=None):
+    from qis.ui.pages.rcv import ReceiptsDialog
+    w = ReceiptsDialog(db or a.db, a.w, "2031-05")
+    for x, e in zip(rows, w.edits.values()):
+        e.setText(x)
+    return w.save()
+
+
+IMPORTS = {"sup": (_master("sup", "업체명\t담당자"), "suppliers", "name", ["새하나", "새둘"]),
+           "part": (_master("part", "품번\t품명"), "parts", "partNo", ["NP-1", "NP-2"]),
+           "lines": (_lines, "receipts", "inspNo", ["T-1", "T-2"]),
+           "months": (_months, "receipts", "month", ["2031-01", "2031-02"]),
+           "typed": (_typed, "receipts", "qty", ["7771", "7772"])}
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
+@pytest.mark.parametrize("kind", IMPORTS)
+def test_corrected_import_waits_for_the_answer(srv, a, boxes, monkeypatch, kind, arrived):
+    """모르는 채 한 줄 더해 다시 가져옴 → 보내지 않고 알림. 새로 읽은 뒤에는 되고, 줄마다 한 건."""
+    from qis.ui.pages import rcv as UR
+    monkeypatch.setattr(UR, "_confirm", lambda *x, **k: True)
+    go, coll, key, rows = IMPORTS[kind]
+    was = names(srv, coll, key)
+    srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+    assert not go(a, rows[:1]) and "확인하지 못했습니다" in boxes[-1]
+    sent = len(srv.gate.paths())
+    before = names(srv, coll, key)
+    assert not go(a, rows) and "앞서 보낸 가져오기" in boxes[-1] and "열린 창을 모두 닫고" in boxes[-1]
+    assert len(srv.gate.paths()) == sent and names(srv, coll, key) == before
+    a.pull()
+    told = len(boxes)
+    assert go(a, rows) and len(boxes) == told, boxes
+    assert names(srv, coll, key) == sorted(was + rows)
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
+def test_same_import_and_another_kind(srv, a, boxes, arrived):
+    """같은 것은 그대로 다시 보냄 · 협력사를 만들 수 있는 다른 가져오기도 기다림."""
+    n = count(srv, "suppliers")
+    srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+    assert not IMPORTS["sup"][0](a, ["새하나"])
+    assert not IMPORTS["part"][0](a, ["NP-1"]) and "앞서 보낸 가져오기" in boxes[-1]
+    assert IMPORTS["sup"][0](a, ["새하나"]) and same_bytes(srv) and count(srv, "suppliers") == n + 1
+    assert IMPORTS["part"][0](a, ["NP-1"])
+
+
+def test_blocked_import_in_the_main_window(srv, main, a, boxes, qapp):
+    """알림대로 창을 닫고 새로 고쳐지면 됨 (주 창의 확인)."""
+    main.built("report")._rev_pending.clear()
+    go, coll, key, rows = IMPORTS["sup"]
     unsure(srv)
-    assert not go("새회사하나") and go("새회사둘") and go("새회사하나"), boxes
-    names = [json.loads(r["data"])["name"] for r in srv.rows("SELECT data FROM records WHERE coll='suppliers' AND deleted=0", ())]
-    assert names.count("새회사하나") == names.count("새회사둘") == 1
+    assert not go(a, rows[:1], main.db) and not go(a, rows, main.db) and "앞서 보낸 가져오기" in boxes[-1]
+    assert main.pull()
+    assert go(a, rows, main.db) and names(srv, coll, key).count(rows[0]) == 1 == names(srv, coll, key).count(rows[1])
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
+def test_corrected_plans_wait_for_the_answer(srv, a, boxes, monkeypatch, arrived):
+    from qis.ui.pages import supcheck as V
+    monkeypatch.setattr(V, "_confirm", lambda *x, **k: True)
+    y = str(int(a.db.today[:4]) + 1)
+    keys = ("rep", "chg", "new", "ppm", "act", "cap")
+    sups = [x["id"] for x in a.db.c["suppliers"][:2]]
+
+    def pick(i, **k):
+        r = V.K.save(a.db, None, {**V.K.blank(y, sups[i]), "month": 5, "reason": "점검", **k}, new_id=f"pk{i}")
+        assert not r.error, r.error
+        rec = {**r.record, "pts": {p: 3 for p in r.record["pts"]} or dict.fromkeys(keys, 3), "site": ["real", "doc"], "safe": "N", "month": 5}
+        assert a.save("sapicks", rec)[0]
+    pick(0)
+    c = V.CheckView(a.db, a.w)
+    monkeypatch.setattr(c, "y", lambda: y)
+    assert V.K.to_plan(a.db, y)[0], V.K.ranked(a.db, y)
+    srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+    assert not c.make_plans() and "확인하지 못했습니다" in boxes[-1]
+    pick(1)
+    assert not c.make_plans() and "앞서 만든 심사 계획" in boxes[-1] and count(srv, "saudits") == arrived
+    a.pull()
+    assert c.make_plans(), boxes[-1]
+    assert names(srv, "saudits", "supplierId") == sorted(sups)
+    c.deleteLater()
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["arrived", "lost"])
+@pytest.mark.parametrize("second", ["issue", "qrqc", "new"])
+def test_rca_request_from_another_place(srv, a, boxes, rca, second, arrived):
+    """불량에서 요청한 RCA 의 결과를 모르는 채 그 이슈 · 신속대응 · 새 RCA 창에서 다시 요청 — 두 건이 되지 않음."""
+    from qis.ui.pages import rca_new
+    ch = [("defects", "dx1", {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": [], "issueId": "ix1"}),
+          ("issues", "ix1", issue("ix1", links=[{"coll": "defects", "id": "dx1"}], defectIds=["dx1"])),
+          ("qrqcs", "qx1", {"id": "qx1", "no": "Q-1", "date": "2026-11-20", "part": "래치", "issue": "걸림", "crit": {}, "logs": [], "issueId": "ix1"})]
+    assert save_changes(a.db, a.w, ch)[0]
+    n = count(srv, "cases")
+    srv.gate.plan = [("/api/sync", NO_ANSWER[not arrived])] * 2
+    assert not rca_new.from_defect(None, a.db, a.w, "dx1")
+    if second == "new":
+        w = rca_new.NewCaseDialog(a.db, a.w)
+        w.w["Title"].setText("같은 일")
+        go = w.register
+    else:
+        go = {"issue": lambda: rca_new.from_issue(None, a.db, a.w, "ix1"), "qrqc": lambda: rca_new.from_qrqc(None, a.db, a.w, "qx1")}[second]
+    assert not go() and "앞서 요청한 RCA" in boxes[-1] and count(srv, "cases") == n + arrived and not rca
+    a.pull()
+    told = len(boxes)
+    rca_new.from_defect(None, a.db, a.w, "dx1")                     # 새로 읽은 뒤: 있으면 그 RCA 를 열고, 없으면 만듦
+    assert len(boxes) == told and count(srv, "cases") == n + 1 and rca == [a.db.by_id("defects", "dx1")["caseId"]]
+
+
+def test_new_case_window_can_be_corrected(srv, a, boxes):
+    """새 RCA 창에서 가지 않은 것을 고쳐 다시 누름 — 그 창에서는 됨."""
+    n = count(srv, "cases")
+    w = _case(a)
+    srv.gate.plan = [("/api/sync", NO_ANSWER[1])] * 2
+    assert not w.save()
+    w.w["Title"].setText("고침")
+    assert w.save(), boxes[-1]
+    assert count(srv, "cases") == n + 1 and "고침" in names(srv, "cases", "Title")
+    w.deleteLater()
+
+
+# 함께 고치는 기록을 남이 먼저 고침 — 한쪽만 저장되고 말없이 빠지지 않음
+def test_action_list_tells_when_the_case_changed(srv, a, b, boxes, case):
+    from qis.ui.pages.rca import RcaPage
+    assert case.add_act()
+    x = next(r["id"] for r in a.db.c["actions"] if r.get("CaseId") == case.cid)
+    b.pull()
+    assert b.save("cases", {**b.db.by_id("cases", case.cid), "Title": "이가 고침"})[0]
+    page = RcaPage(a.db, a.w)
+    old = srv.rec("actions", x)
+    assert not page.act_set(x, "ActionStatus", "완료") and "이 기록을 먼저 고쳤습니다" in boxes[-1] and srv.rec("actions", x) == old
+    a.pull()
+    n = len(srv.rec("cases", case.cid)["Log"])
+    assert page.act_set(x, "ActionStatus", "완료") and srv.rec("actions", x)["ActionStatus"] == "완료" and len(srv.rec("cases", case.cid)["Log"]) == n + 1
+    b.pull()
+    assert page.act_set(x, "Title", "볼트")
+    b.pull()
+    assert b.save("cases", {**b.db.by_id("cases", case.cid), "Title": "또 고침"})[0]
+    assert not page.del_act(x) and srv.rec("actions", x)
+    page.deleteLater()
+
+
+@pytest.mark.parametrize("what", ["act_set", "del_act", "link_def", "verdict", "link_ncr", "delete"])
+def test_rca_window_tells_when_the_other_record_changed(srv, a, b, boxes, case, what):
+    assert case.add_act()
+    x = next(r["id"] for r in a.db.c["actions"] if r.get("CaseId") == case.cid)
+    a.save("defects", {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": []})
+    a.save("ncrs", {"id": "nx1", "no": "N-1", **NCR})
+    if what == "verdict":
+        assert case.link_def("dx1"), boxes
+    coll, rid = {"act_set": ("actions", x), "del_act": ("actions", x), "delete": ("actions", x), "link_ncr": ("ncrs", "nx1")}.get(what, ("defects", "dx1"))
+    b.pull()
+    assert b.save(coll, {**b.db.by_id(coll, rid), "memo": "이가 고침"})[0]
+    old, case_ = srv.rec(coll, rid), srv.rec("cases", case.cid)
+    go = {"act_set": lambda: case.act_set(x, "Owner", "김"), "del_act": lambda: case.del_act(x), "link_def": lambda: case.link_def("dx1"),
+          "verdict": lambda: case.verdict("사내", ["dx1"], ""), "link_ncr": lambda: case.link_ncr("nx1"), "delete": case.delete_case}[what]
+    assert not go() and "이 기록을 먼저 고쳤습니다" in boxes[-1]
+    assert srv.rec(coll, rid) == old and srv.rec("cases", case.cid) == case_
+
+
+@pytest.mark.parametrize("has", [True, False], ids=["settings", "no-settings"])
+def test_settings_changed_by_another_do_not_stop_the_issue(srv, a, b, boxes, has):
+    """둘이 새 담당자로 이슈를 저장 — 나중 사람의 이슈도 저장되고, 설정에 더하지 못한 것은 알림."""
+    if not has:
+        with srv.pg.tx() as c:
+            c.execute("DELETE FROM records WHERE coll='doc' AND id='settings'")
+        a, b = PC(srv, "kim"), PC(srv, "lee")                        # 지운 것은 새로 받아야 보임
+        assert ("doc", "settings") not in a.db.revs
+    said = []
+    for pc, who in ((a, "새담당하나"), (b, "새담당둘")):
+        w = _issue(pc)
+        w.notify = said.append
+        w.w["title"].setText(who)
+        w.w["owner"].setText(who)
+        assert w.save(), boxes
+        w.deleteLater()
+    assert {"새담당하나", "새담당둘"} <= set(names(srv, "issues", "title"))
+    owners = json.loads(srv.rows("SELECT data FROM records WHERE coll='doc' AND id='settings'", ())[0]["data"])["owners"]
+    assert "새담당하나" in owners and "새담당둘" not in owners
+    if not has:
+        a.close()
+        b.close()
+    assert "설정에 더하려던 것" not in said[0] and "설정에 더하려던 것" in "".join([*said[1:], *boxes])
 
 
 @pytest.mark.parametrize("how", ["read", "same", "later", "now"])

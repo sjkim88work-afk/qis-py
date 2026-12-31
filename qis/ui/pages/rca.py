@@ -380,6 +380,9 @@ class RcaPage(ActRunner, QWidget):
             from .rca_case import Later
             self.later = Later(self.refresh, self)
         redraw = self.later.request if soft else self.refresh
+        if self.db.revs is not None and main[0] == "actions":       # 남이 고친 RCA 면 거부 — 이력이 말없이 빠지지 않게
+            cid = (self.db.by_id(*main) or {}).get("CaseId")
+            main = [main, *([("cases", cid)] if self.db.by_id("cases", cid) else [])]
         ok, err, side = save_changes(self.db, self.writer, d.changes, main=main)
         if not ok:
             QMessageBox.warning(self, "저장하지 못했습니다", err)

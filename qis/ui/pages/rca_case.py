@@ -341,11 +341,13 @@ class CaseDialog(ActRunner, QDialog):
         """key: 하는 일과 그 대상 — 답을 모르는 채 다른 일을 하면 앞의 번호를 물려받지 않음."""
         return again.build(self.db, self, key, make)
 
-    def apply(self, d: C.Done, soft: bool = False) -> bool:
+    def apply(self, d: C.Done, soft: bool = False, also: tuple = ()) -> bool:
         """하는 일의 결과를 저장하고 다시 그림. 저장할 것이 없으면 탭 · 게이트 · 안내만.
         soft: 칸을 벗어나며 저장한 경우 — 저장은 바로, 다시 그리기는 미룸 (v6 czSoft: 지금 누른 칸이 사라지지 않게)."""
         if self.ro:
             return False
+        # also: 이 RCA 와 함께 고치는 기록 [(coll, id)] — 남이 먼저 고쳤으면 말없이 빠지지 않고 거부됨 (함께 쓰기)
+        main = [("cases", self.cid), *(also if self.db.revs is not None else ())]
         redraw = self.later.request if soft else self.refresh
         if d.toast:
             self.note(d.toast)
@@ -354,7 +356,7 @@ class CaseDialog(ActRunner, QDialog):
         if d.tab:
             self.tab = d.tab
         if d.changes:
-            ok, err, side = save_changes(self.db, self.writer, d.changes, main=("cases", self.cid))
+            ok, err, side = save_changes(self.db, self.writer, d.changes, main=main)
             if not ok:
                 QMessageBox.warning(self, "저장하지 못했습니다", err)
                 redraw()
@@ -429,7 +431,7 @@ class CaseDialog(ActRunner, QDialog):
     def act_set(self, aid: str, f: str, v) -> bool:
         if self._drawing:
             return False
-        return self.apply(self._built(("act_set", aid, f), lambda: C.act_set(self.db, aid, f, v)), soft=True)
+        return self.apply(self._built(("act_set", aid, f), lambda: C.act_set(self.db, aid, f, v)), soft=True, also=(("actions", aid),))
 
     def add_act(self) -> bool:
         return self.apply(self._built(("add_act",), lambda: C.add_act(self.db, self.cid)))
@@ -440,7 +442,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
             return False
-        return self.apply(self._built(("del_act", aid), lambda: C.del_act(self.db, aid)))
+        return self.apply(self._built(("del_act", aid), lambda: C.del_act(self.db, aid)), also=(("actions", aid),))
 
     def ghost(self, cat: str, title: str, due: str) -> bool:
         if not title.strip() or self._drawing:
@@ -478,7 +480,7 @@ class CaseDialog(ActRunner, QDialog):
         d = self._built(("delete",), lambda: N.delete_case(self.db, self.cid))
         from ..undo import Track
         t = Track(self.db, self.writer)
-        ok, err, side = t.save(d.changes, main=("cases", self.cid))
+        ok, err, side = t.save(d.changes, main=[("cases", self.cid), *((c, i) for c, i, x in d.changes if x is None and c == "actions" and self.db.revs is not None)])
         if not ok:
             QMessageBox.warning(self, "삭제하지 못했습니다", err)
             return False
@@ -509,16 +511,16 @@ class CaseDialog(ActRunner, QDialog):
             self.refresh()
 
     def link_def(self, did: str) -> bool:
-        return bool(did) and self.apply(self._built(("link_def", did), lambda: L.link_def(self.db, self.cid, did)))
+        return bool(did) and self.apply(self._built(("link_def", did), lambda: L.link_def(self.db, self.cid, did)), also=(("defects", did),))
 
     def unlink_def(self, did: str) -> bool:
-        return self.apply(self._built(("unlink_def", did), lambda: L.unlink_def(self.db, self.cid, did)))
+        return self.apply(self._built(("unlink_def", did), lambda: L.unlink_def(self.db, self.cid, did)), also=(("defects", did),))
 
     def link_ncr(self, nid: str) -> bool:
-        return bool(nid) and self.apply(self._built(("link_ncr", nid), lambda: L.link_ncr(self.db, self.cid, nid)))
+        return bool(nid) and self.apply(self._built(("link_ncr", nid), lambda: L.link_ncr(self.db, self.cid, nid)), also=(("ncrs", nid),))
 
     def unlink_ncr(self) -> bool:
-        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)))
+        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)), also=(("ncrs", (self.c or {}).get("NcrId")),))
 
     def issue_ncr(self):
         """'연결 불량으로 NCR 발행' — NCR 이 없는 첫 연결 불량으로 불량에서 NCR 발행 (v6 ncrFromDefect)."""
@@ -547,7 +549,7 @@ class CaseDialog(ActRunner, QDialog):
         if not _confirm(self, q["title"], _ask_body(q), q["ok"]):
             return False
         d = self._built(("verdict", v, tuple(ids), share), lambda: L.apply_verdict(self.db, self.cid, ids, v, share))
-        if not self.apply(d):
+        if not self.apply(d, also=tuple(("defects", i) for i in ids)):
             return False
         off = L.ncr_offer(self.db, *d.ret)
         if off and _confirm(self, off["title"], _ask_body(off), off["ok"]):

@@ -28,9 +28,11 @@ from ..rowfit import fit_rows
 from ..theme import T
 from ..undo import Track
 from ..widgets import Combo, grow_text, toolbar
-from .defect_form import save_changes
+from .defect_form import built_or_wait, save_changes
 from .issue_form import _confirm
 
+T_WAIT = ("앞서 만든 심사 계획이 저장됐는지 아직 확인하지 못했습니다 — 두 번 만들지 않도록 이번에는 만들지 않았습니다.\n"
+          "열린 창을 모두 닫고 목록이 새로 고쳐지면, 만들어졌는지 확인한 뒤 다시 하세요.")
 HEAD = ["순위", "협력사", "판정", "점수", "사유", "점검할 달", "진행", "지금 할 일"]
 C_STATE = 6
 ID_ROLE = Qt.UserRole + 50
@@ -191,7 +193,9 @@ class CheckView(QWidget):
         body = [*(f"{K.sup_name(db, p)} · {day}" for p, day in ok), "", "계획일은 그 달의 마지막 평일로 넣습니다. 날짜가 정해지면 심사 창에서 고치세요.", *left]
         if not _confirm(self, f"{y}년 심사 계획 {len(ok)}건을 만들까요?", "\n".join(body), ok="만들기"):
             return False
-        b = again.build(db, db, ("make_plans", y, tuple((p.get("id"), day) for p, day in ok)), lambda: K.make_plans(db, y))
+        b = built_or_wait(self, db, "plans", lambda: K.make_plans(db, y), T_WAIT)
+        if b is None:
+            return False
         t = Track(db, self.writer)
         done, err, warns = t.save(b.changes, main=[(c, i) for c, i, _d in b.changes]) if not b.error else (False, b.error, [])
         if not done:

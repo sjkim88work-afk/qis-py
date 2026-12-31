@@ -51,6 +51,15 @@ COLL_KO = {"defects": "불량", "ncrs": "NCR", "cases": "RCA", "actions": "RCA �
            "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "협력사 심사", "sapicks": "점검 대상 선정", "doc": "설정"}
 
 
+def built_or_wait(parent, db: Db, key, make, wait: str, by=None):
+    """다른 창 · 단추로도 다시 할 수 있는 일의 저장 묶음 (again.build). 앞의 것의 결과를 아직 모르는데 내용이 다르면 알리고 None."""
+    try:
+        return again.build(db, db, key, make, wait=wait, by=by)
+    except again.Unsettled as e:
+        QMessageBox.warning(parent, "저장하지 않았습니다", str(e))
+        return None
+
+
 def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files=None) -> tuple[bool, str, list[str]]:
     """묶음을 저장하고 메모리(Db)에 반영. 돌려줌: (성공, 거부 문구, 알림).
 
@@ -61,8 +70,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
     첨부를 받을 수 없으면 (형식 · 크기 · 같은 번호) 아무것도 저장하지 않고 실패.
     서버에 저장할 때 (qis.remote.RemoteWriter) 는 답이 올 때까지 기다림. 연결 · 로그인 · 서버의 거부는 (False, 글, []) — 메모리는 그대로."""
     mains = None if not main else [tuple(main)] if isinstance(main[0], str) else [tuple(m) for m in main]
-    if mains is not None and db.revs is not None:        # 이번에 새로 만든 기록은 늘 주된 기록 — 거부됐는데 저장했다고 하지 않게
-        mains += [(c, i) for c, i, d in changes if d is not None and not db.revs.get((c, i)) and (c, i) not in mains]
+    if mains is not None and db.revs is not None:        # 이번에 새로 만든 기록은 늘 주된 기록 — 거부됐는데 저장했다고 하지 않게 (설정은 아래에서 알림)
+        mains += [(c, i) for c, i, d in changes if d is not None and c != "doc" and not db.revs.get((c, i)) and (c, i) not in mains]
     # 읽을 때 합쳐서 뺀 협력사 지우기는 따로: 그 협력사를 가리키던 기록이 모두 저장된 뒤에만 보냄
     # (한 기록이라도 거부되면 협력사를 남겨 두고 다음 저장 때 다시 — 기록이 없는 협력사를 가리키지 않게)
     drops = set(getattr(db, "read_drops", []))
@@ -91,6 +100,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
                 if mains is None or (coll, rid) in mains:
                     if r.get("error") != "linked" or db.revs is None:
                         main_err.append(m)
+                elif db.revs is not None and coll == "doc":
+                    notes.append(f"설정에 더하려던 것 (새 담당자 등) 은 저장하지 못했습니다 (고친 기록은 저장됨) — {m}")
                 elif db.revs is not None and r.get("error") in ("conflict", "forbidden", "linked"):
                     pass                         # 읽을 때 정리된 다른 기록 — 다른 사람이 먼저 고쳤거나 관리자가 저장할 것. 새로 읽으면 맞춰짐
                 else:
