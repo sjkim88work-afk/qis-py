@@ -107,10 +107,10 @@ def refusal(e: Exception) -> tuple[int, str, str]:
     if isinstance(e, AttachRefused):
         return 400, "attach_refused", str(e)
     if isinstance(e, (DBError, psycopg.Error)):
-        busy = isinstance(e, DBError) and str(e) == BUSY
-        if not busy:
-            log.warning("DB 오류: %s", where(e))
-        return 503, "unavailable", BUSY if busy else NO_DB
+        if isinstance(e, DBError) and str(e) == BUSY:             # 묶음을 시작하지 않음 — 하지 않은 것이 분명함
+            return 503, "busy", BUSY
+        log.warning("DB 오류: %s", where(e))
+        return 503, "unavailable", NO_DB
     if isinstance(e, HTTPException) and e.status_code == 404:
         return refusal(R.not_found())
     if isinstance(e, HTTPException) and e.status_code == 405:

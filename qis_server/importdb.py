@@ -46,8 +46,7 @@ TABLES = {
 EMPTY = (*TABLES, "users", "sessions")          # 대상에서 비어 있어야 하는 표
 ROWS, CHARS = 500, 8_000_000                    # 한 번에 보내고 읽는 줄 수 · 글자 수 (넘긴 줄까지) — 큰 기록이 많아도 메모리를 적게 쓰게
 CHUNK = 1 << 20
-
-
+NO_FSYNC = {errno.EINVAL, errno.EBADF, errno.ENOTSUP, errno.EOPNOTSUPP}        # fsync 가 없는 디스크 (네트워크 드라이브 등) 의 답
 ONLY = "첨부 목록에만 있음"
 
 
@@ -283,7 +282,7 @@ class _Copied:
             try:
                 os.fsync(fd)
             except OSError as e:
-                if e.errno not in (errno.EINVAL, errno.EBADF):              # 폴더의 fsync 가 없는 디스크 (네트워크 드라이브 등)
+                if e.errno not in NO_FSYNC:
                     raise
             finally:
                 os.close(fd)

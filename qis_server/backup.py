@@ -35,7 +35,7 @@ from qis.files import FILE_ID_RE, must_exist, refs
 from qis.write.attach import path_of
 from qis.write.writer import now as stamp
 
-from .importdb import CHUNK, EMPTY, ONLY, ImportError_, _Copied, holder
+from .importdb import CHUNK, EMPTY, NO_FSYNC, ONLY, ImportError_, _Copied, holder
 from .pg import BACKUP_KEY, BUSY, LOCK_KEY, DBError, PostgresDB, Stopped, pg_program
 from .schema import VERSION
 
@@ -97,7 +97,7 @@ def _fsync(p: Path) -> None:
     try:
         os.fsync(fd)
     except OSError as e:
-        if e.errno not in (errno.EINVAL, errno.EBADF, errno.ENOTSUP):
+        if e.errno not in NO_FSYNC:
             raise
     finally:
         os.close(fd)

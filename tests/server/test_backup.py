@@ -1149,6 +1149,26 @@ def test_restore_lists_missing_attachments(src, data, box, opened, tmp_path, cap
     assert main(["restore", str(box / r["name"])]) == 0 and "더 옛 백업" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("name", ["EINVAL", "EBADF", "ENOTSUP", "EOPNOTSUPP"])
+def test_folders_without_fsync(tmp_path, monkeypatch, name):
+    """폴더의 fsync 가 없는 디스크 — 백업도 옮기기도 넘어감. 다른 오류는 그대로."""
+    from qis_server import importdb
+    c = importdb._Copied(tmp_path)
+    c.dirs.append(tmp_path)
+
+    def fail(code):
+        def fsync(fd):
+            raise OSError(code, "x")
+        monkeypatch.setattr(os, "fsync", fsync)
+    fail(getattr(errno, name))
+    c.sync()
+    B._fsync(tmp_path)
+    fail(errno.EIO)
+    for f in (c.sync, lambda: B._fsync(tmp_path)):
+        with pytest.raises(OSError):
+            f()
+
+
 def test_only_attachments_that_must_exist_are_missing(src, data, box, opened, tmp_path):
     """뺀 첨부 (deleted=1) 는 기록이 아직 가리켜도 없어도 됨. 기록에만 이름이 있는 것 · 목록에만 있는 것은 없으면 셈 — 백업과 되살리기가 같음."""
     fill(src, data)
