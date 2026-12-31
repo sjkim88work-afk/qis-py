@@ -181,7 +181,12 @@ class _Files:
                 try:
                     os.link(self.src / rel, to)
                 except OSError:                 # 하드 링크가 없는 디스크
-                    shutil.copy2(self.src / rel, to)
+                    try:
+                        shutil.copy2(self.src / rel, to)
+                    except OSError as e:
+                        if e.errno not in UNREAD:
+                            raise
+                        to = None               # 읽을 수 없음
                 self.late.append((rel, sig, to))
 
     def settle(self) -> None:
@@ -190,7 +195,10 @@ class _Files:
             self.drop(rel)
         for rel, sig, at in self.late:
             self._go()
-            self.copy(rel, sig, at)
+            if at is None:
+                self._skip(rel, sig)
+            else:
+                self.copy(rel, sig, at)
 
     def drop(self, rel: str) -> None:
         (self.dest / rel).unlink(missing_ok=True)
@@ -220,18 +228,26 @@ class _Files:
             return
         sha, sig = got
         if self._same(rel, sig) and sha != (want := self.known[rel][1]):          # 이을 수 없는 디스크에서도 손상된 원본이 온전한 것의 자리를 차지하지 않게
-            kind = self._judge(rel, want, self.known[rel][2], _sha(self.prev / rel), sha)
-            if kind != "source":
-                self._pour(self.prev / rel, self._clear(rel))
+            mine = _sha(self.prev / rel)
+            kind = self._judge(rel, want, self.known[rel][2], mine, sha)
+            if kind != "source" and (mine or sha):
+                if mine:                        # 백업의 것도 읽을 수 없으면 방금 베낀 원본을 둠 (적어 둔 값은 옛것 — 되살릴 때 손상됐다고 나옴)
+                    try:
+                        self._pour(self.prev / rel, self._clear(rel))
+                    except _Unread:             # 방금은 읽혔음
+                        return self._skip(rel, sig)
                 self.have[rel], self.sums[rel], self.damaged[rel] = sig, tuple(self.known[rel][1:]), kind
                 self.fresh.add(rel)
                 return
         if sha is None:
-            to.unlink(missing_ok=True)
-            self.unread[rel], self.damaged[rel] = sig, "unread"
-            return
+            return self._skip(rel, sig)
         self.have[rel], self.sums[rel] = sig, (sha, self.when)
         self.fresh.add(rel)
+
+    def _skip(self, rel: str, sig: tuple) -> None:
+        """읽을 수 없는 것 — 백업에 넣지 않고 알림."""
+        self._clear(rel)
+        self.unread[rel], self.damaged[rel] = sig, "unread"
 
     def _clear(self, rel: str) -> Path:
         to = self.dest / rel
@@ -275,9 +291,9 @@ class _Files:
 
     def _judge(self, rel: str, want: str, seen: str, mine: str | None, live: str | None) -> str:
         """크기 · 시각은 같은데 내용이 다름 — 어느 쪽이 맞는지. want: 적어 둔 값 (seen 때 원본에서 셈), mine: 백업의 것, live: 원본.
-        want 와 같은 쪽 → 둘이 서로 같으면 그 내용 → seen 뒤에 저장한 이력이 있으면 원본 (백업의 것도 온전했으면 바뀌었다고 알림).
+        want 와 같은 쪽 → 둘이 서로 같으면 그 내용 (손상돼 있던 것은 빼고 — 손상된 원본을 베낀 것일 수 있음) → seen 뒤에 저장한 이력이 있으면 원본 (백업의 것도 온전했으면 바뀌었다고 알림).
         그래도 모르면 (both) 백업의 것을 그대로 둠. 원본과 지난 백업은 어느 때에도 고치지 않음."""
-        if live is not None and (live in (want, mine) or self.saved_at(rel) >= seen):
+        if live is not None and (live == want or live == mine and rel not in self.was or self.saved_at(rel) >= seen):
             if mine != want:
                 self.repaired.append(rel)
             elif live != want:
@@ -519,6 +535,8 @@ def _run(db, conn, data_dir: Path, backup_dir: Path, reason: str, stop) -> dict:
         gone = {x for i in live if (x := path_of(Path(), i).as_posix()) not in files.have}
         lost, changed = len(gone - files.unread.keys()), files.lately()
         if live and len(gone) == len(live):          # 첨부의 디스크가 빠져 있음 — 빈 백업이 옛 백업을 밀어내지 않게
+            if gone & files.unread.keys():
+                raise BackupError("첨부를 하나도 읽을 수 없습니다 — 첨부가 있는 디스크와 첨부 폴더의 권한을 확인하세요")
             raise BackupError("첨부 폴더에 첨부가 하나도 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요")
         files.sync()
         _fsync(part / "db.dump")

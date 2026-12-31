@@ -109,7 +109,15 @@ def _serve(host: str, port: int, wait_db: float = 0) -> int:
             sock = socket.create_server((host, port), family=socket.AF_INET6 if ":" in host else socket.AF_INET, backlog=2048)
         except (OSError, OverflowError):
             return fail(f"주소 · 포트를 열 수 없습니다 ({host}:{port}) — 다른 프로그램이 쓰고 있는지 확인하세요")
-        server = uvicorn.Server(uvicorn.Config(app, http="h11", ws="none", log_config=None, access_log=False, proxy_headers=False,
+
+        class Server(uvicorn.Server):
+            async def startup(self, sockets=None) -> None:
+                await super().startup(sockets=sockets)
+                try:
+                    place.used(db, _data())                 # 정말로 켜진 뒤에만
+                except (DBError, psycopg.Error) as e:
+                    logging.getLogger("qis.server").warning("마지막으로 쓴 DB 를 적지 못함 (%s)", type(e).__name__)
+        server = Server(uvicorn.Config(app, http="h11", ws="none", log_config=None, access_log=False, proxy_headers=False,
                                                server_header=False, timeout_graceful_shutdown=STOP_WAIT))
         for sig in (signal.SIGINT, signal.SIGTERM):         # uvicorn 은 멈춘 뒤 신호를 다시 냄 — 그때 죽지 않고 아래까지 마치게
             signal.signal(sig, lambda *_: setattr(server, "should_exit", True))
@@ -271,6 +279,9 @@ def _place(cmd: str, name: str) -> int:
     return 0
 
 
+OLDER = "더 옛 백업에는 온전한 것이 있을 수 있습니다 (설치 안내 6장 '손상된 첨부')"
+
+
 def _restore(src: str, damaged_ok: bool) -> int:
     from .backup import Damaged, RestoreError, read, restore
     from .pg import DBError, PostgresDB
@@ -282,7 +293,12 @@ def _restore(src: str, damaged_ok: bool) -> int:
         print(f"백업 {m['name']} (기록 {m['records']} · 첨부 파일 {len(m['list'])}) 을 빈 DB 와 {_data() / 'files'} 로 되살립니다. 백업은 바꾸지 않습니다\n첨부를 모두 읽어 확인하므로 오래 걸릴 수 있습니다", flush=True)
         db = PostgresDB(url)
         try:
-            r = restore(Path(src), db, _data(), allow_damaged=damaged_ok)
+            try:
+                r = restore(Path(src), db, _data(), allow_damaged=damaged_ok)
+            except RestoreError as e:
+                if e.done:                                  # 기록은 되살아났으니 켤 수 있게
+                    allow(db, _data())
+                raise
             allow(db, _data())
         finally:
             db.close()
@@ -298,11 +314,13 @@ def _restore(src: str, damaged_ok: bool) -> int:
     if r["damaged"]:
         print(f"손상된 채 되살렸거나 되살리지 못한 첨부: {len(r['damaged'])}개", file=sys.stderr)
         _damaged(r["damaged"])
+        print(OLDER, file=sys.stderr)
     print("로그인은 모두 끝났습니다 — 서버를 켠 뒤 다시 로그인하세요 (아이디와 비밀번호는 백업한 때의 것)")
     if r["missing"]:
         print(f"기록이 가리키는데 파일이 없는 첨부: {len(r['missing'])}개")
         for i, who in r["missing"]:
             print(f"  {i} ← {who}")
+        print(OLDER)
     return 0
 
 

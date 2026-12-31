@@ -661,6 +661,64 @@ def test_live_damage_without_hard_links(src, data, box, days, monkeypatch):
     assert B._spoiled(box / r["name"] / "files", B._listed(B._manifest(box / r["name"]))) == {}
 
 
+def unreadable(monkeypatch, *ends) -> None:
+    real, copy2 = open, shutil.copy2
+
+    def bad(p, mode="r", *a, **k):
+        if "r" in mode and any(str(p).endswith(e) for e in ends):
+            raise OSError(errno.EIO, "x", str(p))
+        return real(p, mode, *a, **k)
+    monkeypatch.setattr(B, "open", bad, raising=False)
+    monkeypatch.setattr(B.shutil, "copy2", lambda a, b, **k: (bad(a).close(), copy2(a, b, **k))[1])
+
+
+@pytest.mark.parametrize("live_too", [False, True])
+def test_live_damage_and_an_unreadable_backup_without_hard_links(src, data, box, days, monkeypatch, live_too):
+    """백업의 것도 읽을 수 없음 — 나머지는 백업하고, 원본을 읽을 수 있으면 손상됐다는 표시와 함께 넣음. 고칠 때까지 알림."""
+    no_links(monkeypatch)
+    fill(src, data)
+    p = path_of(data / "files", "fa1")
+    first = run(src, data, box, "auto")["name"]
+    # 모두 읽지 못하는 것은 따로 봄 (test_no_attachment_can_be_read)
+    assert writer(src, data).sync([put("issues", "i5", 0, title="x", photos=["fb1"])], files=FileOps(put=[att("fb1")]))["files"]["saved"]
+    bad = rot(p)
+    unreadable(monkeypatch, f"{first}/files/fa/fa1.json", *([str(p)] if live_too else []))
+    for d in range(1, 4):
+        days(d)
+        r = run(src, data, box, "auto")
+        assert r["bad"] == {"fa/fa1.json": "unread" if live_too else "both"} and r["missing"] == r["repaired"] == 0
+        got = box / r["name"]
+        if live_too:
+            assert not path_of(got / "files", "fa1").exists()
+        else:
+            assert path_of(got / "files", "fa1").read_bytes() == bad and B._spoiled(got / "files", B._listed(B._manifest(got))) == {"fa/fa1.json": "내용이 다름"}
+
+
+def test_unreadable_file_that_comes_at_the_last_moment(src, data, box, monkeypatch, caplog):
+    """저장을 막은 동안 처음 본 파일을 읽을 수 없음 (하드 링크가 없는 디스크)."""
+    no_links(monkeypatch)
+    fill(src, data)
+    unreadable(monkeypatch, "zz1.json")
+    real = src.tx
+
+    @contextmanager
+    def tx(**kw):
+        p = path_of(data / "files", "zz1")
+        p.parent.mkdir(exist_ok=True)
+        p.write_text("{}")
+        with real(**kw) as c:
+            yield c
+    monkeypatch.setattr(src, "tx", tx)
+    r = run(src, data, box, "auto")
+    assert r["bad"] == {"zz/zz1.json": "unread"} and "zz/zz1.json" in caplog.text
+
+
+def test_no_attachment_can_be_read(src, data, box, monkeypatch, caplog):
+    fill(src, data)
+    unreadable(monkeypatch, ".json")
+    assert "연결" not in failed(src, data, box, caplog, "하나도 읽을 수 없습니다")
+
+
 def test_change_log_from_a_clock_that_was_ahead(src, data, box, days):
     """이력의 시각이 앞서 있음 (시계가 틀렸던 때) — 저장한 것으로 여기지 않음."""
     fill(src, data)
@@ -1076,7 +1134,7 @@ def test_restore_while_saving_or_backing_up(made, opened, tmp_path):
             refuses(made, to, tmp_path / "new", "쓰는 중")
 
 
-def test_restore_lists_missing_attachments(src, data, box, opened, tmp_path, caplog):
+def test_restore_lists_missing_attachments(src, data, box, opened, tmp_path, caplog, new_url, monkeypatch, capsys):
     fill(src, data)
     path_of(data / "files", "fa1").rename(tmp_path / "keep")
     failed(src, data, box, caplog, "첨부가 하나도 없습니다")      # 디스크가 빠진 것일 수 있음 — 빈 백업이 옛 백업을 밀어내지 않게
@@ -1086,6 +1144,9 @@ def test_restore_lists_missing_attachments(src, data, box, opened, tmp_path, cap
     r = run(src, data, box, "manual")
     out = restore(box / r["name"], opened(), tmp_path / "new")
     assert r["missing"] == 1 and out["missing"] == [("fa1", "불량 2026-12-01 (d1)")]
+    monkeypatch.setenv("QIS_SERVER_DB_URL", new_url())
+    monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path / "new2"))
+    assert main(["restore", str(box / r["name"])]) == 0 and "더 옛 백업" in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------- 명령

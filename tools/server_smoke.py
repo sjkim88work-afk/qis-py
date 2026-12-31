@@ -3,6 +3,7 @@
   python tools/server_smoke.py save      로그인 → 비밀번호 바꾸기 → 첨부가 있는 기록 저장 → 지금 백업 (관리자 화면의 단추)
   python tools/server_smoke.py same      그대로 있는지 (다시 켠 뒤)
   python tools/server_smoke.py restored  되살린 서버: 다른 DB 로 바뀌었고, 옛 로그인이 끝났고, 기록과 첨부가 같음
+  python tools/server_smoke.py kept      되살린 뒤의 것이 그대로 있음 (판을 바꾸거나 되돌린 뒤)
   python tools/server_smoke.py big       받을 수 있는 가장 큰 저장에 가까운 것 하나
 
 환경변수: QIS_SMOKE_URL · QIS_SMOKE_CA (http 면 비움) · QIS_SMOKE_PW1 (처음 비밀번호) · QIS_SMOKE_PW2 (바꾼 비밀번호) · QIS_SMOKE_STATE (사이에 기억할 것을 적는 파일)
@@ -88,6 +89,10 @@ def main(what: str) -> None:
         else:
             raise AssertionError("되살리기 전의 로그인이 살아 있음")
         save(connect("QIS_SMOKE_PW2"), "smoke2", "되살린 뒤", [])
+    elif what == "kept":
+        now = seen(connect("QIS_SMOKE_PW2"))
+        was = json.loads(STATE.read_text(encoding="utf-8"))["seen"]
+        assert {x["id"] for x in now["issues"]} == {"smoke", "smoke2"} and now["photo"] == was["photo"], "기록이나 첨부가 다름"
     elif what == "big":
         c = connect("QIS_SMOKE_PW2")
         files = [att(f"big{i}", os.urandom(18 * 2 ** 20)) for i in range(4)]            # base64 로 96MiB — 한도는 100MiB

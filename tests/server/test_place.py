@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -41,7 +42,7 @@ with open(box + "/log", "a", encoding="utf-8") as f:
 if a[1] in ("exec", "run"):
     i = a.index("app")
     name = configured() if a[1] == "run" else state["running"]
-    if name is None:
+    if name is None or state.get("broken"):
         sys.exit("service is not running")
     env = {**os.environ, "QIS_SERVER_DB_URL": state["url"].replace("NAME", name), "QIS_SERVER_DATA": state["data"] + "/" + name, "QIS_SERVER_BACKUP": state["backup"]}
     cmd = a[i + 1:]
@@ -51,6 +52,10 @@ if a[1] in ("exec", "run"):
 if a[1] == "up":
     state["running"] = configured()
     json.dump(state, open(box + "/state.json", "w"))
+if a[1] == "ps":
+    if state.get("broken"):
+        sys.exit("permission denied while trying to connect to the Docker daemon")
+    print("db" + ("\nweb\napp" if state["running"] else ""))
 '''
 
 
@@ -103,7 +108,7 @@ def two(new_url, opened, tmp_path, fake):  # noqa: F811
         d = tmp_path / "data" / name
         d.mkdir(parents=True)
         assert writer(db, d).sync([put("issues", "i1", 0, title="x", photos=["fa1"])], files=FileOps(put=[att("fa1")]))["files"]["saved"]
-        P.check(db, d) if not out else (P.allow(db, d), P.check(db, d))
+        P.used(db, d)
         db.close()
         out.append(name)
     fake.state(running=out[1], url=make_conninfo(PG_URL, dbname="NAME"))
@@ -147,8 +152,12 @@ def test_removeold_refuses(two, fake, tmp_path):
     old, now = two
     was = snap(tmp_path / "data")
     (tmp_path / "outside").mkdir()
-    for name in ("..", "../" + old, old.upper(), old + "/", "'" + old + " '", "postgres", "template1", "''", "files_old_1", "없는이름", "none_such"):
-        assert fake.run(f"docker compose exec app python -m qis_server removeold {name}", old + "\n").returncode in (1, 2), name
+    for name in (".", "..", "../" + old, now + "/files", old + "/files", old.upper(), old + "/", "postgres", "template1", "", "없는이름"):
+        r = fake.run(f"docker compose exec app python -m qis_server removeold '{name}'", name + "\n")          # 물으면 그 이름을 그대로 넣음
+        assert r.returncode == 1 and "이름이 올바르지 않습니다" in r.stderr and snap(tmp_path / "data") == was, name
+    for name in ("none_such", "files_old_1"):
+        r = fake.run(f"docker compose exec app python -m qis_server removeold {name}", name + "\n")
+        assert r.returncode == 1 and "없습니다" in r.stderr
     with psycopg.connect(make_conninfo(PG_URL, dbname=old)):                                    # 누가 접속해 있음
         r = fake.run(f"docker compose exec app python -m qis_server removeold {old}", old + "\n")
         assert r.returncode == 1 and "접속" in r.stderr
@@ -165,10 +174,59 @@ def test_removeold_of_something_else(two, fake, new_url, tmp_path):  # noqa: F81
     cmd = f"docker compose exec app python -m qis_server removeold {name}"
     with psycopg.connect(make_conninfo(PG_URL, dbname=name), autocommit=True) as c:
         c.execute("CREATE TABLE theirs(x int)")
-    assert fake.run(cmd, name + "\n").returncode == 1 and exists(name)
+    r = fake.run(cmd, name + "\n")
+    assert r.returncode == 1 and "QIS 서버의 DB 가 아닙니다" in r.stderr and exists(name)
     with psycopg.connect(make_conninfo(PG_URL, dbname=name), autocommit=True) as c:
         c.execute("DROP TABLE theirs")
     assert fake.run(cmd, name + "\n").returncode == 0 and not exists(name)
+
+
+@pytest.mark.parametrize("name", [".", "..", "{now}/files", "../data", "postgres"])
+def test_names_are_checked_before_anything_else(two, opened, tmp_path, name):  # noqa: F811
+    old, now = two
+    db = opened(make_conninfo(PG_URL, dbname=now))
+    with pytest.raises(P.PlaceError, match="이름이 올바르지 않습니다"):
+        P.Old(make_conninfo(PG_URL, dbname=now), db, tmp_path / "data" / now, name.format(now=now))
+
+
+@pytest.mark.parametrize("path", [".", "..", "files", "{now}", "{now}/files", "../data"])
+def test_the_deletion_itself_checks_the_folder(two, opened, tmp_path, monkeypatch, path):  # noqa: F811
+    """이름을 보는 곳을 지나쳤어도: 데이터 폴더 바로 아래의, 쓰지 않는 그 이름의 폴더만. 이 시험에서는 아무것도 정말로 지우지 않음."""
+    old, now = two
+    db = opened(make_conninfo(PG_URL, dbname=now))
+    x, asked = P.Old(make_conninfo(PG_URL, dbname=now), db, tmp_path / "data" / now, old), []
+    monkeypatch.setattr(P.shutil, "rmtree", lambda p, **k: asked.append(p))
+    x.dir = tmp_path / "data" / path.format(now=now)
+    with pytest.raises(P.PlaceError, match="옛 폴더가 아닙니다"):
+        x.remove()
+    assert not asked and exists(old)
+
+
+@pytest.mark.parametrize("note", [None, "{"])
+def test_nothing_is_removed_without_the_note(two, fake, tmp_path, note):
+    """마지막으로 쓴 DB 를 모르면 지우지 않음."""
+    p = tmp_path / "data" / P.NOTE
+    p.unlink() if note is None else p.write_text(note)
+    r = fake.run(f"docker compose exec app python -m qis_server removeold {two[0]}", two[0] + "\n")
+    assert r.returncode == 1 and "한 번 켠 뒤" in r.stderr and exists(two[0]) and (tmp_path / "data" / two[0]).exists()
+
+
+def test_nothing_is_removed_when_folder_and_database_differ(two, opened, tmp_path):  # noqa: F811
+    old, now = two
+    db = opened(make_conninfo(PG_URL, dbname=now))
+    (tmp_path / "data" / now).rename(tmp_path / "data" / "live")
+    for name in (old, "live"):
+        with pytest.raises(P.PlaceError, match="이름이 DB 의 이름과 다른"):
+            P.Old(make_conninfo(PG_URL, dbname=now), db, tmp_path / "data" / "live", name)
+
+
+def test_set_aside_files_stay_while_the_database_is_empty(new_url, opened, tmp_path):  # noqa: F811
+    db = opened(new_url())
+    d = tmp_path / "data" / db.q1("SELECT current_database() d")["d"]
+    (d / "files_old_20270101_120000").mkdir(parents=True)
+    P.used(db, d)
+    with pytest.raises(P.PlaceError, match="비어 있습니다"):
+        P.Old("", db, d, "files_old_20270101_120000")
 
 
 def test_the_guide_clears_what_was_set_aside(two, fake, tmp_path):
@@ -214,7 +272,10 @@ def env(monkeypatch, tmp_path, name) -> None:
 
 def started(monkeypatch) -> int:
     import uvicorn
-    monkeypatch.setattr(uvicorn.Server, "run", lambda self, **k: [s.close() for s in k["sockets"]])
+
+    async def once(self):
+        """켜지자마자 멈춤."""
+    monkeypatch.setattr(uvicorn.Server, "main_loop", once)
     return main(["serve", "--port", "0"])
 
 
@@ -228,8 +289,37 @@ def test_server_does_not_start_on_an_older_database(two, monkeypatch, tmp_path, 
     assert now in err and old in err and f"usedb {old}" in err and "QIS_DB_NAME" in err
     assert main(["usedb", now]) == 1 and started(monkeypatch) == 1              # 설정과 다른 이름은 받지 않음
     assert main(["usedb", old]) == 0 and started(monkeypatch) == 0 and started(monkeypatch) == 0      # 되돌리기
+    assert json.loads((tmp_path / "data" / P.NOTE).read_text())["allowed"] is None
     env(monkeypatch, tmp_path, now)
     assert started(monkeypatch) == 1                                            # 허락은 한 번만
+    assert main(["usedb", now]) == 0 and started(monkeypatch) == 0
+    env(monkeypatch, tmp_path, old)
+    assert started(monkeypatch) == 1                                            # 앞의 허락은 이미 씀
+
+
+def test_the_note_is_written_when_the_server_serves(two, monkeypatch, tmp_path):
+    """켜지 못했으면 마지막으로 쓴 DB 는 그대로."""
+    old, now = two
+    env(monkeypatch, tmp_path, old)
+    assert main(["usedb", old]) == 0
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        assert main(["serve", "--port", str(s.getsockname()[1])]) == 1
+    env(monkeypatch, tmp_path, now)
+    assert started(monkeypatch) == 0
+    env(monkeypatch, tmp_path, old)
+    assert started(monkeypatch) == 0 and json.loads((tmp_path / "data" / P.NOTE).read_text())["db"] == old
+
+
+def test_a_restore_that_could_not_finish_still_starts(two, new_url, monkeypatch, tmp_path, capsys):  # noqa: F811
+    import qis_server.backup as B
+    env(monkeypatch, tmp_path, two[1])
+    assert main(["backup"]) == 0
+    (b,) = (tmp_path / "backup").iterdir()
+    env(monkeypatch, tmp_path, re.search(r"qis_t_\w+", new_url())[0])
+    with monkeypatch.context() as m:
+        m.setattr(B, "refs", lambda d: (_ for _ in ()).throw(RuntimeError("x")))
+        assert main(["restore", str(b)]) == 1 and "서버를 켜서" in capsys.readouterr().err
+    assert started(monkeypatch) == 0
 
 
 def test_a_restored_database_starts_by_itself(two, new_url, monkeypatch, tmp_path):  # noqa: F811
@@ -257,6 +347,7 @@ def test_no_note_when_folder_and_database_are_not_a_pair(two, opened, tmp_path):
     db = opened(make_conninfo(PG_URL, dbname=two[0]))
     (tmp_path / "x" / "data").mkdir(parents=True)
     P.check(db, tmp_path / "x" / "data")
+    P.used(db, tmp_path / "x" / "data")
     assert [p.name for p in (tmp_path / "x").iterdir()] == ["data"]
 
 
@@ -350,6 +441,53 @@ def test_update_that_cannot_finish_changes_nothing(opt, fake, tmp_path):
     was = tree(opt)
     r = fake.run(f"bash {opt}/qis-new/deploy/server/update.sh")
     assert r.returncode == 1 and "바꾸지 않았습니다" in r.stderr and tree(opt) == was
+
+
+@pytest.mark.parametrize("line", ["QIS_DB_NAME=qis2 # 되살림", "QIS_DB_NAME='qis2'", 'QIS_DB_NAME="qis2"  # x', "QIS_DB_NAME=qis2   ", "QIS_DB_NAME=qis\nQIS_DB_NAME=qis2\r"])
+def test_update_reads_the_settings_like_compose(opt, fake, line):
+    (opt / "qis" / "deploy" / "server" / ".env").write_text(f"QIS_HOST=x\n{line}\n")
+    fake.state(running="qis2")
+    version(opt, "qis-new", "v2")
+    r = fake.run(f"bash {opt}/qis-new/deploy/server/update.sh")
+    assert r.returncode == 0 and "꺼져" not in r.stdout, r.stderr
+
+
+def test_update_when_docker_does_not_answer(opt, fake):
+    fake.state(broken=True)
+    version(opt, "qis-new", "v2")
+    was = tree(opt)
+    r = fake.run(f"bash {opt}/qis-new/deploy/server/update.sh")
+    assert r.returncode == 1 and "permission denied" in r.stderr and "꺼져" not in r.stdout + r.stderr and tree(opt) == was
+
+
+@pytest.mark.parametrize("what", ["update", "back"])
+def test_killed_between_the_two_renames(opt, fake, tmp_path, what):
+    """/opt/qis 가 없는 채로 죽음 — 무엇을 되돌릴지 미리 말해 두고, 다시 해도 말하고, 되돌린 뒤에는 다시 됨."""
+    version(opt, "qis-new", "v2")
+    if what == "back":
+        assert fake.run(f"bash {opt}/qis-new/deploy/server/update.sh").returncode == 0
+    cmd = f"bash {opt}/qis-new/deploy/server/update.sh" if what == "update" else f"bash {opt}/qis/deploy/server/update.sh back"
+    count, mv, real = tmp_path / "n", tmp_path / "bin" / "mv", shutil.which("mv")
+    mv.write_text(f'#!/bin/sh\necho x >> "{count}"\n[ "$(wc -l < "{count}")" -gt 1 ] && kill -9 $PPID && exit 1\nexec {real} "$@"\n')      # 둘째 mv 에서 스크립트가 죽음
+    mv.chmod(0o755)
+    r = fake.run(cmd)
+    mv.unlink()
+    assert r.returncode != 0 and not (opt / "qis").exists()
+    (line,) = re.findall(r"sudo mv \S+ \S+", r.stdout)
+    (left,) = [p for p in opt.iterdir() if p.name.startswith("qis-old" if what == "update" else "qis-bad")]
+    again = fake.run(cmd if what == "update" else f"bash {left}/deploy/server/update.sh back")
+    assert again.returncode == 1 and line in again.stderr
+    assert fake.run(line).returncode == 0 and (opt / "qis" / "V").read_text() == ("v1" if what == "update" else "v2")
+    r = fake.run(cmd)
+    assert r.returncode == 0 and (opt / "qis" / "V").read_text() == ("v2" if what == "update" else "v1"), r.stderr
+
+
+def test_the_guide_stops_at_a_failed_build(opt, tmp_path):
+    (cmd,) = [s for s in steps() if "compose build" in s]
+    d = tmp_path / "bin" / "docker"
+    d.write_text(f'#!/bin/sh\necho "$2" >> "{tmp_path}/did"\n[ "$2" != build ]\n')
+    r = subprocess.run(["bash", "-c", cmd.replace("/opt/", f"{opt}/")], env={**os.environ, "PATH": f"{d.parent}{os.pathsep}{os.environ['PATH']}"}, timeout=60)
+    assert r.returncode != 0 and (tmp_path / "did").read_text().split() == ["pull", "build"]
 
 
 def test_update_when_the_server_is_off(opt, fake):

@@ -1,8 +1,8 @@
 """DB 와 데이터 폴더의 짝 — 설치 안내대로면 DB <이름> 의 첨부는 /data/<이름> 에 있고, 되살리면 새 이름의 짝이 옆에 하나 더 생김.
 
-· used.json (/data 에): 서버가 마지막으로 쓴 DB. 다른 DB 로 켜려 하면 멈춤 (check) — 옛 .env 로 켜져 옛 데이터에 입력하지 않게.
+· used.json (/data 에): 서버가 마지막으로 쓴 DB (used). 다른 DB 로 켜려 하면 멈춤 (check) — 옛 .env 로 켜져 옛 데이터에 입력하지 않게.
   되살린 DB (restore) 와 관리자가 usedb 로 허락한 DB 는 한 번 받아들임 (allow)
-· 옛 짝을 지우기 (Old) — 지금 쓰는 것 · 마지막으로 쓴 것은 지우지 않음
+· 옛 짝을 지우기 (Old) — 지금 쓰는 것 · 마지막으로 쓴 것은 지우지 않고, 마지막으로 쓴 것을 모르면 아무것도 지우지 않음
 짝이 아닌 설치 (폴더의 이름이 DB 의 이름과 다름) 에서는 적지도 막지도 않음.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ def _write(data: Path, x: dict) -> bool:
 
 
 def check(db, data: Path) -> None:
-    """서버를 켤 때: 마지막으로 쓴 DB 와 다르면 PlaceError. 켜도 되면 적어 둠."""
+    """서버를 켤 때: 마지막으로 쓴 DB 와 다르면 PlaceError. 아무것도 적지 않음."""
     data, me = Path(data).resolve(), _me(db)
     if data.name != me["db"]:
         return
@@ -69,6 +69,14 @@ def check(db, data: Path) -> None:
     if was and me["db"] != was["db"] and me["id"] != was["id"] and was.get("allowed") != me:
         raise PlaceError(f"마지막으로 쓴 DB 는 {was['db']} 인데 지금 설정은 {me['db']} 입니다 — 옛 데이터로 켜지 않으려고 멈췄습니다. "
                          f"잘못 바뀐 것이면 .env 의 QIS_DB_NAME 을 {was['db']} 로 고치세요. 일부러 바꾼 것이면 usedb {me['db']} 명령을 한 번 한 뒤 켜세요 (설치 안내 7장)")
+
+
+def used(db, data: Path) -> None:
+    """서버가 켜진 뒤: 마지막으로 쓴 DB 로 적음. 이 DB 를 허락한 것은 이것으로 씀."""
+    data, me = Path(data).resolve(), _me(db)
+    if data.name != me["db"]:
+        return
+    was = _read(data)
     left = was.get("allowed")
     _write(data, {**me, "at": stamp(), "allowed": left if left != me and was.get("db") == me["db"] else None})
 
@@ -93,9 +101,13 @@ class Old:
             raise PlaceError("이름이 올바르지 않습니다")
         if name == me["db"]:
             raise PlaceError(f"지금 쓰는 데이터입니다 ({name})")
-        if name == _read(data).get("db"):
+        last = _read(data).get("db")
+        if last is None:
+            raise PlaceError("서버가 마지막으로 쓴 DB 를 알 수 없습니다 — 서버를 한 번 켠 뒤 하세요")
+        if name == last:
             raise PlaceError(f"서버가 마지막으로 쓴 데이터입니다 ({name}) — .env 의 QIS_DB_NAME 이 맞는지 보세요")
-        self.dir = (data if aside else data.parent) / name
+        self.root, self.live = data if aside else data.parent, data
+        self.dir = self.root / name
         if self.dir.is_symlink() or self.dir.exists() and not self.dir.is_dir():
             raise PlaceError(f"{name} 폴더가 보통 폴더가 아닙니다")
         self.what = [f"폴더 {self.dir}"] if self.dir.exists() else []
@@ -112,7 +124,9 @@ class Old:
         try:
             with psycopg.connect(make_conninfo(self.url, dbname=self.name), autocommit=True) as c:
                 tables = {r[0] for r in c.execute("SELECT tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")}
-                others = c.execute("SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()").fetchone()[0]
+                # 저절로 도는 정리 (autovacuum) 는 빼고 셈. 다른 사용자의 접속은 종류가 보이지 않고 (NULL) 사용자만 보임
+                others = c.execute("SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() "
+                                   "AND (backend_type='client backend' OR backend_type IS NULL AND usesysid IS NOT NULL)").fetchone()[0]
                 if tables and not {"records", "db_id", "meta", "audit"} <= tables:
                     raise PlaceError(f"{self.name} 은 QIS 서버의 DB 가 아닙니다")
                 if others:
@@ -124,6 +138,9 @@ class Old:
 
     def remove(self) -> None:
         """DB 를 먼저 — 접속한 곳이 있으면 PostgreSQL 이 거부하고 폴더도 그대로."""
+        at = self.dir.resolve()                 # 이름을 보는 곳이 틀렸더라도 쓰는 첨부를 지우지 않게
+        if self.dir.is_symlink() or at.parent != self.root or at.name != self.name or self.live.is_relative_to(at):
+            raise PlaceError(f"지울 옛 폴더가 아닙니다: {self.dir}")
         if self.has_db:
             try:
                 with psycopg.connect(self.url, autocommit=True) as c:

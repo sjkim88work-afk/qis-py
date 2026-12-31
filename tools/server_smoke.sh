@@ -29,6 +29,14 @@ backup() {
   die "백업하지 못함"
 }
 
+# 로그에 비밀번호가 없는지
+leaks() {
+  dc logs --no-color > "$WORK/log" 2>&1
+  for pw in "$DB_PW" "$ADMIN_PW" "$PW1" "$PW2"; do
+    if grep -qF "$pw" "$WORK/log"; then die "로그에 비밀번호가 있음"; fi
+  done
+}
+
 finish() {
   code=$?
   if [ "$code" != 0 ]; then
@@ -170,6 +178,39 @@ echo qis | dc exec -T app python -m qis_server removeold qis
 test "$(sql postgres "SELECT string_agg(datname, ' ') FROM pg_database WHERE datname LIKE 'qis%'")" = qis2
 dc exec -T app sh -c 'test ! -e /data/qis && test -d /data/qis2/files'
 
+say "9-2. 새 판으로 바꾸고 되돌림 (안내 8장) — 임시 폴더의 사본 둘로"
+leaks                                                           # 컨테이너를 새로 만들면 앞의 로그가 없어짐
+copy() {                                                        # 쓰던 설정 · 인증서는 빼고
+  mkdir -p "$WORK/opt/$1"
+  tar -C "$ROOT" --exclude=__pycache__ --exclude='.env' --exclude='.env-*' --exclude='certs*' --exclude='.previous*' -cf - \
+    .dockerignore requirements-server.txt qis qis_server deploy | tar -C "$WORK/opt/$1" -xf -
+  echo "$1" > "$WORK/opt/$1/V"
+}
+export COMPOSE_PROJECT_NAME=qis-smoke                           # update.sh 와 안내의 명령이 진짜 서버 (qis) 를 보지 않게
+S="$WORK/opt/qis/deploy/server"
+version() {                                                     # 지금 폴더의 판 · 도는 컨테이너가 그 폴더의 것인지 · 데이터
+  test "$(cat "$WORK/opt/qis/V")" = "$1" || die "$1 이 아님"
+  test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$(dc ps -q app)")" = "$S" || die "다른 폴더로 켜짐"
+  test "$(dc exec -T app printenv QIS_SERVER_DATA)" = /data/qis2
+  health | grep -F '"ok":true' >/dev/null
+  python3 "$ROOT/tools/server_smoke.py" kept
+}
+copy qis
+copy qis-new
+cp "$WORK/env" "$S/.env"
+mkdir "$S/certs"
+(cd "$S" && docker compose up -d --wait --wait-timeout 300 --force-recreate)
+version qis
+bash "$WORK/opt/qis-new/deploy/server/update.sh" | tee "$WORK/said"
+if grep -qF "꺼져 있어" "$WORK/said"; then die "켜진 서버를 꺼졌다고 함"; fi
+cmp "$WORK/env" "$S/.env"
+(cd "$S" && docker compose pull db web && docker compose build --pull app && docker compose up -d --wait --wait-timeout 300 --force-recreate)
+version qis-new
+bash "$S/update.sh" back
+(cd "$S" && docker compose up -d --build --wait --wait-timeout 300 --force-recreate)
+version qis
+unset COMPOSE_PROJECT_NAME
+
 say "10. 큰 저장 하나와 메모리 (알아 두려는 것 — 기준은 없음)"
 python3 "$ROOT/tools/server_smoke.py" big
 dc exec -T app sh -c 'echo "app 컨테이너 최대: $(($(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0) / 1048576))MiB (파일 캐시 포함)"; { grep -h VmHWM /proc/[0-9]*/status 2>/dev/null || true; } | sort -k2 -n | tail -1'
@@ -186,9 +227,6 @@ sql postgres "ALTER ROLE qis_app NOLOGIN" >/dev/null
 if dc exec -T db "${probe[@]}" >/dev/null 2>&1; then die "들어갈 수 없는데 정상이라고 함"; fi
 
 say "13. 로그에 비밀번호가 없음"
-dc logs --no-color > "$WORK/log" 2>&1
-for pw in "$DB_PW" "$ADMIN_PW" "$PW1" "$PW2"; do
-  if grep -qF "$pw" "$WORK/log"; then die "로그에 비밀번호가 있음"; fi
-done
+leaks
 
 say "모두 확인함"

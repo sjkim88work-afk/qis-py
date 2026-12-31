@@ -4694,5 +4694,6 @@
 "디스크가 가득 참": "the disk is full",
 "폴더를 쓸 권한이 없음": "no permission to write to the folder",
 "백업 폴더가 없습니다": "the backup folder does not exist",
+"첨부를 하나도 읽을 수 없습니다 — 첨부가 있는 디스크와 첨부 폴더의 권한을 확인하세요": "none of the attachments can be read — check their disk and the permissions of the attachment folder",
 "첨부 폴더에 첨부가 하나도 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요": "the attachment folder has no attachments — check that its disk is connected"
 }
