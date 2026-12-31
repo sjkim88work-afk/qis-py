@@ -104,9 +104,10 @@ def _clean(r) -> dict:
 
 
 class Query:
-    """v6.1 qis/query.py 의 Query 와 같은 SQL. con: 읽기 전용 sqlite3 연결 (row_factory=sqlite3.Row)."""
+    """v6.1 qis/query.py 의 Query 와 같은 SQL. con: 읽기 전용 sqlite3 연결 (row_factory=sqlite3.Row), 서버에서는 PostgresDB.read_tx() 의 c.
+    빈 값의 자리 (NULLS …) 는 SQLite 의 순서 — PostgreSQL 은 반대라 적어 둠."""
 
-    def __init__(self, con: sqlite3.Connection):
+    def __init__(self, con):
         self.con = con
 
     def q(self, sql: str, args=()):
@@ -129,7 +130,7 @@ class Query:
     def suppliers(self, p: dict) -> dict:
         wh = Where("t.deleted=0")
         wh.like(("t.name", "t.code"), p.get("q"))
-        return self._list("t.*", "suppliers t", wh, "t.name, t.id", p)
+        return self._list("t.*", "suppliers t", wh, "t.name ASC NULLS FIRST, t.id", p)
 
     def supplier(self, rid: str) -> dict:
         r = self.q1("SELECT * FROM suppliers WHERE id=? AND deleted=0", (rid,))
@@ -145,7 +146,7 @@ class Query:
         wh = Where("1=1")
         wh.eq("supplier_id", p.get("supplier_id"))
         wh.rng("month", _month(p, "from"), _month(p, "to"))
-        return self._list("*", "v_supplier_month", wh, "month DESC, supplier_name, supplier_id", p)
+        return self._list("*", "v_supplier_month", wh, "month DESC NULLS LAST, supplier_name ASC NULLS FIRST, supplier_id", p)
 
     # ---- 부품 ----
     def parts(self, p: dict) -> dict:
@@ -153,7 +154,7 @@ class Query:
         wh.eq("t.supplier_id", p.get("supplier_id"))
         wh.eq("t.part_no", p.get("part_no"))
         wh.like(("t.part_no", "t.name"), p.get("q"))
-        return self._list(f"t.*, {SUP}", "parts t LEFT JOIN suppliers s ON s.id=t.supplier_id", wh, "t.part_no, t.id", p)
+        return self._list(f"t.*, {SUP}", "parts t LEFT JOIN suppliers s ON s.id=t.supplier_id", wh, "t.part_no ASC NULLS FIRST, t.id", p)
 
     # ---- 불량 ----
     def defects(self, p: dict) -> dict:
@@ -164,7 +165,7 @@ class Query:
         wh.like(("t.part_no", "t.part_name", "t.type", "t.lot"), p.get("q"))
         return self._list(f"t.*, {SUP}, n.no AS ncr_no",
                           "defects t LEFT JOIN suppliers s ON s.id=t.supplier_id LEFT JOIN ncrs n ON n.id=t.ncr_id",
-                          wh, "t.date DESC, t.id", p)
+                          wh, "t.date DESC NULLS LAST, t.id", p)
 
     def defect(self, rid: str) -> dict:
         r = self.q1(f"SELECT t.*, {SUP}, n.no AS ncr_no FROM defects t LEFT JOIN suppliers s ON s.id=t.supplier_id "
@@ -180,14 +181,14 @@ class Query:
         for k in ("supplier_id", "part_no", "no", "basis", "req_type", "validity", "verify_result"):
             wh.eq("t." + k, p.get(k))
         wh.like(("t.no", "t.title", "t.part_no", "t.part_name"), p.get("q"))
-        return self._list("t.*", "v_ncr t", wh, "t.issue_date DESC, t.no, t.id", p)
+        return self._list("t.*", "v_ncr t", wh, "t.issue_date DESC NULLS LAST, t.no ASC NULLS FIRST, t.id", p)
 
     def ncr(self, rid: str) -> dict:
         r = self.q1("SELECT * FROM v_ncr WHERE id=? AND deleted=0", (rid,))
         if not r:
             raise NotFound("없는 NCR입니다")
         ds = self.q("SELECT d.id, d.date, d.part_no, d.part_name, d.type, d.qty, d.resp FROM ncr_defects x "
-                    "JOIN defects d ON d.id=x.defect_id WHERE x.ncr_id=? AND d.deleted=0 ORDER BY d.date, d.id", (rid,))
+                    "JOIN defects d ON d.id=x.defect_id WHERE x.ncr_id=? AND d.deleted=0 ORDER BY d.date ASC NULLS FIRST, d.id", (rid,))
         return {**_clean(r), "defects": [dict(d) for d in ds], "record": self._record("ncrs", rid)}
 
     # ---- 입고 ----
@@ -197,7 +198,7 @@ class Query:
         for k in ("supplier_id", "part_no", "kind"):
             wh.eq("t." + k, p.get(k))
         return self._list(f"t.*, {SUP}", "receipts t LEFT JOIN suppliers s ON s.id=t.supplier_id", wh,
-                          "t.month DESC, t.date DESC, t.id", p)
+                          "t.month DESC NULLS LAST, t.date DESC NULLS LAST, t.id", p)
 
 
 def index() -> dict:
