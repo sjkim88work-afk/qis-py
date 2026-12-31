@@ -39,6 +39,7 @@ def test_chart_cards_drawn(env):
 
 def test_review_save_and_month(env, monkeypatch):
     db, data = env["db"], env["data"]
+    monkeypatch.setattr("qis.domain.defect_form.now_iso", lambda: "2026-12-15T12:00:00.000Z")      # 저장 시각 (아래 '저장됨 12-')
     p = _page(env)
     assert p.rev_title.text() == "월간 특이사항 · 검토 의견 (2026-12)"
     assert p.rev_saved.text() == "입력하면 자동 저장" and p.rev_author.text() == "홍길동"
@@ -208,6 +209,7 @@ def test_month_report_warns_when_review_refused(env, monkeypatch, tmp_path):
 def test_close_window_flushes_or_asks(env, monkeypatch):
     from PySide6.QtGui import QCloseEvent
     from qis.ui import main_window as MW
+    monkeypatch.setattr("qis.domain.model._clock", lambda: TODAY)      # 주 창은 DB 를 스스로 읽어 이 PC 의 오늘을 씀
     win = MW.MainWindow(env["store"], env["writer"])
     rep = win.page("report")
     rep.rev_issues.setPlainText("닫기 전에 쓴 글")       # 0.5초가 지나기 전에 닫음 → 저장하고 닫힘
