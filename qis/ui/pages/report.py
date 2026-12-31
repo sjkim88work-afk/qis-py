@@ -7,6 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QDate, QTime, QTimer
 from PySide6.QtWidgets import (QCompleter, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+from shiboken6 import isValid
 
 from ...i18n import tr
 from ...domain import Db
@@ -20,6 +21,7 @@ from ..widgets import add_title, grow_text, page, NoteLabel
 REV_PH_ISSUES = ("예) 대성정밀 브라켓 치수불량 124개 — 금형 마모, 10/25 수정 완료 예정\n"
                  "‘자동 요약 초안’을 누르면 데이터 기반 요약이 들어갑니다.")
 REV_PH_OPINION = "예) 반복 불량 협력사 3사 11월 공정 감사 실시, 회신 지연 NCR 독촉 공문 발송"
+T_SENDING = "서버에 저장하는 중…"
 REV_SAVE_MS = 500          # v6 onReview: 마지막 입력 0.5초 뒤 저장
 
 
@@ -76,7 +78,9 @@ class ReportPage(QWidget):
         self._rev_ids: dict[str, str] = {}            # {달: 새 기록의 id} — 저장되지 못한 뒤 다시 저장할 때 같은 id 로
         self._rev_shown = ""
         self._rev_timer = QTimer(self, singleShot=True, interval=REV_SAVE_MS)
-        self._rev_timer.timeout.connect(self.rev_flush)
+        self._rev_timer.timeout.connect(self._rev_auto)
+        self._rev_sent: tuple | None = None           # (달, 글, waiting.Sending) — 뒤에서 저장하는 중 (서버 방식)
+        self._rev_round: list[str] = []               # 이어서 보낼 달
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         w, v = page()
@@ -150,9 +154,11 @@ class ReportPage(QWidget):
         self._rev_shown = m
         r = DR.get_review(self.db, m)
         pend = self._rev_pending.get(m, {})
+        sent = self._rev_sent[1] if self._rev_sent and self._rev_sent[0] == m else {}      # 보내는 중인 글도 화면의 글
         self.rev_title.setText(f"월간 특이사항 · 검토 의견 ({m})")
-        self.rev_saved.setText(DR.review_saved_text(r) if not pend else "저장하지 못한 글입니다 — 필요하면 복사해 두세요" if self.ro else
+        self.rev_saved.setText(T_SENDING if sent else DR.review_saved_text(r) if not pend else "저장하지 못한 글입니다 — 필요하면 복사해 두세요" if self.ro else
                                "저장하지 못한 글이 있습니다 — 다시 저장합니다")
+        pend = {**sent, **pend}
         for e, k in ((self.rev_issues, "issues"), (self.rev_opinion, "opinion")):
             e.blockSignals(True)
             e.setPlainText(pend[k] if k in pend else str((r or {}).get(k) or ""))
@@ -170,7 +176,7 @@ class ReportPage(QWidget):
 
     def rev_unsaved(self) -> bool:
         """저장하지 못한 (또는 아직 저장 전인) 검토 의견이 있는지."""
-        return any(self._rev_pending.values())
+        return self._rev_sent is not None or any(self._rev_pending.values())
 
     def rev_merge(self) -> None:
         """함께 쓰기: 다른 사람이 먼저 쓴 달이라 저장하지 못한 글 — 새로 읽은 글 아래에 붙여 둘 다 남김."""
@@ -190,28 +196,84 @@ class ReportPage(QWidget):
         if waiting.busy():                     # 서버의 답을 기다리는 중 — 끝난 뒤에 저장
             self._rev_timer.start()
             return False
-        from ...domain.defect_form import now_iso, uid
+        if self._rev_sent is not None:         # 뒤에서 하던 저장부터 끝냄 — 나머지는 아래에서
+            self._rev_round = []
+            self._rev_sent[2].wait()
+            self._rev_timer.stop()
         from .defect_form import save_changes
         ok_all = True
         for m in list(self._rev_pending):
-            vals = self._rev_pending.pop(m)
-            if not vals:
+            change, vals = self._rev_take(m)
+            if change is None:
                 continue
-            rid, data = DR.review_change(self.db, m, vals, self._rev_ids.setdefault(m, uid()), now_iso())
-            ok, err, warns = save_changes(self.db, self.writer, [("reviews", rid, data)], main=("reviews", rid))
-            if not ok:
-                self._rev_pending[m] = {**vals, **self._rev_pending.get(m, {})}
-                self.status_msg.setText(f"검토 의견 ({m}) 을 저장하지 못했습니다: " + err)
-                if m == self._rev_shown:
-                    self.rev_saved.setText("저장하지 못한 글이 있습니다 — 다시 저장합니다")
-                ok_all = False
-                continue
-            if m == self._rev_shown:
-                t = QTime.currentTime()
-                self.rev_saved.setText(f"저장됨 {t.hour():02d}:{t.minute():02d}")
-            if warns:
-                self.status_msg.setText(" / ".join(warns))
+            ok_all = self._rev_after(m, vals, *save_changes(self.db, self.writer, [change], main=change[:2])) and ok_all
         return ok_all
+
+    def _rev_take(self, m: str) -> tuple:
+        """그 달의 쓰던 글을 저장할 것으로 꺼냄 → ((종류, id, 내용), 글). 쓴 것이 없으면 (None, {})."""
+        from ...domain.defect_form import now_iso, uid
+        vals = self._rev_pending.get(m)
+        change = ("reviews", *DR.review_change(self.db, m, vals, self._rev_ids.setdefault(m, uid()), now_iso())) if vals else None
+        self._rev_pending.pop(m, None)
+        return change, vals or {}
+
+    def _rev_after(self, m: str, vals: dict, ok: bool, err: str, warns: list) -> bool:
+        """저장의 결과. 거부되면 그 글을 다시 남김 (그사이 더 쓴 것이 있으면 그것이 나중 글)."""
+        if not ok:
+            self._rev_pending[m] = {**vals, **self._rev_pending.get(m, {})}
+            self.status_msg.setText(f"검토 의견 ({m}) 을 저장하지 못했습니다: " + err)
+            if m == self._rev_shown:
+                self.rev_saved.setText("저장하지 못한 글이 있습니다 — 다시 저장합니다")
+            return False
+        if m == self._rev_shown:
+            t = QTime.currentTime()
+            self.rev_saved.setText(f"저장됨 {t.hour():02d}:{t.minute():02d}")
+        if warns:
+            self.status_msg.setText(" / ".join(warns))
+        return True
+
+    def _rev_auto(self) -> None:
+        """마지막 입력 0.5초 뒤. 서버에 저장할 때는 뒤에서 — 답이 늦어도 이어서 쓸 수 있게."""
+        if getattr(self.writer, "client", None) is None:
+            self.rev_flush()
+        elif self._rev_sent is not None or waiting.busy():
+            self._rev_timer.start()            # 앞의 저장이 끝난 뒤 그사이 쓴 글을
+        else:
+            self.rev_send()
+
+    def rev_send(self, person: bool = True, then=None) -> None:
+        """쓰던 글을 뒤에서 저장 — 한 달씩, 한 번에 하나. 로그인을 묻지 않음. 다 되면 (거부된 것이 있어도) then().
+        person: 방금 쓴 글 (저절로 다시 보내는 것은 False — 로그인을 늘리지 않음)."""
+        self._rev_timer.stop()
+        self._rev_round = [] if self.ro else [m for m, vals in self._rev_pending.items() if vals]
+        self._rev_next(person, then)
+
+    def _rev_next(self, person: bool, then) -> None:
+        from .defect_form import send_changes
+        change = None
+        while change is None and self._rev_round:
+            m = self._rev_round.pop(0)
+            change, vals = self._rev_take(m)
+        if change is None:
+            if then is not None:
+                then()
+            return
+
+        def done(*out):
+            if not isValid(self):
+                return
+            self._rev_sent = None
+            self._rev_after(m, vals, *out)
+            try:
+                self._rev_next(person, then)
+            except Exception as e:  # noqa: BLE001 — 기다리는 쪽 (주 창의 확인) 이 끝없이 기다리지 않게. 글은 남아 있음
+                waiting.log.error("검토 의견을 보내지 못함: %s", waiting.place(e))
+                self._rev_round = []
+                if then is not None:
+                    then()
+        if m == self._rev_shown:
+            self.rev_saved.setText(T_SENDING)
+        self._rev_sent = m, vals, send_changes(self.db, self.writer, change, done, person)
 
     def _month_changed(self) -> None:
         """기준월을 바꿈 — 쓰던 검토 의견을 먼저 저장. 저장하지 못하면 물음: 계속 고치기 (달을 되돌림) · 버리기.

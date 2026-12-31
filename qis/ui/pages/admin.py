@@ -469,14 +469,21 @@ class ServerAdminPage(QWidget):
 
     def add(self) -> None:
         body = {"username": self.add_id.text(), "name": self.add_name.text(), "role": self.add_role.currentData(), "password": self.add_pw.text()}
+        self.add_pw.clear()
         try:
             self._ask("POST", "users", body)
         except RemoteError as e:
             self.msg.setText(str(e))
             return
-        for e in (self.add_id, self.add_name, self.add_pw):
+        for e in (self.add_id, self.add_name):
             e.clear()
         self._load("사용자를 추가했습니다.")
+
+    def hideEvent(self, e) -> None:  # noqa: N802
+        """다른 화면으로 가면 넣던 비밀번호를 남기지 않음 (다른 칸 · 창을 내린 것은 그대로)."""
+        super().hideEvent(e)
+        if not e.spontaneous():
+            (self.pw if self.users is None else self.add_pw).clear()
 
     def open_audit(self) -> None:
         from .audit_dlg import AuditDialog

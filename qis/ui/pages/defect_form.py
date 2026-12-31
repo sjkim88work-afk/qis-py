@@ -29,7 +29,7 @@ from ...write.writer import diff
 from ..attach_box import AttachBox, photo_puts
 from ...write.attach import FileOps
 from ..rich import badge
-from .. import guard
+from .. import guard, waiting
 from ..fit import fit_dialog
 from ..help import with_hint
 from ..flow import FlowRow
@@ -160,6 +160,33 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
         notes.append("함께 맞추려던 다른 기록은 저장하지 못했습니다 (고친 기록은 저장됨) — " + " / ".join(side))
     again.settle(db, changes, ok=not main_err, unsure=False)
     return not main_err, "\n".join(main_err if db.revs is None else dict.fromkeys(main_err)), notes
+
+
+class _Sent:
+    """이미 보낸 저장의 결과를 save_changes 에 돌려줌."""
+
+    def __init__(self, res, err):
+        self.res, self.err = res, err
+
+    def sync(self, *_, **__) -> dict:
+        if self.err is not None:
+            raise self.err
+        return self.res
+
+
+def send_changes(db: Db, writer, change: tuple, done: Callable, person: bool = True) -> waiting.Sending:
+    """기록 하나를 뒤에서 저장 (서버에 저장할 때만) — 기다리지 않음. 끝나면 save_changes 처럼 메모리에 반영하고 done(성공, 거부 문구, 알림)."""
+    coll, rid, data = change
+    body = [{"coll": coll, "id": rid, "data": data, "rev": db.revs.get((coll, rid), 0)}]
+
+    def fin(res, err):
+        try:
+            out = save_changes(db, _Sent(res, err), [change], main=(coll, rid))
+        except Exception as e:  # noqa: BLE001 — 보낸 쪽이 글을 되돌려 놓게
+            waiting.log.error("저장의 답을 넣지 못함: %s", waiting.place(e))
+            out = False, "저장의 답을 읽지 못했습니다", []
+        done(*out)
+    return waiting.send(writer.client, lambda: writer.sync(body, owners=[(coll, rid)], guard=[(coll, rid)]), fin, person)
 
 
 class DefectForm(QDialog):

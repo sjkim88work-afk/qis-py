@@ -57,7 +57,7 @@ class AuditDialog(QDialog):
         """db_path: qis.db 파일, 또는 서버 연결. db: 서버에서 관리자가 아닐 때 기록을 고를 목록."""
         super().__init__(parent)
         self.client = db_path if isinstance(db_path, Client) else None
-        self.db = db if self.client is not None and self.client.user["role"] != "admin" else None      # 있으면 기록 하나씩만
+        self.all, self.db = db, None                            # db: 있으면 기록 하나씩만 (관리자가 아님)
         self.setWindowTitle("변경 이력")
         self.db_path = None if self.client is not None else Path(db_path)
         self.f = AU.empty_filter()
@@ -65,24 +65,23 @@ class AuditDialog(QDialog):
         self.more = False
         v = QVBoxLayout(self)
         v.addWidget(QLabel("<b>변경 이력</b>"))
-        v.addWidget(QLabel(HELP if self.db is None else T_FIND, wordWrap=True, objectName="muted"))
+        self.help = QLabel(HELP, wordWrap=True, objectName="muted")
+        v.addWidget(self.help)
         row = FlowRow()
         self.d_from, self.d_to = DateField(), DateField()
         self.coll = Combo()
-        if self.db is None:
-            self.coll.addItem("모든 종류", "")
+        self.coll.addItem("모든 종류", "")
         for k, lb in AU.COLL.items():
-            if self.db is None or k not in NOT_RECORDS:
-                self.coll.addItem(lb, k)
+            self.coll.addItem(lb, k)
         self.pick = Combo()                                     # 찾은 기록
         self.pick.setMinimumWidth(260)
-        self.pick.setVisible(self.db is not None)
+        self.pick.hide()
         self.pick.currentIndexChanged.connect(self._picked)
         self.act = Combo()
         self.act.addItem("모든 동작", "")
         for k, lb in AU.ACT.items():
             self.act.addItem(lb, k)
-        self.q = QLineEdit(placeholderText="검색 (NCR 번호 · 부품 · 내용)" if self.db is None else "기록 찾기 (번호 · 품번 · 이름)")
+        self.q = QLineEdit(placeholderText="검색 (NCR 번호 · 부품 · 내용)")
         self.q.setMinimumWidth(220)
         self.q.returnPressed.connect(self.search)
         self.one = QPushButton("기록 1건만 ✕")
@@ -121,8 +120,23 @@ class AuditDialog(QDialog):
         b_close.clicked.connect(self.accept)
         bottom.addWidget(b_close)
         v.addLayout(bottom)
+        if self.client is not None and self.client.user["role"] != "admin":
+            self._one_by_one()
         fit_dialog(self, 1280, None, key="audit")
         self.load()
+
+    def _one_by_one(self) -> None:
+        """관리자가 아님 — 기록 하나를 골라 그 이력만."""
+        self.db = self.all
+        self.help.setText(T_FIND)
+        self.q.setPlaceholderText("기록 찾기 (번호 · 품번 · 이름)")
+        for k in ("", *NOT_RECORDS):
+            i = self.coll.findData(k)
+            if i >= 0:
+                self.coll.removeItem(i)
+        self.pick.show()
+        self._read_filters()
+        self.f["id"] = ""
 
     # ---- 조회 ----
     def _read_filters(self) -> None:
@@ -178,6 +192,10 @@ class AuditDialog(QDialog):
             else:
                 items = AU.query(self.db_path, self.f, before_id=before)
         except Exception as e:  # noqa: BLE001 — 어떤 실패든 화면에 알림
+            if getattr(e, "code", "") == "forbidden" and self.db is None and self.all is not None:      # 그사이 권한이 내려감
+                self._one_by_one()
+                self.load()
+                return
             self.count.setText(f"불러오지 못했습니다 — {e}")
             return
         self.items = self.items + items if more else items

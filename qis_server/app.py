@@ -1,6 +1,6 @@
 """서버 API 의 틀 — create_app(db, data_dir, cfg). 주소마다 하는 일은 routes.py.
 
-· 확인 순서: 프로그램의 판 (X-QIS-Api) → 로그인 → 비밀번호를 바꿔야 함 → 권한 → 관리자 화면. 모두 지난 뒤에야 본문을 읽고,
+· 확인 순서: 프로그램의 판 (X-QIS-Api) → 로그인 (X-QIS-Idle: 저절로 묻는 것이라 로그인을 늘리지 않음) → 비밀번호를 바꿔야 함 → 권한 → 관리자 화면. 모두 지난 뒤에야 본문을 읽고,
   받는 사이 끝난 로그인으로 일하지 않게 다 받은 뒤 한 번 더 확인
 · 저장의 본문은 메모리의 자리 (Room) 를 잡은 뒤에야 받고, 저장이 끝나면 돌려줌
 · 오래 걸리는 일 (DB · 파일 · 비밀번호 계산 · JSON · 압축) 은 모두 작업 스레드에서. 스레드 묶음이 일마다 따로라
@@ -327,8 +327,8 @@ class Server:
         return str(real if real and ip and any(ip in n for n in self.proxies) else ip or peer)
 
     # ---- 확인 (스레드에서) ----
-    def allow(self, r: R.Route, token: str) -> dict:
-        user = self.auth.session(token) if token else None
+    def allow(self, r: R.Route, token: str, idle: bool = False) -> dict:
+        user = self.auth.session(token, idle) if token else None
         if user is None:
             raise Refuse(401, "login", NO_SESSION)
         if user["must_change"] and not r.any_time:
@@ -421,7 +421,7 @@ def _read_sync(srv: Server, r: R.Route, req: Req, raw: bytearray, held: Hold):
         rid, args = R.request_id(req), R.sync_args(req)
     finally:
         req.body = None
-    uid = srv.allow(r, req.token)["id"]                         # 받는 사이 로그인 · 권한이 끝났을 수 있음
+    uid = srv.allow(r, req.token, req.idle)["id"]                         # 받는 사이 로그인 · 권한이 끝났을 수 있음
     held.job = lambda: dump(R.sync(srv, uid, args))
     return rid, digest
 
@@ -450,10 +450,10 @@ async def _sync(srv: Server, r: R.Route, req: Req, request: Request, gz: bool) -
 
 def _endpoint(srv: Server, r: R.Route):
     async def endpoint(request: Request) -> Response:
-        req = Req(srv, srv.address(request), bearer(request), at=request.path_params, query=request.scope["query_string"].decode("latin-1"),
+        req = Req(srv, srv.address(request), bearer(request), "x-qis-idle" in request.headers, at=request.path_params, query=request.scope["query_string"].decode("latin-1"),
                   path=(request.scope.get("raw_path") or quote(request.scope["path"]).encode()).decode("latin-1"))
         if r.login:
-            req.user = await srv.run("read", srv.allow, r, req.token)
+            req.user = await srv.run("read", srv.allow, r, req.token, req.idle)
         gz = takes_gzip(request)
         if r.run is R.sync:
             return await _sync(srv, r, req, request, gz)
@@ -463,7 +463,7 @@ def _endpoint(srv: Server, r: R.Route):
             if r.body:
                 req.body = R.parse(raw)
                 if r.login:                                     # 받는 사이 로그인 · 권한 · 관리자 화면이 끝났을 수 있음
-                    req.user = srv.allow(r, req.token)
+                    req.user = srv.allow(r, req.token, req.idle)
             out = r.run(req)
             return respond(200, [dump(out)] if isinstance(out, dict) else out, gz)
         return await srv.run(r.pool, work)

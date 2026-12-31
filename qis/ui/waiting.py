@@ -3,7 +3,10 @@
 화면이 부른 요청은 새 스레드에서 하고, 화면 스레드는 그 자리에서 사건을 돌리며 기다림 (그리기 · 타이머는 돌고 사용자 입력은 받지 않음).
 부른 쪽에서는 예전처럼 결과를 바로 돌려받고, 오류도 그 자리에서 남.
 
-· 0.5초가 넘으면 작은 창을 띄움. 그 전에 누른 것은 예전처럼 끝난 뒤에 받고, 창이 뜬 뒤에는 버림 (글 칸에 치던 글자만 살림)
+· 0.5초가 넘으면 작은 창을 띄움. 포커스는 쓰던 칸에 그대로 둠 — 만들던 한글이 끊기거나 이어서 친 것이 그 창으로 가지 않게
+· 그사이 친 글쇠는 (기다리는 창에 간 것도) 끝난 뒤 쓰던 칸에 차례대로. 마우스는 저장이면 늘, 읽기면 창이 뜬 뒤부터 버림 —
+  한 번 더 누른 '저장' 이 두 번째 저장이 되지 않게. Enter · Esc 도 단추를 누르게 되므로 버림 (여러 줄 칸의 Enter 는 줄바꿈)
+· 쓰는 사이 저절로 하는 저장은 기다리지 않고 뒤에서 (send)
 · 기다리는 동안 닫기는 받지 않고, 새 요청은 거부함 (한 번에 하나). 타이머로 하는 일은 busy() 를 보고 미룸
 · 로그인이 끝났으면 요청하던 스레드가 화면 스레드에 로그인 창을 부탁함. 그 창의 요청만 겹쳐서 기다림.
   화면 스레드는 잠금을 쥐거나 기다리지 않고, 뒤의 일 (background · 조회 API) 은 로그인 창을 부탁하지도 기다리지도 않음
@@ -13,11 +16,12 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import traceback
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QPlainTextEdit, QTextEdit, QVBoxLayout
+from PySide6.QtGui import QGuiApplication, QKeyEvent, QKeySequence
+from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox, QDialog, QLabel, QLineEdit, QPlainTextEdit, QTextEdit, QVBoxLayout
 from shiboken6 import isValid
 
 from ..remote import Client, Refused
@@ -63,9 +67,9 @@ def _post(fn) -> None:
 
 class WaitWindow(QDialog):
     def __init__(self, what: str, parent=None):
-        super().__init__(parent, Qt.Dialog | Qt.CustomizeWindowHint | Qt.WindowTitleHint)
+        super().__init__(parent, Qt.Dialog | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle("QIS")
-        self.setWindowModality(Qt.ApplicationModal)
         self.setMinimumWidth(360)
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 20, 24, 20)
@@ -94,6 +98,7 @@ class _Wait(QObject):
         self.timer.timeout.connect(self.show)
         self.result = self.error = self.win = None
         self.done = self.paused = self.slow = self.flushing = False
+        self.focus, self.held = QApplication.focusWidget(), []      # 쓰던 칸 · 기다리는 사이 먼저 온 글쇠
 
     def _work(self) -> None:
         self.ident = threading.get_ident()
@@ -120,9 +125,8 @@ class _Wait(QObject):
             self.timer.stop()
             if self.win is not None:
                 self.win.hide()
-            if self.slow:                   # 창이 떠 있던 동안 쌓인 입력을 버림
-                self.flushing = True
-                QApplication.processEvents()
+            if self.slow or self.held or self.what in ("save", "work"):
+                self.flush()
             for w in self.windows:
                 if isValid(w):
                     w.removeEventFilter(self)
@@ -135,7 +139,37 @@ class _Wait(QObject):
         self.slow = True
         if self.win is None:
             self.win = WaitWindow(self.what, QApplication.activeModalWidget() or QApplication.activeWindow())
+            self.win.winId()                # QWindow 를 만듦 — 그 창에 온 입력도 거르게
+            self.windows.append(self.win.windowHandle())
+            self.windows[-1].installEventFilter(self)
+            self.windows[-1].activeChanged.connect(self.focus_back)
         self.win.show()
+
+    def focus_back(self) -> None:
+        """기다리는 창이 그래도 포커스를 가져갔으면 (창 관리자가 표시를 따르지 않음) 쓰던 칸에 돌려줌."""
+        w = self.focus
+        if self.win is not None and QGuiApplication.focusWindow() is self.win.windowHandle() and w is not None and isValid(w):
+            w.window().activateWindow()
+
+    def flush(self) -> None:
+        """쌓인 입력을 처리: 글쇠는 쓰던 칸으로, 마우스는 버림."""
+        self.flushing = True
+        self.focus_back()
+        held, self.held = self.held, []
+        for e in held:
+            self.key(e)
+        QApplication.processEvents()
+
+    def key(self, e) -> None:
+        """글쇠 하나를 쓰던 칸에. 단추를 누르거나 창을 닫게 되는 것은 버림."""
+        w = self.focus
+        w = w.window().focusWidget() if w is not None and isValid(w) else None        # Tab 으로 옮겨 갔을 수 있음
+        if w is None or e.key() == Qt.Key_Escape or e.matches(QKeySequence.Cancel):
+            return
+        lines = isinstance(w, (QPlainTextEdit, QTextEdit))
+        if lines or e.key() in (Qt.Key_Tab, Qt.Key_Backtab) or e.key() not in (Qt.Key_Return, Qt.Key_Enter) and (
+                isinstance(w, (QLineEdit, QAbstractSpinBox)) or isinstance(w, QComboBox) and w.isEditable()):
+            QApplication.sendEvent(w, e)
 
     def eventFilter(self, obj, e) -> bool:  # noqa: N802
         t = e.type()
@@ -145,7 +179,12 @@ class _Wait(QObject):
             e.ignore()
             self.no_close()
             return True
-        return not (self.flushing and t in _KEYS and _typed(e))
+        if t == _K.ShortcutOverride:        # 단축키가 되지 않고 글쇠로 오게
+            e.accept()
+        elif t == _K.KeyPress:
+            e = QKeyEvent(t, e.key(), e.modifiers(), e.text(), e.isAutoRepeat(), e.count())
+            self.key(e) if self.flushing else self.held.append(e)
+        return True
 
     def no_close(self) -> None:
         self.show()
@@ -172,12 +211,6 @@ class _Wait(QObject):
         _post(job)
         end.wait()
         return bool(got and got[0])
-
-
-def _typed(e) -> bool:
-    """글 칸에 친 글자인지."""
-    w = QApplication.focusWidget()
-    return isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit)) and (bool(e.text()) and e.text().isprintable() or e.key() == Qt.Key_Backspace)
 
 
 def install(client: Client) -> None:
@@ -218,11 +251,15 @@ def _run(work: Callable, what: str):
     _count += 1
     w = _Wait(work, what)
     w.run()
-    for fn in list(WATCH):
-        fn(what, w.error)
+    _tell(what, w.error)
     if w.error is not None:
         raise w.error
     return w.result
+
+
+def _tell(what: str, err) -> None:
+    for fn in list(WATCH):
+        fn(what, err)
 
 
 def _in_ui(fn: Callable) -> bool:
@@ -243,3 +280,56 @@ def background(client: Client, work: Callable, done: Callable) -> None:
             err = e
         _post(lambda: done(out, err))
     threading.Thread(target=go, name="qis-check", daemon=True).start()
+
+
+class Sending:
+    """뒤에서 하는 저장 하나."""
+
+    def __init__(self, client: Client, work: Callable, done: Callable, person: bool):
+        self.client, self.work, self.done, self.person = client, work, done, person
+        self.result = self.error = None
+        self.end, self.told = threading.Event(), False
+
+    def go(self) -> None:
+        try:
+            with self.client.quiet(self.person):
+                self.result = self.work()
+        except Exception as e:  # noqa: BLE001 — 어떤 오류든 화면이 보고 정함
+            self.error = e
+        self.end.set()
+        _post(self.finish)
+
+    def finish(self) -> None:
+        """화면 스레드에서: 결과를 넣음 (한 번만). 화면이 다른 답을 기다리는 중이면 그 뒤에."""
+        global _count
+        if self.told:
+            return
+        if busy():
+            QTimer.singleShot(20, lambda: self.finish())
+            return
+        self.told = True
+        _count += 1
+        _tell("save", self.error)
+        self.done(self.result, self.error)
+
+    def wait(self) -> None:
+        """화면 스레드에서: 끝날 때까지 (다른 저장처럼) 기다려 결과를 넣음."""
+        if not self.told:
+            self.client.run(self.end.wait, "save")
+            self.finish()
+
+
+def send(client: Client, work: Callable, done: Callable, person: bool) -> Sending:
+    """쓰는 사이 저절로 하는 저장: 창을 띄우지도 입력을 막지도 않음. 끝나면 화면 스레드에서 done(결과, 오류).
+    로그인이 끝났으면 묻지 않고 오류로 — 치던 글이 로그인 창의 칸으로 가지 않게. person: 방금 사람이 쓴 것."""
+    global _count
+    _count += 1
+    s = Sending(client, work, done, person)
+    threading.Thread(target=s.go, name="qis-send", daemon=True).start()
+    return s
+
+
+def place(e: BaseException) -> str:
+    """로그에 남길 것: 오류의 종류와 난 자리 — 글에는 기록의 내용이 들어 있을 수 있음."""
+    at = traceback.extract_tb(e.__traceback__)[-3:]
+    return f"{type(e).__name__} ({' > '.join(f'{f.filename.replace(chr(92), chr(47)).rpartition(chr(47))[2]}:{f.lineno}' for f in at)})"

@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         app.setStyleSheet(qss)
     lang.start(a.lang or lang.saved())                  # 영문이면 화면 부품에 끼워 넣음 (qis/ui/lang.py) — 첫 창을 띄우기 전에
     timing.mark("화면 스타일")
+    from .ui import waiting
     from .ui.main_window import MENU, MainWindow
     timing.mark("화면 코드 읽기")
 
@@ -109,18 +110,18 @@ def main(argv: list[str] | None = None) -> int:
 
     # 저장: 잠금을 잡은 뒤에만 만든다 (v6.1 과 동시에 쓰지 않게). 저장할 수 없는 DB 면 보기 전용으로 연다.
     from .write import WriteError, Writer
-    writer, ro_reason = None, ""
-    try:
-        if user is None:
-            writer = Writer(data)
-        elif user["role"] == "viewer":
-            ro_reason = shared.RO_VIEWER
-        elif conf is not None:
-            writer = remote.RemoteWriter(store.client, user)
-        else:
-            writer = Writer(data, account=user["username"])
-    except WriteError as e:
-        ro_reason = str(e)
+    def make_writer():
+        try:
+            if user is None:
+                return Writer(data), ""
+            if user["role"] == "viewer":
+                return None, shared.RO_VIEWER
+            if conf is not None:
+                return remote.RemoteWriter(store.client, user), ""
+            return Writer(data, account=user["username"]), ""
+        except WriteError as e:
+            return None, str(e)
+    writer, ro_reason = make_writer()
     timing.mark("저장 준비")
     api = None
     if not (a.selftest or a.shot):
@@ -129,9 +130,27 @@ def main(argv: list[str] | None = None) -> int:
     splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
     timing.mark("불러오는 중 창")
     try:
-        win = MainWindow(store, writer, ro_reason, data_dir=None if conf is not None else data,
-                         auto_backup=not (a.selftest or a.shot) and conf is None, user=user,
-                         local_dir=None if a.selftest or a.shot else local)
+        while True:
+            try:
+                win = MainWindow(store, writer, ro_reason, data_dir=None if conf is not None else data,
+                                 auto_backup=not (a.selftest or a.shot) and conf is None, user=user,
+                                 local_dir=None if a.selftest or a.shot else local)
+                break
+            except remote.RemoteError as e:          # 로그인한 뒤 화면을 만드는 사이 서버가 끊김 — 켤 때와 같은 물음으로
+                err = e
+            if splash is not None:
+                splash.close()
+            waiting.WATCH.clear()
+            got = open_server(local, conf, store.client, err)
+            if got is None:
+                return 0
+            store, user = got
+            if writer is not None:
+                writer.close()
+            writer, ro_reason = make_writer()
+            if splash is not None:
+                splash.show()
+                app.processEvents()
         timing.mark("첫 화면 (대시보드) 만들기")
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
@@ -237,19 +256,23 @@ def _server_ask(text: str) -> str:
 SERVER_ASK = [_server_ask]        # 시험에서 바꿔 끼움
 
 
-def open_server(local: Path, conf: dict):
-    """서버에 로그인하고 기록을 받음. 돌려줌: (RemoteStore, 사용자), 끝내면 None. 이 PC 의 데이터로 저절로 바꾸지 않음."""
+def open_server(local: Path, conf: dict, client=None, err=None):
+    """서버에 로그인하고 기록을 받음. 돌려줌: (RemoteStore, 사용자), 끝내면 None. 이 PC 의 데이터로 저절로 바꾸지 않음.
+    client · err: 로그인한 뒤 화면을 만들다가 끊김 — 그 연결로, 물음부터."""
     from PySide6.QtWidgets import QDialog
 
     from .ui import waiting
     from .ui.login_dlg import LoginDialog
     try:
-        client = remote.Client(conf["url"], conf["ca"] or None)
+        client = client or remote.Client(conf["url"], conf["ca"] or None)
     except ValueError as e:
         raise remote.config.ConfigError(f"{e}\n\n{local / remote.config.NAME}") from None
     waiting.install(client)
     while True:
         try:
+            if err is not None:
+                e, err = err, None
+                raise e
             client.check()
             if client.user is None and LoginDialog(client).exec() != QDialog.Accepted:
                 log_out(client)

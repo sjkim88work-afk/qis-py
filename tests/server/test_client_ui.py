@@ -8,24 +8,74 @@ import time
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+from shiboken6 import isValid
 from test_shared import issue
 
 import qis.remote.client as RC
 from qis.remote import Client, NeedLogin, Offline, Refused
 from qis_server.auth import SYSTEM
 
+from . import qtinput as QI
 from .test_remote import PC, at, end_sessions, gate, lose, pcs, say, srv, turn  # noqa: F401 (pytest 준비물)
 from .test_remote import a, b  # noqa: F401
+
+
+SLOT: list[BaseException] = []           # 창이 떠 있는 사이의 일에서 난 오류 — Qt 는 적기만 하고 넘어감
+
+
+class During:
+    """창이 뜨면 (find) 그 창으로 할 일 (work). 무슨 일이 있어도 창을 닫아 시험이 멈추지 않게 하고, 난 오류는
+    with 가 끝날 때 — with 없이 쓰면 시험이 끝날 때 — 냄."""
+
+    def __init__(self, find, work, sec=8):
+        self.find, self.work, self.end, self.left, self.ran = find, work, time.monotonic() + sec, False, False
+        soon(0, lambda: self._step())          # PySide 는 묶인 메서드를 붙잡아 두지 않음
+
+    def _step(self):
+        d = self.find()
+        if d is None:
+            if self.left:
+                return
+            if time.monotonic() > self.end:
+                SLOT.append(AssertionError("창이 뜨지 않음"))
+                return
+            soon(10, lambda: self._step())
+            return
+        self.ran = True
+        try:
+            self.work(d)
+        except BaseException as e:  # noqa: BLE001 — 부른 쪽에서 냄
+            SLOT.append(e)
+        finally:
+            if isValid(d) and d.isVisible():
+                d.reject()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, *_):
+        self.left = True
+        if kind is None:
+            if SLOT:
+                raise SLOT.pop(0)
+            assert self.ran, "창이 뜨지 않음"
+
+
+def login_win():
+    return next(iter(logins()), None)
 
 
 @pytest.fixture(autouse=True)
 def calm(qapp):
     """앞 시험의 창 · 걸어 둔 것이 새지 않게."""
+    SLOT.clear()
     yield
     from qis.ui import waiting as W
     W.WATCH.clear()
     assert not W.busy()
+    if SLOT:
+        raise SLOT[0]
 
 
 def soon(ms, fn):
@@ -69,20 +119,13 @@ def logins():
     return [w for w in QApplication.topLevelWidgets() if isinstance(w, LoginDialog) and w.isVisible()]
 
 
-def answer(who, pw, tries=400):
+def answer(who, pw):
     """로그인 창이 뜨면 채우고 누름. pw None: 취소."""
     said = []
 
-    def step(n=tries):
-        got = logins()
-        if not got:
-            assert n, "로그인 창이 뜨지 않음"
-            soon(10, lambda: step(n - 1))
-            return
-        d = got[0]
+    def work(d):
         said.append((d.name.text(), d.name.isEnabled()))
         if pw is None:
-            d.reject()
             return
         if d.name.isEnabled():
             d.name.setText(who)
@@ -90,8 +133,7 @@ def answer(who, pw, tries=400):
         d.ok.click()
         if d.isVisible():
             said.append(d.msg.text())
-            d.reject()
-    soon(0, step)
+    During(login_win, work)
     return said
 
 
@@ -229,19 +271,15 @@ def test_login_again_with_a_reset_password(srv, a, ui):  # noqa: F811
     srv.auth.reset_password(SYSTEM, a.client.user["id"], "first-pass-1")
     new = "second-pass-2"
 
-    def fill():
-        got = logins()
-        if not got:
-            return soon(10, fill)
-        d = got[0]
+    def fill(d):
         d.pw.setText("first-pass-1")
         d.ok.click()
         assert d.new.isVisible() and not d.pw.isVisible()
         d.new.setText(new)
         d.new2.setText(new)
         d.ok.click()
-    soon(0, fill)
-    assert a.save("issues", issue())[0]
+    with During(login_win, fill):
+        assert a.save("issues", issue())[0]
     assert srv.auth.login("kim", new, "")[1]["must_change"] is False
 
 
@@ -258,14 +296,11 @@ def test_background_work_does_not_wait_for_the_login_window(srv, a, ui, qapp):  
     end_sessions(srv)
     got = []
 
-    def during():
-        if not logins():
-            return soon(10, during)
+    def during(d):
         ui.background(a.client, a.store.seq, lambda r, e: got.append(e))
         until(lambda: got, 3)
-        logins()[0].reject()
-    soon(0, during)
-    assert not a.save("issues", issue())[0]
+    with During(login_win, during):
+        assert not a.save("issues", issue())[0]
     assert isinstance(got[0], NeedLogin)
 
 
@@ -395,10 +430,7 @@ def test_start_must_change(srv, start):
     srv.auth.create_user(SYSTEM, "new1", "새사람", "editor", "first-pass-1")
     seen = []
 
-    def go():
-        if not logins():
-            return soon(10, go)
-        d = logins()[0]
+    def go(d):
         d.name.setText("new1")
         d.pw.setText("first-pass-1")
         d.ok.click()
@@ -407,8 +439,8 @@ def test_start_must_change(srv, start):
             d.new2.setText(two)
             d.ok.click()
             seen.append(d.msg.text())
-    soon(0, go)
-    out = start()
+    with During(login_win, go):
+        out = start()
     assert "새사람 (작성자)" in out["title"]
     assert seen[0] == "두 비밀번호가 다릅니다." and "8~200자" in seen[1] and "지금과 다른" in seen[2]
 
@@ -705,15 +737,14 @@ def test_admin_adds_and_resets(srv, boss):  # noqa: F811
     p.btn["add"].click()
     assert srv.auth.login("new1", "first-pass-1", "")[1]["must_change"] and not p.add_id.text() and "save:new1" in p.btn
 
-    def fill():
-        d = p.dlg
+    def fill(d):
         d.pw.setText("abc")
         d.ok.click()
         assert "8~200자" in d.msg.text()
         d.pw.setText("other-pass-1")
         d.ok.click()
-    soon(50, fill)
-    p.btn["reset:new1"].click()
+    with During(lambda: p.dlg, fill):
+        p.btn["reset:new1"].click()
     assert srv.auth.login("new1", "other-pass-1", "")[1]["must_change"]
 
 
@@ -724,14 +755,12 @@ def test_admin_locked_later_keeps_what_was_typed(srv, boss, ok):  # noqa: F811
     lock_again(srv)
     p.rows[uid(srv, "kim")][0].setText("김새")
 
-    def fill():
+    def fill(d):
         if ok:
-            p.dlg.pw.setText(srv.pw["boss"])
-            p.dlg.ok.click()
-        else:
-            p.dlg.reject()
-    soon(100, fill)
-    p.btn["save:kim"].click()
+            d.pw.setText(srv.pw["boss"])
+            d.ok.click()
+    with During(lambda: p.dlg, fill):
+        p.btn["save:kim"].click()
     assert srv.rows("SELECT name FROM users WHERE username='kim'")[0]["name"] == ("김새" if ok else "김")
     assert p.rows[uid(srv, "kim")][0].text() == "김새"
 
@@ -851,16 +880,15 @@ def test_connect_from_settings(srv, solo, tmp_path, monkeypatch):  # noqa: F811
     d = solo.local_dir
     before = (d / "qis.db").read_bytes()
 
-    def fill():
-        g = p.pane.dlg
+    def fill(g):
         for url, say_ in (("", "주소"), ("http://qis.example", "https://"), ("http://127.0.0.1:9", "연결할 수 없습니다")):
             g.url.setText(url)
             g.ok.click()
             assert say_ in g.msg.text() and not (d / "server.json").exists()
         g.url.setText(f"http://127.0.0.1:{srv.gate.port}/")
         g.ok.click()
-    soon(50, fill)
-    p.pane.btn["connect"].click()
+    with During(lambda: p.pane.dlg, fill):
+        p.pane.btn["connect"].click()
     assert json.loads((d / "server.json").read_text("utf-8")) == {"url": f"http://127.0.0.1:{srv.gate.port}", "ca": ""}
     assert "다시 켜면" in told[0] and (d / "qis.db").read_bytes() == before
     until(lambda: solo._closed)
@@ -919,11 +947,11 @@ def test_first_run_connects(srv, tmp_path, qapp):  # noqa: F811
     from qis.ui.firstrun_dlg import FirstRunDialog
     d = FirstRunDialog(tmp_path / "new")
 
-    def fill():
-        d.dlg.url.setText(f"http://127.0.0.1:{srv.gate.port}")
-        d.dlg.ok.click()
-    soon(50, fill)
-    d.server_btn.click()
+    def fill(g):
+        g.url.setText(f"http://127.0.0.1:{srv.gate.port}")
+        g.ok.click()
+    with During(lambda: d.dlg, fill):
+        d.server_btn.click()
     assert d.result() == QDialog.Accepted and C.load(tmp_path / "new")["url"].endswith(str(srv.gate.port))
     assert not (tmp_path / "new" / "qis.db").exists()
 
@@ -969,16 +997,13 @@ def test_local_api_during_the_login_window(srv, a, ui, tmp_path):  # noqa: F811
     s.start()
     got = []
 
-    def during():
-        if not logins():
-            return soon(10, during)
+    def during(d):
         t = threading.Thread(target=lambda: got.append(ask(s.port, "/api/v1/defects")[0]))
         t.start()
         t.join(5)
-        logins()[0].reject()
     end_sessions(srv)
-    soon(0, during)
-    assert not a.save("issues", issue())[0]
+    with During(login_win, during):
+        assert not a.save("issues", issue())[0]
     s.stop()
     assert got == [503]
 
@@ -1032,7 +1057,7 @@ def test_form_stays_until_logged_in_again(srv, win, monkeypatch):  # noqa: F811
     f = DefectForm(m.db, m.writer, rid, m.page("defect"))
     seen = []
 
-    def go():
+    def go(_):
         f.w["qty"].setText("77")
         f._set("qty", "77")
         end_sessions(srv)
@@ -1042,8 +1067,8 @@ def test_form_stays_until_logged_in_again(srv, win, monkeypatch):  # noqa: F811
         answer("", srv.pw["kim"])
         f.save_btn.click()
         seen.append(f.isVisible())
-    soon(50, go)
-    assert f.exec() == QDialog.Accepted
+    with During(lambda: f if f.isVisible() else None, go):
+        assert f.exec() == QDialog.Accepted
     assert seen[0][:2] == (True, "77") and "다시 로그인" in seen[0][2] and seen[0][3].endswith("다시 로그인 필요") and seen[1] is False
     assert str(srv.rec("defects", rid)["qty"]) == "77" and m.windowTitle().endswith("(작성자)")
     f.deleteLater()
@@ -1056,12 +1081,557 @@ def test_role_raised_needs_a_new_start(srv, win):  # noqa: F811
     assert m.writer is None and "(조회)" in m.windowTitle()
 
 
-def test_nothing_secret_in_logs(srv, a, ui, caplog):  # noqa: F811
+def test_new_start_after_the_role_was_raised(srv, start):
+    srv.auth.update_user(SYSTEM, uid(srv, "view"), None, "editor", None)
+    answer("view", srv.pw["view"])
+    got = []
+    out = start(lambda m: got.append(m.writer))
+    assert "박 (작성자)" in out["title"] and got[0] is not None
+
+
+def test_nothing_secret_in_logs_or_texts(srv, win, caplog, monkeypatch):  # noqa: F811
+    """틀린 로그인 · 맞는 로그인 · 비밀번호 바꾸기 · 관리자 화면 열기 · 초기화 — 비밀번호와 열쇠가 로그에도 화면의 글에도 없음."""
+    from qis.ui.pages.defect_form import save_changes
+    secret, seen = {srv.pw["boss"], "wrong-password", "second-pass-2", "other-pass-1", "short"}, []
     with caplog.at_level(0):
+        m = win("boss")
+        secret.add(m.client._who[0])
+
+        def save(rid):
+            seen.append(save_changes(m.db, m.writer, [("issues", rid, issue(rid))])[1])
+            secret.add(m.client._who[0])
         end_sessions(srv)
-        token = a.client._who[0]
-        answer("", "wrong-password")
-        a.save("issues", issue())
+        seen.append(answer("", "wrong-password"))
+        save("i1")
+        seen.append(answer("", srv.pw["boss"]))
+        save("i1")
+        assert has(srv, "i1") == 1
+        m.go("data")
+        m.page("data").go_tab("server")
+        pane = m.page("data").pane
+        for old, new in (("wrong-password", "second-pass-2"), (srv.pw["boss"], "short"), (srv.pw["boss"], "second-pass-2")):
+            pane.old.setText(old)
+            pane.new.setText(new)
+            pane.new2.setText(new)
+            pane.btn["pw"].click()
+            seen.append(labels(pane))
+        m.go("admin")
+        p = m.page("admin")
+        for pw in ("wrong-password", "second-pass-2"):
+            p.pw.setText(pw)
+            p.btn["open"].click()
+            seen.append(labels(p))
+        assert p.rows
+
+        def fill(d):
+            for pw in ("short", "other-pass-1"):
+                d.pw.setText(pw)
+                d.ok.click()
+                seen.append(labels(d))
+        with During(lambda: p.dlg, fill):
+            p.btn["reset:kim"].click()
+        seen.append(labels(p) + m.windowTitle())
         srv.gate.close()
-        a.save("issues", issue())
-    assert "wrong-password" not in caplog.text and token not in caplog.text
+        save("i2")
+        srv.gate.open()
+    assert caplog.text and srv.auth.login("kim", "other-pass-1", "")
+    text = caplog.text + "".join(str(r.__dict__) for r in caplog.records) + str(seen)
+    assert not [x for x in secret if x in text]
+
+
+# ---------------------------------------------------------------- 기다리는 동안 친 글
+class Held:
+    """서버의 답 하나를 붙잡아 둠 (go 를 켤 때까지)."""
+
+    def __init__(self, sec=10):
+        self.here, self.go, self.sec = threading.Event(), threading.Event(), sec
+
+    def __call__(self, forward):
+        out = forward()
+        self.here.set()
+        self.go.wait(self.sec)
+        return out
+
+
+def when(ok, fn):
+    """ok() 가 참이 되면 fn(). 기다리는 고리 안에서도 돎."""
+    def step():
+        if ok():
+            try:
+                fn()
+            except BaseException as e:  # noqa: BLE001
+                SLOT.append(e)
+        else:
+            soon(5, step)
+    soon(0, step)
+
+
+@pytest.fixture()
+def report(srv, win):  # noqa: F811
+    """보고서의 검토 의견 칸에 쓰는 중."""
+    m = win()
+    m.show()
+    m.activateWindow()
+    m.go("report")
+    rep = m.built("report")
+    rep.rev_issues.setFocus()
+    until(lambda: QApplication.focusWidget() is rep.rev_issues and not m._pulling)
+    srv.gate.seen.clear()
+    return m, rep
+
+
+def stored(srv, rep):  # noqa: F811
+    got = [json.loads(r["data"]) for r in srv.rows("SELECT data FROM records WHERE coll='reviews' AND deleted=0")]
+    return next((x["issues"] for x in got if x["month"] == rep._rev_shown), None)
+
+
+def test_typing_goes_on_during_the_review_save(srv, report):  # noqa: F811
+    """저절로 하는 저장이 오래 걸려도 창이 뜨지 않고, 치던 글이 칸에도 서버에도 빠짐없이."""
+    m, rep = report
+    held, seen = Held(3), []
+    srv.gate.plan = [("/api/sync", held)]
+    QI.keys(m.windowHandle(), "A")
+
+    def more():
+        QI.keys(m.windowHandle(), "BCDE")
+        when(lambda: rep.rev_issues.toPlainText() == "ABCDE", last)
+
+    def last():
+        QI.keys(m.windowHandle(), "FGHIJ")
+        soon(700, lambda: (seen.append((wait_win(), QApplication.focusWidget() is rep.rev_issues, rep.rev_unsaved(), rep.rev_issues.toPlainText())), held.go.set()))
+    when(held.here.is_set, more)
+    until(lambda: seen and not rep.rev_unsaved())
+    assert seen == [(None, True, True, "ABCDEFGHIJ")]
+    assert rep.rev_issues.toPlainText() == "ABCDEFGHIJ" == stored(srv, rep)
+    assert [json.loads(x[3])["changes"][0]["data"]["issues"] for x in srv.gate.paths()] == ["A", "ABCDEFGHIJ"]
+
+
+def test_review_save_in_flight_then_redraw_and_close(srv, report):  # noqa: F811
+    """보내는 사이 다시 그려도 쓰던 글이 보이고, 닫으면 앞의 저장을 기다린 뒤 나머지까지 저장."""
+    m, rep = report
+    held = Held(5)
+    srv.gate.plan = [("/api/sync", held)]
+    QI.keys(m.windowHandle(), "A")
+    until(held.here.is_set)
+    rep._rev_fill()
+    assert rep.rev_issues.toPlainText() == "A"
+    rep.rev_issues.setFocus()
+    rep.rev_issues.moveCursor(rep.rev_issues.textCursor().MoveOperation.End)
+    QI.keys(m.windowHandle(), "B")
+    until(lambda: rep.rev_issues.toPlainText() == "AB")
+    soon(200, held.go.set)
+    m.close()
+    assert not m.isVisible() and stored(srv, rep) == "AB" and not rep.rev_unsaved()
+
+
+def test_other_save_during_the_review_save(srv, report):  # noqa: F811
+    from qis.ui.pages.defect_form import save_changes
+    m, rep = report
+    held = Held(5)
+    srv.gate.plan = [("/api/sync", held)]
+    QI.keys(m.windowHandle(), "A")
+    until(held.here.is_set)
+    soon(100, held.go.set)
+    assert save_changes(m.db, m.writer, [("issues", "i1", issue("i1"))])[0]
+    until(lambda: not rep.rev_unsaved())
+    m.setFocus()
+    m.check()
+    until(lambda: not m._pulling)
+    assert has(srv, "i1") and stored(srv, rep) == "A" == rep.rev_issues.toPlainText() and m.db.seq == m.store.seq()
+    assert m.db.by_id("issues", "i1") and len(srv.gate.paths()) == 2
+
+
+@pytest.mark.parametrize("why", ["down", "login"])
+def test_review_save_that_fails_keeps_the_text(srv, report, why):  # noqa: F811
+    m, rep = report
+    if why == "down":
+        srv.gate.close()
+    else:
+        end_sessions(srv)
+    QI.keys(m.windowHandle(), "AB")
+    until(lambda: "저장하지 못했습니다" in rep.status_msg.text())
+    assert not logins() and wait_win() is None and QApplication.focusWidget() is rep.rev_issues
+    assert rep.rev_unsaved() and rep.rev_issues.toPlainText() == "AB"
+    assert m.windowTitle().endswith(" · 다시 로그인 필요" if why == "login" else " · 서버에 연결할 수 없음")
+    if why == "down":
+        srv.gate.open()
+        QI.keys(m.windowHandle(), "C")
+        until(lambda: not rep.rev_unsaved())
+    else:
+        answer("", srv.pw["kim"])
+        m.go("report")                                              # 다음에 누른 것에서 묻고 이어서 저장
+    assert stored(srv, rep).startswith("AB") and m.windowTitle().endswith("(작성자)")
+
+
+def test_text_typed_during_a_wait_reaches_the_box(srv, a, ui, qapp):  # noqa: F811
+    """기다리는 창이 뜨기 전 · 뜬 뒤, 창에 친 것 · 기다리는 창에 친 것이 모두 쓰던 칸에 차례대로."""
+    d = QDialog()
+    v = QVBoxLayout(d)
+    one, two, ok = QPlainTextEdit(tabChangesFocus=True), QLineEdit(), QPushButton("저장", default=True)
+    clicks = []
+    ok.clicked.connect(lambda: clicks.append(1))
+    for x in (one, two, ok):
+        v.addWidget(x)
+    d.show()
+    d.activateWindow()
+    one.setFocus()
+    until(lambda: QApplication.focusWidget() is one)
+    held, seen = Held(), []
+    srv.gate.plan = [("/api/sync", held)]
+    QI.keys(d.windowHandle(), "A")
+    qapp.processEvents()
+
+    def after():
+        w = wait_win()
+        seen.append((QApplication.focusWidget() is one, w.isActiveWindow()))
+        QI.keys(d.windowHandle(), "D\x1b")
+        QI.keys(w.windowHandle(), "E\bF\n")
+        QI.keys(d.windowHandle(), "\tG\nH")
+        QI.click(ok)
+        held.go.set()
+    when(held.here.is_set, lambda: (QI.keys(d.windowHandle(), "BC"), when(wait_win, after)))
+    assert a.save("issues", issue())[0]
+    qapp.processEvents()
+    assert seen == [(True, False)]                                  # 한글을 만들던 칸이 포커스를 잃지 않음
+    assert (one.toPlainText(), two.text()) == ("ABCDF\n", "GH") and not clicks and d.isVisible()
+    d.close()
+    d.deleteLater()
+
+
+def test_text_typed_while_a_form_is_saved(srv, win, monkeypatch):  # noqa: F811
+    """진짜 불량 창: 저장을 누르고 이어서 침. 저장이 거부돼 창이 남으면 친 글이 칸에 있음."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from qis.ui.pages.defect_form import DefectForm
+    monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *x: None))
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *x: None))
+    m = win()
+    m.show()
+    f = DefectForm(m.db, m.writer, m.db.defects[0]["id"], m.page("defect"))
+    f.show()
+    f.activateWindow()
+    box = f.w["qty"]
+    box.setFocus()
+    box.setText("1")
+    until(lambda: QApplication.focusWidget() is box)
+    held = Held()
+
+    def refuse(forward):
+        held(lambda: b"")
+        return say(503, b'{"error": "busy", "message": "x"}')(forward)
+    srv.gate.plan = [("/api/sync", refuse)]
+    when(held.here.is_set, lambda: (QI.keys(f.windowHandle(), "23"),
+                                    when(wait_win, lambda: (QI.keys(f.windowHandle(), "4"), QI.keys(wait_win().windowHandle(), "5"), held.go.set()))))
+    assert not f.save()
+    assert box.text() == "12345" and f.isVisible()
+    f.done(0)
+    f.deleteLater()
+
+
+def test_composed_text_during_a_wait(srv, a, ui, qapp):  # noqa: F811
+    """한글은 글쇠가 아니라 따로 (QInputMethodEvent) 칸에 바로 옴 — 글쇠와 차례가 바뀌지 않음."""
+    from PySide6.QtGui import QInputMethodEvent
+    box = QLineEdit()
+    box.show()
+    box.activateWindow()
+    box.setFocus()
+    until(lambda: QApplication.focusWidget() is box)
+
+    def made(t):
+        e = QInputMethodEvent()
+        e.setCommitString(t)
+        QApplication.sendEvent(QApplication.focusObject(), e)
+    held = Held()
+    srv.gate.plan = [("/api/sync", held)]
+    # offscreen 은 '포커스를 받지 않음' 표시를 따르지 않아 창이 뜨며 가져감 — 바로 돌려받는지까지 봄
+    when(held.here.is_set, lambda: when(lambda: wait_win() and QApplication.focusObject() is box, lambda: (made("안녕"), held.go.set())))
+    assert a.save("issues", issue())[0]
+    QI.keys(box.windowHandle(), " ")
+    qapp.processEvents()
+    made("하")
+    assert box.text() == "안녕 하"
+    box.close()
+    box.deleteLater()
+
+
+def test_second_click_is_not_a_second_save(srv, a, ui, qapp):  # noqa: F811
+    """기다리는 창이 뜨기도 전에 (0.3초) 한 번 더 누름."""
+    w = QWidget()
+    v = QVBoxLayout(w)
+    b1, n = QPushButton("저장"), []
+    v.addWidget(b1)
+
+    def save():
+        n.append(a.save("issues", issue(f"i{len(n)}"))[0])
+    b1.clicked.connect(save)
+    w.show()
+    held = Held()
+    srv.gate.plan = [("/api/sync", held)]
+    when(held.here.is_set, lambda: (QI.click(b1), held.go.set()))
+    QI.click(b1)
+    qapp.processEvents()
+    turn(qapp, 0.1)
+    assert n == [True] and len(srv.gate.paths()) == 1
+    QI.click(b1)
+    qapp.processEvents()
+    assert n == [True, True]
+    w.close()
+    w.deleteLater()
+
+
+# ---------------------------------------------------------------- 뒤에서 읽은 것을 넣다가 난 오류
+@pytest.mark.parametrize("where", ["read", "take", "show", "flush"])
+def test_error_while_applying_does_not_stop_the_checks(srv, win, b, monkeypatch, caplog, where):  # noqa: F811
+    from qis.ui import main_window as MW
+    m = win()
+    m.go("report" if where == "flush" else "issue")
+    rep = m.built("report")
+    assert b.save("issues", issue("ix9"))[0]
+
+    def broken(*x, **k):
+        raise ValueError("숨길 내용")
+    with monkeypatch.context() as mp:
+        if where == "read":
+            mp.setattr(MW.Db, "from_store", broken)
+        elif where == "flush":
+            from qis.ui.pages import report as RP
+            rep._rev_pending[rep._rev_shown] = {"issues": "쓰던 글"}
+            mp.setattr(RP.DR, "review_change", broken)
+        else:
+            mp.setattr(m, "_" + where, broken)
+        m.check()
+        until(lambda: not m._pulling)
+        assert m.windowTitle().endswith(" · 새 내용을 읽지 못함")
+        assert "ValueError" in caplog.text and "숨길 내용" not in caplog.text
+    shown = []
+    real = m._show
+    monkeypatch.setattr(m, "_show", lambda: (shown.append(1), real()))
+    m.check()
+    until(lambda: not m._pulling)
+    assert m.db.by_id("issues", "ix9") and shown and m.windowTitle().endswith("(작성자)")
+    if where == "flush":
+        assert stored(srv, rep) == "쓰던 글"
+
+
+# ---------------------------------------------------------------- 켜는 사이에 끊김
+def test_start_asks_only_once(srv, start):
+    """로그인하며 받은 기록으로 첫 화면을 만듦 — 한 번 더 묻지 않음."""
+    answer("kim", srv.pw["kim"])
+    got = []
+    start(lambda m: got.extend(x[1].partition("?")[0] for x in srv.gate.seen))
+    assert got.count("/api/changes") == 1 and "/api/seq" not in got
+
+
+def test_start_server_drops_after_login(srv, start, monkeypatch):
+    from qis import __main__ as M
+    from qis.domain import Db
+    asked, n, real = [], [], Db.from_store
+
+    def make(*x, **k):
+        n.append(1)
+        if len(n) == 1:
+            raise Offline(RC.T_DOWN)
+        return real(*x, **k)
+    monkeypatch.setattr(Db, "from_store", make)
+    monkeypatch.setattr(M, "SERVER_ASK", [lambda text: asked.append(text) or "retry"])
+    said = answer("kim", srv.pw["kim"])
+    out = start()
+    assert "김 (작성자)" in out["title"] and len(asked) == 1 and RC.T_DOWN in asked[0]
+    assert len(said) == 1 and len(srv.gate.paths("/api/login")) == 1                        # 다시 로그인하지 않음
+    n.clear()
+    monkeypatch.setattr(M, "SERVER_ASK", [lambda text: ""])
+    answer("kim", srv.pw["kim"])
+    out.pop("title")
+    out = start(lambda m: pytest.fail("열리면 안 됨"))
+    assert out["code"] == 0 and "title" not in out
+
+
+# ---------------------------------------------------------------- 비밀번호 칸
+def test_lost_answer_to_the_forced_change(srv, ui, qapp):  # noqa: F811
+    """새 비밀번호는 들어갔는데 답을 잃음 — 로그인 칸으로 돌아가 새 비밀번호로."""
+    from qis.ui.login_dlg import LoginDialog
+    srv.auth.create_user(SYSTEM, "new1", "새사람", "editor", "first-pass-1")
+    c = Client(f"http://127.0.0.1:{srv.gate.port}")
+    ui.install(c)
+    d = LoginDialog(c)
+    d.show()
+    d.name.setText("new1")
+    d.pw.setText("first-pass-1")
+    d.ok.click()
+    srv.gate.plan = [("/api/password", lose())]
+    d.new.setText("second-pass-2")
+    d.new2.setText("second-pass-2")
+    d.ok.click()
+    assert "이미 바뀌었을 수 있습니다" in d.msg.text() and d.pw.isVisible() and not d.new.isVisible() and d.name.text() == "new1"
+    assert d.ok.text() == "로그인" and not d.help.isVisible() and not d._old
+    d.pw.setText("second-pass-2")
+    d.ok.click()
+    assert d.result() == QDialog.Accepted and c.user["must_change"] is False
+    d.deleteLater()
+
+
+def test_passwords_do_not_stay_in_the_fields(srv, win):  # noqa: F811
+    m = win("boss")
+    m.show()
+    m.go("data")
+    m.page("data").go_tab("server")
+    pane = m.page("data").pane
+    boxes = (pane.old, pane.new, pane.new2)
+
+    def fill(*x):
+        for e, t in zip(boxes, x):
+            e.setText(t)
+    for x in (("wrong", "second-pass-2", "second-pass-2"), ("wrong", "second-pass-2", "other")):
+        fill(*x)
+        pane.btn["pw"].click()
+        assert not any(e.text() for e in boxes)
+    srv.gate.plan = [("/api/password", lose())]
+    fill(srv.pw["boss"], "second-pass-2", "second-pass-2")
+    pane.btn["pw"].click()
+    assert "이미 바뀌었을 수 있습니다" in pane.msg.text() and not any(e.text() for e in boxes)
+    fill("a", "b", "c")
+    m.go("admin")
+    assert not any(e.text() for e in boxes)
+    p = m.page("admin")
+    p.pw.setText("쓰던 비밀번호")
+    m.go("issue")
+    m.go("admin")
+    assert not p.pw.text()
+    p.pw.setText("second-pass-2")
+    p.btn["open"].click()
+    p.add_id.setText("new1")
+    p.add_name.setText("새사람")
+    p.add_pw.setText("short")
+    p.btn["add"].click()
+    assert "8~200자" in p.msg.text() and not p.add_pw.text() and (p.add_id.text(), p.add_name.text()) == ("new1", "새사람")
+    p.add_pw.setText("first-pass-1")
+    m.go("issue")
+    m.go("admin")
+    assert not p.add_pw.text() and p.add_id.text() == "new1"
+
+
+# ---------------------------------------------------------------- 변경 이력: 지금의 권한 · 사용자를 바꾼 내용
+@pytest.mark.parametrize("role", ["editor", "viewer"])
+def test_audit_follows_the_role_of_now(srv, win, role):  # noqa: F811
+    """켤 때는 관리자였지만 그사이 내려감 — 오류 대신 기록 하나씩 보는 화면으로."""
+    from qis.ui.pages.audit_dlg import AuditDialog
+    m = win("boss")
+    srv.auth.update_user(SYSTEM, uid(srv, "lee"), None, "admin", None)
+    srv.auth.update_user(SYSTEM, m.user["id"], None, role, None)
+    d = AuditDialog(m.client, m, m.db)
+    assert "불러오지 못했습니다" not in d.count.text() and not d.items and not d.pick.isHidden() and d.coll.findData("users") < 0
+    d.coll.setCurrentIndex(d.coll.findData("defects"))
+    d.search()
+    assert d.pick.count() and d.items
+    d.deleteLater()
+
+
+def test_audit_role_after_a_refused_save(srv, win):  # noqa: F811
+    from qis.ui.pages.audit_dlg import AuditDialog
+    from qis.ui.pages.defect_form import save_changes
+    m = win("boss")
+    srv.auth.update_user(SYSTEM, uid(srv, "lee"), None, "admin", None)
+    srv.auth.update_user(SYSTEM, m.user["id"], None, "viewer", None)
+    assert not save_changes(m.db, m.writer, [("issues", "i1", issue("i1"))])[0]
+    srv.gate.seen.clear()
+    d = AuditDialog(m.client, m, m.db)
+    assert not srv.gate.paths("/api/audit") and not d.pick.isHidden()
+    d.deleteLater()
+
+
+def test_audit_shows_user_changes_in_words(srv, boss, tmp_path, monkeypatch):  # noqa: F811
+    from qis.ui.pages import audit_dlg as AD
+    m, p = boss
+    u = srv.auth.create_user(SYSTEM, "new1", "새사람", "editor", "first-pass-1")
+    srv.auth.update_user(SYSTEM, u["id"], "헌사람", "viewer", None)
+    srv.auth.update_user(SYSTEM, u["id"], None, None, False)
+    srv.auth.update_user(SYSTEM, u["id"], None, "admin", True)
+    srv.auth.reset_password(SYSTEM, u["id"], "first-pass-2")
+    d = AD.AuditDialog(m.client, m, m.db)
+    d.coll.setCurrentIndex(d.coll.findData("users"))
+    d.q.setText("new1")
+    d.search()
+    want = ["", "권한: 조회 → 관리자 · 상태: 중지 → 사용", "상태: 사용 → 중지", "이름: 새사람 → 헌사람 · 권한: 작성자 → 조회", "권한: 작성자"]
+    assert [AD.AU.changes(x) for x in d.items] == want
+    f = tmp_path / "x.csv"
+    monkeypatch.setattr(AD, "PICK_SAVE", [lambda *x: str(f)])
+    d.save_csv()
+    import csv
+    with open(f, encoding="utf-8-sig", newline="") as fh:
+        assert [x[5] for x in csv.reader(fh)][1:] == want
+    d.deleteLater()
+
+
+# ---------------------------------------------------------------- 12시간 쓰지 않으면 다시 로그인
+@pytest.fixture()
+def hours(srv, monkeypatch):  # noqa: F811
+    """서버의 시계를 돌림."""
+    from datetime import timedelta
+    real, at = srv.auth._clock, [0.0]
+    monkeypatch.setattr(srv.auth, "_clock", lambda: real() + timedelta(hours=at[0]))
+
+    def go(n):
+        at[0] += n
+    return go
+
+
+def test_idle_program_is_logged_out(srv, win, hours):  # noqa: F811
+    """켜 두기만 하면 (20초마다의 확인 · 조회 API) 12시간 뒤 로그인이 끝남. 제목으로 알리고 다음에 누를 때 물음."""
+    m = win()
+    for _ in range(2):
+        hours(5)
+        m.check()
+        until(lambda: not m._pulling)
+        assert m.client.fetch("/api/v1/defects", {})[0] == 200
+    hours(2.1)
+    m.check()
+    until(lambda: not m._pulling)
+    assert m.windowTitle().endswith(" · 다시 로그인 필요") and not logins()
+    assert m.client.fetch("/api/v1/defects", {}) == (503, {"error": "unavailable", "message": RC.T_LOGIN})
+    said = answer("", srv.pw["kim"])
+    m.go("issue")
+    assert said == [("kim", False)] and m.windowTitle().endswith("(작성자)") and m.client.fetch("/api/v1/defects", {})[0] == 200
+
+
+def test_what_a_person_does_extends_the_login(srv, report, hours):  # noqa: F811
+    m, rep = report
+    for t, act in enumerate((lambda: m.go("issue"), lambda: m.client.get("/api/audit", coll="issues", id="x"), lambda: m.go("report"))):
+        hours(7)
+        act()
+        assert m.windowTitle().endswith("(작성자)"), t
+    hours(7)
+    rep.rev_issues.setFocus()
+    QI.keys(m.windowHandle(), "A")                                  # 저절로 저장되지만 사람이 쓴 글
+    until(lambda: stored(srv, rep) == "A" and not rep.rev_unsaved())
+    hours(7)
+    m.go("issue")
+    assert m.windowTitle().endswith("(작성자)")
+
+
+def test_idle_with_a_form_open(srv, win, hours):  # noqa: F811
+    """쓰던 창을 열어 둔 채 12시간 — 창과 입력은 그대로, 저장을 누르면 묻고 이어서 저장."""
+    from qis.ui.pages.defect_form import DefectForm
+    m = win()
+    m.show()
+    rid = m.db.defects[0]["id"]
+    f = DefectForm(m.db, m.writer, rid, m.page("defect"))
+    f.show()
+    f.w["qty"].setText("77")
+    f._set("qty", "77")
+    hours(13)
+    m.check()
+    assert f.isVisible() and not logins()
+    said = answer("", srv.pw["kim"])
+    assert f.save()
+    assert said == [("kim", False)] and str(srv.rec("defects", rid)["qty"]) == "77"
+    f.deleteLater()
+
+
+def test_quiet_requests_say_so(srv, a):  # noqa: F811
+    srv.gate.seen.clear()
+    a.store.seq()
+    with a.client.quiet():
+        a.store.seq()
+    with a.client.quiet(person=True):
+        a.store.seq()
+    assert ["x-qis-idle: 1" in x[2].lower() for x in srv.gate.seen] == [False, True, False]

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
 from ...remote import Client, RemoteError, config
 from ...shared import ROLES
 from .. import waiting
-from ..login_dlg import T_TWO, pw_edit
+from ..login_dlg import T_TWO, pw_edit, T_MAYBE
 from .shared_tab import _ask, _tell
 
 T_OFF = "지금은 이 PC 에서 혼자 씁니다. 회사에 QIS 서버가 있으면 연결해서 여러 PC 에서 함께 쓸 수 있습니다."
@@ -161,17 +161,26 @@ class ServerPane(QWidget):
 
     def change_pw(self) -> None:
         old, new, two = self.old.text(), self.new.text(), self.new2.text()
+        self._forget()
         if new != two:
             self._say(T_TWO)
             return
         try:
             self.client.change_password(old, new)
         except RemoteError as e:
-            self._say(str(e))
+            self._say(T_MAYBE if e.unsure else str(e))
             return
+        self._say("비밀번호를 바꿨습니다.")
+
+    def _forget(self) -> None:
         for e in (self.old, self.new, self.new2):
             e.clear()
-        self._say("비밀번호를 바꿨습니다.")
+
+    def hideEvent(self, e) -> None:  # noqa: N802
+        """다른 화면으로 가면 넣던 비밀번호를 남기지 않음 (창을 내린 것은 그대로)."""
+        super().hideEvent(e)
+        if self.client is not None and not e.spontaneous():
+            self._forget()
 
     def _say(self, text: str) -> None:
         self.msg.setText(text)

@@ -125,13 +125,19 @@ class Client:
         return self.runner(work, what) if self.runner else work()
 
     @contextmanager
-    def quiet(self):
-        """이 스레드의 요청은 다시 로그인하지 않음 (on_login 을 부르지도, 다른 스레드의 로그인을 기다리지도 않음) — 뒤에서 도는 일."""
-        old, self._here.quiet = getattr(self._here, "quiet", False), True
+    def quiet(self, person: bool = False):
+        """이 스레드의 요청은 다시 로그인하지 않음 (on_login 을 부르지도, 다른 스레드의 로그인을 기다리지도 않음) — 뒤에서 도는 일.
+        person: 사람이 한 일 (쓴 글의 저장). 아니면 서버가 로그인을 늘리지 않음 — 켜 두기만 한 프로그램의 로그인은 끝나야 함."""
+        old, self._here.quiet = getattr(self._here, "quiet", ""), "person" if person else "idle"
         try:
             yield self
         finally:
             self._here.quiet = old
+
+    def role_now(self, role: str) -> None:
+        """로그인한 뒤 권한이 바뀐 것을 알게 됨."""
+        token, user = self._who
+        self._who = token, {**(user or {}), "role": role}
 
     # ---- 부르는 것 ----
     def check(self) -> None:
@@ -199,7 +205,7 @@ class Client:
         return self.run(lambda: self._ask(method, path, parts), "read" if method == "GET" or path == "/api/files/get" else "work")
 
     def _ask(self, method: str, path: str, parts: list[bytes] | None) -> dict:
-        quiet, held, who = getattr(self._here, "quiet", False), self._held, self._who
+        quiet, held, who = getattr(self._here, "quiet", ""), self._held, self._who
         if held and held[0] == threading.get_ident() and not quiet:
             who = held[1]
         try:
@@ -272,6 +278,8 @@ class Client:
             conn.putrequest(method, target, skip_accept_encoding=True)
             for k, v in (("User-Agent", "QIS"), ("Accept-Encoding", "gzip"), ("Connection", "close"), ("X-QIS-Api", str(API))):
                 conn.putheader(k, v)
+            if getattr(self._here, "quiet", "") == "idle":
+                conn.putheader("X-QIS-Idle", "1")
             if token:
                 conn.putheader("Authorization", f"Bearer {token}")
             if parts is not None:

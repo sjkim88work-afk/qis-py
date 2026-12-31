@@ -4669,5 +4669,8 @@
 "전체 변경 이력은 관리자만 볼 수 있습니다": "Only administrators can see the full change history",
 "아이디는 한글 · 영문 · 숫자 · . _ - 로 2~40자": "User name: 2 to 40 letters, digits, . _ -",
 "이미 있는 아이디입니다": "This user name already exists",
-"이름을 확인하세요 (1~{}자)": "Check the name (1 to {} characters)"
+"이름을 확인하세요 (1~{}자)": "Check the name (1 to {} characters)",
+"서버의 답을 받지 못했습니다. 비밀번호가 이미 바뀌었을 수 있습니다 — 새 비밀번호로 해 보고, 안 되면 바꾸기 전의 비밀번호로 하세요.": "No answer from the server. The password may already have been changed — try the new one, and if that fails, the one from before.",
+"· 새 내용을 읽지 못함": "· Could not load new data",
+"저장의 답을 읽지 못했습니다": "Could not read the server's answer to the save"
 }

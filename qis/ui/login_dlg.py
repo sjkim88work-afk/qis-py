@@ -13,6 +13,7 @@ T_AGAIN = "로그인이 끝났습니다. 비밀번호를 넣으면 하던 일이
 T_NEW = "관리자가 정해 준 비밀번호입니다. 앞으로 쓸 비밀번호를 새로 정하세요."
 T_EMPTY = "아이디와 비밀번호를 넣으세요."
 T_TWO = "두 비밀번호가 다릅니다."
+T_MAYBE = "서버의 답을 받지 못했습니다. 비밀번호가 이미 바뀌었을 수 있습니다 — 새 비밀번호로 해 보고, 안 되면 바꾸기 전의 비밀번호로 하세요."
 
 
 def pw_edit(hint: str) -> QLineEdit:
@@ -33,6 +34,7 @@ class LoginDialog(QDialog):
         v.addWidget(QLabel("QIS 품질정보시스템", objectName="title"))
         v.addWidget(QLabel(f"서버: {client.url}", objectName="muted", wordWrap=True, textFormat=Qt.PlainText))
         self.help = QLabel(T_AGAIN, wordWrap=True)
+        self.locked = locked_name
         self.help.setVisible(locked_name)
         v.addWidget(self.help)
         self.name = QLineEdit(username, placeholderText="아이디")
@@ -66,6 +68,10 @@ class LoginDialog(QDialog):
             self.help.show()
             self.ok.setText("비밀번호 바꾸기")
             self.new.setFocus()
+        else:
+            self.help.setText(T_AGAIN)
+            self.help.setVisible(self.locked)
+            self.ok.setText("로그인")
         self._say("")
 
     def _say(self, text: str) -> None:
@@ -106,6 +112,12 @@ class LoginDialog(QDialog):
         try:
             self.client.change_password(self._old, new)
         except RemoteError as e:
+            if e.unsure:                        # 바뀌었는지 모름 — 옛 비밀번호로 되풀이하면 틀린 로그인으로 셈
+                self._old = ""
+                self._step(False)
+                self._say(T_MAYBE)
+                self.pw.setFocus()
+                return
             self._say(str(e))
             self.new.setFocus()
             return
