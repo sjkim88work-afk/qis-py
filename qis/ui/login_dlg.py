@@ -61,17 +61,19 @@ class LoginDialog(QDialog):
             e.setVisible(not new)
         for e in (self.new, self.new2):
             e.setVisible(new)
-        self._say("")
         if new:
             self.help.setText(T_NEW)
             self.help.show()
             self.ok.setText("비밀번호 바꾸기")
             self.new.setFocus()
+        self._say("")
 
     def _say(self, text: str) -> None:
         self.msg.setText(text)
         self.msg.setVisible(bool(text))
-        self.adjustSize()
+        self.layout().activate()                # 여러 줄이 된 글까지 들어가는 높이로
+        w = max(self.width() if self.isVisible() else 0, self.minimumWidth())
+        self.resize(w, self.layout().totalHeightForWidth(w))
 
     def _ok(self) -> None:
         self._change() if self.must else self._login()

@@ -547,8 +547,16 @@ def test_check_does_not_undo_a_save_made_meanwhile(srv, win, b):  # noqa: F811
     m = win()
     from qis.ui.pages.defect_form import save_changes
     assert b.save("issues", issue("ix9"))[0]
-    srv.gate.plan = [("/api/seq", slow(0.3))]
+    read = threading.Event()
+
+    def late(forward):                                              # 저장 전의 내용이 저장보다 늦게 옴
+        out = forward()
+        read.set()
+        time.sleep(0.4)
+        return out
+    srv.gate.plan = [("/api/changes", late)]
     m.check()
+    assert read.wait(5)
     assert save_changes(m.db, m.writer, [("issues", "mine", issue("mine"))])[0]
     until(lambda: not m._pulling)
     assert m.db.by_id("issues", "mine")
