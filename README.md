@@ -70,9 +70,12 @@ qis/
     widgets.py     공통 부품 (패널 · 도구 줄 · 숫자)
     main_window.py 좌측 메뉴 + 본문
     pages/         화면별
+qis_server/        서버 (FastAPI) — 만드는 중 (설치 목록은 requirements-server.txt)
 packaging/         PyInstaller 묶음 설정
 tests/             시험 (fixtures/sample_v6.json = v6 시험 데이터)
 ```
+
+클라이언트 (`qis/`) 와 서버 (`qis_server/`) 를 나누는 중입니다. 서버는 아직 쓸 수 없고, 양쪽이 서로를 부르지 않는지는 `tests/test_boundary.py` 가 확인합니다. 계획: [docs/서버_전환_계획.md](docs/서버_전환_계획.md)
 
 ## 시험
 
