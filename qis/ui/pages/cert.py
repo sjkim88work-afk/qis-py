@@ -1,6 +1,6 @@
 """협력사 인증 현황 — 기준정보의 세부 메뉴 (CertPanel) 와 협력사 하나의 인증을 적는 창 (CertDialog). 판정은 qis/domain/cert.py.
 
-목록은 보완할 협력사 (만료 지남 · 만료일 없음 · 기록 없음) 부터 보인다. 줄을 누르면 그 협력사의 인증 창이 열린다.
+목록은 보완할 협력사 (만료 지남 · 만료일 없음 · 기록 없음) 부터 보인다. 줄을 두 번 누르면 그 협력사의 인증 창이 열린다.
 """
 from __future__ import annotations
 
@@ -53,14 +53,14 @@ class CertPanel(QWidget):
         self.search.textChanged.connect(self._set_q)
         bh.addWidget(self.search)
         bh.addStretch(1)
-        bh.addWidget(QLabel(muted(f"품질 인증 = ISO 9001 · IATF 16949 · 곧 만료 = {C.SOON_DAYS}일 안 · 줄을 누르면 인증을 적는 창이 열립니다")))
+        bh.addWidget(QLabel(muted(f"품질 인증 = ISO 9001 · IATF 16949 · 곧 만료 = {C.SOON_DAYS}일 안 · 줄을 두 번 누르면 인증을 적는 창이 열립니다")))
         pv.addWidget(bar)
         body = QWidget()
         bv = QVBoxLayout(body)
         bv.setContentsMargins(12, 6, 12, 10)
         self.table = _table(HEAD)
         self.table.setObjectName("certs")
-        self.table.cellClicked.connect(lambda r, _c: self.open_row(r))
+        self.table.cellDoubleClicked.connect(lambda r, _c: self.open_row(r))     # 줄은 두 번 눌러 엶 (모든 목록이 같음)
         self.table.cellActivated.connect(lambda r, _c: self.open_row(r))
         bv.addWidget(self.table, 1)
         self.empty = QLabel(objectName="muted")

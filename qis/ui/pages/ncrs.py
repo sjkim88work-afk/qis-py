@@ -163,7 +163,10 @@ class NcrPage(QWidget):
         self.table.setModel(self.proxy)
         self.table.setItemDelegate(HtmlDelegate(self.table))
         self.table.setSortingEnabled(True)
-        self.table.horizontalHeader().setSortIndicatorShown(False)
+        hh0 = self.table.horizontalHeader()
+        hh0.setSortIndicatorShown(True)                 # 어느 열로 정렬했는지 보임 (2026-12-31 사용성 점검)
+        hh0.setSortIndicatorClearable(True)             # 세 번째 누르면 처음 순서로
+        hh0.setSortIndicator(-1, Qt.AscendingOrder)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
@@ -207,7 +210,6 @@ class NcrPage(QWidget):
     def refresh(self) -> None:
         self.period.set_years(n.get("issueDate") for n in self.db.ncrs)
         rows = N.filter_ncrs(self.db, self.current_filter())
-        self.proxy.sort(-1)      # 규칙의 순서(발행일 최근 순)로 되돌림
         self.model.set_rows(rows)
         fit_columns(self.table, C_TITLE, ((C_TITLE, 260), (C_SUP, 160), (C_PART, 200)))   # 남는 너비는 제목 (마감 2)
         fit_rows(self.table)

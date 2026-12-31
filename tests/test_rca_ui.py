@@ -192,7 +192,7 @@ def test_row_click_opens_case(boxes, monkeypatch):  # noqa: F811
     p.f = RL.RcaFilter(status="")
     p.refresh()
     assert p.rows
-    p.table.cellClicked.emit(0, 1)
+    p.table.cellDoubleClicked.emit(0, 1)
     assert opened == [(p.rows[0]["id"], "basic")] and not boxes
     p.show_view("actions")
     p.act_filter("all")
@@ -261,7 +261,7 @@ def test_csv_writes_v6_text(env, tmp_path, monkeypatch, which):
     out.mkdir()
     fn, text = RL.csv_text(db, which)
     monkeypatch.setattr(UR, "ask_csv", lambda parent, default: asked.append(default) or str(out / "x"))
-    p.csv_btns[which].click()
+    p.csv_btns[which].trigger()
     assert asked[0].name == fn and fn.endswith(".csv")
     got = (out / "x.csv").read_bytes()
     assert got == text.encode("utf-8") and got.startswith(b"\xef\xbb\xbf") and b"\n" not in got.replace(b"\r\n", b"")

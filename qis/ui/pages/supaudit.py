@@ -2,7 +2,7 @@
 
 판정 · 번호 · 저장 전 확인은 qis/domain/supaudit.py. 보기 네 가지: 점검 대상 선정 (qis/ui/pages/supcheck.py) · 심사 (한 줄 = 심사 한 번) · 지적 사항 (한 줄 = 지적 하나) ·
 연간 계획 · 실적 (협력사마다 두 줄, 열은 1~12월 — 계획서와 실적을 PDF 로 내고 결재본을 붙임).
-줄을 누르면 심사 창이 열린다. 계획을 등록할 때는 계획 칸만, 심사한 뒤 (계획일이 됐거나 '심사 실적 입력') 에 결과 · 보고서 · 지적 카드가 나온다. 첨부는 창의 '저장' 때 기록과 함께 저장한다.
+줄을 두 번 누르면 심사 창이 열린다. 계획을 등록할 때는 계획 칸만, 심사한 뒤 (계획일이 됐거나 '심사 실적 입력') 에 결과 · 보고서 · 지적 카드가 나온다. 첨부는 창의 '저장' 때 기록과 함께 저장한다.
 """
 from __future__ import annotations
 
@@ -110,7 +110,7 @@ class SupAuditPage(QWidget):
         pv.addWidget(self.ybar)
         t = self.table = _table(9)
         t.setSelectionBehavior(QTableWidget.SelectRows)
-        t.cellClicked.connect(lambda r, _c: self._go(r))
+        t.cellDoubleClicked.connect(lambda r, _c: self._go(r))     # 줄은 두 번 눌러 엶 (모든 목록이 같음)
         t.cellActivated.connect(lambda r, _c: self._go(r))          # Enter
         pv.addWidget(t, 1)
         y = self.ytable = _table(16)

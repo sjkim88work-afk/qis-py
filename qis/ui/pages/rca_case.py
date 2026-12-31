@@ -38,6 +38,7 @@ from .issue_form import _confirm, _reason
 from ..fit import fit_dialog
 from ..grid import FULL, AutoGrid
 from ..widgets import Combo, grow_text
+from ...i18n import josa_ro
 from ..picker import part_picker
 from .rca_new import ask_text
 from ..gone import gone
@@ -665,7 +666,7 @@ class CaseDialog(ActRunner, QDialog):
         r1.addWidget(st)
         self.btns: dict[str, QPushButton] = {}
         for b in h["btns"]:
-            q = QPushButton(b["t"], objectName="primary" if b["act"] == "stageNext" else "")
+            q = QPushButton(josa_ro(b["t"]), objectName="primary" if b["act"] == "stageNext" else "")
             fn = {"prog": self.open_prog, "report": self.report, "stagePrev": self.stage_prev,
                   "reopen": lambda: self.reopen(""), "stageNext": self.stage_next}[b["act"]]
             q.clicked.connect(lambda _=False, fn=fn: fn())

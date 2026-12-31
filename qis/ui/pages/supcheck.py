@@ -1,6 +1,6 @@
 """점검 대상 선정 — '협력사 심사 · 평가' 화면의 첫 보기. 해마다 협력사를 점수와 조건으로 판정해 방문 · 자체점검 · 보류를 정한다.
 
-판정 · 근거 · 저장 전 확인은 qis/domain/supcheck.py. 줄을 누르면 선정 창, 자체점검 줄의 '진행' 칸을 누르면 자체점검 기록 창 (단계가 다른 입력은 창을 나눔).
+판정 · 근거 · 저장 전 확인은 qis/domain/supcheck.py. 줄을 두 번 누르면 선정 창, 자체점검 줄의 '진행' 칸을 누르면 자체점검 기록 창 (단계가 다른 입력은 창을 나눔).
 방문은 '심사 계획 만들기' 로 협력사 심사의 연간 계획에 들어간다.
 """
 from __future__ import annotations
@@ -86,7 +86,8 @@ class CheckView(QWidget):
         t.setObjectName("supcheck")
         t.setSelectionBehavior(QTableWidget.SelectRows)
         t.setHorizontalHeaderLabels(HEAD)
-        t.cellClicked.connect(self._go)
+        t.cellClicked.connect(lambda r, c: self._go(r, c) if c == C_STATE else None)     # 상태 칸의 '자체점검' 은 한 번
+        t.cellDoubleClicked.connect(lambda r, c: self._go(r, -1))                          # 줄은 두 번 눌러 엶 (모든 목록이 같음)
         t.cellActivated.connect(self._go)
         v.addWidget(t, 1)
         self.empty = QLabel(objectName="muted", alignment=Qt.AlignCenter, wordWrap=True)

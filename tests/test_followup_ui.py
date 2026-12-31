@@ -28,7 +28,9 @@ def test_page(qapp, db, monkeypatch):
     assert [r.id for r in p.model.rows] == [r.id for r in F.rows(db)] == ["late", "rev", "re", "wait"]
     assert "끝나지 않은 협력사 부적합 4건" in p.count.text()
     click(p, 0, U.C_BTN)
-    click(p, 0, U.C_DO)
+    click(p, 0, U.C_DO)                                              # 한 번 누르기는 고르기만
+    assert did == [("ncrNudge", "late")]
+    p.table.doubleClicked.emit(p.model.index(0, U.C_DO))             # 줄은 두 번 눌러 엶
     click(p, 1, U.C_BTN)
     assert did == [("ncrNudge", "late"), ("editNcr", "late", None, "reply"), ("editNcr", "rev", None, "reply")]
     p.table.setCurrentIndex(p.model.index(0, U.C_BTN))

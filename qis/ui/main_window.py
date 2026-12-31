@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLa
 
 from .. import __version__, timing
 from .. import backup as B
+from ..i18n import tr
 from .fit import BODY_MAX, cap_width
 from . import colwidth, lang, theme
 from .flow import FlowRow
@@ -65,6 +66,15 @@ MENU: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 HIDDEN = {"prog": "진행 이력"}     # 메뉴에 없는 화면 — 전체 이력 창 · A3 의 주인 (2026-12-31: 진행 현황 메뉴는 협력사 F/U 의 탭으로 합침)
 ADMIN = ("admin", "관리자")        # 함께 쓰기에서만 (qis/ui/pages/admin.py)
+BADGE_TIP = {                     # 메뉴 옆 빨간 숫자가 세는 것 (2026-12-31 사용성 점검 — 화면에서 알 수 없었음)
+    "fu": "지금 요청할 건과 기한이 지난 건 (협력사 + 내부)",
+    "issue": "분류를 기다리는 이슈",
+    "defect": "귀책 조사 기한이 지난 불량",
+    "qrqc": "빨간 (지연) 항목이 있는 신속대응",
+    "case": "내가 볼 것 · 독촉할 것 · 늦은 조치가 있는 RCA",
+    "insp": "지연 또는 불합격인 정기검사",
+    "saudit": "기한이 지난 협력사 심사 · 점검",
+}
 NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 묶음
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
 PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
@@ -417,6 +427,8 @@ class MainWindow(QMainWindow):
             b.setProperty("top", top)
             b.style().unpolish(b)
             b.style().polish(b)
+        self.help_btn.setText("도움말" if top else "용어 · 도움말")     # 가로 탭은 1280 너비에서 한 줄에 들어가게 짧게
+        self.help_btn.setToolTip("용어 · 도움말" if top else "")
         self.side.setVisible(not top)
         self.top_nav.setVisible(top)
         self._top_widths()
@@ -546,6 +558,9 @@ class MainWindow(QMainWindow):
             if lab is not None:
                 lab.setText(str(n))
                 lab.setVisible(bool(n))
+                tip = tr(BADGE_TIP[k]) + f" — {n}" if n and k in BADGE_TIP else ""     # 숫자가 무엇을 세는지 (풍선 도움말)
+                lab.setToolTip(tip)
+                self.buttons[k].setToolTip(tip)
         if self.nav_top:
             self._top_widths()
 
