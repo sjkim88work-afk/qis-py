@@ -29,7 +29,7 @@ from ..fit import fit_dialog
 from ..flow import FlowRow
 from ..period import PeriodPick
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
-from ..widgets import Combo, list_panel, page, segment, toolbar
+from ..widgets import Combo, list_panel, page, segment, toolbar, NoteLabel
 from ..theme import T
 from .chart import Chart
 
@@ -343,7 +343,7 @@ class SupPage(QWidget):
         self.btn_rl = QPushButton("입고 내역 가져오기 (MES 거래명세서)", objectName="primary")
         self.btn_ri = QPushButton("월별 입고수량 가져오기")
         self.btn_ed = QPushButton("직접 입력·수정")
-        self.btn_sa = QPushButton("+ 협력사")
+        self.btn_sa = QPushButton("+ 협력사 등록")
         for b, fn in ((self.btn_rl, self.import_lines), (self.btn_ri, self.import_months), (self.btn_ed, lambda: self.edit_receipts("")),
                       (self.btn_sa, self.add_sup)):
             b.clicked.connect(lambda _=False, fn=fn: fn())
@@ -356,7 +356,7 @@ class SupPage(QWidget):
         self.btn_x.clicked.connect(self.export_sup)
         bh.addWidget(self.btn_x)
         pv.addWidget(bar)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         self.status_msg.setVisible(False)              # 알림이 없을 때 빈 자리를 남기지 않음
         pv.addWidget(self.status_msg)
         v.addWidget(box)
@@ -431,7 +431,7 @@ class SupPage(QWidget):
             self.rl_v.addItem(lab, x)
         self.rl_q = QLineEdit(placeholderText=RC.RL_SEARCH)
         self.rl_q.setMinimumWidth(200)
-        self.rl_x = QPushButton("엑셀")
+        self.rl_x = QPushButton("엑셀 내보내기")
         self.rl_x.clicked.connect(self.export_lines)
         for wdg in (self.rl_m, self.rl_sup, self.rl_v, self.rl_q, self.rl_x):
             fr.addWidget(wdg)

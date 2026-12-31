@@ -22,7 +22,7 @@ from ..rowfit import fit_rows
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..flow import FlowRow
 from ..period import PeriodPick
-from ..widgets import Combo, EmptyBox, list_panel, page, segment, toolbar
+from ..widgets import Combo, EmptyBox, list_panel, page, segment, toolbar, NoteLabel
 from ..theme import T
 
 COLS = ["발생일", "발생처", "심각도", "부품", "차종", "협력사", "유형", "수량", "처리", "귀책", "비용(원)", "진행 · 다음 할 일", "담당", "상태"]
@@ -233,8 +233,7 @@ class DefectsPage(QWidget):
         self.v_inv.clicked.connect(self._view_changed)
         segment(views, [*self.v_work.values(), self.v_inv])
         views.addStretch(1)
-        self.status_msg = QLabel(objectName="muted")
-        self.status_msg.setWordWrap(True)
+        self.status_msg = NoteLabel(spacer=True)
         views.addWidget(self.status_msg, 2)
         v.addLayout(views)
 

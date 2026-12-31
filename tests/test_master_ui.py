@@ -403,7 +403,7 @@ def test_export_contacts(env):
 # ---- 협력사 품질 화면에서 ----
 def test_sup_page_buttons_open_supplier_dialog(env):
     sp = US.SupPage(env["db"], env["writer"], "")
-    assert sp.btn_sa.text() == "+ 협력사" and sp.btn_sa.isEnabled()
+    assert sp.btn_sa.text() == "+ 협력사 등록" and sp.btn_sa.isEnabled()
     UM.UI_DLG["sup"] = lambda d: (d.ed["name"].setText("품질화면에서"), d.save())
     dlg = sp.add_sup()
     assert dlg.saved and _rec(env["data"], "suppliers", dlg.saved_id)["name"] == "품질화면에서"

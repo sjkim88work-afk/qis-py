@@ -140,8 +140,8 @@ class KpiPage(ActRunner, QWidget):
         bh.addStretch(1)
         self.ids = None                                         # 시험: 새 KPI 번호 (없으면 uid)
         self.btn_preset = _btn("설정표 예시 넣기", self.preset)
-        self.btn_add = _btn("KPI 추가", lambda: self.open_edit(None), primary=True)
-        self.btn_exp = _btn("엑셀", self.export)
+        self.btn_add = _btn("+ KPI 등록", lambda: self.open_edit(None), primary=True)
+        self.btn_exp = _btn("엑셀 내보내기", self.export)
         for b in (self.btn_preset, self.btn_add, self.btn_exp):
             bh.addWidget(b)
         pv.addWidget(bar)

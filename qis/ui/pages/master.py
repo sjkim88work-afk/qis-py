@@ -28,7 +28,7 @@ from ..flow import FlowRow
 from .. import lazycells
 from ..rich import badge, muted
 from ..undo import Track
-from ..widgets import Combo, grow_text, list_panel, page, segment, toolbar
+from ..widgets import Combo, grow_text, list_panel, page, segment, toolbar, NoteLabel
 from ..theme import T
 from .defect_form import save_changes
 from .issue_form import UI_ASK, _confirm
@@ -521,7 +521,7 @@ class MasterPage(QWidget):
         segment(sub, list(self.tabs.values()))
         sub.addStretch(1)
         v.addLayout(sub)
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel()
         self.status_msg.setVisible(False)              # 알림이 없을 때 빈 자리를 남기지 않음
         v.addWidget(self.status_msg)
         self.views = QStackedWidget()
@@ -532,11 +532,11 @@ class MasterPage(QWidget):
         self.sup_h = QLabel()
         bh.addWidget(self.sup_h)
         bh.addStretch(1)
-        self.btn_cx = QPushButton("연락망 엑셀")
+        self.btn_cx = QPushButton("연락망 엑셀 내보내기")
         self.btn_cx.clicked.connect(lambda _=False: self.export_contacts())
         self.btn_si = QPushButton("엑셀 가져오기")
         self.btn_si.clicked.connect(lambda _=False: self.open_import("sup"))
-        self.btn_sa = QPushButton("+ 추가", objectName="primary")
+        self.btn_sa = QPushButton("+ 협력사 등록", objectName="primary")
         self.btn_sa.clicked.connect(lambda _=False: self.edit_sup())
         for b in (self.btn_cx, self.btn_si, self.btn_sa):
             bh.addWidget(b)
@@ -564,7 +564,7 @@ class MasterPage(QWidget):
         bh.addStretch(1)
         self.btn_pi = QPushButton("엑셀 가져오기")
         self.btn_pi.clicked.connect(lambda _=False: self.open_import("part"))
-        self.btn_pa = QPushButton("+ 추가", objectName="primary")
+        self.btn_pa = QPushButton("+ 부품 등록", objectName="primary")
         self.btn_pa.clicked.connect(lambda _=False: self.edit_part())
         bh.addWidget(self.btn_pi)
         bh.addWidget(self.btn_pa)

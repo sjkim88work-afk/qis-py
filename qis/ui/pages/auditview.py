@@ -8,7 +8,7 @@ from html import escape
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -65,7 +65,7 @@ class AuditViewPage(ActRunner, QWidget):
         top = FlowRow()
         add_title(top, "심사 현황")
         top.addWidget(QLabel("숫자는 QIS 기록에서 자동으로 셉니다. 근거 조항은 ISO 9001:2015 · IATF 16949:2016 기준입니다.", objectName="muted", wordWrap=True), 1)
-        self.b_new = QPushButton("+ 요구 사항 추가", objectName="primary")
+        self.b_new = QPushButton("+ 요구 사항 등록", objectName="primary")
         self.b_new.clicked.connect(lambda: self.edit(None))
         self.b_new.setVisible(not self.ro)
         top.addWidget(self.b_new)
@@ -272,16 +272,19 @@ class ReqDialog(QDialog):
         self.hide_.setVisible(bool(key))
         v.addWidget(self.hide_)
         v.addStretch(1)
-        bb = QDialogButtonBox()
+        bb = QHBoxLayout()                               # 다른 창과 같은 순서: 삭제 … 취소 | 저장
         if key and key.startswith("c_"):
-            self.b_del = bb.addButton("삭제", QDialogButtonBox.DestructiveRole)
+            self.b_del = QPushButton("삭제", objectName="danger")
             self.b_del.clicked.connect(self.remove)
-        ok = bb.addButton("저장", QDialogButtonBox.AcceptRole)
-        ok.setObjectName("primary")
-        bb.addButton("취소", QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self.save)
-        bb.rejected.connect(self.reject)
-        v.addWidget(bb)
+            bb.addWidget(self.b_del)
+        bb.addStretch(1)
+        no = QPushButton("취소")
+        no.clicked.connect(self.reject)
+        bb.addWidget(no)
+        ok = QPushButton("저장", objectName="primary")
+        ok.clicked.connect(self.save)
+        bb.addWidget(ok)
+        v.addLayout(bb)
 
     def save(self) -> bool:
         v = {"title": self.title.text(), "src": self.src.text(), "note": self.note.toPlainText(), "hide": self.hide_.isChecked()}

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushBut
 
 from ..domain import Db
 
+TOAST_MS, TOAST_MAX_MS = 3500, 8000     # 알림 줄: 3.5초 + 글자마다 0.04초, 길어도 8초
 UNDO_MS = 10000                 # v6 offerUndo 의 10초
 BARS: list = []                 # 주 창의 되돌리기 줄 (UndoBar)
 LAST: list = []                 # 마지막으로 내놓은 되돌리기 (시험 · 주 창이 없을 때)
@@ -139,6 +140,17 @@ class UndoBar(QFrame):
         self.place()
         self.raise_()
         self.timer.start()
+
+    def toast(self, text: str) -> None:
+        """저장 결과 같은 알림을 잠깐 보임 (글이 길면 조금 더 오래). 되돌리기를 내놓은 동안에는 그 줄을 덮지 않음."""
+        if self.u is not None:
+            return
+        self.label.setText(text)
+        self.btn.hide()
+        self.show()
+        self.place()
+        self.raise_()
+        self.timer.start(min(TOAST_MAX_MS, TOAST_MS + 40 * len(text)))
 
     def clear(self) -> None:
         self.timer.stop()

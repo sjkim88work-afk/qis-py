@@ -478,7 +478,7 @@ class BomCard(QWidget):
         bar, bh = toolbar()
         bh.addWidget(QLabel(f"<b>{B.CARD_TITLE}</b> " + muted(B.CARD_SUB)))
         bh.addStretch(1)
-        self.btn_x = QPushButton("엑셀")
+        self.btn_x = QPushButton("엑셀 내보내기")
         self.btn_x.clicked.connect(lambda _=False: self.export())
         self.btn_clear = QPushButton("전체 삭제")
         self.btn_clear.clicked.connect(lambda _=False: self.clear())

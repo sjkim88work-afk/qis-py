@@ -31,7 +31,7 @@ from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import MONO, T
 from ..flow import FlowRow
 from ..help import TermHint
-from ..widgets import add_title, Combo, page, panel, toolbar
+from ..widgets import add_title, Combo, page, panel, toolbar, NoteLabel
 from .defect_form import save_changes
 from ..gone import gone
 
@@ -139,9 +139,9 @@ class RcaPage(ActRunner, QWidget):
             b.clicked.connect(lambda _=False, k=k: self.show_view(k))
             top.addWidget(b)
             self.seg[k] = b
-        self.status_msg = QLabel(objectName="muted", wordWrap=True)
+        self.status_msg = NoteLabel(spacer=True)
         top.addWidget(self.status_msg, 1)
-        self.new_btn = QPushButton("+ 새 RCA", objectName="primary")
+        self.new_btn = QPushButton("+ RCA 등록", objectName="primary")
         self.new_btn.clicked.connect(self.new_case)
         self.new_btn.setVisible(not self.ro)
         top.addWidget(self.new_btn)
