@@ -492,8 +492,8 @@ def test_refused_files_are_undone_under_the_lock(people, monkeypatch):
     bad = [{"coll": "issues", "id": "i1", "rev": 1, "data": {"id": "다름"}}]
     assert w.sync(bad, files=swap("KIM"), owners=I1)["results"][0]["error"] == "invalid"
     assert seen == [content("fo1", "T1b")] and everything(d) == before
-    monkeypatch.setattr(Staged, "apply_db", lambda *a: (_ for _ in ()).throw(RuntimeError("시험")))
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(Staged, "apply_db", lambda *a: (_ for _ in ()).throw(ValueError("시험")))
+    with pytest.raises(ValueError, match="시험"):
         w.sync(change("김"), files=FileOps(put=[att("fo3", "N"), att("fo1", "KIM")], drop=["fo2"], replace={"fo1"}), owners=I1)
     assert seen == [content("fo1", "T1b")] * 2 and everything(d) == before
     check_files(d, fo1="T1b", fo2="T2")
@@ -607,6 +607,152 @@ def test_commit_done_but_answer_lost_keeps_files(people):
     with pytest.raises(sqlite3.OperationalError):
         w.sync(change("김"), files=all_ops(), owners=I1)
     check_files(d, fo1="KIM", fo3="N")
+
+
+# DB 가 스스로 묶음을 끝냄 (디스크 가득 · 끊긴 연결): 잠금이 없으므로 새 묶음에서 확인하고 되돌림
+def fill_db(w, gap=lambda: None) -> list:
+    """w 의 DB 를 더 커질 수 없게 함 (진짜 'database or disk is full'). 실패한 바로 뒤, 되돌리기 전에 gap() 을 부름. 돌려줌: 그 결과."""
+    conn, real, got = w.db.conn, w._run, []
+    full = conn.execute("PRAGMA max_page_count").fetchone()[0]
+    conn.execute(f"PRAGMA max_page_count={conn.execute('PRAGMA page_count').fetchone()[0]}")
+
+    def run(c, changes):
+        try:
+            return real(c, changes)
+        except sqlite3.OperationalError:
+            assert not conn.in_transaction                                 # SQLite 가 이미 묶음을 끝냄
+            conn.execute(f"PRAGMA max_page_count={full}")
+            got.append(gap())
+            raise
+    w._run = run
+    return got
+
+
+BIG = "x" * 4_000_000
+
+
+def test_db_full_undoes_files(people):
+    d, make = people
+    w = make(KIM)
+    assert w.sync([], files=swap("T1b"))["files"]["saved"]                 # _versions 가 이미 있음
+    before = everything(d)
+    got = fill_db(w)
+    with pytest.raises(sqlite3.OperationalError, match="full"):            # 'cannot rollback' 이 아니라 처음 까닭
+        w.sync(change(BIG), files=all_ops(), owners=I1)
+    assert got == [None] and everything(d) == before
+    check_files(d, fo1="T1b", fo2="T2")
+
+
+def test_db_full_keeps_what_another_saved_in_the_gap(people):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    got = fill_db(kim, lambda: lee.sync(change("이"), files=swap("LEE"), owners=I1))
+    with pytest.raises(sqlite3.OperationalError, match="full"):
+        kim.sync(change(BIG), files=swap("KIM"), owners=I1)
+    assert got[0]["results"][0]["ok"] and got[0]["files"]["saved"]
+    check_files(d, fo1="LEE", fo2="T2")
+    assert content("fo1", "T1") in kept(d, "fo1")
+
+
+def test_db_full_keeps_same_new_file_sent_again(people):
+    d, make = people
+    a, b = make(KIM), make(KIM)
+
+    def send(w, title):
+        return w.sync([put("issues", "n1", 0, title=title, files=["fn1"])], files=FileOps(put=[att("fn1", "N1")]), owners=[("issues", "n1")])
+    got = fill_db(a, lambda: send(b, "다시 보냄"))
+    with pytest.raises(sqlite3.OperationalError, match="full"):
+        send(a, BIG)
+    assert got[0]["results"][0]["ok"] and got[0]["files"]["saved"]
+    check_files(d, fn1="N1")
+
+
+@pytest.mark.parametrize("sql", ["SAVEPOINT att", "SELECT COALESCE(MAX(id),0) n FROM audit", "CREATE TABLE IF NOT EXISTS files"])
+@pytest.mark.parametrize("gap", [False, True])
+def test_connection_lost_around_the_file_write(people, sql, gap):
+    d, make = people
+    kim, lee = make(KIM), make(LEE)
+    assert kim.sync([], files=swap("T1b"))["files"]["saved"]
+    before, real, hit = everything(d), kim.db.tx, []
+
+    class Lost:
+        def __init__(self, c):
+            self._c = c
+
+        def execute(self, q, args=()):
+            if q.startswith(sql) and not hit:
+                self._c.execute("ROLLBACK")
+                hit.append(None)                                           # lee 가 같은 db 를 써도 한 번만
+                if gap:
+                    hit[0] = lee.sync(change("이"), files=swap("LEE"), owners=I1)
+                raise sqlite3.OperationalError("connection lost")
+            return self._c.execute(q, args)
+
+    class Bundle:
+        def __enter__(self):
+            self._t = real()
+            return Lost(self._t.__enter__())
+
+        def __exit__(self, *a):
+            return self._t.__exit__(*a)
+    kim.db.tx = Bundle
+    with pytest.raises(sqlite3.OperationalError, match="connection lost"):
+        kim.sync(change("김"), files=all_ops(), owners=I1)
+    assert len(hit) == 1
+    if gap:
+        assert hit[0]["files"]["saved"]
+        check_files(d, fo1="LEE", fo2="T2")
+        assert live(d, "fo3") is None                                      # 아무도 저장하지 않은 새 파일은 남지 않음
+    else:
+        assert everything(d) == before
+
+
+def test_interrupt_while_writing_files(people, monkeypatch):
+    d, make = people
+    w = make(KIM)
+    assert w.sync([], files=swap("T1b"))["files"]["saved"]
+    before, real, n = everything(d), attach._write_atomic, []
+
+    def stop(p, data, *a):
+        n.append(p.stem)
+        if len(n) == 2:
+            raise KeyboardInterrupt
+        return real(p, data, *a)
+    monkeypatch.setattr(attach, "_write_atomic", stop)
+    with pytest.raises(KeyboardInterrupt):
+        w.sync(change("김"), files=all_ops(), owners=I1)
+    assert n[:2] == ["fo3", "fo1"] and everything(d) == before
+
+
+def watch(w, d, fid) -> list:
+    """기록을 저장하는 동안 files/ 에 있는 fid 의 내용을 모음."""
+    seen, real = [], w._run
+
+    def run(c, changes):
+        seen.append(live(d, fid))
+        return real(c, changes)
+    w._run = run
+    return seen
+
+
+@pytest.mark.parametrize(("acc", "rev", "error"), [(VIEW, 1, "forbidden"), (LEE, 0, "conflict")])
+def test_refused_owner_files_are_never_live(people, acc, rev, error):
+    d, make = people
+    w = make(acc)
+    seen, before = watch(w, d, "fo1"), everything(d)
+    r = w.sync([*change("x", rev), put("issues", "n1", 0, title="다른 주인")], files=swap("BAD"), owners=[*I1, ("issues", "n1")], guard=[])
+    assert [x["error"] for x in r["results"]] == [error, "forbidden" if acc == VIEW else "linked"]
+    assert r["files"] == {"saved": False, "trash_failed": []}
+    assert set(seen) == {content("fo1", "T1")} and everything(d) == before
+
+
+def test_same_record_twice_in_one_bundle_still_saves_files(people):
+    """둘째 변경은 미리 보면 낡은 판이지만 첫째가 저장되면 맞음 — 첨부도 저장."""
+    d, make = people
+    r = make(KIM).sync([*change("하나"), *change("둘", 2)], files=swap("KIM"), owners=I1, guard=[])
+    assert [x["ok"] for x in r["results"]] == [True, True] and r["files"]["saved"]
+    check_files(d, fo1="KIM")
+    assert [x["action"] for x in rows(d, "SELECT action FROM audit ORDER BY id")][-3:] == ["file.replace", "update", "update"]
 
 
 def test_temporary_names_differ(tmp_path, monkeypatch):

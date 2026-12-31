@@ -137,18 +137,22 @@ class _Conn:
                 conn.execute("BEGIN IMMEDIATE")
                 return conn
 
+            def _rollback(self_):
+                """묶음을 거둠. SQLite 가 이미 끝냈을 수 있음 (디스크 가득 등). 여기의 오류가 처음 까닭을 가리지 않게."""
+                if conn.in_transaction:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except Exception:
+                        log.exception("ROLLBACK 실패")
+
             def __exit__(self_, et, e, tb):
                 if et:
-                    conn.execute("ROLLBACK")
+                    self_._rollback()
                     return False
                 try:
                     conn.execute("COMMIT")
                 except BaseException:                   # COMMIT 자체가 실패 (디스크 가득 등) — 묶음을 확실히 거두고 알림
-                    if conn.in_transaction:
-                        try:
-                            conn.execute("ROLLBACK")
-                        except Exception:
-                            pass
+                    self_._rollback()
                     raise
                 return False
         return _Tx()
@@ -384,7 +388,7 @@ class Writer:
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
         """guard (함께 쓰기 · 서버): 하나라도 거부되면 묶음 전체를 저장하지 않을 기록 [(coll, id)] (None 이면 모든 기록).
         files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부. 한 묶음 (저장 잠금) 안에서 권한 · rev 확인 → 파일 → files 표 · 이력 → 기록.
-        거부 · 실패하면 묶음을 닫기 전에 파일도 되돌림. 뺀 파일은 저장된 뒤 짧은 둘째 묶음에서 _trash 로.
+        거부되면 묶음을 닫기 전에, DB 오류면 새 묶음에서 확인하고 파일도 되돌림. 뺀 파일은 저장된 뒤 짧은 둘째 묶음에서 _trash 로.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
         저장할 수 없는 사용자의 첨부가 주인 기록의 거부로 걸러지지 않으면 AttachRefused (아무것도 저장하지 않음).
@@ -395,9 +399,12 @@ class Writer:
         if files:
             from .attach import Staged, path_of
             st = Staged(self.files_root, files).prepare(float(self.cfg.get("max_file_mb", 30.0)))
-        keep = False
+        keep = refused = False
+
+        def own_ok(rs: list) -> bool:
+            return all(r.get("ok") for ch, r in zip(changes, rs) if owners is None or (ch.get("coll"), ch.get("id")) in owners)
         try:
-            with self.db.tx() as c, st or nullcontext():        # st: 안에서 실패하면 잠금을 놓기 전에 파일을 되돌림
+            with self.db.tx() as c, st or nullcontext():        # st: 안에서 거부되면 잠금을 놓기 전에 파일을 되돌림
                 if self.checked:
                     self.user = self._load_user(c) or {**(self.user or NOBODY), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
                     seq0 = self.db.seq()
@@ -406,16 +413,17 @@ class Writer:
                         return {"seq": seq0, "seq0": seq0, "warnings": [], "results": [
                             self._reject(c, ch, *bad.get((ch.get("coll"), ch.get("id")), ("linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다")))
                             for ch in changes], **({"files": {"saved": False, "trash_failed": []}} if st else {})}
-                    if st and not any((owners is None or k in owners) for k in bad):     # 주인 기록이 거부되면 아래에서 첨부도 저장하지 않음
+                    refused = any(owners is None or k in owners for k in bad)     # 주인 기록이 거부될 것 → 첨부는 쓰지도 않음
+                    if st and not refused:
                         self._may_attach()
                 if st:
-                    st.write()
                     c.execute("SAVEPOINT att")
-                    st.apply_db(c, self.db, self.user, now())
-                results = self._run(c, changes)
+                results = self._with_files(c, st, changes) if st and not refused else self._run(c, changes)
                 if st:
-                    own = [r for ch, r in zip(changes, results) if owners is None or (ch.get("coll"), ch.get("id")) in owners]
-                    if all(r.get("ok") for r in own):
+                    if refused and own_ok(results):         # 같은 기록을 이어 고친 묶음 — 차례로 저장하니 거부되지 않음
+                        c.execute("ROLLBACK TO att")
+                        results = self._with_files(c, st, changes)
+                    if own_ok(results):
                         keep = True
                     else:                                   # 주인 기록 하나라도 거부됨 → 첨부 쪽 (files 표 · 이력) 도 없던 일로
                         c.execute("ROLLBACK TO att")       # 주인 기록은 모두 저장하지 않음 — 저장된 주인이 없는 첨부를 가리키지 않게
@@ -427,8 +435,8 @@ class Writer:
                     c.execute("RELEASE att")
                 seq = self.db.seq()                         # COMMIT 뒤에 읽으면 그사이 다른 사람의 저장까지 읽은 것이 됨
         except BaseException:
-            if st and st.written:                           # COMMIT 이 실패함 (그 앞의 실패는 묶음 안에서 이미 되돌림)
-                self._after_commit(st.undo_uncommitted, "COMMIT 이 실패한 저장의 첨부를 되돌리지 못함")
+            if st and st.written:                           # DB 오류 · COMMIT 실패 · 중단 (거부는 묶음 안에서 이미 되돌림)
+                self._after_commit(st.undo_uncommitted, "실패한 저장의 첨부를 되돌리지 못함")
             raise
         if st and keep and st.drops and not self._after_commit(st.trash, "뺀 첨부를 _trash 로 옮기지 못함"):
             st.trash_failed = [f for f in st.drops if path_of(self.files_root, f).exists()]
@@ -443,6 +451,12 @@ class Writer:
         if st:
             out["files"] = {"saved": keep, "trash_failed": st.trash_failed}
         return out
+
+    def _with_files(self, c, st, changes: list) -> list:
+        """첨부 파일 → files 표 · 이력 → 기록."""
+        st.write(c=c)
+        st.apply_db(c, self.db, self.user, now())
+        return self._run(c, changes)
 
     def _after_commit(self, fn, fail: str) -> bool:
         """첨부 파일을 마저 정리하는 짧은 묶음 — 실패해도 로그만 남김 (저장의 결과는 이미 정해짐)."""

@@ -11,9 +11,11 @@ v6 과 다른 점 (데이터 안전 — v6 은 첨부를 따로 먼저 저장해
      겹친 저장이 서로의 파일을 덮거나 되돌리지 않게.
   2. 묶음 안에서, 권한 · rev 확인 뒤: 새 · 바뀐 파일을 files/ 에 씀 (임시 파일 → fsync → os.replace). 이미 있는 id 에 다른 내용인
      새 첨부는 거부 (덮어쓰지 않음). 이어서 (SAVEPOINT) files 표 · 이력 → 기록.
-  3. 고친 기록 (owners) 이 거부되거나 도중에 실패하면, 묶음을 닫기 전에 files 표 · 이력을 되돌리고 쓴 파일을 지움
+     고친 기록 (owners) 이 이미 거부될 것이면 파일을 쓰지 않음.
+  3. 고친 기록 (owners) 이 저장하다 거부되면, 묶음을 닫기 전에 files 표 · 이력을 되돌리고 쓴 파일을 지움
      (바뀐 파일은 예전 내용으로, _versions 보관본도 지움) — files/ · qis.db 의 첨부 쪽은 처음 그대로.
-     COMMIT 이 실패하면 새 묶음을 열어, 그사이 아무도 저장하지 않은 파일만 되돌림. 열 수 없으면 파일을 두고 로그에 남김.
+     DB 오류 · COMMIT 실패면 DB 가 이미 잠금을 놓았을 수 있으므로, 새 묶음을 열어 그사이 아무도
+     저장하지 않은 파일만 되돌림. 열 수 없으면 파일을 두고 로그에 남김.
   4. 빼는 파일은 저장된 뒤 짧은 둘째 묶음에서, 그사이 되살아나지 않았으면 _trash/ 로 옮김.
      옮기지 못하면 파일은 제자리에 남음 (기록 · files 표는 이미 저장됨).
 """
@@ -91,7 +93,8 @@ class _Item:
 
 class Staged:
     """기록과 함께 저장하는 첨부. 순서: prepare → (묶음 안) with st: write · apply_db → (저장된 뒤, 새 묶음 안) trash.
-    with 안에서 실패하면 잠금을 쥔 채 처음 그대로 되돌림. COMMIT 이 실패하면 새 묶음 안에서 undo_uncommitted."""
+    with 안에서 거부 (ValueError) 되면 잠금을 쥔 채 처음 그대로 되돌림. 그 밖의 실패 (DB 오류 · COMMIT 실패 · 중단) 는 DB 가 이미
+    잠금을 놓았을 수 있으므로 여기서 되돌리지 않음 — 묶음을 닫은 뒤 새 묶음 안에서 undo_uncommitted."""
 
     def __init__(self, root: Path, ops: FileOps):
         self.root = Path(root)
@@ -106,7 +109,7 @@ class Staged:
         return self
 
     def __exit__(self, et, e, tb) -> bool:
-        if et:
+        if et and issubclass(et, ValueError):
             self.undo()
         return False
 
@@ -131,10 +134,12 @@ class Staged:
             seen.add(r["id"])
         return self
 
-    def write(self, max_mb: float | None = None) -> "Staged":
-        """묶음 (저장 잠금) 안에서: 지금 있는 내용을 보고 씀. max_mb 를 주면 prepare 부터."""
+    def write(self, max_mb: float | None = None, c=None) -> "Staged":
+        """묶음 (저장 잠금, c) 안에서: 지금 있는 내용을 보고 씀. max_mb 를 주면 prepare 부터."""
         if max_mb is not None:
             self.prepare(max_mb)
+        if c is not None:                                         # 파일을 건드리기 전에 — undo_uncommitted 가 봄
+            self._audit0 = c.execute("SELECT COALESCE(MAX(id),0) n FROM audit").fetchone()["n"]
         for r, body in self.pairs:                                # 먼저 모두 봄 — 거부면 아무것도 쓰지 않음
             p = path_of(self.root, r["id"])
             prev = p.read_bytes() if p.exists() else None
@@ -155,7 +160,7 @@ class Staged:
                 if vp:
                     shutil.copy2(it.path, vp)
                 _write_atomic(it.path, it.body.encode())
-        except BaseException:
+        except (ValueError, OSError):
             self.undo()
             raise
         return self
@@ -175,12 +180,15 @@ class Staged:
         self._undo = []
 
     def undo_uncommitted(self, c) -> None:
-        """COMMIT 이 실패한 뒤 새 묶음 (c) 안에서 되돌림. 그사이 잠금을 놓았으므로 지금도 이 저장이 쓴 내용이고,
+        """묶음이 저장되지 않은 채 끝난 뒤 새 묶음 (c) 안에서 되돌림. 그사이 잠금을 놓았으므로 지금도 이 저장이 쓴 내용이고,
         그 첨부를 저장했다는 이력이 새로 없을 때만 (다른 사람이 저장함 · COMMIT 은 됐는데 응답만 잃음). 아니면 보관본까지 그대로 둠."""
         mine = []
         for it, vp in self._undo:
-            same = it.path.exists() and it.path.read_bytes() == it.body.encode()
-            if same and not c.execute("SELECT 1 FROM audit WHERE coll='files' AND rec_id=? AND id>?", (it.rec["id"], self._audit0)).fetchone():
+            cur = it.path.read_bytes() if it.path.exists() else None
+            if cur == it.prev:                                    # 쓰기 전에 멈췄음 — 보관본만 지움
+                if vp:
+                    vp.unlink(missing_ok=True)
+            elif cur == it.body.encode() and not c.execute("SELECT 1 FROM audit WHERE coll='files' AND rec_id=? AND id>?", (it.rec["id"], self._audit0)).fetchone():
                 mine.append((it, vp))
             else:
                 log.warning("그사이 저장된 첨부라 되돌리지 않음: %s", it.path)
@@ -189,7 +197,6 @@ class Staged:
 
     def apply_db(self, c, db, user, now: str) -> None:
         """files 표 · 변경 이력 (v6 put_many 다음 delete_many 와 같음). 묶음 (c) 안에서."""
-        self._audit0 = c.execute("SELECT COALESCE(MAX(id),0) n FROM audit").fetchone()["n"]
         c.execute(FILES_DDL)
         for it in self.items:
             r, fid = it.rec, it.rec["id"]
