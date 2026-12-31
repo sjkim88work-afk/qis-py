@@ -254,13 +254,13 @@ class Auth:
             self._rehash(now_u, password)
             return token, _user(now_u)
 
-    def session(self, token: str) -> dict | None:
-        """이 열쇠의 지금 사용자. 쓸 때마다 idle_hours 가 다시 시작됨. 진행 중인 저장을 기다리지 않음."""
+    def session(self, token: str, idle: bool = False) -> dict | None:
+        """이 열쇠의 지금 사용자. 쓸 때마다 idle_hours 가 다시 시작됨 (idle: 사람이 한 것이 아님 — 늘리지 않음). 진행 중인 저장을 기다리지 않음."""
         r = self._open(token)
         if r is None:
             return None
         now = self._clock()
-        if r["last_seen"] <= _ts(now - TOUCH):
+        if not idle and r["last_seen"] <= _ts(now - TOUCH):
             with self.db.short_tx() as c:                           # 저장이 그 줄을 쥐고 있으면 (중지 · 비밀번호 바꾸기) 건너뜀 — 다음 요청이 적음
                 c.execute("UPDATE sessions SET last_seen=?, expires_at=? WHERE token_hash="
                           "(SELECT token_hash FROM sessions WHERE token_hash=? FOR UPDATE SKIP LOCKED)",

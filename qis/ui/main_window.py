@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from typing import Callable
@@ -16,6 +17,8 @@ from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTextEdit, QToolButton,
                                QVBoxLayout, QWidget)
+
+from shiboken6 import isValid
 
 from .. import __version__, timing
 from .. import backup as B
@@ -30,11 +33,13 @@ from ..domain import followup as FU
 from ..domain import supaudit as SA
 from ..domain import supcheck as SK
 from ..domain.terms import PAGE_TERMS
+from ..remote import NeedLogin, Outdated, RemoteError
+from ..shared import RO_VIEWER, ROLES
 from . import nav as prog_nav
-from . import undo
+from . import undo, waiting
 from .undo import UndoBar
 from .help import HelpWindow, TermHint
-from .pages.admin import AdminPage
+from .pages.admin import AdminPage, ServerAdminPage
 from .pages.report import ReportPage
 from .pages.defects import DefectsPage
 from .pages.insp import InspPage
@@ -79,6 +84,8 @@ NO_BADGE_COLLS = {"reviews"}      # 저장해도 메뉴 숫자와 상관없는 �
 AUTO_EVERY_MS = 600_000           # 자동 백업 확인 간격 (v6 Backup.start: 10분)
 PULL_EVERY_MS = 20_000            # 함께 쓰기: 다른 사람이 저장했는지 확인하는 간격
 HOME = "fu"                        # 켤 때 여는 화면
+N_SHARE, N_DOWN = " · 공유 폴더에 연결할 수 없음", " · 서버에 연결할 수 없음"          # 창 제목 뒤
+N_LOGIN, N_OLD, N_READ = " · 다시 로그인 필요", " · 업데이트 필요", " · 새 내용을 읽지 못함"
 SIDE_MIN = 1400                   # 창이 이보다 좁으면 메뉴를 위쪽 가로 탭으로 (v6.1 25-renewal.css · 05-routing.js NAV_MQ)
 
 
@@ -107,7 +114,7 @@ PAGES: dict[str, Callable[[Store, "MainWindow"], QWidget]] = {
     "kpi": lambda s, w: KpiPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "master": lambda s, w: MasterPage(w.db, w.writer, w.readonly_reason, nav=w.go),
     "data": lambda s, w: SettingsPage(w.db, w.writer, w.readonly_reason, nav=w.go, host=w),
-    "admin": lambda s, w: AdminPage(w),
+    "admin": lambda s, w: AdminPage(w) if w.client is None else ServerAdminPage(w),
 }
 
 
@@ -126,7 +133,8 @@ class MainWindow(QMainWindow):
         """writer: 저장 (qis.write.Writer) — 없으면 보기 전용. 잠금(qis.lock)을 잡은 상태에서만 만든다 (__main__).
         data_dir: 데이터 폴더 (첨부 저장소 files/ 가 있는 곳) — 없으면 Writer 의 폴더, 그것도 없으면 DB 파일의 폴더.
         auto_backup: 매일 자동 백업 (v6 Backup.start — 켠 뒤 5초, 그 뒤 10분마다 확인). 프로그램 실행 때만 켬 (시험에서는 끔).
-        user: 함께 쓰기 (qis/shared.py) 의 이 PC 사용자 (이름 · 권한). None 이면 혼자 쓰기.
+        user: 함께 쓰기 (qis/shared.py) 의 이 PC 사용자 · 서버에 로그인한 사용자 (이름 · 권한). None 이면 혼자 쓰기.
+        store 가 RemoteStore 면 서버 방식 — 이 PC 의 데이터 폴더 · qis.db 는 쓰지 않음 (data_dir 도).
         local_dir: 이 PC 의 데이터 폴더 (설정 › 함께 쓰기). 없으면 옮기기 · 연결 단추를 끔."""
         super().__init__()
         self.store = store
@@ -134,13 +142,22 @@ class MainWindow(QMainWindow):
         self.readonly_reason = readonly_reason
         self.user, self.local_dir = user, Path(local_dir) if local_dir else None
         # 규칙이 읽는 기록 묶음 (v6 과 같은 정리 · 동기화를 한 뒤). 보기 전용이면 v6 읽기 전용처럼 등급 고정은 하지 않음
-        self.db = Db.from_store(store, lock=writer is not None)
+        self.client = getattr(store, "client", None)
+        self._ro_due = self._closed = False
+        if self.client is not None:
+            waiting.install(self.client)
+            waiting.WATCH[:] = [self._heard]
+        with nullcontext() if self.client is None else store.last():        # 서버: 로그인하며 받은 것으로 — 한 번 더 묻지 않음
+            self.db = Db.from_store(store, lock=writer is not None)
         timing.mark("기록 읽기 (qis.db)")
-        self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
-        # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴
-        self.menu = MENU if user is None else [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])]
+        if self.client is None:
+            self.db.data_dir = Path(data_dir) if data_dir else (getattr(writer, "data_dir", None) or Path(store.path).parent)
+        # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴. 서버에서는 관리자에게만
+        admin = user is not None and (self.client is None or user["role"] == "admin")
+        self.menu = [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])] if admin else MENU
         lang.watch(self.db)
-        self._pulling = self._pull_again = False
+        self._pulling = self._pull_again = self._stale = False      # _stale: 새로 읽은 것을 다 넣지 못함 — 다음 확인에서 다시
+        self._starting = self.client is not None
         self.db.on_conflict = self._pull_soon
         self._title()
         root = QWidget()
@@ -235,9 +252,10 @@ class MainWindow(QMainWindow):
         self.undo_bar = UndoBar(self, done=lambda: self.go(self.current))     # 삭제 뒤 10초 '되돌리기' (v6 offerUndo)
         undo.BARS[:] = [self.undo_bar]
         self.go(HOME)
+        self._starting = False
         if user is not None:
             self.pull_timer = QTimer(self, interval=PULL_EVERY_MS)
-            self.pull_timer.timeout.connect(lambda: self._typing() or self.pull())
+            self.pull_timer.timeout.connect(lambda: self._typing() or self._look())
             self.pull_timer.start()
         self.auto_timer = None
         if auto_backup and writer is not None:
@@ -246,13 +264,54 @@ class MainWindow(QMainWindow):
             self.auto_timer.start()
             QTimer.singleShot(5000, self.auto_backup)
 
-    # ---- 함께 쓰기 (qis/shared.py) ----
+    # ---- 함께 쓰기 (qis/shared.py) · 서버 방식 (qis/remote) ----
     def _title(self, note: str = "") -> None:
-        who = ""
-        if self.user:
-            from ..shared import ROLES
-            who = f" — {self.user['name']} ({ROLES[self.user['role']]})"
+        self.note = note
+        who = f" — {self.user['name']} ({ROLES[self.user['role']]})" if self.user else ""
         self.setWindowTitle(f"QIS 품질정보시스템 {__version__}{who}{note}")
+
+    def _heard(self, what: str, err: BaseException | None) -> None:
+        """서버에 물은 것이 끝남 — 제목에 지금의 상태. 저장이 권한 때문에 거부됐거나 다시 로그인해 보니 조회 권한이면 보기 전용으로."""
+        if what == "login" or err is not None and not isinstance(err, RemoteError):
+            return
+        if (what == "save" and getattr(err, "code", "") == "forbidden" or (self.client.user or {}).get("role") == "viewer") and self.user["role"] != "viewer":
+            self.user = {**self.user, "role": "viewer"}
+            self.client.role_now("viewer")
+            self._ro_due = True
+            QTimer.singleShot(0, self._to_readonly)
+        self._title(self._note_of(err))
+
+    @staticmethod
+    def _note_of(err) -> str:
+        if isinstance(err, NeedLogin):
+            return N_LOGIN
+        if isinstance(err, Outdated):
+            return N_OLD
+        return "" if err is None or getattr(err, "code", "") and not err.unsure else N_DOWN      # 거부도 서버의 답
+
+    def _to_readonly(self) -> None:
+        """조회 권한으로 바뀜 → 화면을 보기 전용으로 다시 만듦. 열린 창은 닫을 때까지 그대로 두고 (쓰던 내용), 그 뒤의 확인에서 함.
+        반대로 권한이 올라간 것은 다시 켜야 적용됨."""
+        if not self._ro_due or self._closed or not isValid(self) or waiting.busy() or self._form_open():
+            return
+        self._ro_due = False
+        rep = self.built("report")
+        self.writer.close()
+        self.writer, self.readonly_reason = None, RO_VIEWER
+        self.undo_bar.clear()
+        undo.LAST.clear()
+        cur = self.current
+        for key in list(self.made):
+            i = self.index[key]
+            old = self.stack.widget(i)
+            if old is rep and rep.rev_unsaved():                # 저장하지 못한 글은 지우지 않음
+                rep.lock_writing(RO_VIEWER)
+                continue
+            self.made.discard(key)
+            self.stack.insertWidget(i, QWidget())
+            self.stack.removeWidget(old)
+            gone(old)
+        self.go(cur)
 
     def _typing(self) -> bool:
         """화면에 바로 쓰는 칸 (보고서 검토 의견 · 설정) 에 쓰는 중 — 저절로 새로 그리면 쓰던 글이 사라짐. 다른 화면의 칸은 검색뿐."""
@@ -269,11 +328,81 @@ class MainWindow(QMainWindow):
         if self._pulling:
             self._pull_again = True
         else:
-            QTimer.singleShot(0, self.pull)
+            QTimer.singleShot(0, self._look)
+
+    def _look(self) -> None:
+        """저절로 하는 확인 — 서버 방식은 뒤에서 (창이 멈추지 않게)."""
+        self.pull() if self.client is None else self.check()
+
+    def check(self) -> None:
+        """다른 사람이 저장했는지 뒤에서 확인하고, 그때 창이 열려 있지 않고 쓰는 중도 아니면 화면에 넣음. 로그인 창은 띄우지 않음."""
+        self._to_readonly()
+        if self._closed or self._pulling or waiting.busy() or self._form_open():
+            return
+        rep = self.built("report")
+        if getattr(rep, "_rev_sent", None):                 # 검토 의견을 보내는 중 — 그 답을 넣은 뒤에
+            return
+        self._pulling, self._pull_again = True, False
+        if hasattr(rep, "rev_unsaved") and rep.rev_unsaved() and not rep.ro:       # 서버에 닿을 때만 쓰던 글을 먼저 저장
+            waiting.background(self.client, self.store.seq, lambda seq, err: self._put(lambda: self._flush_then_read(err)))
+        else:
+            self._read_behind()
+
+    def _put(self, fn: Callable) -> None:
+        """뒤에서 온 답을 화면에 넣음. 넣다가 오류가 나도 그 뒤의 확인은 이어짐 (다음 확인에서 처음부터 다시 넣음)."""
+        if not isValid(self) or self._closed:
+            return
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 — 어떤 실패든 확인이 멈추지 않게
+            waiting.log.error("새로 읽은 내용을 넣지 못함: %s", waiting.place(e))
+            self._stale, self._pulling = True, False
+            self._title(N_READ)
+
+    def _flush_then_read(self, err) -> None:
+        if err is not None or waiting.busy() or self._form_open() or self._typing():
+            self._checked(err)
+            return
+        self.built("report").rev_send(person=False, then=lambda: self._put(self._read_behind))
+
+    def _read_behind(self) -> None:
+        store, mine, n = self.store, None if self._stale else self.db.seq, waiting.count()
+
+        def read():
+            now = store.seq()
+            if now != mine:
+                with store.snapshot():
+                    pass
+            return now
+
+        def done(now, err):
+            if err is not None:
+                self._checked(err)
+            elif n != waiting.count():                          # 그사이 화면에서 저장 · 읽기를 함 — 앞선 내용일 수 있어 쓰지 않음
+                self._checked(None, again=self._pull_again)
+            elif self._form_open() or self._typing():
+                self._checked(None)
+            else:
+                if now == mine:
+                    self.db.read_no += 1
+                    self._seen()
+                else:
+                    with store.last():
+                        self._take(Db.from_store(store, lock=self.writer is not None))
+                    self._show()
+                    self._stale = False
+                self._checked(None, again=self._pull_again)
+        waiting.background(self.client, read, lambda now, err: self._put(lambda: done(now, err)))
+
+    def _checked(self, err, again: bool = False) -> None:
+        self._pulling = False
+        self._title(self._note_of(err))
+        if again:
+            QTimer.singleShot(0, self.check)
 
     def pull(self, refresh: bool = True) -> bool:
         """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
-        if self.db.revs is None or self._pulling or self._form_open():
+        if self.db.revs is None or self._pulling or waiting.busy() or self._form_open():
             return False
         self._pulling, self._pull_again = True, False
         try:
@@ -281,42 +410,53 @@ class MainWindow(QMainWindow):
         finally:
             self._pulling = False
         if done and self._pull_again:
-            QTimer.singleShot(0, self.pull)
+            QTimer.singleShot(0, self._look)
         return done
 
     def _pull(self, refresh: bool) -> bool:
         rep = self.built("report")
-        if hasattr(self.store, "client") and hasattr(rep, "rev_unsaved") and rep.rev_unsaved():
+        if self.client is not None and hasattr(rep, "rev_unsaved") and rep.rev_unsaved():
             try:                                           # 서버에 닿을 때만 쓰던 글을 다시 보냄 — 꺼져 있는 동안 저장을 되풀이하지 않게
                 self.store.seq()
-            except OSError:
-                self._title(" · 공유 폴더에 연결할 수 없음")
+            except OSError as e:
+                self._title(self._note_of(e))
                 return False
         if hasattr(rep, "rev_flush"):
             rep.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
         try:
-            if self.store.seq() == self.db.seq:
+            if self.store.seq() == self.db.seq and not self._stale:
                 self._title()
                 self.db.read_no += 1
                 self._seen()
                 return False
             new = Db.from_store(self.store, lock=self.writer is not None)
-        except (sqlite3.Error, OSError):                    # 네트워크가 끊김 — 지금 화면은 그대로 두고 다음에 다시
-            self._title(" · 공유 폴더에 연결할 수 없음")
+        except (sqlite3.Error, OSError) as e:               # 네트워크가 끊김 — 지금 화면은 그대로 두고 다음에 다시
+            self._title(N_SHARE if self.client is None else self._note_of(e))
             return False
+        self._stale = True
+        self._take(new)
+        self._stale = False
+        self._title()
+        if refresh:
+            self._show()
+        return True
+
+    def _take(self, new: Db) -> None:
+        """새로 읽은 기록을 넣음."""
         self.db.adopt(new)
         self._seen()
         lang.refresh(self.db)
+        rep = self.built("report")
         if hasattr(rep, "rev_merge"):
             rep.rev_merge()
-        self._title()
-        if refresh:
-            page = self.built(self.current)
-            if hasattr(page, "refresh") and self.current != ADMIN[0]:     # 관리자 화면은 기록을 보이지 않음 — 고치던 권한만 지워짐
-                page.refresh()
-            self.refresh_badges()
-            self._hist_refresh()
-        return True
+
+    def _show(self) -> None:
+        """새로 읽은 뒤 지금 화면을 다시 그림."""
+        page = self.built(self.current)
+        if hasattr(page, "refresh") and self.current != ADMIN[0]:         # 관리자 화면은 기록을 보이지 않음 — 고치던 권한만 지워짐
+            page.refresh()
+        self.refresh_badges()
+        self._hist_refresh()
 
     def _seen(self) -> None:
         """저장하는 쪽 (서버에 저장할 때만) 에 새로 읽은 판을 알림 — 저장됐는지 모르던 저장을 정리함."""
@@ -326,7 +466,7 @@ class MainWindow(QMainWindow):
     def changeEvent(self, e) -> None:  # noqa: N802
         super().changeEvent(e)
         if e.type() == QEvent.ActivationChange and self.isActiveWindow() and self.user is not None:
-            QTimer.singleShot(0, lambda: self._typing() or self.pull())      # 기록 창을 닫고 돌아왔을 때
+            QTimer.singleShot(0, lambda: self._typing() or self._look())      # 기록 창을 닫고 돌아왔을 때
 
     # ---- 백업 · 복원 (6단계-사2a) ----
     def auto_backup(self) -> dict | None:
@@ -509,7 +649,12 @@ class MainWindow(QMainWindow):
         t0 = time.perf_counter()
         parts: dict[str, float] = {}
         try:
-            self.pull(refresh=False)            # 함께 쓰기: 다른 사람이 저장한 내용부터
+            if self._starting:                  # 방금 읽은 것으로 만드는 중
+                pass
+            elif self.note in (N_DOWN, N_OLD):  # 서버에 닿지 않음을 이미 앎 — 옮길 때마다 기다리지 않게 뒤에서 다시 봄
+                self.check()
+            else:
+                self.pull(refresh=False)        # 함께 쓰기: 다른 사람이 저장한 내용부터
             fresh = self.built(key) is None
             page = self.page(key)               # 처음 여는 화면은 여기서 만듦 (만들 때 계산까지 함 — 아래에서 다시 계산하지 않음)
             if fresh:
@@ -569,6 +714,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e) -> None:
         """닫기 전에 보고서에서 쓰던 검토 의견을 저장. 저장하지 못한 것이 남으면 닫을지 물음 (v6 beforeunload 처럼)."""
+        if waiting.busy():                                # 저장이 끝나기 전에는 닫지 않음
+            waiting.no_close()
+            e.ignore()
+            return
         rep = self.built("report") if "report" in self.index else None
         if rep is not None and hasattr(rep, "rev_flush"):
             ok = rep.rev_flush()
@@ -580,6 +729,9 @@ class MainWindow(QMainWindow):
             admin.lock()
         if self._prog_open in prog_nav.PROG_OPEN:         # 닫힌 창으로는 열지 않음
             prog_nav.PROG_OPEN.remove(self._prog_open)
+        self._closed = True
+        if self._heard in waiting.WATCH:
+            waiting.WATCH.remove(self._heard)
         if self.undo_bar in undo.BARS:
             undo.BARS.remove(self.undo_bar)
         self.undo_bar.clear()

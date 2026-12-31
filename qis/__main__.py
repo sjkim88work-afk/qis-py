@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import shared, timing
+from . import remote, shared, timing
 from . import __version__
 from .db import DBError, Store
 from .lock import AlreadyRunning, InstanceLock
@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         app.setStyleSheet(qss)
     lang.start(a.lang or lang.saved())                  # 영문이면 화면 부품에 끼워 넣음 (qis/ui/lang.py) — 첫 창을 띄우기 전에
     timing.mark("화면 스타일")
+    from .ui import waiting
     from .ui.main_window import MENU, MainWindow
     timing.mark("화면 코드 읽기")
 
@@ -67,14 +68,22 @@ def main(argv: list[str] | None = None) -> int:
     try:
         lock.acquire()
         if a.selftest or a.shot:
-            share = None                    # 점검 — 이 폴더만 봄
+            share = conf = None             # 점검 — 이 폴더만 봄
         else:
-            share = shared.folder(local)
-            if share is None and not first_run(data):
+            conf = server_conf(local)
+            share = None if conf else shared.folder(local)
+            if share is None and conf is None:
+                if not first_run(data):
+                    lock.release()
+                    return 0
+                conf, share = server_conf(local), shared.folder(local)       # 첫 실행 창에서 연결했을 수 있음
+        if conf is not None:
+            got = open_server(local, conf)
+            if got is None:
                 lock.release()
                 return 0
-            share = share or shared.folder(local)       # 첫 실행 창에서 연결했을 수 있음
-        if share is not None:
+            store, user = got
+        elif share is not None:
             got = open_shared(local, share)
             if got is None:
                 lock.release()
@@ -83,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
             data = share
         else:
             store, note = open_store(data)
-    except (AlreadyRunning, DBError, ConfigError, OSError, shared.SharedError) as e:
+    except (AlreadyRunning, DBError, ConfigError, OSError, shared.SharedError, remote.config.ConfigError) as e:
         lock.release()
         result["error"] = str(e)
         if note:
@@ -101,26 +110,47 @@ def main(argv: list[str] | None = None) -> int:
 
     # 저장: 잠금을 잡은 뒤에만 만든다 (v6.1 과 동시에 쓰지 않게). 저장할 수 없는 DB 면 보기 전용으로 연다.
     from .write import WriteError, Writer
-    writer, ro_reason = None, ""
-    try:
-        if user is None:
-            writer = Writer(data)
-        elif user["role"] == "viewer":
-            ro_reason = "조회 권한입니다 — 고치려면 관리자에게 작성자 권한을 요청하세요"
-        else:
-            writer = Writer(data, account=user["username"])
-    except WriteError as e:
-        ro_reason = str(e)
+    def make_writer():
+        try:
+            if user is None:
+                return Writer(data), ""
+            if user["role"] == "viewer":
+                return None, shared.RO_VIEWER
+            if conf is not None:
+                return remote.RemoteWriter(store.client, user), ""
+            return Writer(data, account=user["username"]), ""
+        except WriteError as e:
+            return None, str(e)
+    writer, ro_reason = make_writer()
     timing.mark("저장 준비")
     api = None
     if not (a.selftest or a.shot):
-        api = start_api(local, None if user is None else store.path)
+        api = start_api(local, fetch=store.client.fetch) if conf is not None else start_api(local, None if user is None else store.path)
     timing.mark("조회 API 시작")
     splash = None if (a.selftest or a.shot) else loading_splash(app)    # 큰 DB 는 여는 데 몇 초 — 그동안 '불러오는 중' 표시
     timing.mark("불러오는 중 창")
     try:
-        win = MainWindow(store, writer, ro_reason, data_dir=data, auto_backup=not (a.selftest or a.shot), user=user,
-                         local_dir=None if a.selftest or a.shot else local)
+        while True:
+            try:
+                win = MainWindow(store, writer, ro_reason, data_dir=None if conf is not None else data,
+                                 auto_backup=not (a.selftest or a.shot) and conf is None, user=user,
+                                 local_dir=None if a.selftest or a.shot else local)
+                break
+            except remote.RemoteError as e:          # 로그인한 뒤 화면을 만드는 사이 서버가 끊김 — 켤 때와 같은 물음으로
+                err = e
+            if splash is not None:
+                splash.close()
+            waiting.WATCH.clear()
+            got = open_server(local, conf, store.client, err)
+            if got is None:
+                return 0
+            store, user = got
+            if writer is not None:
+                writer.close()
+            writer, ro_reason = make_writer()
+            if splash is not None:
+                splash.show()
+                app.processEvents()
         timing.mark("첫 화면 (대시보드) 만들기")
         full = fit_main(win)                     # 처음 크기: min(1440×880, 화면의 95%). 화면이 작으면 최대화
         if a.selftest or a.shot:
@@ -162,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
         if writer is not None:
             writer.close()
         store.close()
+        if conf is not None:
+            log_out(store.client)
         lock.release()
 
 
@@ -199,12 +231,78 @@ def open_shared(local: Path, share: Path):
                 return None
 
 
-def start_api(data: Path, db: Path | None = None):
+def server_conf(local: Path) -> dict | None:
+    """이 PC 의 server.json. 공유 폴더 연결도 있으면 어느 데이터를 열지 알 수 없어 멈춤."""
+    if (local / remote.config.NAME).exists() and (local / shared.POINTER).exists():
+        raise remote.config.ConfigError(
+            f"서버 연결 (server.json) 과 공유 폴더 연결 (shared.json) 이 함께 있어 어느 데이터를 열지 알 수 없습니다. "
+            f"관리자에게 물어 쓰지 않는 파일을 지우고 다시 켜세요.\n\n{local}")
+    return remote.config.load(local)
+
+
+def _server_ask(text: str) -> str:
+    """서버에 연결할 수 없을 때 — 돌려줌: 'retry' · 'leave' · ''."""
+    from PySide6.QtWidgets import QMessageBox
+    box = QMessageBox(QMessageBox.Warning, "QIS", text)
+    keys = {"retry": box.addButton("다시 시도", QMessageBox.AcceptRole), "leave": box.addButton("이 PC 연결 끊기", QMessageBox.DestructiveRole)}
+    box.addButton("끝내기", QMessageBox.RejectRole)
+    box.exec()
+    got = next((k for k, b in keys.items() if b is box.clickedButton()), "")
+    if got == "leave" and QMessageBox.question(None, "QIS", "서버 연결을 끊을까요? 다시 켜면 이 PC 에 있던 데이터를 엽니다.") != QMessageBox.Yes:
+        return "retry"
+    return got
+
+
+SERVER_ASK = [_server_ask]        # 시험에서 바꿔 끼움
+
+
+def open_server(local: Path, conf: dict, client=None, err=None):
+    """서버에 로그인하고 기록을 받음. 돌려줌: (RemoteStore, 사용자), 끝내면 None. 이 PC 의 데이터로 저절로 바꾸지 않음.
+    client · err: 로그인한 뒤 화면을 만들다가 끊김 — 그 연결로, 물음부터."""
+    from PySide6.QtWidgets import QDialog
+
+    from .ui import waiting
+    from .ui.login_dlg import LoginDialog
+    try:
+        client = client or remote.Client(conf["url"], conf["ca"] or None)
+    except ValueError as e:
+        raise remote.config.ConfigError(f"{e}\n\n{local / remote.config.NAME}") from None
+    waiting.install(client)
+    while True:
+        try:
+            if err is not None:
+                e, err = err, None
+                raise e
+            client.check()
+            if client.user is None and LoginDialog(client).exec() != QDialog.Accepted:
+                log_out(client)
+                return None
+            store = remote.RemoteStore(client)
+            with store.snapshot():
+                return store, client.user
+        except remote.RemoteError as e:
+            got = SERVER_ASK[0](f"{e}\n\n서버: {client.url}")
+            if got == "leave":
+                remote.config.remove(local)
+            if got != "retry":
+                log_out(client)
+                return None
+
+
+def log_out(client) -> None:
+    """끝낼 때 서버의 로그인도 끝냄 — 서버가 답하지 않아도 2초까지만 기다림."""
+    import threading
+    t = threading.Thread(target=client.logout, daemon=True)
+    t.start()
+    t.join(2)
+
+
+def start_api(data: Path, db: Path | None = None, fetch=None):
     """조회 API /api/v1 (qis/api_v1.py) — 같은 PC 의 엑셀 · Power BI · Claude 의 QIS 확장이 읽음.
-    포트를 열 수 없어도 (다른 프로그램이 씀) 프로그램은 그대로 연다. 돌려줌: 서버 또는 None."""
+    포트를 열 수 없어도 (다른 프로그램이 씀) 프로그램은 그대로 연다. fetch: 있으면 DB 대신 서버에 물음. 돌려줌: 서버 또는 None."""
     from .api_v1 import ApiServer, port_of
     try:
-        srv = ApiServer(db or db_path(data), port_of(data))
+        srv = ApiServer(db or db_path(data), port_of(data), **({"fetch": fetch} if fetch else {}))
     except Exception:
         return None
     return srv if srv.start() else None

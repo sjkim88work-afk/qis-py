@@ -24,6 +24,7 @@ from .paths import DB_NAME
 
 ROLES = {"viewer": "조회", "editor": "작성자", "admin": "관리자"}
 STATES = {"pending": "승인 대기", "on": "사용", "off": "중지"}
+RO_VIEWER = "조회 권한입니다 — 고치려면 관리자에게 작성자 권한을 요청하세요"
 POINTER = "shared.json"
 PW_MIN = 8
 BUSY_S = 15                   # 다른 사람이 저장하는 동안 기다리는 시간

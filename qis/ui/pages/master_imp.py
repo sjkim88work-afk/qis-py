@@ -79,7 +79,7 @@ class MasterImportDialog(_Base):
         self.fname = ""
         self.now = self.ids = None         # 시험에서만 (기록 시각 · 번호를 골든과 같게)
         v = QVBoxLayout(self)
-        self._ro(v)
+        self._ro(v, many=True)
         v.addWidget(QLabel(MI.HELP_TOP + "\n" + C["help"], objectName="muted", wordWrap=True))
         row = FlowRow()
         self.file_btn = QPushButton("파일 선택 (.xlsx / .csv)", objectName="primary")

@@ -51,10 +51,11 @@ def _bad(what: str) -> Refuse:
 
 @dataclass
 class Req:
-    """확인을 마친 요청. srv: app.Server · user: 로그인한 사용자 · at: 주소 안의 값 · body: 본문의 JSON."""
+    """확인을 마친 요청. srv: app.Server · idle: 사람이 아니라 프로그램이 저절로 물음 · user: 로그인한 사용자 · at: 주소 안의 값 · body: 본문의 JSON."""
     srv: object
     ip: str = ""
     token: str = ""
+    idle: bool = False
     user: dict | None = None
     path: str = ""
     query: str = ""

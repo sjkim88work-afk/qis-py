@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import uuid
 from typing import NamedTuple
 
@@ -73,6 +74,7 @@ class RemoteWriter:
         """user: 로그인한 사용자 (client.user). 이 사용자로만 저장함."""
         self.client, self.user = client, user
         self._kept: _Kept | None = None
+        self._one = threading.Lock()                            # 저장은 한 번에 하나 (뒤에서 하는 검토 의견의 저장과 겹치지 않게)
         self._doubt: dict[tuple, int] = {}                      # 저장됐는지 모르는 기록 → 그때 보낸 rev
 
     def close(self) -> None:
@@ -89,6 +91,13 @@ class RemoteWriter:
     def sync(self, changes: list, files=None, owners=None, guard=None) -> dict:
         """Writer.sync 와 같은 인자 · 결과 (changes 에 rev 가 있어야 함). 저장하지 못하면 RemoteError, 저장됐는지 모르면 Unconfirmed.
         오래 걸릴 수 있음: 한 번에 보내기 + READ_SAVE, 다시 보내면 그 두 배."""
+        return self.client.run(lambda: self._sync(changes, files, owners, guard), "save")
+
+    def _sync(self, changes: list, files, owners, guard) -> dict:
+        with self._one:
+            return self._sync_one(changes, files, owners, guard)
+
+    def _sync_one(self, changes: list, files, owners, guard) -> dict:
         if (self.client.user or {}).get("id") != self.user["id"]:
             raise NeedLogin(T_OTHER)
         again = self._kept is not None and self._kept.digest == _digest(changes, files, owners, guard)

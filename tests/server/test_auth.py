@@ -406,6 +406,20 @@ def test_session_expires_without_use(env, clock):
     assert [r["user_id"] for r in env.db.q("SELECT user_id FROM sessions")] == [env.boss["id"]]
 
 
+def test_idle_requests_do_not_extend_the_login(env, clock):
+    """프로그램이 저절로 묻는 것 (idle) 은 로그인을 늘리지 않음 — 살아 있는 로그인이어야 함은 같음."""
+    t = env.login("kim")
+    row = lambda: env.db.q1("SELECT last_seen, expires_at FROM sessions")  # noqa: E731
+    first = dict(row())
+    clock.go(hours=11)
+    assert env.auth.session(t, idle=True)["id"] == env.kim["id"] and dict(row()) == first
+    assert env.auth.session(t) and dict(row()) != first             # 사람이 하면 다시 12시간
+    clock.go(hours=11, minutes=59)
+    assert env.auth.session(t, idle=True)
+    clock.go(minutes=1)
+    assert env.auth.session(t, idle=True) is None and env.auth.session(t) is None and env.auth.session("x", idle=True) is None
+
+
 def test_last_seen_moves_at_most_every_five_minutes(env, clock):
     t = env.login("kim")
     seen = lambda: env.db.q1("SELECT last_seen s FROM sessions")["s"]  # noqa: E731

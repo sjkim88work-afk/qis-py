@@ -18,6 +18,7 @@ import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Callable
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from . import __version__
@@ -248,6 +249,7 @@ class _Handler(BaseHTTPRequestHandler):
     server_version = "QIS"
     sys_version = ""
     db_path: Path = Path()
+    fetch: Callable[[str, dict], tuple[int, dict]] | None = None
 
     def log_message(self, *a):      # 화면 프로그램 — 콘솔에 접속 기록을 쓰지 않음
         pass
@@ -275,6 +277,10 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "forbidden", "message": "이 PC(127.0.0.1)에서만 읽을 수 있습니다"}, head_only)
         u = urlsplit(self.path)
         p = dict(parse_qsl(u.query, keep_blank_values=True))
+        if self.fetch is not None:
+            if u.path.rstrip("/") != "/api/v1" and not u.path.startswith("/api/v1/") or {".", ".."} & set(unquote(u.path).split("/")):
+                return self._send(404, {"error": "not_found", "message": "없는 주소입니다"}, head_only)      # 로그인한 권한으로 다른 주소를 부르지 못하게
+            return self._send(*self.fetch(u.path, p), head_only)
         try:
             con = _connect(self.db_path)
         except sqlite3.Error as e:
@@ -311,8 +317,10 @@ class _Server(ThreadingHTTPServer):
 class ApiServer:
     """/api/v1 을 뒤에서 여는 작은 서버. start() 가 실패하면 (포트를 다른 프로그램이 씀 등) error 에 까닭이 남고 프로그램은 그대로 돈다."""
 
-    def __init__(self, db_path: Path, port: int = DEFAULT_PORT, host: str = "127.0.0.1"):
-        self.db_path, self.port, self.host = Path(db_path), int(port), host
+    def __init__(self, db_path: Path, port: int = DEFAULT_PORT, host: str = "127.0.0.1",
+                 fetch: Callable[[str, dict], tuple[int, dict]] | None = None):
+        """fetch: (주소, 조건) → (상태, 답). 있으면 DB 대신 이 함수에 물음 (서버에 로그인한 권한으로) — 요청마다 다른 스레드에서 부름."""
+        self.db_path, self.port, self.host, self.fetch = Path(db_path), int(port), host, fetch
         self.httpd: _Server | None = None
         self.thread: threading.Thread | None = None
         self.error = ""
@@ -322,7 +330,7 @@ class ApiServer:
         return f"http://{self.host}:{self.port}/api/v1"
 
     def start(self) -> bool:
-        handler = type("Handler", (_Handler,), {"db_path": self.db_path})
+        handler = type("Handler", (_Handler,), {"db_path": self.db_path, "fetch": staticmethod(self.fetch) if self.fetch else None})
         try:
             self.httpd = _Server((self.host, self.port), handler)
         except OSError as e:

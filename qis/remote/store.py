@@ -44,11 +44,24 @@ class RemoteStore:
             yield self
             return
         base = self._state
-        new = self._fetch(base)
+        new = self.client.run(lambda: self._fetch(base))
         with self._mu:
             if self._state is base:                 # 그사이 다른 스레드가 바꿨으면 그쪽을 둠 — 다음에 이어서 받음
                 self._state = new
         self._here.state = new
+        try:
+            yield self
+        finally:
+            self._here.state = None
+
+    @contextmanager
+    def last(self):
+        """with 안에서는 마지막에 받은 내용을 읽음 — 서버에 묻지 않음. 아직 받은 것이 없으면 snapshot 과 같음."""
+        if self._state is NOTHING or getattr(self._here, "state", None):
+            with self.snapshot():
+                yield self
+            return
+        self._here.state = self._state
         try:
             yield self
         finally:

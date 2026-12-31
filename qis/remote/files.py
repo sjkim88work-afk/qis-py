@@ -46,12 +46,16 @@ class RemoteFiles:
                     self._cache.move_to_end(i)
                     got[i] = self._cache[i]
         todo, bad = [i for i in dict.fromkeys(ids) if i not in got], []
-        while todo:
-            ask, todo = todo[:AT_ONCE], todo[AT_ONCE:]
-            new, rest, lost = self._ask(ask)
-            got.update(new)
-            bad += lost
-            todo = rest + todo
+
+        def ask_all(todo):
+            while todo:
+                ask, todo = todo[:AT_ONCE], todo[AT_ONCE:]
+                new, rest, lost = self._ask(ask)
+                got.update(new)
+                bad.extend(lost)
+                todo = rest + todo
+        if todo:
+            self.client.run(lambda: ask_all(todo))
         out = [dict(got[i]) for i in ids if i in got]           # 읽는 쪽이 고쳐도 들고 있는 것은 그대로
         if bad:
             raise Unreadable(bad, out)

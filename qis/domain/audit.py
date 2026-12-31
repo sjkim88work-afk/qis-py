@@ -9,6 +9,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+from ..shared import ROLES, STATES
+
 ACT = {"create": "등록", "update": "수정", "delete": "삭제", "restore": "복원", "file.add": "첨부 추가", "file.delete": "첨부 삭제",
        "login": "로그인", "login.fail": "로그인 실패", "logout": "로그아웃", "user.create": "사용자 추가", "user.update": "사용자 변경",
        "user.reset_password": "비밀번호 초기화", "user.change_password": "비밀번호 변경", "backup": "백업", "export": "내보내기",
@@ -77,6 +79,18 @@ def fmt(t) -> str:
         return str(t)
 
 
+USER = {"name": "이름", "role": "권한", "state": "상태"}
+WORDS = {"role": ROLES, "state": STATES}
+
+
+def _user(d: dict) -> str:
+    """사용자를 추가 · 변경한 내용을 화면의 말로 — '권한: 작성자 → 조회'. {항목: 값 또는 [전, 후]}."""
+    def word(k, v) -> str:
+        t = _txt(v)
+        return WORDS.get(k, {}).get(t, t)
+    return " · ".join(f"{USER.get(k, k)}: " + " → ".join(word(k, x) for x in (v if isinstance(v, list) else [v])) for k, v in d.items())
+
+
 def _txt(v) -> str:
     if v is None or v == "":
         return ""
@@ -103,9 +117,8 @@ def changes(it: dict) -> list[tuple[str, str, str]] | str:
         if len(ks) > 12:
             out.append(("…", f"외 {len(ks) - 12}개", ""))
         return out
-    if act == "user.update" and isinstance(d, dict):
-        return " · ".join(f"{k}: {_txt(v[0] if isinstance(v, list) else '')} → {_txt(v[1] if isinstance(v, list) else v)}"
-                          for k, v in d.items())
+    if act in ("user.create", "user.update") and isinstance(d, dict):
+        return _user(d)
     if act == "backup" and isinstance(d, dict):
         return f"{d.get('db') or ''} · 첨부 {d.get('files_copied') or 0}개 복사"
     return _txt(d)[:200]
@@ -119,6 +132,8 @@ def csv_rows(items: list[dict]) -> list[list[str]]:
         if isinstance(d, dict) and isinstance(d.get("changes"), dict) and it.get("action") == "update":
             ch = " / ".join(f"{k}: {_txt(v[0]) if isinstance(v, list) else ''} → {_txt(v[1]) if isinstance(v, list) else _txt(v)}"
                             for k, v in d["changes"].items())
+        elif isinstance(d, dict) and it.get("action") in ("user.create", "user.update"):
+            ch = _user(d)
         else:
             ch = json.dumps(d, ensure_ascii=False, separators=(",", ":")) if d else ""
         rows.append([fmt(it.get("ts")), it.get("name") or it.get("username") or "", ACT.get(it.get("action"), it.get("action") or ""),

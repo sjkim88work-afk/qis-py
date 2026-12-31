@@ -23,6 +23,8 @@ from ..theme import T
 T_PLACE = "데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다."
 T_PLACE_SHARED = "데이터는 회사 네트워크의 공유 폴더(qis.db · 첨부)에 저장됩니다."
 T_RESTORE_SHARED = "함께 쓰는 동안에는 복원할 수 없습니다 — 다른 PC 가 열고 있는 데이터를 바꾸게 됩니다."
+T_PLACE_SERVER = "데이터는 회사의 QIS 서버에 저장됩니다."
+T_NOT_HERE = "백업과 복원은 이 PC 가 아니라 서버에서 합니다. 필요하면 관리자에게 말하세요."
 T_AUTO = "하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다."
 T_RESTORE = "백업 DB 파일(backup/db/qis_*.sqlite)로 지금 데이터를 바꿉니다. 지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다."
 T_AUDIT = "언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다."
@@ -68,8 +70,12 @@ class DataPane(QWidget):
         self.page = page
         self.writer, self.ro, self.host = page.writer, page.ro, page.host
         self.btn: dict[str, QPushButton] = {}
+        self.client = getattr(self.host, "client", None)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
+        if self.client is not None:
+            self._server(v)
+            return
         w = self.writer
         data_dir = self.data_dir
         shared = getattr(self.host, "user", None) is not None
@@ -92,8 +98,24 @@ class DataPane(QWidget):
             ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro and self.host is not None, "")]),
         ])
 
+    def _server(self, v) -> None:
+        """서버 방식 — 이 PC 에는 데이터가 없어 폴더 열기 · 백업 · 복원을 끔."""
+        off = [("backup", "지금 백업", None, False, T_NOT_HERE), ("bfolder", "백업 폴더 열기", None, False, T_NOT_HERE),
+               ("restore", "복원…", None, False, T_NOT_HERE)]
+        self.place = self._group(v, "서버", [
+            ("저장 위치", f"{T_PLACE_SERVER}<br><span style='color:{T['sub']}'>{escape(self.client.url)}</span>",
+             [("folder", "데이터 폴더 열기", None, False, T_PLACE_SERVER)])])
+        self._group(v, "백업 · 변경 이력", [
+            ("백업 · 복원", T_NOT_HERE, off),
+            ("변경 이력", T_AUDIT if self.host.user["role"] == "admin" else "기록 하나를 골라 언제 · 누가 · 무엇을 바꿨는지 봅니다. 전체 이력은 관리자만 볼 수 있습니다.",
+             [("audit", "변경 이력 보기", self.open_audit, True, "")])])
+        self._group(v, "내보내기", [
+            ("SQL로 조회 (QIS.sqlite)", T_SQL, [("sql", "만들기 (내려받기)", self.export_sqlite, not self.ro, "")])])
+
     @property
     def data_dir(self) -> Path | None:
+        if self.client is not None:
+            return None
         if self.writer is not None:
             return self.writer.data_dir
         return getattr(self.page.db, "data_dir", None)
@@ -143,7 +165,7 @@ class DataPane(QWidget):
         if self.data_dir:
             bad.append(Path(self.data_dir).resolve())
         st = getattr(self.host, "store", None)
-        if st is not None:
+        if st is not None and self.client is None:
             dbp = Path(st.path).resolve()
             bad.append(dbp.parent)
         for d in bad:
@@ -212,6 +234,9 @@ class DataPane(QWidget):
     def open_audit(self) -> None:
         """v6.1 관리 화면의 '변경 이력' 탭 (qis/web/admin.html) — 창으로."""
         from .audit_dlg import AuditDialog
+        if self.client is not None:
+            AuditDialog(self.client, self.window(), self.host.db).exec()
+            return
         p = self.db_file
         if p is None:
             return
