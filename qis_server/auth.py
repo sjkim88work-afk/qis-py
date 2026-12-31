@@ -5,7 +5,7 @@
 · 틀린 횟수는 로그인 · 관리자 화면 · 비밀번호 바꾸기를 합쳐 셈. 그 사용자의 줄을 쥐고 세어 한꺼번에 와도 정확함
 · 비밀번호 계산은 오래 걸려 DB 묶음 밖에서 함. 그사이 바뀐 것 (비밀번호 · 권한 · 중지) 은 묶음 안에서 다시 확인
 · 사용자를 바꾸는 일은 모두 저장 잠금 (db.tx) 안 — DB 가 바쁘면 DBError 가 그대로 나감.
-  로그인만은 저장 잠금 없이 (db.short_tx) 그 사용자의 줄만 쥠 — 긴 저장 중에도 로그인할 수 있게
+  로그인 · 로그아웃만은 저장 잠금 없이 (db.short_tx) 그 사용자 · 그 세션의 줄만 쥠 — 긴 저장 중에도 할 수 있게
 · 확인하는 비밀번호는 무엇이 와도 짧은 글자로 scrypt 한 번 — 계산 없이 빠르게 되풀이할 수 없음
 """
 from __future__ import annotations
@@ -268,10 +268,10 @@ class Auth:
         return _user(r)
 
     def logout(self, token: str) -> None:
-        with self.db.tx() as c:
+        with self.db.short_tx() as c:                               # 긴 저장 중에도 바로 끝나게
             u = self._open(token)
-            c.execute("DELETE FROM sessions WHERE token_hash=?", (_token_hash(token),))
-            if u:
+            gone = c.execute("DELETE FROM sessions WHERE token_hash=? RETURNING 1 x", (_token_hash(token),)).fetchone()
+            if u and gone:                                          # 한꺼번에 와도 이력은 한 줄
                 self._audit(c, u, "logout", u["username"])
 
     # ---- 로그인한 사용자가 비밀번호를 다시 넣는 일 ----

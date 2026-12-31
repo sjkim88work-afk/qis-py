@@ -493,6 +493,25 @@ def test_login_and_unlock_failures_at_once_are_all_counted(env, monkeypatch):
     assert env.row(env.boss)["fail_count"] == 4
 
 
+def test_logout_does_not_wait_for_a_save(env):
+    token = env.login("kim")
+    with env.db.tx(), ThreadPoolExecutor(1) as ex:
+        ex.submit(env.auth.logout, token).result(timeout=5)
+        assert ex.submit(env.auth.session, token).result(timeout=5) is None
+
+
+def test_logout_twice_at_once_is_recorded_once(env, monkeypatch):
+    token, real = env.login("kim"), Auth._open
+
+    def slow(self, t):                                              # 모두 세션을 본 뒤에 지우게
+        r = real(self, t)
+        time.sleep(0.2)
+        return r
+    monkeypatch.setattr(Auth, "_open", slow)
+    together(*[lambda: env.auth.logout(token)] * 6)
+    assert len(env.audit("logout")) == 1 and env.db.q("SELECT * FROM sessions") == []
+
+
 def test_logout(env):
     t, other = env.login("kim"), env.login("kim")
     env.auth.logout(t)

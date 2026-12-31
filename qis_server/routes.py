@@ -8,15 +8,18 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib.parse import parse_qsl
+
+import psycopg
 
 from qis import __version__
 from qis.api_v1 import NotFound, Query, route
 from qis.domain import audit
 from qis.files import FILE_ID_RE
 from qis.write.attach import FileOps, path_of
-from qis.write.writer import COLLS, Writer
+from qis.write.writer import COLLS, ID_RE, Writer
 
 from . import API
 from .auth import AuthError
@@ -26,8 +29,10 @@ MB = 2 ** 20
 SMALL, LARGE = 1 * MB, 100 * MB         # 본문의 상한: 보통 · 저장
 CHANGES_MAX = 20 * MB                   # 바뀐 것 한 번에 보내는 기록의 크기
 FILES_MAX, FILES_AT_ONCE = 60 * MB, 20  # 첨부 한 번에 보내는 크기 · 개수
-LIST_MAX, ID_MAX = 1000, 200            # 저장 한 번의 기록 수 · 기록 id 의 길이
+LIST_MAX = 1000                         # 저장 한 번의 기록 수
 DEPTH = 100                             # JSON 의 깊이 — 더 깊은 기록은 다른 곳 (DB · 클라이언트) 이 읽지 못할 수 있음
+# 본문 하나의 괄호 수 · 쉼표 수. 값 하나가 메모리를 수십 바이트씩 써서, 짧은 값만 가득하면 본문의 20배가 됨 (60MB BOM 도 여기에 한참 못 미침)
+BOXES_MAX, VALUES_MAX = 2_000_000, 10_000_000
 KNOWN = {*COLLS, "doc"}
 RANK = {"viewer": 0, "editor": 1, "admin": 2}
 
@@ -68,24 +73,36 @@ class Req:
 
 
 # ---------------------------------------------------------------- 모양
-def parse(raw: bytes | bytearray):
-    """본문 → 값. NaN · 무한대 · 짝이 없는 글자 (UTF-8 로 쓸 수 없음) · 너무 깊은 것은 받지 않음."""
+def parse(raw: bytearray):
+    """본문 → 값. NaN · 무한대 · 그만큼 큰 숫자 · 짝이 없는 글자 (UTF-8 로 쓸 수 없음) · 너무 깊은 것은 받지 않음.
+    raw 는 글자로 바꾼 뒤 비움 — 큰 본문을 두 벌 들고 있지 않게."""
     def no(_):
         raise ValueError
 
     def num(s):
         v = float(s)
         return no(s) if v in (float("inf"), float("-inf")) else v
+
+    def whole(s):
+        v = int(s)
+        if len(s) > 300:
+            num(s)
+        return v
+    if raw.count(b"[") + raw.count(b"{") > BOXES_MAX or raw.count(b",") > VALUES_MAX:
+        raise _bad("값이 너무 많음")
     try:
         text = raw.decode("utf-8")
-        out = json.loads(text, parse_constant=no, parse_float=num)
+        raw.clear()
+        odd = "\\ud" in text or "\\uD" in text
+        out = json.loads(text, parse_constant=no, parse_float=num, parse_int=whole)
+        del text
         level, n = [[out]], 0
         while level:
             level = [x for o in level for x in (o.values() if type(o) is dict else o) if type(x) in (dict, list)]
             n += 1
             if n > DEPTH:
                 raise ValueError
-        if "\\ud" in text or "\\uD" in text:
+        if odd:
             json.dumps(out, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         raise _bad("JSON") from None
@@ -110,7 +127,7 @@ def _list(v, what: str, most: int = LIST_MAX) -> list:
 
 
 def _key(coll, rid, what: str) -> tuple:
-    if not (isinstance(coll, str) and coll in KNOWN and isinstance(rid, str) and 0 < len(rid) <= ID_MAX and "\0" not in rid):
+    if not (isinstance(coll, str) and coll in KNOWN and isinstance(rid, str) and ID_RE.fullmatch(rid)):
         raise _bad(what)
     return coll, rid
 
@@ -132,6 +149,10 @@ def _change(ch) -> dict:
     return {"coll": coll, "id": rid, "data": ch["data"], "rev": ch["rev"]}
 
 
+def _is_file_id(v) -> bool:
+    return isinstance(v, str) and FILE_ID_RE.fullmatch(v) is not None
+
+
 def _file_ops(v) -> FileOps | None:
     if v is None:
         return None
@@ -139,10 +160,10 @@ def _file_ops(v) -> FileOps | None:
         raise _bad("files")
     put, dropped, replace = (_list([] if v.get(k) is None else v[k], "files") for k in ("put", "drop", "replace"))
     for r in put:
-        if not isinstance(r, dict) or not isinstance(r.get("id"), str) or not (r.get("size") is None or _is_int(r["size"]) and r["size"] < 2 ** 53) \
+        if not isinstance(r, dict) or not _is_file_id(r.get("id")) or not (r.get("size") is None or _is_int(r["size"]) and r["size"] < 2 ** 53) \
                 or any(not isinstance(r.get(k), (str, type(None))) for k in ("name", "mime", "type", "kind", "data")):
             raise _bad("files.put")
-    if any(not isinstance(x, str) for x in (*dropped, *replace)):
+    if not all(map(_is_file_id, (*dropped, *replace))):
         raise _bad("files")
     return FileOps(put=put, drop=dropped, replace=set(replace)) or None
 
@@ -215,34 +236,39 @@ def sync(srv, uid: int, args: dict) -> dict:
     return w.sync(**args)
 
 
-def files_get(r: Req) -> dict:
+def files_get(r: Req) -> Iterator[bytes]:
+    """답의 JSON 을 조각으로. 파일은 하나씩 읽어 확인하고 글자 그대로 넘김 — 모두 풀어 들고 있으면 메모리를 몇 배로 씀."""
     ids = _list(r.field("ids"), "ids", FILES_AT_ONCE)
-    if not ids or any(not isinstance(i, str) or not FILE_ID_RE.fullmatch(i) for i in ids):
+    if not ids or not all(map(_is_file_id, ids)):
         raise _bad("ids")
     ids = list(dict.fromkeys(ids))
     gone = {x["id"] for x in r.srv.db.q(f"SELECT id FROM files WHERE deleted=1 AND id IN ({','.join('?' * len(ids))})", ids)}
-    files, rest, missing, total = [], [], [], 0
+    rest, missing, total = [], [], 0
+    yield b'{"files":['
     for i in ids:
         p = path_of(r.srv.data_dir / "files", i)
         try:
             if i in gone:
                 raise FileNotFoundError
             size = p.stat().st_size
-            if files and total + size > FILES_MAX:
+            if total and total + size > FILES_MAX:
                 rest.append(i)
                 continue
-            rec = json.loads(p.read_bytes())
+            raw = p.read_bytes()
+            if not isinstance(json.loads(raw.decode("utf-8")), dict):
+                raise ValueError
         except FileNotFoundError:
-            rec = None
-        except ValueError:
-            log.warning("첨부 파일을 읽을 수 없음: %s", i)
-            rec = None
-        if isinstance(rec, dict):
-            files.append(rec)
-            total += size
-        else:
             missing.append(i)
-    return {"files": files, "rest": rest, "missing": missing}
+        except (ValueError, RecursionError, OSError) as e:          # 하나를 읽지 못해도 나머지는 줌
+            log.warning("첨부 파일을 읽을 수 없음: %s (%s)", i, type(e).__name__)
+            missing.append(i)
+        else:
+            if total:
+                yield b","
+            total += size
+            yield raw
+            del raw
+    yield b'],"rest":%s,"missing":%s}' % (json.dumps(rest).encode(), json.dumps(missing).encode())
 
 
 def audit_list(r: Req) -> dict:
@@ -263,6 +289,8 @@ def v1(r: Req) -> dict:
             if type(e) is not ValueError:       # 조건이 틀린 것이 아니라 읽다가 난 오류
                 raise
             raise Refuse(400, "invalid", str(e)) from None
+        except psycopg.errors.NumericValueOutOfRange:       # 숫자를 받는 조건은 이 둘뿐
+            raise Refuse(400, "invalid", "limit · offset 이 너무 큽니다") from None
     if out is None:
         raise not_found()
     return out

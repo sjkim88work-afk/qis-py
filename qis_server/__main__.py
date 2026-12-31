@@ -5,7 +5,8 @@
   python -m qis_server import <qis.db>     쓰던 데이터를 빈 서버 DB 로 옮김 (첨부는 qis.db 옆의 files 폴더)
 
 환경변수: QIS_SERVER_DB_URL (PostgreSQL 주소) · QIS_SERVER_DATA (데이터 폴더, 기본 /data) ·
-QIS_SERVER_PROXIES (믿는 프록시의 주소, 쉼표로 나눔 — 그 프록시가 알려 준 클라이언트의 주소를 씀)
+QIS_SERVER_PROXIES (믿는 프록시의 주소, 쉼표로 나눔 — 그 프록시가 알려 준 클라이언트의 주소를 씀) ·
+QIS_SERVER_RULES (저장할 때의 규칙 확인: warn 알리고 저장 · enforce 거부 · off 보지 않음, 기본 warn)
 끝나면 0, 거부 · 실패는 1 (까닭은 stderr), 명령을 잘못 쓰면 2.
 """
 from __future__ import annotations
@@ -43,6 +44,7 @@ def _serve(host: str, port: int) -> int:
     import uvicorn
 
     from qis.write.relational import Relational
+    from qis.write.writer import MODES
 
     from .app import SafeFormatter, create_app, where
     from .pg import DBError, PostgresDB
@@ -54,6 +56,9 @@ def _serve(host: str, port: int) -> int:
         return 1
     if not _data().is_dir():
         return fail(f"데이터 폴더가 없습니다: {_data()} (환경변수 QIS_SERVER_DATA)")
+    rules = os.environ.get("QIS_SERVER_RULES") or "warn"
+    if rules not in MODES:                                  # 잘못 적은 것을 조용히 warn 으로 쓰지 않게
+        return fail(f"환경변수 QIS_SERVER_RULES 는 {' · '.join(MODES)} 중 하나여야 합니다 (지금 값: {rules})")
     h = logging.StreamHandler()
     h.setFormatter(SafeFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.WARNING, handlers=[h])
@@ -67,7 +72,8 @@ def _serve(host: str, port: int) -> int:
         except (DBError, psycopg.Error) as e:
             return fail(f"관계형 표를 맞추지 못함 — {where(e)}")
         try:
-            app = create_app(db, _data(), {"trusted_proxies": [x.strip() for x in os.environ.get("QIS_SERVER_PROXIES", "").split(",") if x.strip()]})
+            app = create_app(db, _data(), {"rules_mode": rules, "trusted_proxies": [
+                x.strip() for x in os.environ.get("QIS_SERVER_PROXIES", "").split(",") if x.strip()]})
         except ValueError as e:
             return fail(f"{e} (환경변수 QIS_SERVER_PROXIES)")
         try:                                                # 직접 엶: 열 수 없는 까닭을 알리고, 연 뒤에 켜졌다고 적게

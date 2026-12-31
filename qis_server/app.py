@@ -1,6 +1,8 @@
 """서버 API 의 틀 — create_app(db, data_dir, cfg). 주소마다 하는 일은 routes.py.
 
-· 확인 순서: 프로그램의 판 (X-QIS-Api) → 로그인 → 비밀번호를 바꿔야 함 → 권한 → 관리자 화면. 모두 지난 뒤에야 본문을 읽음
+· 확인 순서: 프로그램의 판 (X-QIS-Api) → 로그인 → 비밀번호를 바꿔야 함 → 권한 → 관리자 화면. 모두 지난 뒤에야 본문을 읽고,
+  받는 사이 끝난 로그인으로 일하지 않게 다 받은 뒤 한 번 더 확인
+· 저장의 본문은 메모리의 자리 (Room) 를 잡은 뒤에야 받고, 저장이 끝나면 돌려줌
 · 오래 걸리는 일 (DB · 파일 · 비밀번호 계산 · JSON · 압축) 은 모두 작업 스레드에서. 스레드 묶음이 일마다 따로라
   멈춘 저장이 아무리 많아도 확인 · 읽기 · 로그인은 답함
 · 오류의 답은 늘 {error, message}. 예외의 글 · SQL · 주소는 답에도 로그에도 넣지 않음 (로그에는 종류와 난 자리만)
@@ -9,7 +11,6 @@
 from __future__ import annotations
 
 import asyncio
-import gzip
 import hashlib
 import ipaddress
 import json
@@ -18,6 +19,7 @@ import re
 import threading
 import time
 import traceback
+import zlib
 from collections import OrderedDict, deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -40,6 +42,11 @@ from .routes import Refuse, Req
 log = logging.getLogger("qis.server")
 POOLS = {"health": 2, "read": 16, "bulk": 4, "login": 8, "account": 8, "save": 16}      # 스레드 묶음 → 한꺼번에 도는 수. bulk: 큰 답 (메모리)
 QUEUE_WAIT = 30                 # 차례를 이보다 오래 기다린 일은 하지 않음 (초)
+SMALL_SAVE = 4 * R.MB           # 이보다 작은 저장은 자리를 따로 씀 — 큰 저장 뒤에서 기다리지 않게
+SMALL_ROOM = 16 * R.MB          # 작은 저장들이 함께 쓰는 자리. 큰 저장들의 자리는 가장 큰 저장 하나만큼 (R.LARGE)
+ROOM_WAIT = 30                  # 자리를 기다리는 시간 (초)
+BODY_IDLE = 30                  # 본문이 이만큼 (초) 한 글자도 오지 않으면 그만 받음
+BODY_TIME = {R.SMALL: 60, R.LARGE: 300}      # 본문의 상한 → 다 받는 데 주는 시간 (초). 100MB 를 3Mbps 로 보내도 됨
 GZIP_MIN = 1024                 # 이보다 큰 답만 압축
 GZIP_LEVEL = 1                  # 첨부 (base64) 가 대부분이라 더 올려도 거의 줄지 않고 느려지기만 함
 CROWDED = "요청이 몰려 처리하지 못했습니다 — 잠시 뒤 다시 하세요"
@@ -100,12 +107,21 @@ def dump(v) -> bytes:
         return json.dumps(v, separators=(",", ":")).encode()
 
 
-def respond(status: int, body: bytes, gz: bool) -> Response:
+def respond(status: int, parts, gz: bool) -> Response:
+    """parts: JSON 의 조각들 (bytes). 압축은 조각이 오는 대로 — 큰 답을 통째로 두 벌 들고 있지 않게."""
     head = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
-    if gz and len(body) > GZIP_MIN:
-        body = gzip.compress(body, GZIP_LEVEL, mtime=0)
-        head["Content-Encoding"] = "gzip"
-    return Response(body, status, head, "application/json")
+    out, size, z = [], 0, None
+    for p in parts:
+        size += len(p)
+        out.append(z.compress(p) if z else p)
+        if gz and z is None and size > GZIP_MIN:
+            z = zlib.compressobj(GZIP_LEVEL, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
+            out = [z.compress(x) for x in out]
+            head["Content-Encoding"] = "gzip"
+        del p
+    if z:
+        out.append(z.flush())
+    return Response(b"".join(out), status, head, "application/json")
 
 
 def takes_gzip(request: Request) -> bool:
@@ -135,6 +151,59 @@ class Tries:
             self.at.move_to_end(ip)
             while len(self.at) > self.keep:
                 self.at.popitem(last=False)
+
+
+class Room:
+    """본문들이 함께 쓰는 메모리 (바이트). 하나가 쓸 만큼을 받기 전에 한 번에 잡으므로 서로 반씩 쥐고 기다리는 일이 없고,
+    온 차례대로 들어가므로 큰 것이 작은 것에 계속 밀리지 않음."""
+
+    def __init__(self, total: int):
+        self.total, self.used = total, 0
+        self._line: deque = deque()             # (바이트, Future) — 기다리는 차례
+        self._mu = threading.Lock()
+
+    def take(self, n: int) -> Future:
+        """자리를 잡으면 끝나는 Future. n 은 total 까지."""
+        fut = Future()
+        with self._mu:
+            self._line.append((n, fut))
+        self.free(0)
+        return fut
+
+    def free(self, n: int) -> None:
+        ready = []
+        with self._mu:
+            self.used -= n
+            while self._line and self.used + self._line[0][0] <= self.total:
+                n, fut = self._line.popleft()
+                self.used += n
+                ready.append(fut)
+        for fut in ready:
+            fut.set_result(None)
+
+    def leave(self, n: int, fut: Future) -> None:
+        """그만 기다림. 그사이 자리를 받았으면 돌려줌."""
+        with self._mu:
+            waiting = (n, fut) in self._line
+            if waiting:
+                self._line.remove((n, fut))
+        self.free(0 if waiting else n)
+
+
+class Hold:
+    """저장 하나가 잡은 자리 — 여러 번 불러도 한 번만 돌려줌."""
+
+    def __init__(self, room: Room, n: int):
+        self.room, self.n = room, n
+
+    def shrink(self, n: int) -> None:
+        """길이를 모르고 크게 잡은 것을 받은 만큼으로."""
+        self.n, extra = n, self.n - n
+        self.room.free(extra)
+
+    def free(self, _=None) -> None:
+        self.n, n = 0, self.n
+        self.room.free(n)
 
 
 class Answers:
@@ -200,6 +269,7 @@ class Server:
             except ValueError:
                 raise ValueError(f"프록시의 주소를 읽을 수 없습니다: {x}") from None
         self.auth, self.tries, self.answers = Auth(db), Tries(), Answers()
+        self.small, self.large = Room(SMALL_ROOM), Room(R.LARGE)
         self._pools = {k: ThreadPoolExecutor(n, f"qis-{k}") for k, n in POOLS.items()}
 
     def submit(self, pool: str, fn, *a) -> Future:
@@ -258,28 +328,75 @@ def bearer(request: Request) -> str:
     return token.strip() if kind.lower() == "bearer" else ""
 
 
-async def read_body(request: Request, limit: int) -> bytearray:
-    too_large = Refuse(413, "too_large", f"보낸 내용이 너무 큽니다 (최대 {limit // R.MB}MB)")
+def too_large(limit: int) -> Refuse:
+    return Refuse(413, "too_large", f"보낸 내용이 너무 큽니다 (최대 {limit // R.MB}MB)")
+
+
+def said_length(request: Request, limit: int) -> int | None:
+    """Content-Length. 적지 않았으면 None, 상한을 넘으면 거부."""
     said = request.headers.get("content-length", "")
-    if re.fullmatch(r"[0-9]+", said) and (len(said) > 15 or int(said) > limit):
-        raise too_large
-    out = bytearray()
-    async for part in request.stream():
-        out += part
-        if len(out) > limit:
-            raise too_large
-    return out
+    if not re.fullmatch(r"[0-9]+", said):
+        return None
+    if len(said) > 15 or int(said) > limit:
+        raise too_large(limit)
+    return int(said)
 
 
-async def _sync(srv: Server, req: Req, raw: bytearray, gz: bool) -> Response:
-    """저장: 모양을 확인하고, 같은 번호의 저장이 없을 때만 함."""
-    def read():
-        req.body = R.parse(raw)
-        return R.request_id(req), R.sync_args(req), hashlib.sha256(raw).digest()
-    rid, args, digest = await srv.run("read", read)
-    raw, req.body, uid = None, None, req.user["id"]              # 큰 본문을 저장이 끝날 때까지 들고 있지 않게
-    fut = srv.answers.once((uid, rid), digest, lambda work: srv.submit("save", work), lambda: dump(R.sync(srv, uid, args)))
-    return await srv.run("read", respond, 200, await done(fut), gz)
+async def read_body(request: Request, limit: int) -> bytearray:
+    said_length(request, limit)
+    out, parts, until = bytearray(), request.stream(), time.monotonic() + BODY_TIME[limit]
+    try:
+        while True:
+            async with asyncio.timeout(min(BODY_IDLE, until - time.monotonic())):
+                part = await anext(parts, None)
+            if part is None:
+                return out
+            out += part
+            if len(out) > limit:
+                raise too_large(limit)
+    except TimeoutError:
+        raise Refuse(408, "timeout", "보낸 내용이 다 오지 않았습니다 — 네트워크를 확인하고 다시 하세요") from None
+
+
+async def hold(srv: Server, request: Request) -> Hold:
+    """저장의 본문을 받을 자리. 길이를 알리지 않은 본문은 가장 큰 것으로 봄."""
+    n = said_length(request, R.LARGE)
+    n = R.LARGE if n is None else n
+    room = srv.small if n <= SMALL_SAVE else srv.large
+    fut = room.take(min(n, room.total))
+    try:
+        async with asyncio.timeout(ROOM_WAIT):
+            await done(fut)
+    except BaseException as e:
+        room.leave(min(n, room.total), fut)
+        if isinstance(e, TimeoutError):
+            raise Refuse(503, "busy", CROWDED) from None
+        raise
+    return Hold(room, min(n, room.total))
+
+
+async def _sync(srv: Server, r: R.Route, req: Req, request: Request, gz: bool) -> Response:
+    """저장: 자리를 잡고 받아 모양을 확인하고, 같은 번호의 저장이 없을 때만 함."""
+    held = await hold(srv, request)
+    try:
+        raw = await read_body(request, r.body)
+        held.shrink(min(len(raw), held.n))
+
+        def read():
+            digest = hashlib.sha256(raw).digest()
+            req.body = R.parse(raw)
+            out = R.request_id(req), R.sync_args(req), digest
+            req.body = None
+            srv.allow(r, req.token)                             # 받는 사이 로그인 · 권한이 끝났을 수 있음
+            return out
+        rid, args, digest = await srv.run("read", read)
+        uid = req.user["id"]
+        fut = srv.answers.once((uid, rid), digest, lambda work: srv.submit("save", work), lambda: dump(R.sync(srv, uid, args)))
+    except BaseException:
+        held.free()
+        raise
+    fut.add_done_callback(held.free)                            # 요청이 끊겨도 저장은 이어지므로 저장이 끝날 때
+    return await srv.run("read", respond, 200, [await done(fut)], gz)
 
 
 def _endpoint(srv: Server, r: R.Route):
@@ -290,13 +407,16 @@ def _endpoint(srv: Server, r: R.Route):
             req.user = await srv.run("read", srv.allow, r, req.token)
         gz = takes_gzip(request)
         if r.run is R.sync:
-            return await _sync(srv, req, await read_body(request, r.body), gz)
+            return await _sync(srv, r, req, request, gz)
         raw = await read_body(request, r.body) if r.body else None
 
         def work():
             if r.body:
                 req.body = R.parse(raw)
-            return respond(200, dump(r.run(req)), gz)
+                if r.login:                                     # 받는 사이 로그인 · 권한 · 관리자 화면이 끝났을 수 있음
+                    req.user = srv.allow(r, req.token)
+            out = r.run(req)
+            return respond(200, [dump(out)] if isinstance(out, dict) else out, gz)
         return await srv.run(r.pool, work)
     return endpoint
 
@@ -327,7 +447,7 @@ class Front:
         except Exception as e:
             status, code, message = refusal(e)
             if not started:
-                await respond(status, dump({"error": code, "message": message}), False)(scope, receive, send)
+                await respond(status, [dump({"error": code, "message": message})], False)(scope, receive, send)
 
 
 def create_app(db, data_dir: Path, cfg: dict) -> FastAPI:
@@ -342,7 +462,7 @@ def create_app(db, data_dir: Path, cfg: dict) -> FastAPI:
 
     async def refused(_request, e: HTTPException):              # 없는 주소 · 방법
         status, code, message = refusal(e)
-        res = respond(status, dump({"error": code, "message": message}), False)
+        res = respond(status, [dump({"error": code, "message": message})], False)
         res.headers.update({k: v for k, v in (e.headers or {}).items() if k.lower() == "allow"})
         return res
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False, lifespan=lifespan,

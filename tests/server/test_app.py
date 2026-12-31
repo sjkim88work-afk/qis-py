@@ -199,6 +199,16 @@ def test_unknown_address_and_method(env):
         refused(env.ask("boss", m, p), 405, "method_not_allowed")
 
 
+def test_head_is_checked_like_get(env):
+    """HEAD 는 GET 주소로 감 — 같은 확인을 거치고, 본문 없이 같은 머리글."""
+    for p in [real(p) for m, p in addresses(env.app) if m == "GET" and p != "/api/health"]:
+        assert env.c.head(p).status_code == 426 and env.ask(None, "HEAD", p).status_code == 401, p
+    assert env.ask("kim", "HEAD", "/api/admin/users").status_code == env.ask("boss", "HEAD", "/api/admin/users").status_code == 403
+    assert env.ask("kim", "HEAD", "/api/audit").status_code == 403 and env.ask("kim", "HEAD", "/api/sync").status_code == 405
+    h, g = (env.ask("kim", m, "/api/changes") for m in ("HEAD", "GET"))
+    assert (h.status_code, h.content) == (200, b"") and h.headers["content-length"] == g.headers["content-length"]
+
+
 def test_health(env, monkeypatch):
     with env.db.tx():
         r = env.c.get("/api/health")
@@ -428,6 +438,54 @@ def test_stopped_user(env, monkeypatch):
     assert env.db.seq() == 0
 
 
+def upload(env, who, method, path, body, during):
+    """본문의 앞부분을 보내고, during() 뒤에 나머지를 보냄."""
+    raw = json.dumps(body).encode()
+    parts = [raw[:5], raw[5:]]
+
+    async def receive():
+        if len(parts) == 1:
+            during()
+        return {"type": "http.request", "body": parts.pop(0), "more_body": bool(parts)}
+    return asgi(env.app, method, path, {**env.head(who), "Content-Length": str(len(raw))}, receive)
+
+
+ENDS = {"초기화": lambda e, who: e.auth.reset_password(SYSTEM, e.id[who], new_pw()), "로그아웃": lambda e, who: e.auth.logout(e.token[who]),
+        "중지": lambda e, who: e.auth.update_user(SYSTEM, e.id[who], None, None, False)}
+
+
+@pytest.mark.parametrize("end", ENDS)
+def test_session_ending_during_the_upload(env, end):
+    env.add("root", "admin")
+    env.unlock()
+    body = {"request_id": "12345678", "changes": [put("issues", "i1", 0, title="x")]}
+    st, b = upload(env, "kim", "POST", "/api/sync", body, lambda: ENDS[end](env, "kim"))
+    assert (st, b["error"]) == (401, "login") and env.db.seq() == 0
+    new = {"username": "park", "name": "박", "role": "admin", "password": new_pw()}
+    st, b = upload(env, "boss", "POST", "/api/admin/users", new, lambda: ENDS[end](env, "boss"))
+    assert (st, b["error"]) == (401, "login") and not env.db.q1("SELECT 1 x FROM users WHERE username='park'")
+
+
+def test_kept_answer_is_not_for_an_ended_session(env):
+    body = {"request_id": "12345678", "changes": [put("issues", "i1", 0, title="x")]}
+    assert env.ask("kim", "POST", "/api/sync", body).status_code == 200
+    assert upload(env, "kim", "POST", "/api/sync", body, lambda: env.auth.logout(env.token["kim"]))[0] == 401
+
+
+def test_rights_changing_during_the_upload(env):
+    env.unlock()
+
+    def sql(s):
+        with env.db.tx() as c:
+            c.execute(s)
+    new = {"username": "park", "name": "박", "role": "admin", "password": new_pw()}
+    st, b = upload(env, "boss", "POST", "/api/admin/users", new, lambda: sql("UPDATE sessions SET admin_until='2026-01-01T00:00:00.000Z'"))
+    assert (st, b["error"]) == (403, "locked") and not env.db.q1("SELECT 1 x FROM users WHERE username='park'")
+    body = {"request_id": "12345678", "changes": [put("issues", "i1", 0, title="x")]}
+    st, b = upload(env, "kim", "POST", "/api/sync", body, lambda: sql("UPDATE users SET must_change=1"))
+    assert (st, b["error"]) == (403, "must_change") and env.db.seq() == 0
+
+
 def test_viewer_cannot_send_files(env):
     before = dump(env.db.q)
     refused(env.sync("view", files={"put": [att("fo1")]}), 403, "forbidden")
@@ -472,7 +530,9 @@ BAD = {
     "changes 없음": {"changes": None}, "changes 가 객체": {"changes": {}}, "changes 많음": {"changes": [OK] * 1001}, "줄이 글자": {"changes": ["x"]},
     "모르는 종류": {"changes": [but(OK, coll="users")]}, "종류가 목록": {"changes": [but(OK, coll=["issues"])]}, "종류 없음": {"changes": [without(OK, "coll")]},
     "id 가 숫자": {"changes": [but(OK, id=1)]}, "id 빔": {"changes": [but(OK, id="")]}, "id 김": {"changes": [but(OK, id="a" * 201)]},
-    "id 에 NUL": {"changes": [but(OK, id="a\0")]}, "내용이 목록": {"changes": [but(OK, data=[])]}, "내용이 글자": {"changes": [but(OK, data="{}")]},
+    "id 에 NUL": {"changes": [but(OK, id="a\0")]}, "id 끝에 줄바꿈": {"changes": [but(OK, id="i1\n")]},
+    "owners 끝에 줄바꿈": {"owners": [["issues", "i1\n"]]}, "첨부 id 끝에 줄바꿈": {"files": {"put": [but(F, id="fo1\n")]}},
+    "drop 끝에 줄바꿈": {"files": {"drop": ["fo1\n"]}}, "replace 끝에 줄바꿈": {"files": {"put": [F], "replace": ["fo1\n"]}}, "내용이 목록": {"changes": [but(OK, data=[])]}, "내용이 글자": {"changes": [but(OK, data="{}")]},
     "내용 없음 (삭제로 보면 안 됨)": {"changes": [without(OK, "data")]}, "판 없음": {"changes": [without(OK, "rev")]},
     "판 음수": {"changes": [but(OK, rev=-1)]}, "판 소수": {"changes": [but(OK, rev=0.0)]}, "판 참거짓": {"changes": [but(OK, rev=False)]},
     "둘째 줄이 틀림": {"changes": [OK, but(OK, id="i2", rev="0")]},
@@ -493,7 +553,7 @@ def test_bad_shape_changes_nothing(env, name):
     assert dump(env.db.q) == before and tree(env.dir) == []
 
 
-@pytest.mark.parametrize("raw", ["NaN", "Infinity", "-Infinity", "1e999", "-1e999", '"\\ud800"', "[" * 200 + "]" * 200, "9" * 5000])
+@pytest.mark.parametrize("raw", ["NaN", "Infinity", "-Infinity", "1e999", "-1e999", '"\\ud800"', "[" * 200 + "]" * 200, "9" * 5000, "9" * 400, "-1" + "0" * 400])
 def test_values_json_cannot_keep(env, raw):
     for body in ('{"request_id":"12345678","changes":[{"coll":"issues","id":"i1","rev":0,"data":{"id":"i1","a":[%s]}}]}',
                  '{"request_id":"12345678","changes":[],"files":{"put":[{"id":"fo1","x":%s}]}}'):
@@ -577,6 +637,20 @@ def test_files_get(env, monkeypatch):
     assert [f["id"] for f in r["files"]] == ["fo2"] and r["rest"] == ["fo1"]                # 하나는 늘 줌
 
 
+def test_unreadable_file_does_not_stop_the_others(env, monkeypatch, caplog):
+    env.saved("kim", files={"put": [att(f"fo{i}", SECRET) for i in range(3)]})
+    real_read = Path.read_bytes
+
+    def read(self):
+        if self.name == "fo1.json":
+            raise PermissionError(13, SECRET)
+        return real_read(self)
+    monkeypatch.setattr(Path, "read_bytes", read)
+    r = env.ask("view", "POST", "/api/files/get", {"ids": ["fo0", "fo1", "fo2"]})
+    assert r.json() == {"files": [att("fo0", SECRET), att("fo2", SECRET)], "rest": [], "missing": ["fo1"]}
+    assert "fo1" in caplog.text and "PermissionError" in caplog.text and SECRET not in caplog.text
+
+
 @pytest.mark.parametrize("ids", [None, "fo1", [], ["a"] * 21, [1], ["../x"], ["a/b"], ["ab\n"], [""], ["_trash"], ["a\0"]])
 def test_files_get_refuses_before_the_disk(env, monkeypatch, ids):
     monkeypatch.setattr(R, "path_of", lambda *a: pytest.fail("디스크를 봄"))
@@ -641,6 +715,11 @@ def test_v1_same_as_route(pg, tmp_path):
         assert (r.status_code, r.json()) == want, path
     con.close()
     assert env.get("view", "/api/v1/ncrs/n2") == G["ncr_n2"]["ok"]
+
+
+@pytest.mark.parametrize("q", ["offset=" + "9" * 30, "offset=" + "9" * 400, "offset=9223372036854775808", "limit=" + "9" * 30, "offset=-" + "9" * 30])
+def test_v1_number_out_of_range(env, q):
+    refused(env.ask("view", "GET", f"/api/v1/defects?{q}"), 400, "invalid")
 
 
 # ---------------------------------------------------------------- 관리자
@@ -757,6 +836,129 @@ def test_body_limit(env, path, mb):
     assert (st, b["error"], read[0]) == (400, "invalid", mb * 2 ** 20)
 
 
+def test_too_many_values(env, monkeypatch):
+    """작은 글자라도 값이 아주 많으면 메모리를 몇십 배로 씀 — 읽기 전에 거부."""
+    monkeypatch.setattr(R, "BOXES_MAX", 50)
+    monkeypatch.setattr(R, "VALUES_MAX", 100)
+    for v, status in (([[]] * 60, 400), ([{}] * 60, 400), ([1] * 120, 400), ([[]] * 30, 200)):
+        r = env.sync("kim", put("issues", "i1", 0, a=v))
+        assert r.status_code == status, r.text
+
+
+def finish(env, who="kim", **kw):
+    """한 번에 오는 저장 하나 (앱을 바로 부름)."""
+    raw = json.dumps({"request_id": secrets.token_hex(8), "changes": [put("issues", secrets.token_hex(4), 0, title="x")], **kw}).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": raw, "more_body": False}
+    return raw, receive
+
+
+@pytest.mark.parametrize("path", ["/api/sync", "/api/login", "/api/files/get"])
+@pytest.mark.parametrize("how", ["멈춤", "아주 느림"])
+def test_body_that_never_ends(env, monkeypatch, path, how):
+    monkeypatch.setattr(AP, "BODY_IDLE", 0.2 if how == "멈춤" else 5)
+    monkeypatch.setattr(AP, "BODY_TIME", {R.SMALL: 0.5, R.LARGE: 0.5} if how != "멈춤" else AP.BODY_TIME)
+    sent = []
+
+    async def receive():
+        await asyncio.sleep(0.05 if how != "멈춤" or not sent else 4)
+        sent.append(1)
+        assert time.monotonic() - t < 3, "본문을 끝없이 기다림"
+        return {"type": "http.request", "body": b"{", "more_body": True}
+    t = time.monotonic()
+    st, b = asgi(env.app, "POST", path, {**env.head(None if path == "/api/login" else "kim"), "Content-Length": "1000"}, receive)
+    assert (st, b["error"]) == (408, "timeout") and re.search("[가-힣]", b["message"]) and time.monotonic() - t < 3
+    assert used(env) == [0, 0] and env.saved("kim", put("issues", "i1", 0))
+
+
+def used(env) -> list:
+    return [r.used for r in (env.app.state.server.small, env.app.state.server.large)]
+
+
+@pytest.mark.parametrize("length", [True, False])
+def test_room_is_given_back(env, monkeypatch, length):
+    """저장의 메모리 자리는 어떻게 끝나도 돌려줌. 저장하는 동안에는 쥐고 있음."""
+    seen, fail = [], []
+
+    def look():
+        seen.append(used(env))
+        if fail:
+            raise fail[0]
+    count_saves(monkeypatch, look)
+
+    def go(raw, receive):
+        return asgi(env.app, "POST", "/api/sync", {**env.head("kim"), **({"Content-Length": str(len(raw))} if length else {})}, receive)
+    raw, receive = finish(env)
+    assert go(raw, receive)[0] == 200 and used(env) == [0, 0]
+    assert seen == [[len(raw), 0]] if length else seen == [[0, len(raw)]]
+    assert go(*finish(env, changes="x"))[0] == 400 and used(env) == [0, 0]
+    fail.append(RuntimeError(SECRET))
+    assert go(*finish(env))[0] == 500 and used(env) == [0, 0]
+    fail[0] = psycopg.OperationalError(SECRET)
+    assert go(*finish(env))[0] == 503 and used(env) == [0, 0]
+    assert go(*finish(env, files={"put": [att("fo1", "A" * (31 * 2 ** 20))]}))[1]["error"] in ("error", "unavailable", "attach_refused")
+    assert used(env) == [0, 0]
+    parts = [{"type": "http.request", "body": b"{", "more_body": True}, {"type": "http.disconnect"}]
+
+    async def gone():
+        return parts.pop(0)
+    with pytest.raises(IndexError):                                         # 끊긴 요청에는 답하지 않음
+        go(raw, gone)
+    assert used(env) == [0, 0]
+
+
+def test_two_partly_received_bodies_do_not_block_each_other(env, monkeypatch):
+    """둘을 합치면 자리가 모자람: 자리는 받기 전에 한 번에 잡으므로 하나가 끝난 뒤 다른 하나가 들어감."""
+    monkeypatch.setattr(AP, "SMALL_SAVE", 10)
+    monkeypatch.setattr(env.app.state.server, "large", AP.Room(400))
+    started = []
+
+    def slow(i, length):
+        raw, _ = finish(env)
+        parts = [raw[k:k + 20] for k in range(0, len(raw), 20)]
+        assert 100 < len(raw) < 400 < 4 * len(raw)
+
+        async def receive():
+            started.append(i)
+            await asyncio.sleep(0.03)
+            return {"type": "http.request", "body": parts.pop(0), "more_body": bool(parts)}
+        return asgi(env.app, "POST", "/api/sync", {**env.head("kim"), **({"Content-Length": str(len(raw))} if length else {})}, receive)
+    with ThreadPoolExecutor(6) as ex:
+        out = list(ex.map(slow, range(6), [False, False, True, True, True, False]))
+    assert [st for st, _ in out] == [200] * 6 and used(env) == [0, 0] and env.db.seq() == 6
+
+
+def test_small_saves_pass_a_waiting_large_one(env, monkeypatch):
+    monkeypatch.setattr(AP, "ROOM_WAIT", 0.5)
+    srv, big = env.app.state.server, json.dumps({"x": "a" * (AP.SMALL_SAVE + 1)}).encode()
+    srv.large.take(srv.large.total)                                         # 100MB 저장이 하는 중
+    with ThreadPoolExecutor(1) as ex:
+        wait = ex.submit(env.ask, "kim", "POST", "/api/sync", big)
+        assert env.saved("lee", put("issues", "i1", 0)) and not wait.done()
+        refused(wait.result(5), 503, "busy")
+    srv.large.free(srv.large.total)
+    refused(env.ask("kim", "POST", "/api/sync", big), 400, "invalid")       # 자리가 나면 받음
+    assert used(env) == [0, 0]
+
+
+def test_room_is_fair_and_survives_giving_up():
+    room = AP.Room(100)
+    first, big, small = room.take(60), room.take(100), room.take(10)
+    assert first.done() and not big.done() and not small.done()             # 작은 것이 앞질러 큰 것을 굶기지 않음
+    room.leave(10, small)
+    small = room.take(10)
+    room.leave(100, big)                                                    # 앞의 것이 그만두면 뒤가 들어감
+    assert small.done() and room.used == 70
+    room.leave(10, small)                                                   # 막 자리를 받았는데 그만둠
+    room.free(60)
+    assert room.used == 0 and room.take(100).done()
+
+
+def test_one_largest_save_fits():
+    assert AP.Room(R.LARGE).take(R.LARGE).done() and AP.SMALL_SAVE <= AP.SMALL_ROOM
+
+
 def test_gzip(env):
     env.saved("kim", put("issues", "i1", 0, title="가나다" * 1000))
     for enc, want in (("gzip", "gzip"), ("identity", None), ("deflate, gzip;q=0", None)):
@@ -820,9 +1022,41 @@ def test_useradd(pg_url, monkeypatch, capsys):
         main(["useradd", "lee", "이", "--password", pw])
 
 
+@pytest.mark.parametrize(("value", "mode"), [(None, "warn"), ("", "warn"), ("enforce", "enforce"), ("off", "off")])
+def test_serve_rules(monkeypatch, tmp_path, pg_url, value, mode):
+    monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path))
+    monkeypatch.setenv("QIS_SERVER_DB_URL", pg_url)
+    monkeypatch.delenv("QIS_SERVER_RULES", raising=False)
+    if value is not None:
+        monkeypatch.setenv("QIS_SERVER_RULES", value)
+    got = []
+    monkeypatch.setattr(AP, "create_app", lambda db, d, cfg: got.append(cfg))
+    monkeypatch.setattr("uvicorn.Server.run", lambda *a, **k: None)
+    before = [signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM)]
+    try:
+        assert main(["serve", "--port", "0"]) == 0
+    finally:
+        for s, h in zip((signal.SIGINT, signal.SIGTERM), before):
+            signal.signal(s, h)
+    assert got[0]["rules_mode"] == mode
+
+
+def test_enforce_reaches_the_save(pg, tmp_path):
+    app = serve_app(pg, tmp_path / "data", rules_mode="enforce")
+    with TestClient(app) as c:
+        env = Env(pg, tmp_path / "data", c, app)
+        env.saved("kim", put("suppliers", "s1", 0, name="가"))
+        x = env.sync("kim", put("suppliers", "s2", 0, name="가")).json()["results"][0]
+        assert (x["ok"], x["error"]) == (False, "invalid")
+
+
 def test_serve_fails_clearly(monkeypatch, tmp_path, capsys, pg_url):
     monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path))
     monkeypatch.delenv("QIS_SERVER_DB_URL", raising=False)
+
+    def never(*a, **k):
+        raise AssertionError("켜짐")
+    monkeypatch.setattr("uvicorn.Server.run", never)
 
     def fails(*words):
         assert main(["serve", "--port", "0"]) == 1
@@ -835,6 +1069,9 @@ def test_serve_fails_clearly(monkeypatch, tmp_path, capsys, pg_url):
     monkeypatch.setenv("QIS_SERVER_PROXIES", "10.0.0.5, caddy")
     fails("QIS_SERVER_PROXIES", "caddy")
     monkeypatch.delenv("QIS_SERVER_PROXIES")
+    monkeypatch.setenv("QIS_SERVER_RULES", "Enforced")
+    fails("QIS_SERVER_RULES", "enforce")
+    monkeypatch.delenv("QIS_SERVER_RULES")
     monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path / "none"))
     fails("QIS_SERVER_DATA")
     monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path))
