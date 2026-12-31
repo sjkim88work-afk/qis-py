@@ -8,7 +8,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtWidgets import (QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
+from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
 from ...i18n import tr
@@ -45,11 +45,14 @@ def sev_html(db: Db, d: dict) -> tuple[str, str]:
 
 def part_html(db: Db, d: dict) -> str:
     if truthy(d.get("partNo")) or truthy(d.get("partName")):
-        h = f"<b>{escape(str(or_(d.get('partNo'), '')))}</b><br>{muted(str(or_(d.get('partName'), '')))}"
+        sub = " · ".join(str(x) for x in (d.get("partName"), d.get("model")) if truthy(x))      # 품명 · 차종
+        h = f"<b>{escape(str(or_(d.get('partNo'), '')))}</b><br>{muted(sub)}"
     elif truthy(d.get("partTbd")) or R.inv_open(db, d):
         h = badge("원인 부품 조사 중", "warn")
     else:
         h = muted("원인 부품 없음")
+    if truthy(d.get("model")) and not (truthy(d.get("partNo")) or truthy(d.get("partName"))):
+        h += "<br>" + muted(str(d.get("model")))
     fg = or_(d.get("fgNo"), d.get("fgName"))
     if truthy(fg):
         q = f" ({locale_num(num(d['fgQty']))})" if truthy(d.get("fgQty")) else ""
@@ -91,12 +94,9 @@ def act_html(db: Db, d: dict) -> tuple[str, str]:
 
 def stage_html(db: Db, d: dict) -> str:
     st, v, vd = L.stage_badges(db, d)
-    h = badge(st["label"], st["cls"])
-    if v:
-        h += "<br>" + badge(v["label"], v["cls"])
     log_n = len(d.get("logs") or [])
-    h += "<br>" + muted(f"기록 {log_n or '+'}", 11)      # 누르면 진행 기록 창 (v6 의 기록 칩)
-    return h
+    # 누르면 진행 기록 창 (v6 의 기록 칩). 상태와 같은 줄에 — 따로 한 줄을 쓰면 모든 줄이 한 줄씩 높아짐
+    return badge(st["label"], st["cls"]) + "&nbsp;" + muted(f"기록 {log_n or '+'}", 11) + (("<br>" + badge(v["label"], v["cls"])) if v else "")
 
 
 class DefectModel(QAbstractTableModel):
@@ -158,7 +158,8 @@ class DefectModel(QAbstractTableModel):
             v = (None, cost_html(db, d), L.cost_total(d), "")
         elif c == C_ACT:
             h, tip = act_html(db, d)
-            v = (None, h, h, tip)
+            c_ = L.act_cell(db, d)
+            v = (None, h, (0 if c_.todos else 1, c_.todos[0].label if c_.todos else c_.note), tip)     # 정렬: 할 일이 있는 줄 먼저
         elif c == C_OWNER:
             v = (txt("owner"), None, txt("owner"), "")
         else:
@@ -221,12 +222,16 @@ class DefectsPage(QWidget):
         self.add_btn.setToolTip("" if writer is not None else "보기 전용 — " + (readonly_reason or "저장할 수 없습니다"))
         self.add_btn.clicked.connect(lambda: self.open_form(None))
         views.addWidget(self.add_btn)
-        self.v_all = QPushButton(checkable=True, autoExclusive=True)
+        # 탭: 할 일 (처음) · 진행 중 · 끝난 건 · 전체 · 귀책 조사 중 — 열면 지금 할 불량이 급한 순으로 (2026-12-31 사용성 점검)
+        self.work = "todo"
+        self.v_work = {k: QPushButton(checkable=True, autoExclusive=True) for k, _ in L.WORK}
+        self.v_all = self.v_work[""]
         self.v_inv = QPushButton(checkable=True, autoExclusive=True)
-        self.v_all.setChecked(True)
-        for b in (self.v_all, self.v_inv):
-            b.clicked.connect(self._view_changed)
-        segment(views, [self.v_all, self.v_inv])
+        self.v_work["todo"].setChecked(True)
+        for k, b in self.v_work.items():
+            b.clicked.connect(lambda _=False, k=k: self.set_work(k))
+        self.v_inv.clicked.connect(self._view_changed)
+        segment(views, [*self.v_work.values(), self.v_inv])
         views.addStretch(1)
         self.status_msg = QLabel(objectName="muted")
         self.status_msg.setWordWrap(True)
@@ -265,12 +270,22 @@ class DefectsPage(QWidget):
         self._deb.timeout.connect(self.refresh)
         self.q.textChanged.connect(lambda _: self._deb.start())
         bh.addWidget(self.q)
+        self.clear_btn = QPushButton("거르기 풀기", toolTip="고른 거르기와 검색을 모두 지웁니다")
+        self.clear_btn.clicked.connect(self.clear_filters)
+        bh.addWidget(self.clear_btn)
         bh.addStretch(1)
         pv.addWidget(bar)
 
         self.sumbar = QLabel(objectName="sumbar")
         self.sumbar.setTextFormat(Qt.RichText)
-        pv.addWidget(self.sumbar)
+        self.filt_note = QLabel(objectName="muted")                 # 거르는 중 — 모두 N건 중 M건
+        sr = QHBoxLayout()
+        sr.setContentsMargins(0, 0, 0, 0)
+        sr.addWidget(self.sumbar)
+        sr.addWidget(self.filt_note)
+        sr.addStretch(1)
+        sr.addWidget(QLabel("줄을 두 번 누르면 상세 · 파란 글과 상태 · 비용 칸은 한 번 누름", objectName="muted"))
+        pv.addLayout(sr)
         self.model = DefectModel(db)
         self.proxy = SortProxy()
         self.proxy.setSourceModel(self.model)
@@ -278,7 +293,12 @@ class DefectsPage(QWidget):
         self.table.setModel(self.proxy)
         self.table.setItemDelegate(HtmlDelegate(self.table))
         self.table.setSortingEnabled(True)
-        self.table.horizontalHeader().setSortIndicatorShown(False)
+        hh0 = self.table.horizontalHeader()
+        hh0.setSortIndicatorShown(True)                 # 어느 열로 정렬했는지 보임
+        hh0.setSortIndicatorClearable(True)             # 세 번째 누르면 처음 순서 (급한 순 · 발생일 순) 로
+        hh0.setSortIndicator(-1, Qt.AscendingOrder)
+        hh0.moveSection(C_STAGE, C_SEV + 1)             # '상태' 와 '진행 · 다음 할 일' 을 앞쪽 (심각도 옆) 에 — 창이 좁아도 화면 밖으로 나가지 않게
+        hh0.moveSection(hh0.visualIndex(C_ACT), C_SEV + 2)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
@@ -287,7 +307,7 @@ class DefectsPage(QWidget):
         self.table.setVerticalScrollMode(QTableView.ScrollPerPixel)
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Interactive)
-        hh.setStretchLastSection(True)
+        hh.setStretchLastSection(False)
         self.table.doubleClicked.connect(self._open)
         self.table.clicked.connect(self._clicked)
         pv.addWidget(self.table, 1)
@@ -333,8 +353,39 @@ class DefectsPage(QWidget):
         self.q.setText("")
         for wdg in (self.sup, self.typ, self.sev, self.status, self.q):
             wdg.blockSignals(False)
+        self.work = ""
         self.v_all.setChecked(True)
         self._view_changed()
+
+    def set_work(self, work: str) -> None:
+        """할 일 · 진행 중 · 끝난 건 · 전체 탭."""
+        self.work = work if work in self.v_work else ""
+        self.v_work[self.work].setChecked(True)
+        self._view_changed()
+
+    def filtered(self) -> bool:
+        f = self.current_filter()
+        return bool(f.frm or f.to or f.sup or f.status or f.type or f.sev or f.q.strip())
+
+    def clear_filters(self) -> None:
+        """거르기 · 검색을 모두 지움 (탭은 그대로)."""
+        work, inv = self.work, self.v_inv.isChecked()
+        self.apply_filter({})
+        if inv:
+            self.v_inv.setChecked(True)
+            self._view_changed()
+        else:
+            self.set_work(work)
+
+    def select_id(self, did: str | None) -> bool:
+        """그 불량의 줄을 고르고 보이게 함 (저장한 뒤)."""
+        for r, d in enumerate(self.model.rows):
+            if d.get("id") == did:
+                ix = self.proxy.mapFromSource(self.model.index(r, 0))
+                self.table.selectRow(ix.row())
+                self.table.scrollTo(ix)
+                return True
+        return False
 
     def _view_changed(self):
         """보기: 전체(불량 목록) · 귀책 조사 중(v6 의 FAR 목록)."""
@@ -344,10 +395,12 @@ class DefectsPage(QWidget):
     def refresh(self) -> None:
         db = self.db
         self.period.set_years(d.get("date") for d in db.defects)
-        rows = L.filter_defects(db, self.current_filter())
-        self.proxy.sort(-1)  # 규칙의 순서(발생일 최근 순)로 되돌림
-        self.model.set_rows(rows)
-        fit_columns(self.table, C_ACT, ((C_PART, 230), (C_ACT, 260), (C_STAGE, 200), (C_SUP, 160)))   # 남는 너비는 '진행 · 다음 할 일' (마감 2)
+        base = L.filter_defects(db, self.current_filter())
+        rows = L.work_rows(db, base, self.work)             # 탭 — 할 일 · 진행 중은 급한 순, 나머지는 발생일 최근 순
+        self.model.set_rows(rows)                           # 표 머리로 고른 정렬은 그대로 둠
+        self.table.setColumnHidden(C_OWNER, len({str(d.get("owner") or "") for d in db.defects}) <= 1)     # 담당이 한 사람뿐이면 열을 숨김
+        self.table.setColumnHidden(C_MODEL, True)           # 차종은 부품 칸의 둘째 줄에 (열을 줄임)
+        fit_columns(self.table, C_ACT, ((C_PART, 230), (C_ACT, 260), (C_STAGE, 240), (C_SUP, 160), (C_TYPE, 140)))   # 남는 너비는 '진행 · 다음 할 일' (마감 2)
         fit_rows(self.table)
         self.empty.show_for(None if rows else self._empty_what())
         gc = {"A": 0, "B": 0, "C": 0}
@@ -360,17 +413,24 @@ class DefectsPage(QWidget):
         self.sumbar.setText(
             f"심각도 {badge('A ' + str(gc['A']), 'svA')} &nbsp;{badge('B ' + str(gc['B']), 'svB')} &nbsp;{badge('C ' + str(gc['C']), 'svC')}"
             f" &nbsp;·&nbsp; <b>{len(rows):,}</b>건 · 수량 <b>{locale_num(qty)}</b> · 비용 <b>{L.won(cost)}</b>원")
+        self.filt_note.setText(tr("거르는 중 — 모두 {}건 중 {}건").format(f"{len(db.defects):,}", f"{len(base):,}") if self.filtered() else "")
+        self.clear_btn.setVisible(self.filtered())
         inv_open = sum(1 for d in db.defects if R.inv_open(db, d))
         late = L.inv_late_n(db)
-        self.v_all.setText(f"전체 {len(db.defects):,}")
+        n = L.work_counts(db, base)                         # 거르기를 건 뒤의 건수 — 표와 맞음
+        for k, lab in L.WORK:
+            self.v_work[k].setText(f"{tr(lab)} {n[k]:,}")
         self.v_inv.setText(f"귀책 조사 중 {inv_open:,}" + (f" · 지연 {late}" if late else ""))
         if self.stack.currentIndex() == 1:
             self.inv_view.refresh()
 
     def _empty_what(self) -> tuple:
         """빈 목록의 안내와 다음에 할 일."""
+        if self.db.defects and self.work and not self.filtered():
+            what = {"todo": "지금 할 일이 있는 불량이 없습니다.", "wait": "진행 중인 (회신 · 검증을 기다리는) 불량이 없습니다.", "done": "끝난 불량이 없습니다."}
+            return what[self.work], "전체 보기", lambda: self.set_work("")
         if self.db.defects:
-            return "조건에 맞는 불량이 없습니다.", "조건 모두 지우기", lambda: self.apply_filter({})
+            return "조건에 맞는 불량이 없습니다.", "조건 모두 지우기", self.clear_filters
         if self.writer is None:
             return "등록한 불량이 없습니다.", "", None
         return ("등록한 불량이 없습니다.\n불량을 등록하면 여기에서 귀책 판정, NCR 발행, 비용을 이어서 처리합니다.",
@@ -507,4 +567,8 @@ class DefectsPage(QWidget):
         dlg = DefectForm(self.db, self.writer, rid, self, notify=self.status_msg.setText, readonly_reason=self.readonly_reason)
         if dlg.exec():
             self.refresh()
+            sid = dlg.saved_id or rid
+            if sid and not self.select_id(sid) and self.stack.currentIndex() == 0 and self.db.by_id("defects", sid):
+                self.set_work("")                       # 지금 탭에 없으면 (예: 저장해서 끝난 건이 됨) 전체 탭에서 고름
+                self.select_id(sid)
         return dlg
