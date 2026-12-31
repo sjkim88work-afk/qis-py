@@ -14,13 +14,18 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
+from shiboken6 import isValid
+
 from ... import shared as S
+from ...domain.audit import fmt
 from ...remote import RemoteError
 from ...remote.client import encode
+from .. import waiting
 from ..gone import gone
 from ..login_dlg import pw_edit
 from ..widgets import Combo
 
+BACKUP_MS = 1000              # 백업이 끝났는지 다시 물을 때까지
 IDLE_MS = 600_000             # 이만큼 쓰지 않으면 로그아웃
 TRIES, WAIT_S = 5, 60         # 잇달아 틀리면 잠시 기다림
 T_FIRST = f"아직 비밀번호가 없습니다. 쓸 비밀번호를 정하세요 ({S.PW_MIN}자 이상)."
@@ -292,6 +297,8 @@ class ServerAdminPage(QWidget):
         super().__init__(objectName="page")
         self.host, self.client = host, host.client
         self.users: list[dict] | None = None              # None: 아직 열지 않음
+        self.backup: dict | str = ""                      # 서버의 백업 상태 · 글이면 백업하지 않는 까닭
+        self.polling = False                              # 백업이 끝나기를 기다리는 중
         self.rows: dict[int, tuple[QLineEdit, QComboBox]] = {}
         self.dlg = None
         v = QVBoxLayout(self)
@@ -346,7 +353,70 @@ class ServerAdminPage(QWidget):
         g.addWidget(b, 0, Qt.AlignLeft)
         self.v.addWidget(box)
 
+    # ---- 백업 ----
+    def _backup_box(self) -> None:
+        self.v.addWidget(QLabel("<b>백업</b>"))
+        box = QFrame(objectName="panel")
+        g = QVBoxLayout(box)
+        self.v.addWidget(box)
+        self.backup_warn = QLabel(wordWrap=True, objectName="attachWarn", textFormat=Qt.PlainText)
+        if isinstance(self.backup, str):
+            self.backup_warn.setText(self.backup)
+            g.addWidget(self.backup_warn)
+            return
+        h = QHBoxLayout()
+        self.backup_last = QLabel(wordWrap=True, textFormat=Qt.PlainText)
+        h.addWidget(self.backup_last, 1)
+        h.addWidget(self._btn("backup", "지금 백업", self.backup_now))
+        g.addLayout(h)
+        g.addWidget(self.backup_warn)
+        g.addWidget(QLabel(f"매일 새벽 {self.backup['hour']}시에 저절로 백업하고 최근 {self.backup['keep']}개를 남깁니다. "
+                           "서버가 고장 나도 남아 있도록 백업 폴더를 다른 장치에도 복사하세요.", wordWrap=True, objectName="muted"))
+        self._backup_show()
+
+    def _backup_show(self) -> None:
+        b, x = self.backup, self.backup["last"]
+        self.backup_last.setText("백업하는 중…" if b["running"] else "아직 백업한 적이 없습니다." if x is None else
+                                 f"마지막 백업: {fmt(x['at'])} · 기록 {x['records']:,} · 첨부 파일 {x['files']:,} · {x['bytes'] / 2 ** 20:,.1f}MB")
+        warn = []
+        if b["error"]:
+            warn.append(f"백업하지 못했습니다 ({fmt(b['error']['at'])}): {b['error']['why']}")
+        if x is not None and b["stale"]:
+            warn.append("마지막으로 백업한 지 이틀이 넘었습니다 — 서버와 백업 폴더를 확인하세요.")
+        if x is not None and x["missing"]:
+            warn.append(f"파일이 없는 첨부가 {x['missing']}개 있습니다 — 서버의 첨부 폴더를 확인하세요.")
+        self.backup_warn.setText("\n".join(warn))
+        self.backup_warn.setVisible(bool(warn) and not b["running"])
+        self.btn["backup"].setEnabled(not b["running"])
+        if b["running"] and not self.polling:
+            self.polling = True
+            QTimer.singleShot(BACKUP_MS, self, self._backup_poll)
+
+    def backup_now(self) -> None:
+        try:
+            self.backup = self._ask("POST", "backup")
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            return
+        self.msg.setText("")
+        self._backup_show()
+
+    def _backup_poll(self) -> None:
+        """끝났는지 뒤에서 물음 — 비밀번호나 로그인은 묻지 않음."""
+        def done(got, err):
+            if not isValid(self):
+                return
+            self.polling = False
+            if isinstance(self.backup, str):
+                return
+            if err is not None:                           # 백업은 서버에서 이어짐 — 화면을 다시 열면 보임
+                self.msg.setText(str(err) if isinstance(err, RemoteError) else "백업이 끝났는지 확인하지 못했습니다.")
+            self.backup = got or {**self.backup, "running": False}
+            self._backup_show()
+        waiting.background(self.client, lambda: self.client.ask("GET", "/api/admin/backup"), done)
+
     def _opened(self, typed: dict, add: list | None) -> None:
+        self._backup_box()
         self.v.addWidget(QLabel("<b>사용자</b>"))
         box = QFrame(objectName="panel")
         grid = QGridLayout(box)
@@ -428,12 +498,18 @@ class ServerAdminPage(QWidget):
         """목록을 새로 읽어 그림. 쓰던 칸은 그대로 (skip: 방금 저장한 사용자). 읽지 못하면 화면도 그대로."""
         try:
             users = self._ask("GET", "users")["users"]
+            try:
+                backup = self._ask("GET", "backup")
+            except RemoteError as e:
+                if getattr(e, "code", "") != "not_found":
+                    raise
+                backup = str(e)
         except RemoteError as e:
             self.msg.setText(str(e))
             return
         typed = self._typed()
         typed.pop(skip, None)
-        self.users = users
+        self.users, self.backup = users, backup
         self._draw(typed, note)
 
     def _do(self, fn, note: str, skip: int | None = None) -> bool:

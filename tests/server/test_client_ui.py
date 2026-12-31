@@ -821,6 +821,76 @@ def test_admin_screen_when_the_server_is_down(srv, boss):  # noqa: F811
     srv.gate.open()
 
 
+# ---- 백업 ----
+class Backups:
+    """서버의 백업 자리 — 상태를 시험이 정함."""
+
+    def __init__(self, **now):
+        self.now = {"running": False, "last": None, "error": None, "stale": True, "keep": 30, "hour": 2, **now}
+        self.asked = []
+
+    def state(self):
+        return dict(self.now)
+
+    def stop(self):
+        pass
+
+    def ask(self, user):
+        self.asked.append(user["username"])
+        self.now["running"] = True
+
+
+LAST = {"at": "2026-12-20T17:00:05.123Z", "name": "qis_20261221_020005", "reason": "auto", "records": 1234, "files": 56, "bytes": 3 * 2 ** 20, "missing": 0}
+
+
+def test_admin_backup_now(srv, boss):  # noqa: F811
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups()
+    opened(srv, p)
+    assert "아직 백업한 적이 없습니다" in labels(p) and "백업한 지 이틀이 넘었습니다" not in labels(p) and "새벽 2시" in labels(p) and "30개" in labels(p)
+    p.rows[uid(srv, "kim")][0].setText("쓰던 이름")
+    p.btn["backup"].click()
+    assert bk.asked == ["boss"] and not p.btn["backup"].isEnabled() and "백업하는 중" in labels(p)
+    bk.now |= {"running": False, "last": LAST, "stale": False}
+    until(lambda: p.btn["backup"].isEnabled())
+    text = labels(p)
+    assert "1,234" in text and "56" in text and "3.0MB" in text and "2026-12-2" in text and "아직" not in text
+    assert p.rows[uid(srv, "kim")][0].text() == "쓰던 이름" and p.backup_warn.isHidden()
+
+
+def test_admin_backup_warnings(srv, boss):  # noqa: F811
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups(last=LAST)
+    opened(srv, p)
+    assert "백업한 지 이틀이 넘었습니다" in p.backup_warn.text() and not p.backup_warn.isHidden()
+    bk.now |= {"stale": False, "error": {"at": "2026-12-22T17:00:05Z", "why": "디스크가 가득 참"}, "last": {**LAST, "missing": 2}}
+    p.refresh()
+    assert "디스크가 가득 참" in p.backup_warn.text() and "이틀" not in p.backup_warn.text() and "파일이 없는 첨부가 2개" in p.backup_warn.text()
+
+
+def test_admin_backup_when_the_server_stops(srv, boss):  # noqa: F811
+    """기다리던 중 연결이 끊김 — 화면이 멈추지 않고, 다시 열면 이어서 보임. 닫힌 뒤에 온 답은 버림."""
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups()
+    opened(srv, p)
+    p.btn["backup"].click()
+    srv.gate.close()
+    until(lambda: p.btn["backup"].isEnabled())
+    assert RC.T_DOWN in p.msg.text()
+    srv.gate.open()
+    p.refresh()
+    assert not p.btn["backup"].isEnabled()
+    lock_again(srv)                                                 # 관리자 화면이 닫혀도 뒤에서는 비밀번호를 묻지 않음
+    until(lambda: p.btn["backup"].isEnabled())
+    assert p.dlg is None and "비밀번호를 다시" in p.msg.text() and bk.asked == ["boss"]
+
+
+def test_admin_without_a_backup_folder(srv, boss):  # noqa: F811
+    m, p = boss
+    opened(srv, p)
+    assert "backup" not in p.btn and "백업 폴더가 정해져 있지 않습니다" in labels(p) and len(p.rows) == 4
+
+
 # ---------------------------------------------------------------- 변경 이력
 def test_audit_from_the_server(srv, boss, monkeypatch):  # noqa: F811
     from qis.domain import audit as AU

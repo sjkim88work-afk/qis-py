@@ -140,7 +140,7 @@ class Srv:
 
     def start(self):
         app = AP.create_app(self.pg, self.dir, {})
-        self.auth, sock = app.state.server.auth, _listen()
+        self.app, self.auth, sock = app, app.state.server.auth, _listen()
         self.port = sock.getsockname()[1]
         self.uv = uvicorn.Server(uvicorn.Config(app, http="h11", ws="none", log_config=None, access_log=False))
         self.thread = threading.Thread(target=self.uv.run, kwargs={"sockets": [sock]}, daemon=True)

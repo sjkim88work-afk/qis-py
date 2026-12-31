@@ -4673,5 +4673,19 @@
 "이름을 확인하세요 (1~{}자)": "Check the name (1 to {} characters)",
 "서버의 답을 받지 못했습니다. 비밀번호가 이미 바뀌었을 수 있습니다 — 새 비밀번호로 해 보고, 안 되면 바꾸기 전의 비밀번호로 하세요.": "No answer from the server. The password may already have been changed — try the new one, and if that fails, the one from before.",
 "· 새 내용을 읽지 못함": "· Could not load new data",
-"저장의 답을 읽지 못했습니다": "Could not read the server's answer to the save"
+"저장의 답을 읽지 못했습니다": "Could not read the server's answer to the save",
+"매일 새벽 {}시에 저절로 백업하고 최근 {}개를 남깁니다. 서버가 고장 나도 남아 있도록 백업 폴더를 다른 장치에도 복사하세요.": "A backup is made every day at {} a.m. and the latest {} are kept. Copy the backup folder to another device as well, so it survives a server failure.",
+"백업하는 중…": "Backing up…",
+"아직 백업한 적이 없습니다.": "No backup has been made yet.",
+"마지막 백업: {} · 기록 {} · 첨부 파일 {} · {}MB": "Last backup: {} · {} records · {} attachment files · {}MB",
+"백업하지 못했습니다 ({}): {}": "Backup failed ({}): {}",
+"마지막으로 백업한 지 이틀이 넘었습니다 — 서버와 백업 폴더를 확인하세요.": "The last backup is more than two days old — check the server and the backup folder.",
+"파일이 없는 첨부가 {}개 있습니다 — 서버의 첨부 폴더를 확인하세요.": "{} attachments have no file — check the attachment folder on the server.",
+"백업이 끝났는지 확인하지 못했습니다.": "Could not check whether the backup finished.",
+"이 서버에는 백업 폴더가 정해져 있지 않습니다": "This server has no backup folder set",
+"서버의 데이터가 다른 것으로 바뀌어 저장하지 않았습니다 — 입력한 내용을 복사해 두고 창을 닫은 뒤 다시 여세요": "Not saved: the server now has different data (it was restored) — copy what you entered, close the window and open it again",
+"디스크가 가득 참": "the disk is full",
+"폴더를 쓸 권한이 없음": "no permission to write to the folder",
+"백업 폴더가 없습니다": "the backup folder does not exist",
+"첨부 폴더에 첨부가 하나도 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요": "the attachment folder has no attachments — check that its disk is connected"
 }
