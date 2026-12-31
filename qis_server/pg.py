@@ -2,6 +2,7 @@
 
 · tx(): 저장 묶음. DB 잠금 (advisory lock) 을 쥐어 여러 스레드 · 여러 서버의 저장이 한 번에 하나씩 됨
 · read_tx(): 한 시점의 내용을 읽는 묶음. 저장을 기다리지도 막지도 않음
+· short_tx(): 로그인 세션의 시각만 적는 짧은 묶음. 저장 잠금과 상관없음
 · 묶음은 연 스레드의 것: 그 안에서 부른 q · q1 · get_meta · seq 는 그 묶음의 연결로 읽음 (저장 전의 내용도 보임).
   다른 스레드는 다른 연결로 저장된 내용만 읽음
 · 저장 잠금은 정한 시간까지만 기다림. 말없이 끊기거나 멈춘 저장은 DB 서버가 끝내고 잠금을 놓음.
@@ -260,6 +261,13 @@ class PostgresDB:
                 yield c
         finally:
             self._save.release()
+
+    @contextmanager
+    def short_tx(self):
+        """짧은 쓰기 묶음: 저장 잠금을 쥐지도 기다리지도 않음. sessions 표에만 씀 — 기록 · 사용자 · 이력은 tx 로."""
+        self._no_nesting()
+        with self._bundle("BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE") as c:
+            yield c
 
     @contextmanager
     def read_tx(self):
