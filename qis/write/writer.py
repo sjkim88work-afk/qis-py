@@ -28,6 +28,8 @@ ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
 MODES = ("warn", "enforce", "off")
 SOLO_USER = "local"
+STOPPED = "사용이 중지된 계정입니다 — 관리자에게 말하세요"
+NOBODY = {"id": None, "username": "", "name": "", "role": ""}      # load_user 가 찾지 못한 사용자
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
              "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사",
@@ -381,7 +383,8 @@ class Writer:
         files (qis.write.attach.FileOps): 기록과 함께 저장할 첨부 — 파일을 먼저 쓰고, 같은 묶음에서 files 표 · 이력 → 기록.
         owners: 첨부의 주인 기록 [(coll, id)] (None 이면 모든 기록) — 하나라도 거부되면 첨부도 주인 기록도 모두 저장하지 않음
         (파일 · 표 · 주인 기록 모두 처음 그대로 — 저장된 기록이 지운 첨부를 가리키지 않게). 주인이 아닌 기록은 따로 저장.
-        결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
+        저장할 수 없는 사용자의 첨부가 주인 기록의 거부로 걸러지지 않으면 AttachRefused (아무것도 저장하지 않음).
+        결과의 seq: 이 저장까지의 순번. 결과의 files: {saved: 첨부를 저장했는지, trash_failed: _trash 로 옮기지 못한 id}."""
         self._safety_copy(self.user)
         results, warns, rule_warns = [], [], []
         st = None
@@ -392,13 +395,15 @@ class Writer:
         try:
             with self.db.tx() as c:
                 if self.checked:
-                    self.user = self._load_user(c) or {**(self.user or {}), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
+                    self.user = self._load_user(c) or {**(self.user or NOBODY), "state": "off"}     # 켜 둔 사이에 권한이 바뀌었을 수 있음
                     seq0 = self.db.seq()
                     bad = {(ch.get("coll"), ch.get("id")): why for ch in changes if (why := self._refuse(c, ch))}
                     if any(guard is None or k in guard for k in bad):
                         return {"seq": seq0, "seq0": seq0, "warnings": [], "results": [
                             self._reject(c, ch, *bad.get((ch.get("coll"), ch.get("id")), ("linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다")))
                             for ch in changes], **({"files": {"saved": False, "trash_failed": []}} if st else {})}
+                    if st and not any((owners is None or k in owners) for k in bad):     # 주인 기록이 거부되면 아래에서 첨부도 저장하지 않음
+                        self._may_attach()
                 if st:
                     c.execute("SAVEPOINT att")
                     st.apply_db(c, self.db, self.user, now())
@@ -414,13 +419,13 @@ class Writer:
                         results = [(r if not r.get("ok") else self._reject(c, ch, "linked", "함께 저장할 기록이 거부되어 이 기록도 저장하지 않았습니다"))
                                    if o else next(rest) for ch, r, o in zip(changes, results, is_own)]
                     c.execute("RELEASE att")
+                seq = self.db.seq()                         # COMMIT 뒤에 읽으면 그사이 다른 사람의 저장까지 읽은 것이 됨
             saved = keep                                    # COMMIT 까지 된 뒤에만 — COMMIT 이 실패하면 쓴 파일을 되돌림
         finally:
             if st and not saved:
                 st.undo()
         if st and saved:
             st.trash()
-        seq = self.db.seq()
         for r in results:
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
@@ -433,12 +438,20 @@ class Writer:
             out["files"] = {"saved": saved, "trash_failed": st.trash_failed}
         return out
 
+    def _may_attach(self) -> None:
+        """함께 쓰기 · 서버: 저장할 수 없는 사용자의 첨부는 기록 없이 (또는 주인 없이) 와도 거부."""
+        from ..shared import denied
+        from .attach import AttachRefused
+        why = STOPPED if self.user.get("state") != "on" else denied(self.user, "files", "", None, None)
+        if why:
+            raise AttachRefused(why)
+
     def _refuse(self, c, ch) -> tuple[str, str] | None:
         """함께 쓰기 · 서버: 권한이 없거나, 읽은 뒤 다른 사람이 먼저 고친 기록이면 (코드, 글)."""
         from ..shared import denied
         coll, rid, new = ch.get("coll"), ch.get("id"), ch.get("data")
         if self.user.get("state") != "on":
-            return "forbidden", "사용이 중지된 계정입니다 — 관리자에게 말하세요"
+            return "forbidden", STOPPED
         row = c.execute("SELECT rev,data,deleted,updated_by FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
         cur = json.loads(row["data"]) if row and row["data"] and not row["deleted"] else None
         if (cur is None and new is None) or (cur is not None and new is not None and not diff(cur, new)):

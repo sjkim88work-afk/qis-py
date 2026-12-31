@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import sqlite3
 
 import pytest
 from test_shared import ADMIN, KIM, LEE, VIEW, issue, rec, rows, share  # noqa: F401
@@ -239,6 +240,145 @@ def test_checked(share, tmp_path):  # noqa: F811
     finally:
         solo.close()
         pc.close()
+
+
+# ---------------------------------------------------------------- 첨부의 권한
+def everything(d) -> tuple:
+    """모든 표 (시각까지) · 첨부 폴더의 모든 폴더 · 파일."""
+    names = [r["name"] for r in rows(d, "SELECT name FROM sqlite_master WHERE type='table'")]
+    root = d / "files"
+    return ({t: rows(d, f'SELECT * FROM "{t}" ORDER BY rowid') for t in names},
+            {p.relative_to(root).as_posix(): p.read_bytes() if p.is_file() else None for p in root.rglob("*")})
+
+
+@pytest.fixture(params=["server", "shared"])
+def open_as(request, share):  # noqa: F811
+    """이 계정으로 저장할 Writer 를 만드는 함수. 첨부 fa1 (한 번 바꿈) · fa2 가 있는 데이터."""
+    with_files = [FileOps(put=[att("fa1"), att("fa2")]), FileOps(put=[att("fa1", "Yg==")], replace={"fa1"})]
+    w = Writer(share, account=KIM, backup=False)
+    for f in with_files:
+        assert w.sync([], files=f)["files"]["saved"]
+    w.close()
+    done = []
+
+    def make(acc):
+        if request.param == "shared":
+            w = Writer(share, account=acc, backup=False)
+            done.append(w)
+            return w
+        db = _Conn(share / "qis.db")
+        done.append(db)
+        return server(db, share, as_member(acc))
+    yield make
+    for x in done:
+        x.close()
+
+
+def new_drop_replace() -> FileOps:
+    return FileOps(put=[att("fa3"), att("fa1", "Yw==")], drop=["fa2"], replace={"fa1"})
+
+
+NOBODY = [(VIEW, "on", "조회 권한"), (KIM, "off", "중지")]
+
+
+@pytest.mark.parametrize(("acc", "state", "why"), NOBODY)
+@pytest.mark.parametrize(("changes", "kw"), [
+    ([], {}),
+    ([put("issues", "i1", 0, title="x")], {"owners": [], "guard": []}),
+    ([put("issues", "i1", 0, title="x")], {"owners": [("issues", "없는 것")], "guard": []}),
+])
+def test_attachment_needs_permission(share, open_as, acc, state, why, changes, kw):  # noqa: F811
+    w = open_as(acc)
+    c = sqlite3.connect(share / "qis.db")
+    with c:
+        c.execute("UPDATE members SET state=? WHERE account=?", (state, acc))
+    c.close()
+    before = everything(share)
+    with pytest.raises(AttachRefused, match=why):
+        w.sync(changes, files=new_drop_replace(), **kw)
+    assert everything(share) == before
+
+
+@pytest.mark.parametrize("kw", [{}, {"owners": I1, "guard": I1}, {"owners": I1, "guard": []}, {"guard": []}])
+def test_forbidden_record_with_attachment_keeps_its_result(share, open_as, kw):  # noqa: F811
+    """주인 기록이 거부되면 첨부도 저장되지 않으므로 예전처럼 결과로 알림."""
+    w = open_as(VIEW)
+    before = everything(share)
+    r = w.sync([put("issues", "i1", 0, title="x")], files=new_drop_replace(), **kw)
+    assert [x["error"] for x in r["results"]] == ["forbidden"] and r["files"] == {"saved": False, "trash_failed": []}
+    assert everything(share) == before
+
+
+def test_missing_user_with_attachment(share, db):  # noqa: F811
+    before = tables(share), tree(share)
+    r = server(db, share, lambda c: None).sync([put("issues", "i1", 0, title="x")], files=FileOps(put=[att("fa1")]), guard=[])
+    assert r["results"][0]["error"] == "forbidden" and not r["files"]["saved"]
+    with pytest.raises(AttachRefused, match="중지"):
+        server(db, share, lambda c: None).sync([], files=FileOps(put=[att("fa1")]))
+    assert (tables(share), tree(share)) == before
+
+
+# ---------------------------------------------------------------- 순번 (seq)
+def other_saves_after_commit(db, other) -> list:
+    """db 의 다음 묶음이 COMMIT 된 바로 뒤에 other() 가 한 번 저장되게 함. 돌려줌: 그 결과."""
+    real, got = db.tx, []
+
+    class Bundle:
+        def __enter__(self):
+            self._t = real()
+            return self._t.__enter__()
+
+        def __exit__(self, *a):
+            r = self._t.__exit__(*a)
+            if not got:
+                got.append(None)                                  # other 가 같은 db 를 써도 한 번만
+                got[0] = other()
+            return r
+    db.tx = Bundle
+    return got
+
+
+def solo_or_checked(mode, share, tmp_path):  # noqa: F811
+    """(저장할 Writer, 다른 사람의 Writer 를 만드는 함수, 닫을 것, 폴더)"""
+    if mode == "server":
+        db = _Conn(share / "qis.db")
+        return server(db, share, as_member(KIM)), lambda: server(db, share, as_member(LEE)), [db], share
+    if mode == "shared":
+        a, b = Writer(share, account=KIM, backup=False), Writer(share, account=LEE, backup=False)
+        return a, lambda: b, [a, b], share
+    a, b = Writer(tmp_path / "pc1", backup=False), Writer(tmp_path / "pc1", backup=False)
+    return a, lambda: b, [a, b], tmp_path / "pc1"
+
+
+@pytest.mark.parametrize("mode", ["server", "shared", "solo"])
+def test_seq_is_of_this_save(share, tmp_path, mode):  # noqa: F811
+    """COMMIT 바로 뒤 다른 사람이 저장해도 내 순번까지만 — 그 기록을 이미 읽은 것으로 치지 않게."""
+    w, other, done, d = solo_or_checked(mode, share, tmp_path)
+    try:
+        got = other_saves_after_commit(w.db, lambda: other().sync([put("issues", "i9", 0, title="다른 사람")]))
+        r = w.sync([put("issues", "i1", 0, title="나"), put("issues", "i2", 0, title="나")])
+    finally:
+        for x in done:
+            x.close()
+    seq = {x["id"]: x["seq"] for x in rows(d, "SELECT id, seq FROM records WHERE id IN ('i1','i2','i9')")}
+    assert got[0]["results"][0]["ok"]
+    assert r["seq"] == seq["i2"] < seq["i9"] == got[0]["seq"]
+    if mode != "solo":
+        assert r["seq0"] == seq["i1"] - 1
+
+
+@pytest.mark.parametrize("mode", ["server", "shared"])
+def test_seq_of_refused_bundle(share, tmp_path, mode):  # noqa: F811
+    w, other, done, _ = solo_or_checked(mode, share, tmp_path)
+    try:
+        assert w.sync([put("issues", "i1", 0, title="처음")])["results"][0]["ok"]
+        before = w.db.seq()
+        got = other_saves_after_commit(w.db, lambda: other().sync([put("issues", "i9", 0, title="다른 사람")]))
+        r = w.sync([put("issues", "i1", 7, title="낡은 판")])
+    finally:
+        for x in done:
+            x.close()
+    assert r["results"][0]["error"] == "conflict" and r["seq"] == r["seq0"] == before < got[0]["seq"]
 
 
 # ---------------------------------------------------------------- DB 는 부른 쪽 것
