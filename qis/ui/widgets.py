@@ -202,3 +202,4 @@ def grow_text(e, min_h: int, max_h: int = 360):
     e.installEventFilter(_Refit(e, later))
     fit()
     return e
+

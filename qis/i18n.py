@@ -338,3 +338,18 @@ def _split(s: str) -> str:
         if got != parts:
             return "".join(got)
     return s
+
+
+def josa_ro(text: str) -> str:
+    """'대책(으)로' → '대책으로', '처분(으)로' → '처분으로', '종결(으)로' → '종결로' (받침이 없거나 ㄹ 이면 '로').
+    영문 화면에서는 그대로 둠 (사전의 글과 맞아야 함)."""
+    if on():
+        return text
+
+    def one(m) -> str:
+        ch = m.group(1)
+        if not "가" <= ch <= "힣":
+            return m.group(0)
+        jong = (ord(ch) - 0xAC00) % 28
+        return ch + ("로" if jong in (0, 8) else "으로")
+    return re.sub(r"(.)\(으\)로", one, text)

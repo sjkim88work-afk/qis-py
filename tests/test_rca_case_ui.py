@@ -3,6 +3,8 @@
 """
 from __future__ import annotations
 
+from qis.i18n import josa_ro
+
 import copy
 import json
 import sqlite3
@@ -144,7 +146,7 @@ def test_draws_domain_values(env):
         assert dlg.windowTitle() == f"{c['CaseNo']} RCA"
         assert dlg.w["Status"].currentData() == h["status"] and [dlg.w["Status"].itemData(i) for i in range(dlg.w["Status"].count())] == \
             [v for v, _ in h["status_opts"]]
-        assert [b.text() for b in dlg.btns.values()] == [b["t"] for b in h["btns"]]
+        assert [b.text() for b in dlg.btns.values()] == [josa_ro(b["t"]) for b in h["btns"]]     # 화면은 '(으)로' 를 받침에 맞게
         assert (_val(dlg.w["Ball"]), _val(dlg.w["NextAction"]), _val(dlg.w["RecheckDate"])) == (h["ball"], h["next"], h["recheck"])
         assert len(dlg.stage_btns) == len(h["stages"]) and dlg.gate_box is None
         assert list(dlg.tab_btns) == [t["id"] for t in h["tabs"]]

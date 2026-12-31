@@ -415,3 +415,27 @@ def test_dialog_never_reopens_tiny_and_comes_to_front(env, monkeypatch, ui_ini):
     QApplication.processEvents()
     assert not d2.windowState() & Qt.WindowMinimized                 # 최소화로 열리지 않음
     d2.reject()
+
+
+def test_badge_tip_and_short_help(env):
+    """메뉴 옆 숫자에는 무엇을 세는지 풍선 도움말. 위쪽 가로 메뉴에서는 '도움말' 로 짧게."""
+    from qis.ui.main_window import BADGE_TIP
+    w = MainWindow(env["store"], env["writer"])
+    w.resize(1600, 880)
+    w.show()
+    QApplication.processEvents()
+    w.refresh_badges()
+    for k, n in w.badges.items():
+        if not n.isHidden() and k in BADGE_TIP:
+            assert n.toolTip() == f"{BADGE_TIP[k]} — {n.text()}" == w.buttons[k].toolTip()
+        elif n.isHidden():
+            assert n.toolTip() == ""
+    assert any(not n.isHidden() for n in w.badges.values())
+    assert w.help_btn.text() == "용어 · 도움말"
+    w.resize(1280, 720)
+    QApplication.processEvents()
+    assert w.nav_top and w.help_btn.text() == "도움말" and w.help_btn.toolTip() == "용어 · 도움말"
+    w.resize(1600, 880)
+    QApplication.processEvents()
+    assert w.help_btn.text() == "용어 · 도움말"
+    w.close()

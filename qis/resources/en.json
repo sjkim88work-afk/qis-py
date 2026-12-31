@@ -4539,5 +4539,14 @@
 "진행 중인 (회신 · 검증을 기다리는) 불량이 없습니다.": "No defects are in progress (waiting for a reply or verification).",
 "끝난 불량이 없습니다.": "No closed defects.",
 "전체 보기": "Show all",
-"봉쇄 · 처리 · 귀책": "Containment · Disposition · Responsibility"
+"봉쇄 · 처리 · 귀책": "Containment · Disposition · Responsibility",
+"지금 요청할 건과 기한이 지난 건 (협력사 + 내부)": "Items to request now and overdue items (supplier + internal)",
+"분류를 기다리는 이슈": "Issues waiting for triage",
+"귀책 조사 기한이 지난 불량": "Defects with an overdue responsibility investigation",
+"빨간 (지연) 항목이 있는 신속대응": "QRQC cases with red (late) items",
+"내가 볼 것 · 독촉할 것 · 늦은 조치가 있는 RCA": "RCA cases to review, to chase, or with late actions",
+"지연 또는 불합격인 정기검사": "Periodic inspections that are late or failed",
+"기한이 지난 협력사 심사 · 점검": "Overdue supplier audits and checks",
+"도움말": "Help",
+"CSV 내보내기": "Export CSV"
 }

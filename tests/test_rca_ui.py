@@ -261,7 +261,7 @@ def test_csv_writes_v6_text(env, tmp_path, monkeypatch, which):
     out.mkdir()
     fn, text = RL.csv_text(db, which)
     monkeypatch.setattr(UR, "ask_csv", lambda parent, default: asked.append(default) or str(out / "x"))
-    p.csv_btns[which].click()
+    p.csv_btns[which].trigger()
     assert asked[0].name == fn and fn.endswith(".csv")
     got = (out / "x.csv").read_bytes()
     assert got == text.encode("utf-8") and got.startswith(b"\xef\xbb\xbf") and b"\n" not in got.replace(b"\r\n", b"")

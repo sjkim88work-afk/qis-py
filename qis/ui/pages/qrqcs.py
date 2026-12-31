@@ -175,7 +175,10 @@ class QrqcPage(QWidget):
         self.table.setModel(self.proxy)
         self.table.setItemDelegate(HtmlDelegate(self.table))
         self.table.setSortingEnabled(True)
-        self.table.horizontalHeader().setSortIndicatorShown(False)
+        hh0 = self.table.horizontalHeader()
+        hh0.setSortIndicatorShown(True)                 # 어느 열로 정렬했는지 보임 (2026-12-31 사용성 점검)
+        hh0.setSortIndicatorClearable(True)             # 세 번째 누르면 처음 순서로
+        hh0.setSortIndicator(-1, Qt.AscendingOrder)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
@@ -216,7 +219,6 @@ class QrqcPage(QWidget):
         for k, w in zip(Q.kpis(self.db), self.kpis):
             w.set(k)
         rows = Q.filter_qrqcs(self.db, self.current_filter())
-        self.proxy.sort(-1)
         self.model.set_rows(rows)
         fit_columns(self.table, C_ISSUE, ((C_ISSUE, 260), (C_ACTION, 220)), ((C_ISSUE, 160), (C_ACTION, 160)))   # 남는 너비는 문제내용 (마감 2)
         fit_rows(self.table)

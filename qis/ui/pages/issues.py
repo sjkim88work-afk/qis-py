@@ -183,7 +183,10 @@ class IssuePage(QWidget):
         self.table.setModel(self.proxy)
         self.table.setItemDelegate(HtmlDelegate(self.table))
         self.table.setSortingEnabled(True)
-        self.table.horizontalHeader().setSortIndicatorShown(False)
+        hh0 = self.table.horizontalHeader()
+        hh0.setSortIndicatorShown(True)                 # 어느 열로 정렬했는지 보임 (2026-12-31 사용성 점검)
+        hh0.setSortIndicatorClearable(True)             # 세 번째 누르면 처음 순서로
+        hh0.setSortIndicator(-1, Qt.AscendingOrder)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
@@ -223,7 +226,6 @@ class IssuePage(QWidget):
         for k, w in zip(I.kpis(self.db), self.kpis):
             w.set(k)
         rows = I.filter_issues(self.db, self.current_filter())
-        self.proxy.sort(-1)
         self.model.set_rows(rows)
         fit_columns(self.table, C_TITLE, ((C_TITLE, 360),), ((C_TITLE, 220),))   # 제목 220 ~ 360, 남는 너비도 제목 (마감 2)
         fit_rows(self.table)

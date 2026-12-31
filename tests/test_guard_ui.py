@@ -160,3 +160,10 @@ def test_list_filters_ignore_wheel(env):
             _wheel(cb)
             assert cb.currentIndex() == before
         p.close()
+
+
+def test_josa_ro():
+    """'(으)로' 를 받침에 맞게 — RCA 창의 다음 단계 단추."""
+    from qis.i18n import josa_ro
+    assert [josa_ro(x + "(으)로 →") for x in ("처분", "대책", "종결", "표준화", "격리")] == ["처분으로 →", "대책으로 →", "종결로 →", "표준화로 →", "격리로 →"]
+    assert josa_ro("종결 처리") == "종결 처리"

@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
+from PySide6.QtGui import QAction, QColor
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...domain import Db
@@ -187,13 +187,16 @@ class RcaPage(ActRunner, QWidget):
             if k in ("tier", "ball"):
                 th.addWidget(TermHint("TIER" if k == "tier" else BALL))
         th.addStretch(1)
-        th.addWidget(QLabel("SharePoint 이전용 CSV", objectName="muted"))
-        self.csv_btns: dict[str, QPushButton] = {}
+        # SharePoint 이전용 CSV 넷은 단추 하나의 차림표로 — 거르기 단추처럼 보이고 늘 한 줄을 차지했음 (2026-12-31 사용성 점검)
+        self.csv_menu_btn = QPushButton("CSV 내보내기", toolTip="SharePoint 이전용 CSV")
+        menu = QMenu(self.csv_menu_btn)
+        self.csv_btns: dict[str, QAction] = {}
         for k in RL.CSV_LISTS:
-            b = QPushButton(CSV_LAB[k])
-            b.clicked.connect(lambda _=False, k=k: self.save_csv(k))
-            th.addWidget(b)
-            self.csv_btns[k] = b
+            a = menu.addAction(CSV_LAB[k])
+            a.triggered.connect(lambda _=False, k=k: self.save_csv(k))
+            self.csv_btns[k] = a
+        self.csv_menu_btn.setMenu(menu)
+        th.addWidget(self.csv_menu_btn)
         v.addWidget(tb)
         pbox, pv = panel()
         self.table = _table([ball_text(x) for x in RL.HEAD])

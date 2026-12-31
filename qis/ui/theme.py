@@ -272,8 +272,9 @@ QLabel#navGroup {{ font-size: 11px; padding: 16px 12px 4px; }}
 QPushButton#navItem {{ padding: 8px 12px; border-radius: 8px; font-size: 14px; }}
 QPushButton#navItem:checked {{ border: 0; padding: 8px 12px; }}
 QPushButton#navItem:focus {{ border: 0; padding: 8px 12px; }}
-QPushButton#navItem[top="true"] {{ padding: 6px 12px; border-radius: 15px; }}
-QPushButton#navItem[top="true"]:checked, QPushButton#navItem[top="true"]:focus {{ padding: 6px 12px; }}
+QPushButton#navItem[top="true"] {{ padding: 6px 8px; border-radius: 15px; }}
+QPushButton#navItem[top="true"]:checked, QPushButton#navItem[top="true"]:focus {{ padding: 6px 8px; }}
+QToolButton#navHelp[top="true"] {{ padding: 6px 8px; }}
 QFrame#navTop {{ border-bottom: 1px solid {T['line']}; }}
 QWidget#pageHead {{ background: {T['bg']}; }}
 QLabel#headGroup {{ color: {T['sub']}; font-size: 13px; font-weight: 600; }}
