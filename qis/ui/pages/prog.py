@@ -22,6 +22,7 @@ from ...domain import a3 as A
 from ...domain import prog as PG
 from ...domain import prog_view as PV
 from ...domain.terms import ball_text
+from ...remote import RemoteError
 from ..acts import ActRunner
 from ..rich import HTML_ROLE, HtmlDelegate, badge, muted
 from ..theme import T
@@ -440,18 +441,22 @@ class ProgPage(ActRunner, QWidget):
         c = self.lst.sel if self.lst else None
         if not c or A.a3_ready(self.db, PG.prog_bundle(self.db, c["kind"], c["id"])):
             return None
-        from ...files import reader
         from .a3_prev import A3Preview
         from .ncr_print import _write
-        rd = reader(self.db.data_dir)
+        rd = self.db.files.get_many
         k = A.a3_kind(c["kind"])
-        r = A.a3_html(self.db, k, c["id"], rd)
+        try:
+            r = A.a3_html(self.db, k, c["id"], rd)
+            photos = A.a3_photos(self.db, k, c["id"], rd) if r["html"] else []
+        except RemoteError as e:
+            self.note(f"첨부를 불러오지 못해 보고서를 만들지 않았습니다 — {e}")
+            return None
         if not r["html"]:
             self.note(r["toast"])
             return None
         if self._a3 is not None:
             self._a3.close()
-        self._a3 = A3Preview(self, r, A.a3_photos(self.db, k, c["id"], rd), lambda parent, rr: _write(parent, rr, self.note))
+        self._a3 = A3Preview(self, r, photos, lambda parent, rr: _write(parent, rr, self.note))
         self._a3.finished.connect(lambda _r, d=self._a3: self._a3_closed(d))
         self._a3.show()
         self._a3.raise_()

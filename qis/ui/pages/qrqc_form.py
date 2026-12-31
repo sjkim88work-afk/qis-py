@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import qrqc as Q
 from ...domain import qrqc_form as QF
@@ -153,7 +154,7 @@ class QrqcFormDialog(QDialog):
 
     def save(self) -> bool:
         self._collect()
-        b = QF.save_qrqc(self.db, self.f, pin=self._pin)
+        b = again.build(self.db, self, "save", lambda: QF.save_qrqc(self.db, self.f, pin=self._pin), given=(self._pin or {}).get("id"))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -501,7 +502,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         """항목 저장 (v6 qqCritSave) — 상태가 바뀌면 기록에 '상태 변경'."""
         if self.draft is None or self.ro:
             return False
-        b = QF.crit_save(self.db, self.draft)
+        b = again.build(self.db, self, ("crit", self.draft.k), lambda: QF.crit_save(self.db, self.draft))
         if b.error:
             QMessageBox.warning(self._top(), "저장 전 확인", b.error)
             return False
@@ -646,7 +647,7 @@ class QrqcDialog(LinkedDefects, QDialog):
         q = QF.delete_info(self.db, self.rid)
         if not _confirm(self, q["title"], "\n".join(q["items"]) + "\n\n첨부 파일은 남겨 둡니다.", ok="삭제"):
             return False
-        b = QF.delete_qrqc(self.db, self.rid)
+        b = again.build(self.db, self, "delete", lambda: QF.delete_qrqc(self.db, self.rid))
         if b.error:
             QMessageBox.warning(self, "삭제하지 못했습니다", b.error)
             return False

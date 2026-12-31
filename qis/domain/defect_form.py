@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from . import again
 from . import contain as K
 from . import rules as R
 from .js import add_days, js_trim, locale_num, num, or_, s, truthy
@@ -37,6 +38,14 @@ INV_KEYS = ["farReq", "farDue", "farRecv", "farResult", "rca", "verdict", "sampl
 
 # ---- 번호 · 시각 (v6 core/01-util.js uid · now) ----
 def uid() -> str:
+    return again.take_id(_uid)
+
+
+def now_iso() -> str:
+    return again.clock("iso", _now_iso)
+
+
+def _uid() -> str:
     ms = int(time.time() * 1000)
     a = ""
     while ms:
@@ -45,7 +54,7 @@ def uid() -> str:
     return a + "".join(random.choice("0123456789abcdefghijklmnopqrstuvwxyz") for _ in range(7))
 
 
-def now_iso() -> str:
+def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 

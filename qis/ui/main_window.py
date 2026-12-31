@@ -140,7 +140,8 @@ class MainWindow(QMainWindow):
         # '관리자' 메뉴는 함께 쓸 때만 — 혼자 쓰면 v6.1 과 같은 메뉴
         self.menu = MENU if user is None else [*MENU[:-1], (MENU[-1][0], [*MENU[-1][1], ADMIN])]
         lang.watch(self.db)
-        self.db.on_conflict = lambda: QTimer.singleShot(0, self.pull)
+        self._pulling = self._pull_again = False
+        self.db.on_conflict = self._pull_soon
         self._title()
         root = QWidget()
         h = QHBoxLayout(root)
@@ -262,22 +263,49 @@ class MainWindow(QMainWindow):
         """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
         return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, (HistWindow, HelpWindow)) for w in QApplication.topLevelWidgets())
 
+    def _pull_soon(self) -> None:
+        """다른 사람이 먼저 고쳐 거부됨 → 새로 읽음. 새로 읽는 중에 난 것이면 그 읽기가 된 뒤에만 한 번 더 —
+        읽지 못하면 다음 확인 (PULL_EVERY_MS) 까지 기다림 (저장과 읽기를 쉬지 않고 되풀이하지 않게)."""
+        if self._pulling:
+            self._pull_again = True
+        else:
+            QTimer.singleShot(0, self.pull)
+
     def pull(self, refresh: bool = True) -> bool:
         """다른 사람이 저장했으면 새로 읽음. 돌려줌: 새로 읽었는지."""
-        if self.db.revs is None or self._form_open():
+        if self.db.revs is None or self._pulling or self._form_open():
             return False
+        self._pulling, self._pull_again = True, False
+        try:
+            done = self._pull(refresh)
+        finally:
+            self._pulling = False
+        if done and self._pull_again:
+            QTimer.singleShot(0, self.pull)
+        return done
+
+    def _pull(self, refresh: bool) -> bool:
         rep = self.built("report")
+        if hasattr(self.store, "client") and hasattr(rep, "rev_unsaved") and rep.rev_unsaved():
+            try:                                           # 서버에 닿을 때만 쓰던 글을 다시 보냄 — 꺼져 있는 동안 저장을 되풀이하지 않게
+                self.store.seq()
+            except OSError:
+                self._title(" · 공유 폴더에 연결할 수 없음")
+                return False
         if hasattr(rep, "rev_flush"):
             rep.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
         try:
             if self.store.seq() == self.db.seq:
                 self._title()
+                self.db.read_no += 1
+                self._seen()
                 return False
             new = Db.from_store(self.store, lock=self.writer is not None)
         except (sqlite3.Error, OSError):                    # 네트워크가 끊김 — 지금 화면은 그대로 두고 다음에 다시
             self._title(" · 공유 폴더에 연결할 수 없음")
             return False
         self.db.adopt(new)
+        self._seen()
         lang.refresh(self.db)
         if hasattr(rep, "rev_merge"):
             rep.rev_merge()
@@ -289,6 +317,11 @@ class MainWindow(QMainWindow):
             self.refresh_badges()
             self._hist_refresh()
         return True
+
+    def _seen(self) -> None:
+        """저장하는 쪽 (서버에 저장할 때만) 에 새로 읽은 판을 알림 — 저장됐는지 모르던 저장을 정리함."""
+        if hasattr(self.writer, "seen"):
+            self.writer.seen(self.db.revs)
 
     def changeEvent(self, e) -> None:  # noqa: N802
         super().changeEvent(e)

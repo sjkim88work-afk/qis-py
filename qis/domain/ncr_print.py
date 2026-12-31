@@ -210,6 +210,8 @@ def notice_html(db: Db, nid: str, photos: Photos) -> dict | None:
     excl = set(n.get("photoExcl") or [])
     try:
         phs = [p for p in photos([x for d in ds for x in (d.get("photos") or [])]) if p.get("id") not in excl][:9]
+    except OSError:                    # 서버에서 받지 못함 — 사진 · 첨부가 빠진 출력을 만들지 않음
+        raise
     except Exception:
         phs = []
     att = contact(db, n) if sp else None
@@ -330,11 +332,15 @@ def eightd_html(db: Db, nid: str, photos: Photos) -> dict | None:
     ds = _defects(db, n)
     try:
         phs = photos([x for d in ds for x in (d.get("photos") or [])])
+    except OSError:                    # 서버에서 받지 못함 — 사진 · 첨부가 빠진 출력을 만들지 않음
+        raise
     except Exception:
         phs = []
     try:
         rds = photos(n.get("replyDocs") or [])
         nds = photos(n.get("noticeDocs") or [])
+    except OSError:                    # 서버에서 받지 못함 — 사진 · 첨부가 빠진 출력을 만들지 않음
+        raise
     except Exception:
         rds, nds = [], []
     sp = _sup(db, n.get("supplierId"))

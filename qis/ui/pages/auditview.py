@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import auditview as AV
 from ..acts import ActRunner
@@ -290,13 +291,13 @@ class ReqDialog(QDialog):
         v = {"title": self.title.text(), "src": self.src.text(), "note": self.note.toPlainText(), "hide": self.hide_.isChecked()}
         if self.manual:
             v["status"] = self.status.currentData()
-        changes, err, _key = AV.save(self.host.db, self.key, v, self.host.y())
+        changes, err, _key = again.build(self.host.db, self, "save", lambda: AV.save(self.host.db, self.key, v, self.host.y()))
         return self._send(changes, err, "요구 사항을 저장했습니다")
 
     def remove(self) -> bool:
         if not _confirm(self, "요구 사항을 삭제할까요?", f"'{self.title.text()}' 과 확인한 상태를 모두 지웁니다.", ok="삭제"):
             return False
-        return self._send(AV.delete(self.host.db, self.key), "", "요구 사항을 삭제했습니다", undo=True)
+        return self._send(again.build(self.host.db, self, "delete", lambda: AV.delete(self.host.db, self.key)), "", "요구 사항을 삭제했습니다", undo=True)
 
     def _send(self, changes: list, err: str, msg: str, undo: bool = False) -> bool:
         warns: list = []

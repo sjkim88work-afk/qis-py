@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 SUPPORTED_SCHEMA = 4   # v6.0 · v6.1 의 스키마
@@ -36,6 +37,18 @@ class Store:
         self.schema = int(meta.get("schema") or 0)
         if self.schema > SUPPORTED_SCHEMA:
             raise DBError(f"이 데이터는 더 새 판(스키마 {self.schema})이 만든 것입니다. 프로그램을 업데이트하세요.")
+
+    @contextmanager
+    def snapshot(self):
+        """with 안의 읽기는 모두 한 시점의 내용 (함께 쓰기: 읽는 동안 다른 사람이 저장해도). 혼자 쓰기는 할 일 없음."""
+        if not self.shared:
+            yield self
+            return
+        self.con.execute("BEGIN")
+        try:
+            yield self
+        finally:
+            self.con.execute("ROLLBACK")
 
     def records(self, coll: str) -> list[dict]:
         """지워지지 않은 기록 — 저장 순서대로."""

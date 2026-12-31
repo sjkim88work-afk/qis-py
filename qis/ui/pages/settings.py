@@ -20,6 +20,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
                                QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import settings as ST
 from ...domain.defect_form import _html_date, _html_num
@@ -372,12 +373,12 @@ class SettingsPage(QWidget):
             except ImageError as e:
                 self.note(("로고 적용 실패: " if kind == "logo" else "서명 등록 실패: ") + str(e))
                 return False
-            r = ST.set_logo(self.db, url) if kind == "logo" else ST.set_sign(self.db, nm, url)
+            r = again.build(self.db, self, (kind, nm), lambda: ST.set_logo(self.db, url) if kind == "logo" else ST.set_sign(self.db, nm, url))
         else:
             title, msg = ST.ask_text(kind, nm)
             if not ASK_DELETE[0](self, title, msg):
                 return False
-            r = ST.clear_logo(self.db) if kind == "clear_logo" else ST.clear_sign(self.db, nm)
+            r = again.build(self.db, self, (kind, nm), lambda: ST.clear_logo(self.db) if kind == "clear_logo" else ST.clear_sign(self.db, nm))
             return self._save(r, undo="로고를 삭제했습니다" if kind == "clear_logo" else "")     # v6: 로고만 되돌리기 (서명은 없음)
         return self._save(r)
 
@@ -408,7 +409,7 @@ class SettingsPage(QWidget):
             return False
         t = node["a"].get("type")
         value = _html_num(text.strip()) if t == "number" else _html_date(text.strip()) if t == "date" else text
-        r = ST.apply(self.db, node, value)
+        r = again.build(self.db, self, ("set", again.mark(node["a"])), lambda: ST.apply(self.db, node, value))
         if r is None:
             return False
         self._busy = True

@@ -15,6 +15,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+import math
 import re
 import threading
 import time
@@ -40,7 +41,7 @@ from .pg import BUSY, DBError
 from .routes import Refuse, Req
 
 log = logging.getLogger("qis.server")
-POOLS = {"health": 2, "read": 16, "bulk": 4, "login": 8, "account": 8, "save": 16}      # 스레드 묶음 → 한꺼번에 도는 수. bulk: 큰 답 (메모리)
+POOLS = {"health": 2, "read": 16, "bulk": 4, "login": 8, "account": 8, "save": 16, "answer": 2}      # 스레드 묶음 → 한꺼번에 도는 수. bulk: 큰 답 (메모리) · answer: 저장의 답을 압축
 QUEUE_WAIT = 30                 # 차례를 이보다 오래 기다린 일은 하지 않음 (초)
 SMALL_SAVE = 4 * R.MB           # 이보다 작은 저장은 자리를 따로 씀 — 큰 저장 뒤에서 기다리지 않게
 SMALL_ROOM = 16 * R.MB          # 작은 저장들이 함께 쓰는 자리. 큰 저장들의 자리는 가장 큰 저장 하나만큼 (R.LARGE)
@@ -295,7 +296,7 @@ class Server:
         self._pools = {k: ThreadPoolExecutor(n, f"qis-{k}") for k, n in POOLS.items()}
 
     def submit(self, pool: str, fn, *a) -> Future:
-        until = time.monotonic() + QUEUE_WAIT
+        until = time.monotonic() + QUEUE_WAIT if pool != "answer" else math.inf        # 저장한 뒤의 답 — '하지 않았다' 고 하면 안 됨
 
         def go():
             nonlocal fn, a
@@ -444,7 +445,7 @@ async def _sync(srv: Server, r: R.Route, req: Req, request: Request, gz: bool) -
     finally:                                                    # 요청이 끊겨도 맡긴 일은 이어지므로 그 일이 끝날 때
         last.add_done_callback(held.free) if last else held.free()
         del last
-    return await srv.run("read", respond, 200, [body], gz)
+    return await srv.run("answer", respond, 200, [body], gz)
 
 
 def _endpoint(srv: Server, r: R.Route):

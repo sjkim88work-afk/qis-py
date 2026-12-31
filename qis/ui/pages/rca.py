@@ -21,6 +21,7 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import rca_case as C
 from ...domain import rca_list as RL
@@ -236,7 +237,7 @@ class RcaPage(ActRunner, QWidget):
         다른 저장과 같이 v6 save() 의 등급 고정 · RCA 맞춤까지 한 묶음으로 저장 (qis/domain/rca_case.bump)."""
         if self.ro or not self.db.by_id("cases", cid):
             return False
-        return self._apply(C.bump(self.db, cid), ("cases", cid))
+        return self._apply(again.build(self.db, self, ("bump", cid), lambda: C.bump(self.db, cid)), ("cases", cid))
 
     def _draw_cases(self) -> None:
         db, f = self.db, self.f
@@ -359,7 +360,7 @@ class RcaPage(ActRunner, QWidget):
     def act_set(self, aid: str, f: str, v) -> bool:
         if getattr(self, "_drawing", False):        # 옛 표가 사라지며 포커스를 잃은 것 — 저장하지 않음 (쓰던 글은 새 표로 옮김)
             return False
-        return self._apply(C.act_set(self.db, aid, f, v), ("actions", aid), soft=True)
+        return self._apply(again.build(self.db, self, ("act_set", aid, f), lambda: C.act_set(self.db, aid, f, v)), ("actions", aid), soft=True)
 
     def del_act(self, aid: str) -> bool:
         from .issue_form import _confirm
@@ -368,7 +369,7 @@ class RcaPage(ActRunner, QWidget):
             return False
         if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
             return False
-        return self._apply(C.del_act(self.db, aid), ("actions", aid))
+        return self._apply(again.build(self.db, self, ("del_act", aid), lambda: C.del_act(self.db, aid)), ("actions", aid))
 
     def _apply(self, d, main, soft: bool = False) -> bool:
         """하는 일의 결과를 저장 (다른 화면과 같은 save_changes) 하고 다시 그림.
@@ -379,6 +380,9 @@ class RcaPage(ActRunner, QWidget):
             from .rca_case import Later
             self.later = Later(self.refresh, self)
         redraw = self.later.request if soft else self.refresh
+        if self.db.revs is not None and main[0] == "actions":       # 남이 고친 RCA 면 거부 — 이력이 말없이 빠지지 않게
+            cid = (self.db.by_id(*main) or {}).get("CaseId")
+            main = [main, *([("cases", cid)] if self.db.by_id("cases", cid) else [])]
         ok, err, side = save_changes(self.db, self.writer, d.changes, main=main)
         if not ok:
             QMessageBox.warning(self, "저장하지 못했습니다", err)

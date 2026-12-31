@@ -43,7 +43,8 @@ from PySide6.QtWidgets import (
 
 from .. import attach as A
 from ..domain.defect_form import now_iso
-from ..files import Files
+from ..files import Files, NoFiles
+from ..remote import RemoteError, RemoteFiles, Unreadable
 from .fit import fit_dialog
 from .flow import FlowRow
 from .gone import gone
@@ -63,9 +64,13 @@ def _downloads() -> Path:
     return d if d.is_dir() else Path.home()
 
 
-def store_of(db) -> Files | None:
-    d = getattr(db, "data_dir", None)
-    return Files(Path(d)) if d else None
+def store_of(db) -> Files | NoFiles | RemoteFiles | None:
+    return getattr(db, "files", None)
+
+
+def _none_text(r: dict) -> str:
+    """내용이 없는 첨부의 자리에 보일 글."""
+    return "불러오지 못한 첨부" if r.get("_unread") else "없는 첨부" if r.get("_missing") else ""
 
 
 def pixmap(rec: dict | None, w: int, h: int, cover: bool = True) -> QPixmap | None:
@@ -111,7 +116,11 @@ def open_rec(parent, rec: dict, store: Files | None, images: list | None = None,
         return
     data = rec.get("data")
     if not A.is_file_url(data) and store:
-        g = store.get(rec.get("id"))
+        try:
+            g = store.get(rec.get("id"))
+        except RemoteError as e:
+            notify(f"첨부를 불러오지 못했습니다 — {e}")
+            return
         data = g and g.get("data")
     if not A.is_doc(rec) and A.is_file_url(data) and str(data).startswith("data:image/"):
         imgs = [r for r in (images or [rec]) if not A.is_doc(r)]
@@ -321,6 +330,9 @@ class AttachBox(QFrame):
         self.extra = QLabel(objectName="attachWarn", wordWrap=True)      # 아래 안내 (특채 문서 경고 등 — v6 docwarn)
         self.extra.hide()
         self.lay.addWidget(self.extra)
+        self.lost = QLabel(objectName="attachWarn", wordWrap=True)       # 서버에서 받지 못했다는 안내
+        self.lost.hide()
+        self.lay.addWidget(self.lost)
         self.load(ids)
 
     # ---- 붙여넣기 (보일 때만 받음) ----
@@ -336,10 +348,19 @@ class AttachBox(QFrame):
 
     # ---- 내용 ----
     def load(self, ids) -> None:
-        """id → 기록 (저장소에서). 없는 첨부는 자리만 둠 — 기록의 id 는 그대로 남음 (v6 은 저장할 때 뺌 — 여기서는 지우지 않음)."""
-        got = {r.get("id"): r for r in (self.store.get_many(list(ids or [])) if self.store else [])}
+        """id → 기록 (저장소에서). 없는 첨부는 자리만 둠 — 기록의 id 는 그대로 남음 (v6 은 저장할 때 뺌 — 여기서는 지우지 않음).
+        서버에서 받지 못한 첨부 (_unread) 도 자리만 둠. 연결이 끊긴 것이면 뺄 수 없게 함 (_offline) — 없는 첨부로 알고 지우지 않게."""
+        gone_, why, bad, tail = {"_missing": True}, "", (), "첨부는 그대로 있습니다. 창을 닫았다가 다시 여세요."
+        try:
+            got = {r.get("id"): r for r in (self.store.get_many(list(ids or [])) if self.store else [])}
+        except Unreadable as e:                  # 읽은 것은 보임
+            got, bad, why, tail = {r.get("id"): r for r in e.got}, e.ids, str(e), ""
+        except RemoteError as e:
+            got, gone_, why = {}, {"_missing": True, "_unread": True, "_offline": True}, str(e)
+        self.lost.setText(f"첨부를 불러오지 못했습니다 — {why}\n{tail}".strip() if why else "")
+        self.lost.setVisible(bool(why))
         # 저장소에서 읽은 것은 새 첨부가 아님 — 신속대응 · 정기검사 파일은 v6 처럼 isNew:true 를 품고 저장되므로 뺌
-        self.items = [{k: v for k, v in got[i].items() if k != "isNew"} if i in got else {"id": i, "_missing": True} for i in (ids or [])]
+        self.items = [{k: v for k, v in got[i].items() if k != "isNew"} if i in got else {"id": i, **gone_, **({"_unread": True} if i in bad else {})} for i in (ids or [])]
         self.removed, self.dirty = [], set()
         self.render()
 
@@ -416,6 +437,9 @@ class AttachBox(QFrame):
         if not self.editable or not (0 <= i < len(self.items)):
             return False
         r = self.items[i]
+        if r.get("_offline"):
+            self.notify("불러오지 못한 첨부는 뺄 수 없습니다 — 창을 닫았다가 다시 여세요")
+            return False
         if self.mode == "photo":
             note = "" if r.get("isNew") else self.confirm_note
             if not UI["confirm"](self, "사진을 삭제할까요?", "\n\n".join(x for x in [r.get("caption") or r.get("name") or "", note] if x)):
@@ -502,9 +526,9 @@ class AttachBox(QFrame):
             b.setIcon(pm)
             b.setIconSize(QSize(w, h))
         else:
-            b.setText("없는 첨부" if r.get("_missing") else "📎")
+            b.setText(_none_text(r) or "📎")
         b.setFixedSize(w + 4, h + 4)
-        b.setToolTip(str(r.get("caption") or r.get("name") or ("없는 첨부 (파일을 찾지 못함)" if r.get("_missing") else "")))
+        b.setToolTip(str(r.get("caption") or r.get("name") or ("없는 첨부 (파일을 찾지 못함)" if r.get("_missing") and not r.get("_unread") else _none_text(r))))
         b.clicked.connect(lambda _=False, k=i: self.open(k))
         return b
 
@@ -517,6 +541,7 @@ class AttachBox(QFrame):
         v.addWidget(self._thumb(i, r, 154, 120))
         cap = QLineEdit(str(r.get("caption") or ""), placeholderText="설명 (예: 불량부위, 라벨)")
         cap.setEnabled(self.editable and not r.get("_missing"))
+        cap.setReadOnly(bool(r.get("_unread")))
         cap.textEdited.connect(lambda t, k=i: self.set_caption(k, t))
         v.addWidget(cap)
         if self.editable:
@@ -551,7 +576,7 @@ class AttachBox(QFrame):
         h = QHBoxLayout(w)
         h.setContentsMargins(6, 4, 6, 4)
         h.addWidget(QLabel(A.doc_icon(r) if not r.get("_missing") else "?", objectName="attachKind"))
-        name = r.get("name") or ("없는 첨부" if r.get("_missing") else "")
+        name = r.get("name") or _none_text(r)
         sub = (A.fmt_bytes(r["size"]) + " · " if r.get("size") else "") + str(r.get("createdAt") or "")[:10] + (" · 저장 전" if r.get("isNew") else "")
         nv = QVBoxLayout()
         nv.setContentsMargins(0, 0, 0, 0)
@@ -562,7 +587,7 @@ class AttachBox(QFrame):
         nv.addWidget(QLabel(sub, objectName="muted"))
         h.addLayout(nv, 1)
         o = QPushButton("열기")
-        o.setEnabled(not r.get("_missing"))
+        o.setEnabled(not r.get("_missing") or bool(r.get("_unread")))
         o.clicked.connect(lambda _=False, k=i: self.open(k))
         h.addWidget(o)
         if self.editable:
@@ -604,7 +629,12 @@ class PhotoPicker(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         st = store_of(db)
         ids = list(dict.fromkeys(ids or []))
-        self.recs = st.get_many(ids) if st and ids else []
+        lost = ""
+        try:
+            self.recs = st.get_many(ids) if st and ids else []
+        except RemoteError as e:
+            self.recs, lost = getattr(e, "got", []), f"사진을 불러오지 못했습니다 — {e}"
+            missing = lost
         self.boxes: dict[str, QCheckBox] = {}
         if not ids or not self.recs:
             v.addWidget(QLabel(empty if not ids else missing, objectName="muted", wordWrap=True))
@@ -633,6 +663,8 @@ class PhotoPicker(QWidget):
         self.note = QLabel(objectName="muted")
         f.addWidget(self.note)
         v.addWidget(row)
+        if lost:
+            v.addWidget(QLabel(lost, objectName="attachWarn", wordWrap=True))
         self._count()
 
     def _toggle(self, fid: str, on: bool) -> None:

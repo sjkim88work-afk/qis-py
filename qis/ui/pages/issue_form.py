@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import issue_form as IF
 from ...write.attach import FileOps
@@ -140,6 +141,7 @@ class IssueFormDialog(QDialog):
         v.addWidget(hint)
         # 사진 (v6 editIssue 의 photoBox) — 저장할 때 기록과 함께
         v.addWidget(att_head("사진", "클릭 · 끌어다 놓기 · Ctrl+V"))
+        self._new_id: str | None = None     # 새 이슈가 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self.photos = AttachBox(db, (i or {}).get("photos") or [], editable=writer is not None, mode="photo", paste="window",
                                 notify=lambda m: QMessageBox.information(self, "사진", m),
                                 confirm_remove="이슈 창에서 저장을 눌러야 최종 삭제됩니다. 취소하면 사진이 유지됩니다.")
@@ -184,7 +186,7 @@ class IssueFormDialog(QDialog):
             return False
         if IF.needs_confirm(self.f) and not _confirm(self, *IF.URG_MSG, ok="그래도 저장"):
             return False
-        b = IF.save_issue(self.db, self.f, photos=self.photos.ids())
+        b = again.build(self.db, self, "save", lambda: IF.save_issue(self.db, self.f, photos=self.photos.ids(), ids=[self._new_id] if self._new_id else None), given=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -192,6 +194,8 @@ class IssueFormDialog(QDialog):
         files = FileOps(put=photo_puts(ph, b.record["id"]), drop=list(ph.removed), replace=set(ph.dirty))
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("issues", b.record["id"]), files=files)
         if not ok:
+            if not self.f.iid:
+                self._new_id = b.record["id"]
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         self.saved_id, self.open_after = b.record["id"], open_after
@@ -219,7 +223,7 @@ def delete_issue(parent, db: Db, writer, iid: str, notify) -> bool:
     body = "\n".join(q["items"]) + (f"\n\n{q['note']}" if q["note"] else "") + "\n\n사진 · 첨부 파일은 남겨 둡니다."
     if not _confirm(parent, q["title"], body, ok="삭제"):
         return False
-    b = IF.delete_issue(db, iid)
+    b = again.build(db, db, ("delete", "issues", iid), lambda: IF.delete_issue(db, iid))
     if b.error:
         QMessageBox.warning(parent, "삭제하지 못했습니다", b.error)
         return False
@@ -400,7 +404,7 @@ class IssueDialog(LinkedDefects, QDialog):
             r = _reason(self, q["title"], body, "종결 사유", q["ph"])
             if r is None:
                 return ""
-            self._save(IF.close_issue(self.db, self.iid, r))
+            self._save(again.build(self.db, self, ("close", r), lambda: IF.close_issue(self.db, self.iid, r)))
         elif k == "defect":
             self.add_defect()
         elif k == "qrqc":
@@ -481,7 +485,7 @@ class IssueDialog(LinkedDefects, QDialog):
     def reopen(self) -> bool:
         no = (self.db.by_id("issues", self.iid) or {}).get("no")
         r = _reason(self, f"{no} 이슈를 다시 열까요?", "", "다시 여는 사유", "예: 동일 현상 재발")
-        return r is not None and self._save(IF.reopen_issue(self.db, self.iid, r))
+        return r is not None and self._save(again.build(self.db, self, ("reopen", r), lambda: IF.reopen_issue(self.db, self.iid, r)))
 
     def delete(self) -> bool:
         if not delete_issue(self, self.db, self.writer, self.iid, self.notify):

@@ -5,6 +5,7 @@ import json
 import sqlite3
 import threading
 
+import ncr_links as NL
 import pytest
 from PySide6.QtWidgets import QDialog, QMessageBox
 from test_write_golden import base_db
@@ -220,6 +221,29 @@ def test_conflict_cancels_whole_bundle_but_side_records_do_not(share, pcs):
     ok, err, notes = save_changes(b.db, b.w, two, main=("issues", "i9"))       # i1 은 함께 맞추려던 기록
     assert (ok, err, notes) == (True, "", [])
     assert rec(share, "issues", "i1")["title"] == "고침"
+
+
+@pytest.mark.parametrize("how", ["new", "add", "remove", "from_defect", "rca"])
+def test_ncr_tells_when_its_defect_changed(share, pcs, qapp, monkeypatch, how):
+    """남이 먼저 고친 불량을 NCR 에 잇거나 품 — NCR 만 저장되고 불량은 말없이 빠지지 않음."""
+    said = []
+    for kind in ("critical", "information", "warning"):
+        monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *x: said.append(text)))
+    monkeypatch.setattr(QDialog, "exec", lambda self: self.result())
+    a, b = pcs
+    assert NL.link_case(a, how)
+    b.db.adopt(Db.from_store(b.store))
+    assert b.save("defects", {**b.db.by_id("defects", "dx1"), "memo": "이가 고침"})[0]
+    old, n = rec(share, "defects", "dx1"), len(rows(share, "SELECT 1 FROM records WHERE coll='ncrs'"))
+    w = NL.window(a, how)
+    w.set("title", "쓰던 제목")
+    assert not w.save() and "이 기록을 먼저 고쳤습니다" in said[-1]
+    assert rec(share, "defects", "dx1") == old and len(rows(share, "SELECT 1 FROM records WHERE coll='ncrs'")) == n
+    a.db.adopt(Db.from_store(a.store))
+    assert w.save(), said[-1]
+    got = rec(share, "defects", "dx1")
+    assert (got["ncrId"] == w.saved_id) == (how != "remove") == ("dx1" in rec(share, "ncrs", w.saved_id)["defectIds"]) and got["memo"] == "이가 고침"
+    w.deleteLater()
 
 
 def test_same_number_gets_a_new_one(share, pcs):

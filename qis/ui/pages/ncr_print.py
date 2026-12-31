@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from ...domain import Db
 from ...domain import ncr_print as P
-from ...files import reader
+from ...remote import RemoteError
 from ..report_pdf import html_to_pdf
 
 _last_dir: list[str] = []          # 마지막에 저장한 폴더 (프로그램을 켜 둔 동안)
@@ -69,7 +69,7 @@ def save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None] 
 
 
 def _save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None]) -> str:
-    r = (P.notice_html if kind == "notice" else P.eightd_html)(db, nid, reader(db.data_dir))
+    r = _built(parent, lambda: (P.notice_html if kind == "notice" else P.eightd_html)(db, nid, db.files.get_many))
     if not r:
         return ""
     if r["toast"]:
@@ -77,12 +77,20 @@ def _save_pdf(parent, db: Db, kind: str, nid: str, notify: Callable[[str], None]
     return _write(parent, r, notify)
 
 
+def _built(parent, build: Callable[[], dict]) -> dict | None:
+    """build() 의 결과. 서버에서 첨부를 받지 못하면 알리고 None — 사진이 빠진 출력을 저장하지 않음."""
+    try:
+        return build()
+    except RemoteError as e:
+        QMessageBox.critical(parent, "PDF 를 저장하지 못했습니다", f"첨부를 불러오지 못해 보고서를 만들지 않았습니다 — {e}")
+        return None
+
+
 def save_defect_pdf(parent, db: Db, kind: str, did: str, notify: Callable[[str], None] = lambda m: None) -> str:
     """불량의 출력 — kind: 'far' (FAR 요청서) · 'ica' (사내 대책서). 돌려줌: 저장한 경로 ('' = 취소 · 실패)."""
     from ...domain import def_print as DP
-    from ...files import reader
     build = DP.far_html if kind == "far" else DP.ica_html
-    return save_report(parent, lambda: build(db, did, reader(db.data_dir)), notify) if db.by_id("defects", did) else ""
+    return save_report(parent, lambda: build(db, did, db.files.get_many), notify) if db.by_id("defects", did) else ""
 
 
 def save_report(parent, build: Callable[[], dict], notify: Callable[[str], None] = lambda m: None) -> str:
@@ -91,7 +99,8 @@ def save_report(parent, build: Callable[[], dict], notify: Callable[[str], None]
         return ""
     _busy[0] = True
     try:
-        return _write(parent, build(), notify)
+        r = _built(parent, build)
+        return _write(parent, r, notify) if r else ""
     finally:
         _busy[0] = False
 

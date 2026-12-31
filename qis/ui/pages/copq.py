@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTableWidget,
                                QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db
 from ...domain import copq as CQ
 from ..flow import FlowRow
@@ -304,7 +305,7 @@ class CopqPage(QWidget):
         if self.ro:
             QMessageBox.information(self, "보기 전용", self.ro)
             return False
-        b = CQ.mark_no_cost(self.db, did)
+        b = again.build(self.db, self, ("no_cost", did), lambda: CQ.mark_no_cost(self.db, did))
         if not b.changes:
             return False
         ok, err, warns = save_changes(self.db, self.writer, b.changes, main=("defects", did))

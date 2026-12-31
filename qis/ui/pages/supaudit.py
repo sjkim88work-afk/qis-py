@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFor
 
 from ... import attach as A
 from ... import backup as B
+from ...domain import again
 from ...domain import Db
 from ...domain import master as MS
 from ...domain import ncr_move as NM
@@ -428,7 +429,7 @@ class PlanDialog(QDialog):
         return {"okDate": self.day.iso(), "note": self.note.toPlainText(), "docs": self.docs.ids()}
 
     def save(self) -> bool:
-        changes, err = SA.save_plan(self.db, self.year_, self.value())
+        changes, err = again.build(self.db, self, "save", lambda: SA.save_plan(self.db, self.year_, self.value()))
         warns: list = []
         if not err:
             ok, err, warns = save_changes(self.db, self.writer, changes, main=("doc", "settings"),
@@ -693,7 +694,7 @@ class ReplyDialog(QDialog):
         return {"action": self.action.toPlainText(), "docs": self.docs.ids(), "okBy": self.ok_by.text(), **{k: d.iso() for k, d in self.d.items()}}
 
     def save(self) -> bool:
-        b = SA.save_reply(self.db, self.rid, self.fid, self.value())
+        b = again.build(self.db, self, "save", lambda: SA.save_reply(self.db, self.rid, self.fid, self.value()))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -910,7 +911,7 @@ class AuditDialog(QDialog):
                 "note": self.note.toPlainText(), "reportDocs": self.report.ids(), "findings": [c.value() for c in self.cards]}
 
     def save(self) -> bool:
-        b = SA.save(self.db, self.rid, self.value(), new_id=self._new_id)
+        b = again.build(self.db, self, "save", lambda: SA.save(self.db, self.rid, self.value(), new_id=self._new_id), given=self._new_id)
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False
@@ -939,7 +940,7 @@ class AuditDialog(QDialog):
     def delete(self) -> bool:
         if self.ro or not self.rid or not _confirm(self, *SA.delete_ask(self.db, self.rid), ok="삭제"):
             return False
-        b = SA.delete(self.db, self.rid)
+        b = again.build(self.db, self, "delete", lambda: SA.delete(self.db, self.rid))
         t = Track(self.db, self.writer)
         ok, err, warns = t.save(b.changes, main=(SA.COLL, self.rid)) if not b.error else (False, b.error, [])
         if not ok:

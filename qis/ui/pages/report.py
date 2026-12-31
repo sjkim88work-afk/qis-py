@@ -72,6 +72,7 @@ class ReportPage(QWidget):
         self.db, self.writer, self.readonly_reason = db, writer, readonly_reason
         self.ro = writer is None
         self._rev_pending: dict = {}                  # {달: {issues · opinion · author: 쓰던 글}} — 저장 전 · 거부된 글
+        self._rev_ids: dict[str, str] = {}            # {달: 새 기록의 id} — 저장되지 못한 뒤 다시 저장할 때 같은 id 로
         self._rev_shown = ""
         self._rev_timer = QTimer(self, singleShot=True, interval=REV_SAVE_MS)
         self._rev_timer.timeout.connect(self.rev_flush)
@@ -191,7 +192,7 @@ class ReportPage(QWidget):
             vals = self._rev_pending.pop(m)
             if not vals:
                 continue
-            rid, data = DR.review_change(self.db, m, vals, uid(), now_iso())
+            rid, data = DR.review_change(self.db, m, vals, self._rev_ids.setdefault(m, uid()), now_iso())
             ok, err, warns = save_changes(self.db, self.writer, [("reviews", rid, data)], main=("reviews", rid))
             if not ok:
                 self._rev_pending[m] = {**vals, **self._rev_pending.get(m, {})}

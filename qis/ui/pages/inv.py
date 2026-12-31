@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QGroupBox, QHBox
                                QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableView, QVBoxLayout, QWidget)
 
 from ...i18n import on, tr
+from ...domain import again
 from ...domain import Db, rules as R
 from ... import attach as A
 from ...domain import far as F
@@ -644,7 +645,7 @@ class InvDialog(QDialog):
         """저장 (창은 닫지 않음)."""
         self._take()
         prev = ((self.db.by_id("defects", self.f.did) or {}).get("inv") or {}).get("verdict") or ""
-        b = V.save_inv(self.db, self.f, re=re, undo_re=undo_re)
+        b = again.build(self.db, self, "save", lambda: V.save_inv(self.db, self.f, re=re, undo_re=undo_re))
         if b.error:
             QMessageBox.warning(self, "저장 전 확인", b.error)
             return False

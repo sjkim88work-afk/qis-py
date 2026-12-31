@@ -17,6 +17,7 @@ from shiboken6 import isValid
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
+from ...domain import again
 from ...domain import Db, rules as R
 from ...domain import contain as K
 from ...domain import ica as I
@@ -260,6 +261,7 @@ class NcrDialog(QDialog):
         self.ph_host = QVBoxLayout()
         lay.addLayout(self.ph_host)
         self.picker: PhotoPicker | None = None
+        self._new_id: str | None = None     # 새 NCR 이 저장되지 못한 뒤 다시 저장할 때 같은 id 로 — 두 건이 생기지 않게
         self._pick_ids: list | None = None
         lay.addStretch(1)
 
@@ -759,7 +761,7 @@ class NcrDialog(QDialog):
         boxes = [self.docbox[k] for k in ("concDocs", "noticeDocs", "replyDocs")]       # v6 concCommit · dkCommit 순서
         for k, b in self.docbox.items():
             self.f.docs[k] = b.ids()
-        r = F.save_ncr(self.db, self.f, draft=draft)
+        r = again.build(self.db, self, "save", lambda: F.save_ncr(self.db, self.f, new_id=self._new_id, draft=draft), given=self._new_id)
         if r.error:
             self.go_tab(r.tab)
             QMessageBox.warning(self, "저장 전 확인", r.error)
@@ -767,8 +769,12 @@ class NcrDialog(QDialog):
         files = FileOps(put=[A.strip_new(x) for b in boxes for x in b.new_recs()], drop=[i for b in boxes for i in b.removed])
         if self.logw is not None:
             self.logw.add_files(files)
-        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=("ncrs", r.nid), files=files)
+        # 잇거나 푸는 불량도 함께 저장돼야 함 — 남이 먼저 고친 불량이 말없이 빠지면 NCR 에만 이어짐 (함께 쓰기)
+        main = [("ncrs", r.nid), *(F.relinked(self.db, r.nid, r.changes) if self.db.revs is not None else [])]
+        ok, err, warns = save_changes(self.db, self.writer, r.changes, main=main, files=files)
         if not ok:
+            if not self.f.nid:
+                self._new_id = r.nid
             QMessageBox.critical(self, "저장하지 못했습니다", err)
             return False
         for b in boxes:
