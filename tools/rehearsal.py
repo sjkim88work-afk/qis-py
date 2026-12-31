@@ -34,7 +34,7 @@ from qis.db import DBError, Store  # noqa: E402
 from qis.domain import Db  # noqa: E402
 from qis.domain import dash, kpi, ncr_print  # noqa: E402
 from qis.domain.ppm import last_months  # noqa: E402
-from qis.files import FILE_ID_RE, Files, refs  # noqa: E402
+from qis.files import FILE_ID_RE, Files, must_exist, refs  # noqa: E402
 from qis.remote import Client, RemoteError, RemoteStore, Unreadable  # noqa: E402
 from qis.remote.files import AT_ONCE  # noqa: E402
 from qis.write.writer import COLL_NAME  # noqa: E402
@@ -150,9 +150,8 @@ def attachments(a: Store, folder: Path, b: RemoteStore) -> tuple:
     """→ (…, 양쪽 모두에 없는 첨부). 볼 것: 기록이 가리키는 것 · 목록 (files 표) 에 있는 것 · 폴더에 있는 것."""
     has = a.con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone()
     listed = {r["id"]: r["deleted"] for r in a.con.execute("SELECT id, deleted FROM files")} if has else {}
-    ids = {i for i, gone in listed.items() if not gone}
-    for r in a.con.execute("SELECT data FROM records WHERE deleted=0 AND data IS NOT NULL"):
-        ids |= refs(json.loads(r["data"]))
+    named = {i: "" for r in a.con.execute("SELECT data FROM records WHERE deleted=0 AND data IS NOT NULL") for i in refs(json.loads(r["data"]))}
+    ids = set(must_exist(named, listed))
     if ids and not (folder / "files").is_dir():
         raise Stop("복사본에 files 폴더가 없습니다 (첨부가 있어야 함) — 데이터 폴더를 files 까지 통째로 다시 복사하고, 서버에도 그것을 옮겼는지 확인하세요")
     there = {p.stem for p in folder.glob("files/??/*.json") if p.stem[:2] == p.parent.name and FILE_ID_RE.fullmatch(p.stem)}

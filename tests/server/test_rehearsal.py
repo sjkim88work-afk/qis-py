@@ -167,6 +167,21 @@ def test_attachment_missing_on_both_sides(run, srv, src):
     assert "양쪽 모두에 없는 첨부 1개" in line(text, "첨부") and "견주지 못함" in line(text, "NCR PDF")
 
 
+def test_removed_attachment_still_named(run, srv, src):
+    """뺀 첨부 (deleted=1) 를 기록이 아직 가리킴 — 없어진 것으로 알리지 않음."""
+    p = server_file(srv)
+    p.unlink()
+    (src.parent / "files" / p.relative_to(srv.dir / "files")).unlink()
+    con = sqlite3.connect(src)
+    con.execute("INSERT INTO files(id,name,deleted) VALUES(?,'a',1)", (p.stem,))
+    con.commit()
+    con.close()
+    with srv.pg.tx() as c:
+        c.execute("INSERT INTO files(id,name,deleted) VALUES(?,'a',1)", (p.stem,))
+    code, text = run()
+    assert code == 0 and "양쪽 모두에 없는 첨부 0개" in line(text, "첨부") and "모두 같습니다." in text.splitlines()
+
+
 def both(srv, src) -> list[tuple[Path, Path]]:
     """첨부 파일마다 (서버의 것, 복사본의 것)."""
     return [(p, src.parent / "files" / p.relative_to(srv.dir / "files")) for p in sorted((srv.dir / "files").rglob("*.json"))]

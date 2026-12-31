@@ -24,15 +24,15 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 import shutil
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from ..files import FILE_ID_RE
+
 log = logging.getLogger("qis.attach")
-FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
 FILES_DDL = """CREATE TABLE IF NOT EXISTS files (
   id TEXT PRIMARY KEY, name TEXT, mime TEXT, size INTEGER, kind TEXT,
   created_at TEXT, created_by TEXT,

@@ -428,6 +428,15 @@ def test_missing_attachment_reported(pg, src, data):
     assert import_db(src, None, pg, data, missing_ok=True)["missing"] == ["lost1", "lost2", "lost3", "lost4", "row1"]
 
 
+def test_removed_attachment_still_named_is_not_missing(pg, src, data):
+    """QIS 에서 뺀 첨부 (files 표에 deleted=1) 를 기록이 아직 가리킴 — 없어도 되는 것이라 멈추지 않음."""
+    w = Writer(src.parent, user_name="홍길동", backup=False, today=TODAY)
+    w.sync([put("defects", "m1", 0, photos=["old1", "fa1"])])
+    w.close()
+    edit(src, "INSERT INTO files(id,deleted) VALUES('old1',1)")
+    assert import_db(src, None, pg, data)["missing"] == []
+
+
 def test_import_makes_a_new_id(pg, src, data):
     was = pg.db_id()
     import_db(src, None, pg, data)

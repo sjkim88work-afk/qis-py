@@ -63,6 +63,16 @@ def refs(data) -> set:
     return out
 
 
+def must_exist(named: dict, listed: dict, only: str = "") -> dict:
+    """있어야 하는 첨부 {id: 가리키는 기록} — 살아 있는 기록이 가리키는 것 (named) 과 목록에 있는 것, 뺀 것 (목록의 deleted=1) 은 빼고.
+    listed: files 표 {id: deleted}. only: 목록에만 있는 것의 이름. 옮기기 · 백업 · 되살리기 · 옮기기 연습이 모두 이것으로 셈."""
+    out = {i: who for i, who in named.items() if not listed.get(i)}
+    for i, gone in listed.items():
+        if not gone:
+            out.setdefault(i, only)
+    return out
+
+
 def open_files(data_dir) -> Files | NoFiles:
     return Files(Path(data_dir)) if data_dir else NoFiles()
 

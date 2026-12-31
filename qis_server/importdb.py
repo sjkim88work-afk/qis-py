@@ -23,7 +23,7 @@ import psycopg
 
 from qis.backup import NEED_TABLES, open_ro
 from qis.db import SUPPORTED_SCHEMA
-from qis.files import refs
+from qis.files import must_exist, refs
 from qis.write.attach import path_of
 from qis.write.relational import COLLS, REL_VERSION, Relational
 from qis.write.writer import COLL_NAME, label_of
@@ -46,6 +46,9 @@ TABLES = {
 EMPTY = (*TABLES, "users", "sessions")          # 대상에서 비어 있어야 하는 표
 ROWS, CHARS = 500, 8_000_000                    # 한 번에 보내고 읽는 줄 수 · 글자 수 (넘긴 줄까지) — 큰 기록이 많아도 메모리를 적게 쓰게
 CHUNK = 1 << 20
+
+
+ONLY = "첨부 목록에만 있음"
 
 
 class ImportError_(Exception):
@@ -191,7 +194,7 @@ def holder(coll: str, rid: str, data) -> str:
 
 def _survey(con) -> tuple[dict, dict, int]:
     """아무것도 쓰기 전에 모든 값을 봄. 돌려줌: ({표: 건수}, {있어야 하는 첨부 id: 그 첨부를 가리키는 기록}, NUL 을 뺀 곳의 수)."""
-    counts, ids, nul = {}, {}, []
+    counts, named, listed, nul = {}, {}, {}, []
     for table, (cols, _) in TABLES.items():
         n = 0
         for n, row in enumerate(_rows(con, table, nul), 1):
@@ -207,11 +210,11 @@ def _survey(con) -> tuple[dict, dict, int]:
                     _check_relational(row, r, d)
                 if not r["deleted"]:
                     for i in refs(d):
-                        ids.setdefault(i, holder(r["coll"], r["id"], d))
-            elif table == "files" and not r["deleted"]:
-                ids.setdefault(r["id"], "첨부 목록에만 있음")
+                        named.setdefault(i, holder(r["coll"], r["id"], d))
+            elif table == "files":
+                listed[r["id"]] = r["deleted"]
         counts[table] = n
-    return counts, ids, len(nul)
+    return counts, must_exist(named, listed, ONLY), len(nul)
 
 
 # ---------------------------------------------------------------- 첨부

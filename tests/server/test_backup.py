@@ -1149,6 +1149,28 @@ def test_restore_lists_missing_attachments(src, data, box, opened, tmp_path, cap
     assert main(["restore", str(box / r["name"])]) == 0 and "더 옛 백업" in capsys.readouterr().out
 
 
+def test_only_attachments_that_must_exist_are_missing(src, data, box, opened, tmp_path):
+    """뺀 첨부 (deleted=1) 는 기록이 아직 가리켜도 없어도 됨. 기록에만 이름이 있는 것 · 목록에만 있는 것은 없으면 셈 — 백업과 되살리기가 같음."""
+    fill(src, data)
+    d = json.loads(src.q1("SELECT data FROM records WHERE id='d1'")["data"])
+    assert writer(src, data).sync([put("defects", "d1", 2, **{**d, "photos": ["fa1", "fa2"]})])["results"][0]["ok"]       # fa2 는 fill 이 뺌
+    r = run(src, data, box, "manual")
+    assert r["missing"] == 0 and restore(box / r["name"], opened(), tmp_path / "n1")["missing"] == []
+    assert writer(src, data).sync([put("issues", "i5", 0, title="x", photos=["no1"])])["results"][0]["ok"]
+    with src.tx() as c:
+        c.execute("INSERT INTO files(id,name,deleted) VALUES('row1','a.pdf',0)")
+    r = run(src, data, box, "manual")
+    assert r["missing"] == 2
+    got = restore(box / r["name"], opened(), tmp_path / "n2")["missing"]
+    assert [i for i, _ in got] == ["no1", "row1"] and "(i5)" in got[0][1] and got[1][1] == "첨부 목록에만 있음"
+
+
+def test_backup_when_only_a_record_names_an_attachment(src, data, box):
+    """첨부를 붙인 적이 없고 옛 기록만 번호를 가리킴 — 디스크가 빠진 것으로 보고 백업을 거부하지 않음."""
+    assert writer(src, data).sync([put("issues", "i5", 0, title="x", photos=["no1"])])["results"][0]["ok"]
+    assert run(src, data, box, "manual")["missing"] == 1
+
+
 # ---------------------------------------------------------------- 명령
 def test_commands(src, data, box, new_url, tmp_path, monkeypatch, capsys):
     fill(src, data)

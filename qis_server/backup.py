@@ -31,11 +31,11 @@ from pathlib import Path, PurePosixPath
 import psycopg
 
 from qis import __version__
-from qis.files import refs
-from qis.write.attach import FILE_ID_RE, path_of
+from qis.files import FILE_ID_RE, must_exist, refs
+from qis.write.attach import path_of
 from qis.write.writer import now as stamp
 
-from .importdb import CHUNK, EMPTY, ImportError_, _Copied, holder
+from .importdb import CHUNK, EMPTY, ONLY, ImportError_, _Copied, holder
 from .pg import BACKUP_KEY, BUSY, LOCK_KEY, DBError, PostgresDB, Stopped, pg_program
 from .schema import VERSION
 
@@ -357,17 +357,18 @@ def _fid(rel: str) -> str:
     return p.stem if FILE_ID_RE.match(p.stem) and path_of(Path(), p.stem).as_posix() == rel else ""
 
 
-def _holders(rows, ids: set) -> dict[str, str]:
-    """{첨부 id: 그 첨부를 가리키는 기록} — ids 가운데 찾은 것만. rows: 기록 (coll, id, data)."""
+def _holders(rows, ids: set | None = None) -> dict[str, str]:
+    """{첨부 id: 그 첨부를 가리키는 기록} — ids 가운데 찾은 것만 (None: 모두). rows: 기록 (coll, id, data)."""
     out: dict[str, str] = {}
-    for r in rows if ids else ():
+    for r in rows if ids is None or ids else ():
         d = json.loads(r["data"]) if r["data"] else None
-        for i in refs(d) & ids:
+        for i in refs(d) if ids is None else refs(d) & ids:
             out.setdefault(i, holder(r["coll"], r["id"], d))
     return out
 
 
 LIVE = "SELECT coll, id, data FROM records WHERE deleted=0 ORDER BY coll, id"
+LISTED = "SELECT id, deleted FROM files"
 
 
 def owners(rows, rels) -> dict[str, str]:
@@ -532,11 +533,14 @@ def _run(db, conn, data_dir: Path, backup_dir: Path, reason: str, stop) -> dict:
         db.backup_to(part / "db.dump", snapshot=snap, stop=stop)
         count = conn.execute("SELECT (SELECT COUNT(*) FROM records) records, (SELECT COUNT(*) FROM audit) audit, current_schema() schema_name, "
                              "(SELECT v FROM meta WHERE k='seq') seq").fetchone()
-        live = [r["id"] for r in conn.execute("SELECT id FROM files WHERE deleted=0").fetchall()]
-        gone = {x for i in live if (x := path_of(Path(), i).as_posix()) not in files.have}
+        listed = {r["id"]: r["deleted"] for r in conn.execute(LISTED)}
+        with conn.cursor(name="qis_refs") as c:      # 기록을 한꺼번에 들고 있지 않게
+            need = must_exist(_holders(c.execute(LIVE)), listed)
+        gone = {x for i in need if (x := path_of(Path(), i).as_posix()) not in files.have}
         lost, changed = len(gone - files.unread.keys()), files.lately()
-        if live and len(gone) == len(live):          # 첨부의 디스크가 빠져 있음 — 빈 백업이 옛 백업을 밀어내지 않게
-            if gone & files.unread.keys():
+        live = {path_of(Path(), i).as_posix() for i, off in listed.items() if not off}       # 기록만 가리키는 것은 전부터 없던 것일 수 있음
+        if live and live <= gone:                    # 첨부의 디스크가 빠져 있음 — 빈 백업이 옛 백업을 밀어내지 않게
+            if live & files.unread.keys():
                 raise BackupError("첨부를 하나도 읽을 수 없습니다 — 첨부가 있는 디스크와 첨부 폴더의 권한을 확인하세요")
             raise BackupError("첨부 폴더에 첨부가 하나도 없습니다 — 첨부가 있는 디스크가 연결돼 있는지 확인하세요")
         files.sync()
@@ -807,12 +811,10 @@ def restore(src: Path, db: PostgresDB, data_dir: Path, *, allow_damaged: bool = 
         with db.tx() as c:
             c.execute("DELETE FROM meta WHERE k IN ('last_backup', 'last_backup_error')")        # 옛 서버의 것
             db.audit(c, user={"id": None, "username": "", "name": "서버"}, action="backup.restore", label=m["name"])
-        lost = {}
-        for r in db.q(LIVE):
-            gone = {i for i in refs(json.loads(r["data"]) if r["data"] else None) if not path_of(dest, i).is_file()}
-            lost = {**_holders([r], gone), **lost}
+        need = must_exist(_holders(db.q(LIVE)), {r["id"]: r["deleted"] for r in db.q(LISTED)}, ONLY)
+        hurt = {_fid(x[0]) for x in bad}
         return {"name": m["name"], "at": m["at"], "records": m["records"], "audit": m["audit"], "files": len(m["list"]) - sum(x[1] not in KEPT for x in bad),
-                "damaged": bad, "missing": sorted((i, w) for i, w in lost.items() if i not in {_fid(x[0]) for x in bad})}
+                "damaged": bad, "missing": sorted((i, w) for i, w in need.items() if i not in hurt and not path_of(dest, i).is_file())}
     except RestoreError:
         raise
     except (DBError, ImportError_) as e:
