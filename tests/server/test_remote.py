@@ -286,6 +286,31 @@ def test_busy_is_not_saved(srv, a):
     assert a.save("issues", issue())[0]
 
 
+def test_save_lock_timeout_is_not_saved(srv, a, monkeypatch):
+    """다른 저장이 잠금을 오래 쥠 — 한 번만 보내고, 저장하지 않았다고만 말함."""
+    monkeypatch.setattr(srv.pg, "_lock_wait", 0.3)
+    with srv.pg.tx():
+        ok, err, _ = a.save("issues", issue())
+    assert not ok and "저장하지 않았습니다" in err and "확인하지 못했습니다" not in err and len(srv.gate.paths()) == 1
+    assert a.save("issues", issue())[0]
+
+
+def test_busy_after_a_lost_answer(srv, a):
+    """앞의 것은 모르고 다시 보낸 것은 하지 않음 — '저장하지 않았다' 고 하지 않음."""
+    srv.gate.plan = [("/api/sync", lose()), ("/api/sync", say(503, json.dumps({"error": "busy", "message": "저장하지 않았습니다"}).encode()))]
+    ok, err, _ = a.save("issues", issue())
+    assert not ok and "저장됐는지 확인하지 못했습니다" in err and "저장하지 않았습니다" not in err
+    assert a.save("issues", issue())[0] and len(srv.rows("SELECT 1 FROM audit WHERE rec_id='new1'")) == 1
+
+
+def test_same_numbers_on_both_sides():
+    import qis.files
+    import qis.write.attach
+    import qis_server
+    assert RC.API == qis_server.API
+    assert qis.write.attach.FILE_ID_RE is qis.files.FILE_ID_RE
+
+
 def test_read_timeout_is_retried(srv, a, monkeypatch):
     monkeypatch.setattr(RC, "READ_SAVE", 0.5)
     go = threading.Event()
@@ -1020,9 +1045,25 @@ def test_certificate(cert, srv, tmp_path):
         Client(f"https://localhost:{g.port}", ca=cert / "c.pem").get("/api/health")
     g.close()
     (tmp_path / "bad.pem").write_text("x")
-    for bad in ("bad.pem", "none.pem"):
+    (tmp_path / "empty.cer").write_bytes(b"")
+    (tmp_path / "cut.cer").write_bytes(ssl.PEM_cert_to_DER_cert((cert / "c.pem").read_text())[:-9])
+    for bad in ("bad.pem", "none.pem", "empty.cer", "cut.cer"):
         with pytest.raises(ValueError, match="인증서"):
             Client(url, ca=tmp_path / bad)
+
+
+def test_certificate_in_der(cert, srv, tmp_path):
+    """윈도우가 내보낸 .cer (DER) — 고른 파일도, 데이터 폴더에 둔 사본도."""
+    from qis.remote import config
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert / "c.pem", cert / "k.pem")
+    g = Gate(srv.port, tls)
+    url, ca = f"https://127.0.0.1:{g.port}", tmp_path / "회사.cer"
+    ca.write_bytes(ssl.PEM_cert_to_DER_cert((cert / "c.pem").read_text()))
+    config.save(tmp_path / "pc", url, str(ca))
+    for f in (ca, config.load(tmp_path / "pc")["ca"]):
+        Client(url, ca=f).check()
+    g.close()
 
 
 def test_secrets_are_never_shown(srv, a, gate, caplog):
@@ -1765,6 +1806,24 @@ def test_ncr_tells_when_its_defect_changed(srv, a, b, boxes, monkeypatch, how):
     assert [srv.rec("defects", i)["ncrId"] == w.saved_id for i in ("dx1", "dx2")] == [i in linked for i in ("dx1", "dx2")]
     assert srv.rec("defects", "dx1")["memo"] == "이가 고침"
     w.deleteLater()
+
+
+@pytest.mark.parametrize("how", NL.BROKEN)
+def test_changed_link_is_not_dropped(srv, a, b, boxes, monkeypatch, how):
+    """연결을 풀거나 이을 다른 기록을 남이 먼저 고침 — 한쪽만 저장되지 않고, 어느 기록 때문인지 알림. 새로 읽은 뒤에는 됨."""
+    def live():
+        return {(r["coll"], r["id"]): json.loads(r["data"]) for r in srv.rows("SELECT coll,id,data FROM records WHERE deleted=0")}
+    assert NL.mesh(a)
+    (coll, rid), name = NL.BROKEN[how]
+    b.pull()
+    assert b.save(coll, {**b.db.by_id(coll, rid), "memo": "이가 고침"})[0]
+    old = live()
+    assert not NL.do(a, how, monkeypatch)
+    assert "이 기록을 먼저 고쳤습니다" in boxes[-1] and name in boxes[-1] and live() == old
+    a.pull()
+    assert NL.do(a, how, monkeypatch), boxes
+    got = live()
+    assert got != old and not NL.dead_links(got) and got.get((coll, rid), {"memo": "이가 고침"})["memo"] == "이가 고침"
 
 
 def test_no_settings_note_when_nothing_was_saved(srv, a, b, boxes):

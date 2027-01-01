@@ -89,6 +89,15 @@ def _parse_url(url: str) -> tuple[bool, str, int | None, str]:
     return u.scheme == "https", host, port, u.path.rstrip("/")
 
 
+def _trust(tls: ssl.SSLContext, ca) -> None:
+    """인증서 파일을 믿음 — 글자로 된 것 (PEM) 이나 윈도우가 내보낸 .cer (DER)."""
+    try:
+        tls.load_verify_locations(ca)
+    except ssl.SSLError:
+        with open(ca, "rb") as f:
+            tls.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(f.read()))
+
+
 class Client:
     def __init__(self, url: str, ca=None):
         """url: https://… (http:// 는 이 PC 안에서만). ca: 함께 믿을 인증서 파일 (사내 인증서). 주소가 틀리면 ValueError."""
@@ -97,8 +106,8 @@ class Client:
         self._tls = ssl.create_default_context() if tls else None
         if tls and ca:
             try:
-                self._tls.load_verify_locations(ca)
-            except OSError:
+                _trust(self._tls, ca)
+            except (OSError, ValueError):
                 raise ValueError(f"인증서 파일을 읽을 수 없습니다: {ca}") from None
         self._who: tuple[str, dict | None] = ("", None)         # (열쇠, 사용자) — 함께 바뀜
         self._login_mu, self._asking = threading.RLock(), False

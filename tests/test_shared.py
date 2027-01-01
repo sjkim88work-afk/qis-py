@@ -246,6 +246,61 @@ def test_ncr_tells_when_its_defect_changed(share, pcs, qapp, monkeypatch, how):
     w.deleteLater()
 
 
+def live(share) -> dict:
+    return {(r["coll"], r["id"]): json.loads(r["data"]) for r in rows(share, "SELECT coll,id,data FROM records WHERE deleted=0")}
+
+
+@pytest.mark.parametrize("how", NL.BROKEN)
+def test_changed_link_is_not_dropped(share, pcs, qapp, monkeypatch, how):
+    """연결을 풀거나 이을 다른 기록을 남이 먼저 고침 — 한쪽만 저장되지 않고, 어느 기록 때문인지 알림. 새로 읽은 뒤에는 됨."""
+    said = []
+    for kind in ("critical", "information", "warning"):
+        monkeypatch.setattr(QMessageBox, kind, staticmethod(lambda parent, title, text, *x: said.append(text)))
+    a, b = pcs
+    assert NL.mesh(a)
+    (coll, rid), name = NL.BROKEN[how]
+    b.db.adopt(Db.from_store(b.store))
+    assert b.save(coll, {**b.db.by_id(coll, rid), "memo": "이가 고침"})[0]
+    old = live(share)
+    assert not NL.do(a, how, monkeypatch)
+    assert "이 기록을 먼저 고쳤습니다" in said[-1] and name in said[-1] and live(share) == old
+    a.db.adopt(Db.from_store(a.store))
+    n = len(said)
+    assert NL.do(a, how, monkeypatch), said[n:]
+    assert live(share) != old and not NL.dead_links(live(share))
+    got = live(share).get((coll, rid))
+    assert got is None or got["memo"] == "이가 고침"
+
+
+def test_link_tidied_while_reading_stays_quiet(share, pcs):
+    """읽을 때 협력사를 합쳐 바뀐 연결은 이 사람이 바꾼 것이 아님 — 남이 먼저 고쳤어도 거부 · 알림 없이 다음에 다시 맞춤."""
+    a, b = pcs
+    for s in ({"id": "sx1", "code": "Z9", "name": "가나"}, {"id": "sx2", "code": "", "name": "Z9: 가나"}):
+        assert a.save("suppliers", s)[0]
+    assert a.save("defects", {"id": "dx1", "date": "2026-11-20", "partNo": "P", "qty": 1, "type": "치수", "photos": [], "supplierId": "sx2"})[0]
+    a.db.adopt(Db.from_store(a.store))
+    b.db.adopt(Db.from_store(b.store))
+    d = a.db.by_id("defects", "dx1")
+    assert d["supplierId"] == "sx1" and a.db.stored["defects"]["dx1"]["supplierId"] == "sx2" and ("suppliers", "sx2") in a.db.read_drops
+    with sqlite3.connect(share / "qis.db") as c:                  # 남의 저장 (rev 만 앞섬)
+        c.execute("UPDATE records SET rev=rev+1 WHERE id='dx1'")
+    ch = [("defects", "dx1", {**d, "memo": "정리"}), ("issues", "ix1", issue("ix1")), ("suppliers", "sx2", None)]
+    assert save_changes(a.db, a.w, ch, main=("issues", "ix1")) == (True, "", [])
+    assert rec(share, "issues", "ix1") and rec(share, "defects", "dx1")["supplierId"] == "sx2"
+
+
+def test_links_list_is_complete():
+    """기록에 다른 기록의 번호를 넣는 칸이 새로 생기면 relink.LINKS 에도 넣을 것."""
+    import re
+    from pathlib import Path
+    from qis.domain import relink
+    seen = set()
+    for p in (Path(relink.__file__).parent).glob("*.py"):
+        seen |= set(re.findall(r"""["']([A-Za-z]+(?:Id|Ids))["']""", p.read_text(encoding="utf-8")))
+    # actId · evalId: 같은 기록 안의 조치 · 평가를 가리킴
+    assert seen - {"actId", "evalId"} == set(relink.LINKS)
+
+
 def test_same_number_gets_a_new_one(share, pcs):
     a, b = pcs
     n = {"title": "t", "issueDate": "2026-12-20", "defectIds": []}

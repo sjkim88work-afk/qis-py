@@ -30,7 +30,7 @@ swap() {
 }
 
 # 두 이름을 바꾸는 사이에 꺼지면 $cur 가 없음 — 되돌릴 것을 먼저 말해 둠
-hint() { echo "도중에 멈춰 $cur 가 없으면 이것만 하고 처음부터 다시 하세요: sudo mv $1 $cur"; }
+hint() { echo "도중에 멈춰 $cur 가 없으면 이것만 하고 처음부터 다시 하세요: [ -e $cur ] || sudo mv $1 $cur"; }
 
 # $cur 가 없음: 어느 폴더를 되돌릴지
 lost() {
@@ -40,13 +40,16 @@ lost() {
     *) if [ -f "$here/$S/.previous" ]; then p=$(cat "$here/$S/.previous"); fi ;;
   esac
   if [ -n "$p" ] && [ -d "$p/$S" ]; then
-    die "$cur 가 없습니다. 이름을 바꾸다 멈춘 것이면 이것만 하고 처음부터 다시 하세요: sudo mv $p $cur"
+    die "$cur 가 없습니다. 이름을 바꾸다 멈춘 것이면 이것만 하고 처음부터 다시 하세요: [ -e $cur ] || sudo mv $p $cur"
   fi
   die "$cur 가 없습니다. $base 에서 이름의 날짜가 가장 새로운 qis-old-… 나 qis-bad-… 가 쓰던 폴더입니다 — 그 이름을 qis 로 바꾸고 다시 하세요"
 }
 
 update() {
   [ "$here" != "$cur" ] || die "새 판을 $base/qis-new 에 두고, 그 안의 update.sh 를 하세요"
+  case "${here##*/}" in
+    qis-old-*|qis-bad-*) die "${here##*/} 은 쓰다가 치워 둔 판입니다 — 새 판을 $base/qis-new 에 두고, 그 안의 update.sh 를 하세요" ;;
+  esac
   [ -f "$cur/$S/.env" ] || die "쓰던 설정 $cur/$S/.env 가 없습니다"
   # .previous 의 폴더가 없으면: 이름을 바꾸다 꺼져 되돌린 뒤 다시 하는 것 — 이 스크립트가 넣어 둔 것이니 이어서 함
   if [ ! -f "$here/$S/.previous" ] || [ -e "$(cat "$here/$S/.previous")" ]; then

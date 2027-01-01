@@ -52,7 +52,7 @@ jobs:
         run: |
           python -m pytest tests/server -q -rs | tee server.txt
           if grep -qE '[0-9]+ skipped' server.txt; then echo "건너뛴 시험이 있습니다"; exit 1; fi
-  container:                                      # 서버 설치 (deploy/server) — 이미지 · HTTPS · 저장 · 백업 · 되살리기. 하는 일은 모두 스크립트에
+  container:                                      # 서버 설치 (deploy/server) — 릴리스에 올리는 배포 파일 · 이미지 파일을 만들어 그것으로 HTTPS · 저장 · 백업 · 되살리기. 하는 일은 모두 스크립트에
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
@@ -76,6 +76,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: 빌드
         run: pyinstaller --noconfirm --clean packaging/QIS.spec
+      - name: 서버 코드가 들어가지 않았는지
+        run: python tools/check_bundle.py ${{ runner.os == 'Windows' && 'dist/QIS' || 'dist/QIS.app' }}
       - name: 시험 데이터 만들기
         shell: python
         run: |

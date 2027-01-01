@@ -14,6 +14,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
+from test_api_v1 import base_db
 from test_writer_server import att, put
 
 import qis_server.place as P
@@ -36,6 +37,10 @@ state = json.load(open(box + "/state.json"))
 def configured():
     x = re.findall(r"^QIS_DB_NAME=(\S+)", open(".env", encoding="utf-8").read(), re.M)
     return x[-1] if x else state["first"]
+if a[0] == "load":
+    with open(box + "/log", "a", encoding="utf-8") as f:
+        f.write(json.dumps([os.getcwd(), "load", sys.stdin.read()]) + "\n")
+    sys.exit()
 assert a[0] == "compose", a
 with open(box + "/log", "a", encoding="utf-8") as f:
     f.write(json.dumps([os.getcwd(), *a[1:]]) + "\n")
@@ -264,6 +269,22 @@ def test_guide_has_no_bare_removal():
 
 
 # ---------------------------------------------------------------- 마지막으로 쓴 DB
+def test_the_guide_imports_again_after_the_rehearsal(two, fake, new_url, tmp_path, monkeypatch):  # noqa: F811
+    """10장: 연습한 서버 옆에 새 DB 를 만들어 진짜 데이터를 옮김 — 첨부가 하나도 없어도 켜짐."""
+    name = re.search(r"qis_t_\w+", new_url())[0]
+    old = base_db(tmp_path / "old")
+    (imp,) = [x for x in blocks(part("## 3.", "4. **파일이 없는"))]
+    (use,) = [x for x in blocks(part("**연습이 끝난 서버에", "## 11.")) if "usedb" in x]
+    (tmp_path / ".env").write_text(f"QIS_DB_NAME={name}\n")
+    line = next(x for x in imp.splitlines() if " import " in x).replace("/old/qis.db", str(old))
+    assert (r := fake.run(line)).returncode == 0, r.stderr
+    was = tmp_path / "data" / name
+    env(monkeypatch, tmp_path, name)
+    assert was.is_dir() and started(monkeypatch) == 1                # 알리기 전에는 켜지지 않음
+    assert (r := fake.run(use.replace("usedb qis2", f"usedb {name}"))).returncode == 0, r.stderr
+    assert started(monkeypatch) == 0 and exists(two[1])
+
+
 def env(monkeypatch, tmp_path, name) -> None:
     monkeypatch.setenv("QIS_SERVER_DB_URL", make_conninfo(PG_URL, dbname=name))
     monkeypatch.setenv("QIS_SERVER_DATA", str(tmp_path / "data" / name))
@@ -373,7 +394,8 @@ def opt(tmp_path, fake):
 
 
 def steps() -> list[str]:
-    return blocks(part("## 8.", "## 9."))
+    """8장의 명령. 새 판을 푸는 것은 test_deploy.py 가 보고, 여기서는 version() 이 대신 둠."""
+    return [x for x in blocks(part("## 8.", "## 9.")) if "tar -x" not in x]
 
 
 def update(opt, fake) -> None:
@@ -407,6 +429,39 @@ def test_update_twice_and_back(opt, fake, tmp_path):
     version(opt, "qis-new", "v4")
     update(opt, fake)
     assert (opt / "qis" / "V").read_text() == "v4" and "QIS_DB_NAME=qis3" in (server / ".env").read_text()
+
+
+def test_offline_update_and_back(opt, fake, tmp_path):
+    """12장: 인터넷이 없는 장비 — 넣은 이미지로만 켜고, 돌아갈 때는 쓰던 판의 이미지 · 쓰던 판의 폴더로."""
+    guide = GUIDE[GUIDE.index("\n## 12."):].replace("/opt/", f"{opt}/").replace("/srv/qis-files", f"{tmp_path}/files")
+    (go,) = [x for x in blocks(guide) if "--force-recreate" in x and "update.sh back" not in x]
+    (home,) = [x for x in blocks(guide) if "update.sh back" in x]
+    new, old = re.search(r"cd \S+/files/(\S+)", go)[1], re.search(r"files/(\S+)/qis-server-image", home)[1]
+    assert new != old, "판마다 폴더 하나"
+    for v in (old, new):
+        (tmp_path / "files" / v).mkdir(parents=True)
+        for n in ("qis-base-images", "qis-server-image"):
+            (tmp_path / "files" / v / f"{n}.tar.gz").write_text(f"{n} {v}")
+    server = opt / "qis" / "deploy" / "server"
+
+    def log() -> list:
+        out = [json.loads(x) for x in (tmp_path / "log").read_text().splitlines()]
+        (tmp_path / "log").write_text("")
+        return [x for x in out if x[1] in ("load", "up", "pull", "build")]
+    version(opt, "qis-new", "v2")
+    (move,) = [x for x in steps() if "qis-new" in x]
+    assert fake.run(move.replace("/opt/", f"{opt}/"), cwd=server).returncode == 0
+    (tmp_path / "log").write_text("")
+    r = fake.run(go)
+    assert r.returncode == 0, r.stderr
+    up = [str(server.resolve()), "up", "-d", "--wait", "--force-recreate", "--no-build"]
+    did = log()
+    assert [x[2] for x in did[:2]] == [f"qis-base-images {new}", f"qis-server-image {new}"] and did[2:] == [up]
+    r = fake.run(home, cwd=server)                              # 켜지지 않은 판의 폴더에 서서 — 이름이 바뀌어도 그 폴더에 남음
+    assert r.returncode == 0, r.stderr
+    assert (opt / "qis" / "V").read_text() == "v1"
+    did = log()
+    assert did[0][1:] == ["load", f"qis-server-image {old}"] and did[1:] == [up]
 
 
 def tree(o) -> dict:
@@ -473,13 +528,68 @@ def test_killed_between_the_two_renames(opt, fake, tmp_path, what):
     r = fake.run(cmd)
     mv.unlink()
     assert r.returncode != 0 and not (opt / "qis").exists()
-    (line,) = re.findall(r"sudo mv \S+ \S+", r.stdout)
+    (line,) = re.findall(r"\[ -e \S+ \] \|\| sudo mv \S+ \S+", r.stdout)
     (left,) = [p for p in opt.iterdir() if p.name.startswith("qis-old" if what == "update" else "qis-bad")]
     again = fake.run(cmd if what == "update" else f"bash {left}/deploy/server/update.sh back")
     assert again.returncode == 1 and line in again.stderr
     assert fake.run(line).returncode == 0 and (opt / "qis" / "V").read_text() == ("v1" if what == "update" else "v2")
+    was = tree(opt)
+    assert fake.run(line).returncode == 0 and tree(opt) == was      # 두 번 해도 폴더 안으로 들어가지 않음
     r = fake.run(cmd)
     assert r.returncode == 0 and (opt / "qis" / "V").read_text() == ("v2" if what == "update" else "v1"), r.stderr
+
+
+@pytest.mark.parametrize("name", ["qis-bad", "qis-old"])
+def test_update_from_a_folder_put_aside(opt, fake, name):
+    """켜지지 않던 판 · 옛 판의 폴더에서 하면 그 판이 다시 들어감 — 거부."""
+    version(opt, "qis-new", "v2")
+    update(opt, fake)
+    if name == "qis-bad":
+        assert back(opt, fake).returncode == 0
+    (d,) = opt.glob(f"{name}-*")
+    if name == "qis-old":                                           # 설정이 없는 폴더여도
+        (d / "deploy" / "server" / ".env").unlink()
+        shutil.rmtree(d / "deploy" / "server" / "certs")
+    was = tree(opt)
+    r = fake.run(f"bash {d}/deploy/server/update.sh")
+    assert r.returncode == 1 and "바꾸지 않았습니다" in r.stderr and d.name in r.stderr and tree(opt) == was
+
+
+def test_guide_recovers_with_the_line_on_the_screen():
+    eight = part("## 8.", "## 9.")
+    assert eight.count("[ -e /opt/qis ] || sudo mv") == 2 and not re.search(r"`sudo mv", GUIDE)
+
+
+def test_guide_checks_damaged_files_before_removing_backups():
+    for a, b in (("**다른 장비로 복사**", "## 7."), ("백업 폴더가 있는 디스크에 자리를", "\n- **")):
+        assert "손상된 첨부" in part(a, b) and "먼저 해결한 뒤" in part(a, b)
+
+
+def sql(cmd: str) -> str:
+    return re.search(r'-c "(.+?)"', cmd, re.S)[1]
+
+
+def test_guide_shows_where_logins_come_from(two, opened):  # noqa: F811
+    """5장: 이력에 남은 로그인의 주소 — 실제 로그인을 하고 그 명령의 SQL 을 돌림."""
+    from qis_server.auth import SYSTEM, Auth, AuthError
+    (cmd,) = [x for x in blocks(GUIDE) if "login.fail" in x]
+    db = opened(make_conninfo(PG_URL, dbname=two[1]))
+    a = Auth(db)
+    a.create_user(SYSTEM, "kim", "김", "editor", "Pw-long-enough-1")
+    a.login("kim", "Pw-long-enough-1", "192.168.0.23")
+    with pytest.raises(AuthError):
+        a.login("kim", "x", "192.168.0.24")
+    assert [r["ip"] for r in db.q(sql(cmd))] == ["192.168.0.24", "192.168.0.23"]
+
+
+def test_guide_measures_what_grows(two, fake, opened, tmp_path):  # noqa: F811
+    nine = [x for x in blocks(part("## 9.", "## 10.")) if "_trash" in x or "pg_database_size" in x]
+    files = "\n".join(x for c in nine for x in c.splitlines() if "_trash" in x)
+    (tmp_path / "data" / two[1] / "files" / "_trash").mkdir()
+    r = fake.run(files)
+    assert r.returncode == 0 and "_trash" in r.stdout and "_versions" not in r.stdout, r.stderr      # 아직 없는 폴더는 건너뜀
+    (size,) = [x for c in nine for x in c.splitlines() if "pg_database_size" in x]
+    assert two[1] in [r["datname"] for r in opened(make_conninfo(PG_URL, dbname=two[1])).q(sql(size))]
 
 
 def test_the_guide_stops_at_a_failed_build(opt, tmp_path):

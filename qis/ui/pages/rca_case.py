@@ -442,7 +442,7 @@ class CaseDialog(ActRunner, QDialog):
             return False
         if a.get("Title") and not _confirm(self, "이 조치를 삭제할까요?", a.get("Title") or "", "삭제"):
             return False
-        return self.apply(self._built(("del_act", aid), lambda: C.del_act(self.db, aid)), also=(("actions", aid),))
+        return self.apply(self._built(("del_act", aid), lambda: C.del_act(self.db, aid)))
 
     def ghost(self, cat: str, title: str, due: str) -> bool:
         if not title.strip() or self._drawing:
@@ -480,7 +480,7 @@ class CaseDialog(ActRunner, QDialog):
         d = self._built(("delete",), lambda: N.delete_case(self.db, self.cid))
         from ..undo import Track
         t = Track(self.db, self.writer)
-        ok, err, side = t.save(d.changes, main=[("cases", self.cid), *((c, i) for c, i, x in d.changes if x is None and c == "actions" and self.db.revs is not None)])
+        ok, err, side = t.save(d.changes, main=("cases", self.cid))
         if not ok:
             QMessageBox.warning(self, "삭제하지 못했습니다", err)
             return False
@@ -511,19 +511,19 @@ class CaseDialog(ActRunner, QDialog):
             self.refresh()
 
     def link_def(self, did: str) -> bool:
-        return bool(did) and self.apply(self._built(("link_def", did), lambda: L.link_def(self.db, self.cid, did)), also=(("defects", did),))
+        return bool(did) and self.apply(self._built(("link_def", did), lambda: L.link_def(self.db, self.cid, did)))
 
     def unlink_def(self, did: str) -> bool:
-        return self.apply(self._built(("unlink_def", did), lambda: L.unlink_def(self.db, self.cid, did)), also=(("defects", did),))
+        return self.apply(self._built(("unlink_def", did), lambda: L.unlink_def(self.db, self.cid, did)))
 
     def link_ncr(self, nid: str) -> bool:
-        return bool(nid) and self.apply(self._built(("link_ncr", nid), lambda: L.link_ncr(self.db, self.cid, nid)), also=(("ncrs", nid),))
+        return bool(nid) and self.apply(self._built(("link_ncr", nid), lambda: L.link_ncr(self.db, self.cid, nid)))
 
     def unlink_ncr(self) -> bool:
         nid = (self.c or {}).get("NcrId")
         if not nid:
             return False
-        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)), also=(("ncrs", nid),))
+        return self.apply(self._built(("unlink_ncr",), lambda: L.unlink_ncr(self.db, self.cid)))
 
     def issue_ncr(self):
         """'연결 불량으로 NCR 발행' — NCR 이 없는 첫 연결 불량으로 불량에서 NCR 발행 (v6 ncrFromDefect)."""

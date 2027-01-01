@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 서버 설치 점검 — 이미지를 만들고, 켜고, PC 처럼 저장하고, 백업하고, 되살려 견줌. CI 의 container 작업이 돌림.
+# 서버 설치 점검 — 릴리스에 올리는 것과 같은 파일 (tools/pack_server.py · pack_image.sh) 을 만들어 그것으로 켜고, PC 처럼 저장하고, 백업하고, 되살려 견줌. CI 의 container 작업이 돌림.
 # 따로 떼어 돎: 이름 (qis-smoke) · 포트 · 볼륨 · 설정이 진짜 서버와 달라 같은 장비에서 돌려도 진짜 데이터를 건드리지 않음. 끝나면 제 것만 지움.
 #
 #   bash tools/server_smoke.sh          (Docker 와 Python 3.12 가 있어야 함)
@@ -7,13 +7,14 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
+SRC="$WORK/src"                                                 # 배포 파일을 푼 곳
 PORT=${QIS_SMOKE_PORT:-8443}
 export QIS_IMAGE=qis-server-smoke
 # 이 셸에 남아 있는 진짜 서버의 설정이 끼어들지 않게
 unset QIS_HOST QIS_TLS QIS_RULES QIS_DB_NAME QIS_PORT QIS_SUBNET QIS_BACKUP_DIR QIS_DB_PASSWORD QIS_DB_ADMIN_PASSWORD
 
 secret() { python3 -c 'import secrets; print(secrets.token_hex(24))'; }
-dc() { docker compose -p qis-smoke --env-file "$WORK/env" -f "$ROOT/deploy/server/compose.yaml" "$@"; }
+dc() { docker compose -p qis-smoke --env-file "$WORK/env" -f "$SRC/deploy/server/compose.yaml" "$@"; }
 say() { printf '\n=== %s\n' "$*"; }
 die() { echo "실패: $*" >&2; exit 1; }
 sql() { dc exec -T db psql -U postgres -v ON_ERROR_STOP=1 -tAc "$2" "$1"; }
@@ -52,6 +53,13 @@ finish() {
 }
 trap finish EXIT
 
+# 배포 파일을 안내대로 풂
+unpack() { mkdir -p "$1" && tar -xpzf "$WORK/QIS-server.tar.gz" -C "$1" --strip-components=1; }
+
+say "0. 배포 파일"
+python3 "$ROOT/tools/pack_server.py" "$WORK/QIS-server.tar.gz"
+unpack "$SRC"
+
 say "1. 설정이 비어 있으면 켜지 않음"
 mkdir "$WORK/backup"
 DB_PW=$(secret); ADMIN_PW=$(secret)
@@ -68,13 +76,16 @@ for name in QIS_HOST QIS_BACKUP_DIR QIS_DB_PASSWORD QIS_DB_ADMIN_PASSWORD; do
   if dc config -q 2> "$WORK/said"; then die "$name 이 비어 있는데 받아들임"; fi
   grep -q "$name" "$WORK/said" || die "$name 이 비었다고 알리지 않음"
 done
-cp "$ROOT/deploy/server/.env.example" "$WORK/env"
+cp "$SRC/deploy/server/.env.example" "$WORK/env"
 if dc config -q 2>/dev/null; then die "견본 그대로인데 받아들임"; fi
 cp "$WORK/full" "$WORK/env"
 dc config -q
 
-say "2. 이미지"
-dc build --quiet app
+say "2. 이미지 — 파일로 저장했다가 넣은 것"
+bash "$ROOT/tools/pack_image.sh" "$WORK/QIS-server.tar.gz" "$WORK/qis-server-image.tar.gz"
+docker image rm "$QIS_IMAGE" >/dev/null
+docker load < "$WORK/qis-server-image.tar.gz"
+rm "$WORK/qis-server-image.tar.gz"
 docker run --rm -i "$QIS_IMAGE" sh -eu <<'IN'
 test "$(id -u)" = 10001
 python --version | grep -F "Python 3.12."
@@ -88,9 +99,29 @@ if python -c 'import PySide6' 2>/dev/null; then exit 1; fi
 if touch /app/x 2>/dev/null; then exit 1; fi
 IN
 
+# 빌린 장비에서만 — 이 장비의 PostgreSQL · Caddy 이미지를 지웠다가 넣음
+if [ "${CI:-}" = true ]; then
+  say "2-1. 인터넷이 없는 장비 (안내 12장 2번의 명령 그대로) — PostgreSQL · Caddy 도 파일로 저장했다가 넣은 것"
+  python3 - "$ROOT/docs/서버_설치.md" > "$WORK/base.sh" <<'IN'
+import re, sys
+guide = open(sys.argv[1], encoding="utf-8").read()
+(cmd,) = [x for x in re.findall(r"^ *```\n(.*?)^ *```", guide, re.M | re.S) if "docker save" in x]
+print(cmd)
+IN
+  mkdir "$WORK/base"
+  (cd "$WORK/base" && bash -e "$WORK/base.sh")
+  docker image rm postgres:16-bookworm caddy:2 >/dev/null
+  docker load < "$WORK/base/qis-base-images.tar.gz"
+  for x in postgres:16-bookworm caddy:2; do
+    test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$x")" = linux/amd64 || die "$x 가 amd64 가 아님"
+  done
+  rm -r "$WORK/base"
+fi
+
 say "3. 켜기 (백업 폴더의 주인은 10001)"
 docker run --rm -u 0 -v "$WORK/backup:/b" "$QIS_IMAGE" chown 10001:10001 /b
-dc up -d --wait --wait-timeout 300
+pull=(); if [ "${CI:-}" = true ]; then pull=(--pull never); fi                  # 넣은 것만으로 켜지는지
+dc up -d --wait --wait-timeout 300 --no-build ${pull[@]+"${pull[@]}"}
 
 say "4. HTTPS — Caddy 의 뿌리 인증서로 확인"
 health() { curl -fsS --cacert "$WORK/ca.crt" --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "https://localhost:$PORT/api/health"; }
@@ -100,6 +131,8 @@ for _ in $(seq 30); do
 done
 health | tee "$WORK/health"
 grep -q '"ok":true' "$WORK/health"
+VERSION=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' "$ROOT/qis/__init__.py")
+grep -qF "\"version\":\"$VERSION\"" "$WORK/health" || die "서버의 버전이 $VERSION 이 아님"
 if curl -s -o /dev/null --max-time 10 "https://localhost:$PORT/api/health"; then die "모르는 인증서인데 믿음"; fi
 
 say "5. 밖으로 연 포트는 하나, 프로그램은 관리자 권한이 없음"
@@ -168,7 +201,7 @@ python3 "$ROOT/tools/server_smoke.py" restored
 
 say "9-1. 옛 DB 로는 켜지지 않고, 옛것만 지울 수 있음"
 old=(-e QIS_SERVER_DB_URL=postgresql://qis_app@db:5432/qis -e QIS_SERVER_DATA=/data/qis)
-if timeout 120 docker compose -p qis-smoke --env-file "$WORK/env" -f "$ROOT/deploy/server/compose.yaml" run --rm -T "${old[@]}" app python -m qis_server serve 2> "$WORK/said"; then
+if timeout 120 docker compose -p qis-smoke --env-file "$WORK/env" -f "$SRC/deploy/server/compose.yaml" run --rm -T "${old[@]}" app python -m qis_server serve 2> "$WORK/said"; then
   die "옛 DB 로 켜짐"
 fi
 grep -F "마지막으로 쓴 DB 는 qis2" "$WORK/said"
@@ -180,10 +213,8 @@ dc exec -T app sh -c 'test ! -e /data/qis && test -d /data/qis2/files'
 
 say "9-2. 새 판으로 바꾸고 되돌림 (안내 8장) — 임시 폴더의 사본 둘로"
 leaks                                                           # 컨테이너를 새로 만들면 앞의 로그가 없어짐
-copy() {                                                        # 쓰던 설정 · 인증서는 빼고
-  mkdir -p "$WORK/opt/$1"
-  tar -C "$ROOT" --exclude=__pycache__ --exclude='.env' --exclude='.env-*' --exclude='certs*' --exclude='.previous*' -cf - \
-    .dockerignore requirements-server.txt qis qis_server deploy | tar -C "$WORK/opt/$1" -xf -
+copy() {
+  unpack "$WORK/opt/$1"
   echo "$1" > "$WORK/opt/$1/V"
 }
 export COMPOSE_PROJECT_NAME=qis-smoke                           # update.sh 와 안내의 명령이 진짜 서버 (qis) 를 보지 않게

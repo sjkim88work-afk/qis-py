@@ -169,7 +169,7 @@ def _import(src: str, missing_ok: bool) -> int:
         print(f"옮기지 않았습니다: {e}", file=sys.stderr)
         for i, who in e.items:
             print(f"  {i} ← {who}", file=sys.stderr)
-        print("그 기록은 PDF 를 만들 때 막힙니다 (기록에서 그 첨부를 빼면 풀림). 원본의 files 폴더를 확인하고, 그래도 옮기려면 --allow-missing 을 붙여 다시 하세요",
+        print("그대로 옮기면 그 기록의 PDF 는 막히거나 그 사진만 빠진 채 알림 없이 만들어집니다. 원본의 files 폴더를 확인하고, 그래도 옮기려면 --allow-missing 을 붙여 다시 하세요",
               file=sys.stderr)
         return 1
     except (DBError, ImportError_) as e:
@@ -317,7 +317,7 @@ def _restore(src: str, damaged_ok: bool) -> int:
         print(OLDER, file=sys.stderr)
     print("로그인은 모두 끝났습니다 — 서버를 켠 뒤 다시 로그인하세요 (아이디와 비밀번호는 백업한 때의 것)")
     if r["missing"]:
-        print(f"기록이 가리키는데 파일이 없는 첨부: {len(r['missing'])}개")
+        print(f"파일이 없는 첨부: {len(r['missing'])}개")
         for i, who in r["missing"]:
             print(f"  {i} ← {who}")
         print(OLDER)

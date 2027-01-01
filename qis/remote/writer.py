@@ -22,6 +22,7 @@ BIG = 64 * 1024                         # 이보다 크면 로그인 · 연결�
 STAMPS = ("createdAt", "updatedAt")     # 저장을 누를 때마다 새로 찍는 시각 — 같은 내용인지 볼 때 뺌
 T_NOT_SAVED = "서버에 연결할 수 없습니다 — 저장하지 않았습니다. 네트워크와 서버를 확인하고 다시 저장하세요"
 T_BUSY = "서버에 요청이 몰려 저장하지 않았습니다 — 잠시 뒤 다시 저장하세요"
+T_CROWD = "서버에 요청이 몰려 있습니다"
 T_UNSURE = "저장됐는지 확인하지 못했습니다. 입력한 내용을 그대로 두고, 연결된 뒤 다시 저장하세요"
 T_MAYBE = ("앞서 보낸 저장이 이미 들어갔을 수 있습니다. 덮어쓰지 않도록 이번에는 저장하지 않았습니다.\n"
            "입력한 내용을 복사해 두고, 창을 닫은 뒤 다시 열어 저장된 내용을 확인하세요.")
@@ -126,7 +127,8 @@ class RemoteWriter:
                 if unsure:
                     self._kept = _Kept(_digest(changes, files, owners, guard), req, req.revs)
                     self._doubt.update(req.revs)
-                    raise Unconfirmed(f"서버에 연결할 수 없습니다 — {T_UNSURE}" if isinstance(e, Offline) else f"{e}\n{T_UNSURE}") from None
+                    why = T_CROWD if isinstance(e, Refused) and e.code == "busy" else e       # busy 의 '저장하지 않았습니다' 는 다시 보낸 것의 일
+                    raise Unconfirmed(f"서버에 연결할 수 없습니다 — {T_UNSURE}" if isinstance(e, Offline) else f"{why}\n{T_UNSURE}") from None
                 if type(e) is Offline and str(e) == T_DOWN:
                     raise Offline(T_NOT_SAVED) from None
                 if isinstance(e, Refused) and e.code == "busy":

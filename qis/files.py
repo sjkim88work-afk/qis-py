@@ -48,6 +48,31 @@ class NoFiles:
         return []
 
 
+def refs(data) -> set:
+    """기록이 가리키는 첨부 id — photos · docs · reportDocs · farDocs … (진행 기록 · 그 고치기 전 내용까지)."""
+    out, todo = set(), [data]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if isinstance(v, list) and k.lower().endswith(("photos", "docs", "files")):
+                    out.update(i for i in v if isinstance(i, str) and FILE_ID_RE.match(i))
+                todo.append(v)
+        elif isinstance(x, list):
+            todo += x
+    return out
+
+
+def must_exist(named: dict, listed: dict, only: str = "") -> dict:
+    """있어야 하는 첨부 {id: 가리키는 기록} — 살아 있는 기록이 가리키는 것 (named) 과 목록에 있는 것, 뺀 것 (목록의 deleted=1) 은 빼고.
+    listed: files 표 {id: deleted}. only: 목록에만 있는 것의 이름. 옮기기 · 백업 · 되살리기 · 옮기기 연습이 모두 이것으로 셈."""
+    out = {i: who for i, who in named.items() if not listed.get(i)}
+    for i, gone in listed.items():
+        if not gone:
+            out.setdefault(i, only)
+    return out
+
+
 def open_files(data_dir) -> Files | NoFiles:
     return Files(Path(data_dir)) if data_dir else NoFiles()
 

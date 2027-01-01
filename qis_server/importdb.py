@@ -23,7 +23,7 @@ import psycopg
 
 from qis.backup import NEED_TABLES, open_ro
 from qis.db import SUPPORTED_SCHEMA
-from qis.files import FILE_ID_RE
+from qis.files import must_exist, refs
 from qis.write.attach import path_of
 from qis.write.relational import COLLS, REL_VERSION, Relational
 from qis.write.writer import COLL_NAME, label_of
@@ -46,6 +46,8 @@ TABLES = {
 EMPTY = (*TABLES, "users", "sessions")          # 대상에서 비어 있어야 하는 표
 ROWS, CHARS = 500, 8_000_000                    # 한 번에 보내고 읽는 줄 수 · 글자 수 (넘긴 줄까지) — 큰 기록이 많아도 메모리를 적게 쓰게
 CHUNK = 1 << 20
+NO_FSYNC = {errno.EINVAL, errno.EBADF, errno.ENOTSUP, errno.EOPNOTSUPP}        # fsync 가 없는 디스크 (네트워크 드라이브 등) 의 답
+ONLY = "첨부 목록에만 있음"
 
 
 class ImportError_(Exception):
@@ -183,21 +185,6 @@ def _check_relational(row, r: dict, data: dict) -> None:
     raise ImportError_(f"관계형 표에 넣을 수 없는 값이 있어 옮길 수 없습니다 ({why}): {_where('records', row)}")
 
 
-def refs(data) -> set:
-    """기록이 가리키는 첨부 id — photos · docs · reportDocs · farDocs … (진행 기록 · 그 고치기 전 내용까지)."""
-    out, todo = set(), [data]
-    while todo:
-        x = todo.pop()
-        if isinstance(x, dict):
-            for k, v in x.items():
-                if isinstance(v, list) and k.lower().endswith(("photos", "docs", "files")):
-                    out.update(i for i in v if isinstance(i, str) and FILE_ID_RE.match(i))
-                todo.append(v)
-        elif isinstance(x, list):
-            todo += x
-    return out
-
-
 def holder(coll: str, rid: str, data) -> str:
     """사람이 찾을 수 있는 기록의 이름: 종류 · 번호나 제목 · (id)."""
     name = label_of(coll, rid, data if isinstance(data, dict) else None)
@@ -206,7 +193,7 @@ def holder(coll: str, rid: str, data) -> str:
 
 def _survey(con) -> tuple[dict, dict, int]:
     """아무것도 쓰기 전에 모든 값을 봄. 돌려줌: ({표: 건수}, {있어야 하는 첨부 id: 그 첨부를 가리키는 기록}, NUL 을 뺀 곳의 수)."""
-    counts, ids, nul = {}, {}, []
+    counts, named, listed, nul = {}, {}, {}, []
     for table, (cols, _) in TABLES.items():
         n = 0
         for n, row in enumerate(_rows(con, table, nul), 1):
@@ -222,11 +209,11 @@ def _survey(con) -> tuple[dict, dict, int]:
                     _check_relational(row, r, d)
                 if not r["deleted"]:
                     for i in refs(d):
-                        ids.setdefault(i, holder(r["coll"], r["id"], d))
-            elif table == "files" and not r["deleted"]:
-                ids.setdefault(r["id"], "첨부 목록에만 있음")
+                        named.setdefault(i, holder(r["coll"], r["id"], d))
+            elif table == "files":
+                listed[r["id"]] = r["deleted"]
         counts[table] = n
-    return counts, ids, len(nul)
+    return counts, must_exist(named, listed, ONLY), len(nul)
 
 
 # ---------------------------------------------------------------- 첨부
@@ -295,7 +282,7 @@ class _Copied:
             try:
                 os.fsync(fd)
             except OSError as e:
-                if e.errno not in (errno.EINVAL, errno.EBADF):              # 폴더의 fsync 가 없는 디스크 (네트워크 드라이브 등)
+                if e.errno not in NO_FSYNC:
                     raise
             finally:
                 os.close(fd)
@@ -411,6 +398,7 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path, missi
             raise MissingFiles([(i, ids[i]) for i in missing])
         made, xid = _Copied(dest), None
         try:
+            made._mkdir(dest.parent)            # 첨부가 하나도 없어도 — 데이터 폴더가 없으면 서버가 켜지지 않음
             for rel in files:
                 made.copy(folder / rel, rel)
             made.sync()
