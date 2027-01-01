@@ -3,6 +3,8 @@
 · 전부 옮기거나 하나도 옮기지 않음: DB 는 한 묶음 (tx), 실패하면 이 옮기기가 만든 첨부 사본만 지움. 원본은 바꾸지 않음
 · 순서: 원본 검사 (모든 값까지) → 첨부 복사 (묶음 밖 — 오래 걸려도 DB 가 묶음을 끝내지 않게) → 묶음: 넣기 → 줄마다 원본과 비교 → 관계형 표
 · 번호 · 순번 · 시각 · 기록의 글자를 그대로 둠. 다르게 저장될 값이 하나라도 있으면 옮기지 않고 어느 기록인지 알림
+· 기록이 가리키는데 원본에 없는 첨부가 있으면 아무것도 쓰기 전에 알리고 멈춤 (missing_ok 면 이어서 함)
+· 옮긴 DB 는 새 번호 (db_id) 가 됨
 · 옮기지 않는 것: 사용자 (users · members — 서버에서 새로 만듦), 이력의 옛 사용자 번호 (새 번호와 섞이지 않게),
   meta 는 순번 (seq) 만 — 만든 때 · 스키마 · 관계형 표의 판은 서버 DB 의 것, 마지막 백업 (last_backup…) 은 옛 PC 의 것이라 뺌
 """
@@ -24,6 +26,7 @@ from qis.db import SUPPORTED_SCHEMA
 from qis.files import FILE_ID_RE
 from qis.write.attach import path_of
 from qis.write.relational import COLLS, REL_VERSION, Relational
+from qis.write.writer import COLL_NAME, label_of
 
 from .pg import DBError, PostgresDB, _arg
 
@@ -47,6 +50,14 @@ CHUNK = 1 << 20
 
 class ImportError_(Exception):
     """옮기지 않음 — 글을 그대로 보여도 됨 (DB 주소 · 비밀번호 없음)."""
+
+
+class MissingFiles(ImportError_):
+    """원본에 파일이 없는 첨부가 있어 옮기지 않음. items: [(첨부 id, 그 첨부를 가리키는 기록)]."""
+
+    def __init__(self, items: list):
+        super().__init__(f"원본에 파일이 없는 첨부가 {len(items)}개 있습니다")
+        self.items = items
 
 
 # ---------------------------------------------------------------- 원본 DB
@@ -172,7 +183,7 @@ def _check_relational(row, r: dict, data: dict) -> None:
     raise ImportError_(f"관계형 표에 넣을 수 없는 값이 있어 옮길 수 없습니다 ({why}): {_where('records', row)}")
 
 
-def _refs(data) -> set:
+def refs(data) -> set:
     """기록이 가리키는 첨부 id — photos · docs · reportDocs · farDocs … (진행 기록 · 그 고치기 전 내용까지)."""
     out, todo = set(), [data]
     while todo:
@@ -187,9 +198,15 @@ def _refs(data) -> set:
     return out
 
 
-def _survey(con) -> tuple[dict, set, int]:
-    """아무것도 쓰기 전에 모든 값을 봄. 돌려줌: ({표: 건수}, 있어야 하는 첨부 id, NUL 을 뺀 곳의 수)."""
-    counts, ids, nul = {}, set(), []
+def holder(coll: str, rid: str, data) -> str:
+    """사람이 찾을 수 있는 기록의 이름: 종류 · 번호나 제목 · (id)."""
+    name = label_of(coll, rid, data if isinstance(data, dict) else None)
+    return " ".join(x for x in (COLL_NAME.get(coll, coll), name if name != rid else "", f"({rid})") if x)
+
+
+def _survey(con) -> tuple[dict, dict, int]:
+    """아무것도 쓰기 전에 모든 값을 봄. 돌려줌: ({표: 건수}, {있어야 하는 첨부 id: 그 첨부를 가리키는 기록}, NUL 을 뺀 곳의 수)."""
+    counts, ids, nul = {}, {}, []
     for table, (cols, _) in TABLES.items():
         n = 0
         for n, row in enumerate(_rows(con, table, nul), 1):
@@ -204,9 +221,10 @@ def _survey(con) -> tuple[dict, set, int]:
                 if d is not None and r["coll"] in COLLS:
                     _check_relational(row, r, d)
                 if not r["deleted"]:
-                    ids |= _refs(d)
+                    for i in refs(d):
+                        ids.setdefault(i, holder(r["coll"], r["id"], d))
             elif table == "files" and not r["deleted"]:
-                ids.add(r["id"])
+                ids.setdefault(r["id"], "첨부 목록에만 있음")
         counts[table] = n
     return counts, ids, len(nul)
 
@@ -345,12 +363,13 @@ def _committed(db: PostgresDB, xid: str) -> bool | None:
 
 
 # ---------------------------------------------------------------- 옮기기
-def import_db(src: Path, src_files: Path | None, db: PostgresDB, data_dir: Path) -> dict:
+def import_db(src: Path, src_files: Path | None, db: PostgresDB, data_dir: Path, missing_ok: bool = False) -> dict:
     """src (qis.db) 와 첨부 폴더 (None 이면 src 옆의 files) 를 빈 db 와 data_dir/files 로. 옮기지 못하면 ImportError_ (아무것도 남지 않음).
+    원본에 파일이 없는 첨부가 있으면 MissingFiles — missing_ok 면 그대로 옮김.
     돌려줌: {records · record_versions · audit · files: 건수, copied: 복사한 첨부 파일 수, missing: 파일이 없는 첨부 id,
     members: 옮기지 않은 함께 쓰기 사용자 수, skipped: 복사하지 않은 바로가기 등, nul: NUL 을 뺀 이름의 수}."""
     try:
-        return _import(Path(src), src_files, db, Path(data_dir) / "files")
+        return _import(Path(src), src_files, db, Path(data_dir) / "files", missing_ok)
     except ImportError_:
         raise
     except DBError as e:
@@ -367,7 +386,7 @@ def import_db(src: Path, src_files: Path | None, db: PostgresDB, data_dir: Path)
     raise ImportError_(why)
 
 
-def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> dict:
+def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path, missing_ok: bool) -> dict:
     src = src.resolve()                         # 링크면 진짜 파일 옆의 -wal · -journal · files 를 봄 (SQLite 와 같게)
     if not src.is_file():
         raise ImportError_(f"원본 DB 파일이 없습니다: {src}")
@@ -382,10 +401,14 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> di
         seq = _check_source(con)
         _require_empty(db)
         if dest.exists() and any(_listing(dest)):
-            raise ImportError_(f"서버의 첨부 폴더에 이미 파일이 있습니다: {dest} — 옮기다 멈춘 것이면 비운 뒤 다시 하세요")
+            raise ImportError_(f"서버의 첨부 폴더에 이미 파일이 있습니다: {dest} — 옮기다 멈춘 것이면 clearfiles 명령으로 치운 뒤 다시 하세요 (DB 가 비어 있을 때만 됨)")
         counts, ids, nul = _survey(con)
         members = con.execute("SELECT COUNT(*) FROM members").fetchone()[0] if "members" in _tables(con) else 0
         files, skipped = _listing(folder) if folder.is_dir() else ([], [])
+        there = set(files)
+        missing = sorted(i for i in ids if path_of(Path(), i) not in there)
+        if missing and not missing_ok:
+            raise MissingFiles([(i, ids[i]) for i in missing])
         made, xid = _Copied(dest), None
         try:
             for rel in files:
@@ -396,6 +419,7 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> di
                 for table in TABLES:
                     _insert(c, table, _rows(con, table))
                 c.execute("UPDATE meta SET v=? WHERE k='seq'", (str(seq),))
+                db.new_id(c)
                 _compare(c, con, counts)
                 Relational(db).rebuild(c)
                 last = c.execute("SELECT MAX(id) n FROM audit").fetchone()["n"]
@@ -413,6 +437,4 @@ def _import(src: Path, src_files: Path | None, db: PostgresDB, dest: Path) -> di
                 raise ImportError_(f"DB 연결이 끊겨 저장됐는지 알 수 없습니다 — 서버 DB 에 기록이 있으면 끝난 것이고, 비어 있으면 {dest} 를 비운 뒤 다시 하세요") from None
             if not isinstance(e, Exception):
                 raise
-    there = set(files)
-    missing = sorted(i for i in ids if path_of(Path(), i) not in there)
     return {**counts, "copied": len(files), "missing": missing, "members": members, "skipped": skipped, "nul": nul}

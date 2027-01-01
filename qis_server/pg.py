@@ -9,6 +9,7 @@
   이 서버가 알아챈 끊긴 저장은 다음 저장이 잠금을 기다리기 전에 바로 끝냄
 · 쉬는 사이 끊긴 연결은 다음에 쓸 때 새로 엶. 묶음 안에서 실패한 문장은 다시 하지 않음
 · SQL 은 SQLite 처럼 ? 로 적은 것을 여기서 바꿔 보냄
+· 이 DB 의 번호 (db_id): 되살리기 · 옮기기로 바뀜 — 클라이언트가 옛 DB 에서 읽은 기록을 버리게
 · DB 주소 · 비밀번호는 오류 글 · 로그 · repr 에 나오지 않음
 """
 from __future__ import annotations
@@ -32,10 +33,11 @@ from psycopg.rows import dict_row
 from qis.write.relational import REL_VERSION
 from qis.write.writer import _Conn, now
 
-from .schema import SCHEMA, VERSION
+from .schema import DB_ID, NOT_IN_BACKUP, SCHEMA, VERSION
 
 log = logging.getLogger("qis.server.pg")
 LOCK_KEY = 0x514953            # 'QIS' — 저장 묶음의 DB 잠금 번호 (스키마마다 따로)
+BACKUP_KEY = LOCK_KEY + 1      # 백업의 잠금 번호 — 백업은 한 번에 하나 (명령과 서버가 함께 해도)
 KEEP_IDLE = 8                  # 쉬는 연결을 이만큼까지 남겨 둠
 # 주소에 따로 적지 않았으면: 말없이 끊긴 연결을 몇 시간씩 기다리지 않게
 CONNECT = {"connect_timeout": 10, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3, "tcp_user_timeout": 30000}
@@ -45,6 +47,14 @@ SERVER_SIDE = "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_ke
 
 class DBError(Exception):
     """DB 를 쓸 수 없음 — 글을 그대로 보여도 됨 (주소 · 비밀번호 없음)."""
+
+
+class Unreachable(DBError):
+    """DB 서버가 아직 켜지지 않았을 수 있음 — 기다렸다 다시 해 볼 만함."""
+
+
+class Stopped(Exception):
+    """하던 백업을 그만둠 (서버를 멈추는 중)."""
 
 
 BUSY = "다른 저장이 너무 오래 걸려 저장하지 않았습니다 — 잠시 뒤 다시 하세요"
@@ -78,19 +88,21 @@ class _Tx:
 
 
 # ---------------------------------------------------------------- 연결
-def _why(e: Exception) -> str:
-    """연결하지 못한 까닭 — libpq 의 글에는 주소가 들어 있어 (틀리게 적은 주소면 비밀번호 조각까지) 그대로 쓰지 않음."""
+def _why(e: Exception) -> tuple[str, bool]:
+    """연결하지 못한 까닭 — libpq 의 글에는 주소가 들어 있어 (틀리게 적은 주소면 비밀번호 조각까지) 그대로 쓰지 않음.
+    → (까닭, 기다리면 될 수 있는지)."""
     s = str(e)
-    for part, why in (("authentication failed", "사용자 이름이나 비밀번호가 맞지 않음"), ("does not exist", "그런 DB 나 사용자가 없음"),
-                      ("starting up", "DB 서버가 켜지는 중"), ("shutting down", "DB 서버가 꺼지는 중"), ("too many", "DB 의 연결 수가 가득 참"),
-                      ("refused", "DB 서버가 꺼져 있거나 주소 · 포트가 다름"), ("timeout", "DB 서버가 답하지 않음"), ("resolve", "DB 서버의 이름을 찾을 수 없음")):
+    for part, why, later in (("authentication failed", "사용자 이름이나 비밀번호가 맞지 않음", False), ("does not exist", "그런 DB 나 사용자가 없음", False),
+                             ("starting up", "DB 서버가 켜지는 중", True), ("shutting down", "DB 서버가 꺼지는 중", True),
+                             ("too many", "DB 의 연결 수가 가득 참", False), ("refused", "DB 서버가 꺼져 있거나 주소 · 포트가 다름", True),
+                             ("timeout", "DB 서버가 답하지 않음", True), ("resolve", "DB 서버의 이름을 찾을 수 없음", True)):
         if part in s:
-            return why
-    return "주소를 확인하세요"
+            return why, later
+    return "주소를 확인하세요", False
 
 
 def _open(url: str, idle_limit: float):
-    why = ""
+    why, later = "", False
     try:
         opt = {**CONNECT, **conninfo_to_dict(url), "client_encoding": "utf8"}
         given = opt.get("options") or os.environ.get("PGOPTIONS", "")         # 주소의 것을 뒤에 — 같은 항목이면 주소가 이김
@@ -100,8 +112,8 @@ def _open(url: str, idle_limit: float):
         conn.qis_session = (r["pid"], r["t"])                     # 끊긴 뒤에 DB 서버 쪽 연결을 가려낼 값 (번호는 다시 쓰이므로 시작 시각까지)
         return conn
     except Exception as e:
-        why = _why(e)
-    raise DBError(f"PostgreSQL 에 연결할 수 없습니다 — {why}")        # except 밖에서: 원래 오류 (주소가 든 글) 를 달고 가지 않게
+        why, later = _why(e)
+    raise (Unreachable if later else DBError)(f"PostgreSQL 에 연결할 수 없습니다 — {why}")        # except 밖에서: 원래 오류 (주소가 든 글) 를 달고 가지 않게
 
 
 NO_WRITE = "백업 파일에 쓰지 못함 (디스크 공간 · 폴더 권한을 확인하세요)"
@@ -165,6 +177,20 @@ class PostgresDB:
                 newer = (v or "").isdecimal() and int(v) > VERSION
                 raise DBError(f"이 DB 는 더 새 판의 QIS 서버가 만든 것입니다 (스키마 {v}) — 서버를 새 판으로 바꾸세요" if newer
                               else f"알 수 없는 판의 DB 입니다 (스키마 {v}, 필요한 판 {VERSION})")
+            if not self.has_table("db_id"):                       # 이 표가 없던 때의 DB
+                c.execute(DB_ID)
+            if self.q1("SELECT 1 x FROM db_id") is None:          # 새 DB · 백업에서 되살린 DB
+                self.new_id(c)
+
+    def db_id(self) -> str:
+        """이 DB 의 번호. 묶음 안에서는 그 시점의 것."""
+        return self.q1("SELECT id FROM db_id")["id"]
+
+    @staticmethod
+    def new_id(c) -> None:
+        """내용이 통째로 바뀜 → 새 번호. 묶음 (c) 안에서."""
+        c.execute("DELETE FROM db_id")
+        c.execute("INSERT INTO db_id(one,id) VALUES(1,?)", (uuid.uuid4().hex,))
 
     # ---- 연결 돌려쓰기 ----
     def _take(self):
@@ -304,28 +330,70 @@ class PostgresDB:
         return f"qis_json_text({col},'{key}')"
 
     # ---- 백업 ----
-    def backup_to(self, dest: Path) -> None:
+    @contextmanager
+    def alone(self, *keys: int):
+        """keys 의 잠금을 모두 쥔 연결 하나 (끝나면 닫음 — 잠금도 놓임). 하나라도 다른 곳이 쥐고 있으면 기다리지 않고 None.
+        오래 아무 말이 없어도 DB 서버가 끊지 않음."""
+        conn = self._connect()
+        try:
+            conn.execute("SELECT set_config('idle_in_transaction_session_timeout', '0', false)")
+            ok = all(conn.execute("SELECT pg_try_advisory_lock(%s, hashtext(COALESCE(current_schema(), ''))) ok", (k,)).fetchone()["ok"] for k in keys)
+            yield conn if ok else None
+        finally:
+            if conn.info.transaction_status != TransactionStatus.UNKNOWN:           # 닫기만 하면 DB 서버가 알아챌 때까지 잠금이 남음
+                conn.rollback()
+                conn.execute("SELECT pg_advisory_unlock_all()")
+            conn.close()
+
+    def backing_up(self) -> bool:
+        """지금 어디선가 (이 서버 · 명령) 백업하는 중인지."""
+        return self.q1("SELECT 1 x FROM pg_locks WHERE locktype='advisory' AND granted AND database=(SELECT oid FROM pg_database WHERE "
+                       "datname=current_database()) AND CAST(classid AS bigint)=? AND CAST(objid AS bigint)="
+                       "(CAST(hashtext(COALESCE(current_schema(), '')) AS bigint) & 4294967295)", (BACKUP_KEY,)) is not None
+
+    def run_tool(self, cmd: list, stop=None) -> tuple[int | None, str]:
+        """PostgreSQL 프로그램을 이 DB 로 돌림 → (종료 코드, 그 프로그램의 글). 시간을 넘기면 (None, ""). 주소 · 비밀번호는 환경변수로만 줌.
+        stop (threading.Event) 이 켜지면 그 프로그램을 끝내고 Stopped."""
+        until = time.monotonic() + self._dump_limit
+        with subprocess.Popen(cmd, env={**os.environ, **self._env(), "LC_ALL": "C"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.PIPE, text=True, errors="replace") as p:
+            try:
+                while True:
+                    try:
+                        said = p.communicate(timeout=0.5)[1]
+                        return p.returncode, said
+                    except subprocess.TimeoutExpired:
+                        if stop is not None and stop.is_set():
+                            raise Stopped from None
+                        if time.monotonic() > until:
+                            return None, ""
+            finally:
+                p.kill()                                          # 이미 끝났으면 아무 일도 없음
+
+    def backup_to(self, dest: Path, snapshot: str = "", stop=None) -> None:
         """쓰는 중에도 한 시점의 사본을 dest 에 (pg_dump 의 custom 형식 — 되살리기는 pg_restore). 다 만든 뒤에 이름을 바꿔 놓음.
-        실패하면 DBError — 예전 dest 는 그대로, 만들다 만 파일은 지움."""
+        snapshot: 이 시점 (pg_export_snapshot) 의 내용으로. 실패하면 DBError — 예전 dest 는 그대로, 만들다 만 파일은 지움."""
         dest = Path(dest)
         exe = pg_program("pg_dump")
         schema = self.q1("SELECT current_schema() s")["s"]
         tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
         cmd = [exe, "--format=custom", "--no-owner", "--no-privileges", "--no-password", "--file", str(tmp)]
+        cmd += [f'--exclude-table-data="{schema}"."{t}"' for t in NOT_IN_BACKUP]
         if schema != "public":
             cmd += ["--schema", schema]
+        if snapshot:
+            cmd += ["--snapshot", snapshot]
         why = ""
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            r = subprocess.run(cmd, env={**os.environ, **self._env(), "LC_ALL": "C"}, capture_output=True, text=True,
-                               errors="replace", timeout=self._dump_limit)
-            if r.returncode:
-                log.warning("pg_dump 실패 (종료 코드 %s)", r.returncode)
-                why = _dump_why(r.stderr, r.returncode)
+            code, said = self.run_tool(cmd, stop)
+            if code is None:
+                why = f"{self._dump_limit / 60:g}분 안에 끝나지 않음"
+            elif code:
+                log.warning("pg_dump 실패 (종료 코드 %s)", code)
+                why = _dump_why(said, code)
             else:
                 os.replace(tmp, dest)
-        except subprocess.TimeoutExpired:
-            why = f"{self._dump_limit / 60:g}분 안에 끝나지 않음"
         except OSError:
             why = NO_WRITE
         finally:

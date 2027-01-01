@@ -18,7 +18,7 @@ from qis.remote import Client, NeedLogin, Offline, Refused
 from qis_server.auth import SYSTEM
 
 from . import qtinput as QI
-from .test_remote import PC, at, end_sessions, gate, lose, pcs, say, srv, turn  # noqa: F401 (pytest 준비물)
+from .test_remote import PC, at, end_sessions, gate, lose, pcs, restored, say, srv, turn  # noqa: F401 (pytest 준비물)
 from .test_remote import a, b  # noqa: F401
 
 
@@ -70,9 +70,10 @@ def login_win():
 @pytest.fixture(autouse=True)
 def calm(qapp):
     """앞 시험의 창 · 걸어 둔 것이 새지 않게."""
-    SLOT.clear()
-    yield
     from qis.ui import waiting as W
+    SLOT.clear()
+    W.WATCH.clear()                                                 # 다른 파일의 시험이 주 창을 만들고 지웠을 수 있음
+    yield
     W.WATCH.clear()
     gc.collect()                                                    # waiting.install 이 끈 것을 되돌림
     gc.enable()
@@ -578,6 +579,48 @@ def test_check_applies_in_the_background(srv, win, b, qapp):  # noqa: F811
     until(lambda: m.db.by_id("issues", "ix9")["title"] == "둘째")
 
 
+@pytest.mark.parametrize("behind", [False, True])
+def test_restored_server_replaces_the_screen(srv, win, behind):  # noqa: F811
+    """순번이 같아도 (번호가 다르면) 새로 읽고, 옛 DB 의 되돌리기는 치움."""
+    from qis.ui import undo
+    from qis.ui.pages.defect_form import save_changes
+    m = win()
+    assert save_changes(m.db, m.writer, [("issues", "ix9", issue("ix9"))])[0]
+    undo.LAST[:] = [object()]
+    m.undo_bar.show()
+    restored(srv, m.db.seq, "ix9")
+    m.check() if behind else m.pull()
+    until(lambda: not m._pulling)
+    assert m.db.by_id("issues", "ix9") is None and m.db.db_id == srv.pg.db_id() and not undo.LAST and m.undo_bar.isHidden()
+    assert save_changes(m.db, m.writer, [("issues", "ix9", issue("ix9"))])[0]
+
+
+def test_form_open_during_a_restore(srv, win, monkeypatch):  # noqa: F811
+    """창에 쓰는 사이 서버를 되살림: 저장은 거부되고 쓰던 글은 남음. 창을 닫으면 새로 읽음."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from qis.ui.pages.defect_form import DefectForm
+    said = []
+    for k in ("critical", "warning", "information"):
+        monkeypatch.setattr(QMessageBox, k, staticmethod(lambda p, t, text, *x: said.append(text)))
+    m = win()
+    m.go("defect")
+    rid, old = m.db.defects[0]["id"], srv.rec("defects", m.db.defects[0]["id"])
+    f = DefectForm(m.db, m.writer, rid, m.page("defect"))
+    f.show()
+    f.w["qty"].setText("77")
+    f._set("qty", "77")
+    restored(srv, m.db.seq + 4)
+    f.save_btn.click()
+    until(lambda: not m._pulling)
+    assert f.isVisible() and f.w["qty"].text() == "77" and "다른 것으로 바뀌어" in said[-1] and srv.rec("defects", rid) == old
+    assert m.db.db_id != srv.pg.db_id()
+    f.hide()
+    f.deleteLater()
+    m.check()
+    until(lambda: m.db.db_id == srv.pg.db_id())
+
+
 def test_check_does_not_undo_a_save_made_meanwhile(srv, win, b):  # noqa: F811
     m = win()
     from qis.ui.pages.defect_form import save_changes
@@ -768,6 +811,23 @@ def test_admin_locked_later_keeps_what_was_typed(srv, boss, ok):  # noqa: F811
     assert p.rows[uid(srv, "kim")][0].text() == "김새"
 
 
+def test_admin_screen_after_a_restore(srv, boss):  # noqa: F811
+    """서버를 되살린 뒤의 옛 목록 — 번호가 다른 사람의 것일 수 있어 고치지 않고 목록을 새로 보임."""
+    m, p = boss
+    opened(srv, p)
+    p.rows[uid(srv, "kim")][0].setText("김새")
+    was = srv.rows("SELECT name, pw_hash, state FROM users ORDER BY id")
+    with srv.pg.tx() as c:
+        srv.pg.new_id(c)
+        c.execute("UPDATE users SET name='되살린 이름' WHERE username='lee'")
+    p.btn["save:kim"].click()
+    assert "다른 것으로 바뀌어" in p.msg.text() and p.rows[uid(srv, "lee")][0].text() == "되살린 이름" and p.rows[uid(srv, "kim")][0].text() == "김"
+    assert [x["name"] for x in srv.rows("SELECT name FROM users ORDER BY id") if x["name"] != "되살린 이름"] == [x["name"] for x in was if x["name"] != "이"]
+    p.rows[uid(srv, "kim")][0].setText("김새")
+    p.btn["save:kim"].click()
+    assert srv.rows("SELECT name FROM users WHERE username='kim'")[0]["name"] == "김새"
+
+
 def test_admin_screen_when_the_server_is_down(srv, boss):  # noqa: F811
     m, p = boss
     opened(srv, p)
@@ -776,6 +836,83 @@ def test_admin_screen_when_the_server_is_down(srv, boss):  # noqa: F811
     p.btn["save:kim"].click()
     assert RC.T_DOWN in p.msg.text() and p.rows[uid(srv, "kim")][0].text() == "김새"
     srv.gate.open()
+
+
+# ---- 백업 ----
+class Backups:
+    """서버의 백업 자리 — 상태를 시험이 정함."""
+
+    def __init__(self, **now):
+        self.now = {"running": False, "last": None, "error": None, "stale": True, "keep": 30, "hour": 2, **now}
+        self.asked = []
+
+    def state(self):
+        return dict(self.now)
+
+    def stop(self):
+        pass
+
+    def ask(self, user):
+        self.asked.append(user["username"])
+        self.now["running"] = True
+
+
+LAST = {"at": "2026-12-20T17:00:05.123Z", "name": "qis_20261221_020005", "reason": "auto", "records": 1234, "files": 56, "bytes": 3 * 2 ** 20, "missing": 0,
+        "damaged": 0, "repaired": 0, "replaced": 0}
+
+
+def test_admin_backup_now(srv, boss):  # noqa: F811
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups()
+    opened(srv, p)
+    assert "아직 백업한 적이 없습니다" in p.backup_warn.text() and not p.backup_warn.isHidden() and "백업한 지 이틀이 넘었습니다" not in labels(p) and "새벽 2시" in labels(p) and "30개" in labels(p)
+    p.rows[uid(srv, "kim")][0].setText("쓰던 이름")
+    p.btn["backup"].click()
+    assert bk.asked == ["boss"] and not p.btn["backup"].isEnabled() and "백업하는 중" in labels(p)
+    bk.now |= {"running": False, "last": LAST, "stale": False}
+    until(lambda: p.btn["backup"].isEnabled())
+    text = labels(p)
+    assert "1,234" in text and "56" in text and "3.0MB" in text and "2026-12-2" in text and "아직" not in text
+    assert p.rows[uid(srv, "kim")][0].text() == "쓰던 이름" and p.backup_warn.isHidden()
+
+
+def test_admin_backup_warnings(srv, boss):  # noqa: F811
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups(last=LAST)
+    opened(srv, p)
+    assert "백업한 지 이틀이 넘었습니다" in p.backup_warn.text() and not p.backup_warn.isHidden()
+    bk.now |= {"stale": False, "error": {"at": "2026-12-22T17:00:05Z", "why": "디스크가 가득 참"}, "last": {**LAST, "missing": 2}}
+    p.refresh()
+    assert "디스크가 가득 참" in p.backup_warn.text() and "이틀" not in p.backup_warn.text() and "파일이 없는 첨부가 2개" in p.backup_warn.text()
+    bk.now |= {"error": None, "last": {**LAST, "damaged": 3, "repaired": 4, "replaced": 5}}
+    p.refresh()
+    assert "손상된 첨부가 3개" in p.backup_warn.text() and "첨부 4개" in p.backup_warn.text() and "5개" in p.backup_warn.text()
+    bk.now |= {"running": True, "stale": True}                      # 멈춘 백업이 알림을 가리지 않게
+    p.refresh()
+    assert "이틀" in p.backup_warn.text() and "손상된" not in p.backup_warn.text() and not p.backup_warn.isHidden()
+
+
+def test_admin_backup_when_the_server_stops(srv, boss):  # noqa: F811
+    """기다리던 중 연결이 끊김 — 화면이 멈추지 않고, 다시 열면 이어서 보임. 닫힌 뒤에 온 답은 버림."""
+    m, p = boss
+    srv.app.state.server.backups = bk = Backups()
+    opened(srv, p)
+    p.btn["backup"].click()
+    srv.gate.close()
+    until(lambda: p.btn["backup"].isEnabled())
+    assert RC.T_DOWN in p.msg.text()
+    srv.gate.open()
+    p.refresh()
+    assert not p.btn["backup"].isEnabled()
+    lock_again(srv)                                                 # 관리자 화면이 닫혀도 뒤에서는 비밀번호를 묻지 않음
+    until(lambda: p.btn["backup"].isEnabled())
+    assert p.dlg is None and "비밀번호를 다시" in p.msg.text() and bk.asked == ["boss"]
+
+
+def test_admin_without_a_backup_folder(srv, boss):  # noqa: F811
+    m, p = boss
+    opened(srv, p)
+    assert "backup" not in p.btn and "백업 폴더가 정해져 있지 않습니다" in labels(p) and len(p.rows) == 4
 
 
 # ---------------------------------------------------------------- 변경 이력

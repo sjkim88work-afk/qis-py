@@ -85,7 +85,7 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
         else:                                    # 함께 쓰기 (qis/shared.py): 읽은 판을 함께 보내 다른 사람의 수정을 덮지 않음
             for p in payload:
                 p["rev"] = db.revs.get((p["coll"], p["id"]), 0)
-            res = writer.sync(payload, files=files, owners=mains, guard=mains)
+            res = writer.sync(payload, files=files, owners=mains, guard=mains, **({"db_id": db.db_id} if db.db_id else {}))
             if res["seq0"] == db.seq:            # 그사이 다른 사람의 저장이 없었음 → 새로 읽지 않아도 됨
                 db.seq = res["seq"]
             if any(r.get("error") == "conflict" for r in res["results"]) and db.on_conflict:
@@ -134,6 +134,8 @@ def save_changes(db: Db, writer, changes: list, main: tuple | None = None, files
         except RemoteError as e:
             # 저장됐는지 모르면 (Unconfirmed) 다시 누를 때 같은 묶음을 만들게 적어 둠. 새로 읽기는 주 창의 정해진 확인에 맡김
             again.settle(db, changes, ok=False, unsure=isinstance(e, Unconfirmed))
+            if getattr(e, "code", "") == "other_db" and db.on_conflict:       # 서버의 기록이 통째로 바뀜 — 창이 닫히면 새로 읽게
+                db.on_conflict()
             return False, str(e), []
         except OSError as e:
             if not files:
@@ -176,7 +178,7 @@ class _Sent:
 
 def send_changes(db: Db, writer, change: tuple, done: Callable, person: bool = True) -> waiting.Sending:
     """기록 하나를 뒤에서 저장 (서버에 저장할 때만) — 기다리지 않음. 끝나면 save_changes 처럼 메모리에 반영하고 done(성공, 거부 문구, 알림)."""
-    coll, rid, data = change
+    (coll, rid, data), mine = change, db.db_id
     body = [{"coll": coll, "id": rid, "data": data, "rev": db.revs.get((coll, rid), 0)}]
 
     def fin(res, err):
@@ -186,7 +188,7 @@ def send_changes(db: Db, writer, change: tuple, done: Callable, person: bool = T
             waiting.log.error("저장의 답을 넣지 못함: %s", waiting.place(e))
             out = False, "저장의 답을 읽지 못했습니다", []
         done(*out)
-    return waiting.send(writer.client, lambda: writer.sync(body, owners=[(coll, rid)], guard=[(coll, rid)]), fin, person)
+    return waiting.send(writer.client, lambda: writer.sync(body, owners=[(coll, rid)], guard=[(coll, rid)], db_id=mine), fin, person)
 
 
 class DefectForm(QDialog):

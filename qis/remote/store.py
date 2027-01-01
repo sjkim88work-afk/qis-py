@@ -22,6 +22,7 @@ class _Rec(NamedTuple):
 class _State:
     """한 시점의 내용 — 만든 뒤에는 바꾸지 않음."""
     seq: int = 0
+    db: str = ""                                    # 서버 DB 의 번호 — 되살리기 · 옮기기로 내용이 통째로 바뀌면 달라짐
     colls: dict = field(default_factory=dict)       # {종류: {id: _Rec}}
 
 
@@ -46,6 +47,8 @@ class RemoteStore:
         base = self._state
         new = self.client.run(lambda: self._fetch(base))
         with self._mu:
+            if new.db != base.db:                   # 같은 번호의 첨부가 다른 것일 수 있음
+                self.files.forget()
             if self._state is base:                 # 그사이 다른 스레드가 바꿨으면 그쪽을 둠 — 다음에 이어서 받음
                 self._state = new
         self._here.state = new
@@ -68,14 +71,15 @@ class RemoteStore:
             self._here.state = None
 
     def _fetch(self, base: _State) -> _State:
-        since, colls = base.seq, {c: dict(v) for c, v in base.colls.items()}
+        since, me, colls = base.seq, base.db, {c: dict(v) for c, v in base.colls.items()}
         while True:
             got = self.client.get("/api/changes", since=since)
             try:
-                seq, more = int(got["seq"]), bool(got.get("more"))
-                if seq < since:                     # 서버의 DB 를 예전 사본으로 되돌림 — 처음부터
-                    since, colls = 0, {}
+                seq, more, db = int(got["seq"]), bool(got.get("more")), str(got["db"])
+                if seq < since or since and db != me:           # 서버의 DB 가 다른 것으로 바뀜 (되살림) — 처음부터
+                    since, me, colls = 0, db, {}
                     continue
+                me = db
                 for r in got["records"]:
                     text = None if r["deleted"] or r["data"] is None else json.dumps(r["data"], ensure_ascii=False, separators=(",", ":"))
                     colls.setdefault(r["coll"], {})[r["id"]] = _Rec(r["rev"], r["seq"], r["deleted"], text)
@@ -86,7 +90,7 @@ class RemoteStore:
                 raise Refused("bad_answer", T_BAD)
             since = seq
             if not more:
-                return _State(seq, colls)
+                return _State(seq, me, colls)
 
     def _now(self) -> _State:
         state = getattr(self._here, "state", None) or self._state
@@ -117,10 +121,19 @@ class RemoteStore:
         state = getattr(self._here, "state", None)
         if state:
             return state.seq
-        n = self.client.get("/api/seq").get("seq")
-        if type(n) is not int:
+        return self.mark()[1]
+
+    def mark(self) -> tuple[str, int]:
+        """서버에 지금의 (DB 의 번호, 순번) 을 물음 — 가진 것과 다르면 새로 읽을 것."""
+        got = self.client.get("/api/seq")
+        if type(got.get("seq")) is not int or not isinstance(got.get("db"), str):
             raise Refused("bad_answer", T_BAD)
-        return n
+        return got["db"], got["seq"]
+
+    @property
+    def db_id(self) -> str:
+        """읽은 DB 의 번호."""
+        return self._now().db
 
     def counts(self) -> dict[str, int]:
         n = {c: sum(not r.deleted for r in rs.values()) for c, rs in sorted(self._now().colls.items())}

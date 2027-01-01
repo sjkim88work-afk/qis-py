@@ -5,6 +5,7 @@
   · build() 로 묶음을 만들며 쓴 번호와 시각을 적어 두고 (Tape)
   · 답을 받지 못했으면 (settle(…, unsure=True)) 다음에 만들 때 같은 번호 · 시각을 차례대로 다시 줌 → 내용이 그대로면 똑같은 묶음
   · 그사이 내용이 바뀌었으면 시각은 새로, 번호는 그대로 → 처음 것이 이미 들어가 있어도 두 건이 되지 않음
+  · 서버의 DB 가 다른 것으로 바뀌었으면 (되살림 — db_id) 모두 버림
   · 새로 읽어 보니 들어가지 않았거나 (read_no) 몇 분이 지났으면 (FRESH) 시각은 새로 — 옛 시각이 '만든 때' 로 남지 않게
 db 에 기억하는 일 (다른 창 · 다른 단추로도 다시 할 수 있는 일) 은 앞의 것의 결과를 알기 전에는 내용이 다른 것을 하지 않음 (wait → Unsettled):
 고친 표를 다시 가져오면 앞의 표와 겹치는 줄이 두 번 들어간다.
@@ -39,6 +40,7 @@ class Tape:
     refused: int | None = None                  # 다시 보냈다가 거부됨 — 그때의 db.read_no
     by: object = None
     at: int = 0
+    db_id: str = ""                             # 어느 DB 에 하려던 일인지
 
     def shown(self, revs: dict, read_no: int) -> bool:
         """새로 읽은 기록으로 그 저장의 결과를 앎 — 새 기록이 있었으면 그 기록이 생겼는지로 (다른 기록은 남도 고칠 수 있음)."""
@@ -127,10 +129,11 @@ def build(db, owner, key, make, given=None, wait: str = "", by=None):
         return make()
     tries = owner.__dict__.setdefault("_tries", {})
     old = tries.get(key)
-    if old is not None and old.shown(db.revs, db.read_no):
+    db_id = getattr(db, "db_id", "")
+    if old is not None and (old.db_id != db_id or old.shown(db.revs, db.read_no)):
         del tries[key]
         old = None
-    t = db.trying = Tape(tries, key, born=time.time(), read_no=db.read_no, by=by)
+    t = db.trying = Tape(tries, key, born=time.time(), read_no=db.read_no, by=by, db_id=db_id)
     if old is None:
         return t.play(make)
     saved = {i for _, i in db.revs}

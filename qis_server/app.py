@@ -37,6 +37,7 @@ from qis.write.attach import AttachRefused
 from . import API
 from . import routes as R
 from .auth import NO_SESSION, Auth, AuthError
+from .backup import Backups
 from .pg import BUSY, DBError
 from .routes import Refuse, Req
 
@@ -94,7 +95,7 @@ class SafeFormatter(logging.Formatter):
         return where(ei[1])
 
 
-AUTH_STATUS = {"login": 401, "forbidden": 403, "invalid": 400, "busy": 503}
+AUTH_STATUS = {"login": 401, "forbidden": 403, "invalid": 400, "busy": 503, "other_db": 409}
 
 
 def refusal(e: Exception) -> tuple[int, str, str]:
@@ -292,6 +293,7 @@ class Server:
             except ValueError:
                 raise ValueError(f"프록시의 주소를 읽을 수 없습니다: {x}") from None
         self.auth, self.tries, self.answers = Auth(db), Tries(), Answers()
+        self.backups = Backups(db, self.data_dir, cfg["server_backup"]) if cfg.get("server_backup") else None
         self.small, self.large = Room(SMALL_ROOM), Room(R.LARGE)
         self._pools = {k: ThreadPoolExecutor(n, f"qis-{k}") for k, n in POOLS.items()}
 
@@ -315,7 +317,9 @@ class Server:
         return await done(self.submit(pool, fn, *a))
 
     def close(self) -> None:
-        """하던 일이 끝날 때까지 기다림."""
+        """하던 일이 끝날 때까지 기다림. 하던 백업은 그만둠 — 다시 켜면 이어서 함."""
+        if self.backups:
+            self.backups.stop()
         for p in self._pools.values():
             p.shutdown()
 
@@ -418,11 +422,11 @@ def _read_sync(srv: Server, r: R.Route, req: Req, raw: bytearray, held: Hold):
     digest = hashlib.sha256(raw).digest()
     try:
         req.body = R.parse(raw)
-        rid, args = R.request_id(req), R.sync_args(req)
+        rid, args, db_id = R.request_id(req), R.sync_args(req), R.sync_db(req)
     finally:
         req.body = None
     uid = srv.allow(r, req.token, req.idle)["id"]                         # 받는 사이 로그인 · 권한이 끝났을 수 있음
-    held.job = lambda: dump(R.sync(srv, uid, args))
+    held.job = lambda: dump(R.sync(srv, uid, args, db_id))
     return rid, digest
 
 
@@ -501,11 +505,13 @@ class Front:
 
 def create_app(db, data_dir: Path, cfg: dict) -> FastAPI:
     """db: 연 PostgresDB (닫는 것은 부른 쪽) · data_dir: 첨부가 있는 데이터 폴더 ·
-    cfg: 저장의 설정 (qis.write.writer.CFG_DEFAULTS) 과 trusted_proxies (믿는 프록시의 주소 목록)."""
+    cfg: 저장의 설정 (qis.write.writer.CFG_DEFAULTS) 과 trusted_proxies (믿는 프록시의 주소 목록) · server_backup (백업 폴더 — 매일 백업함)."""
     srv = Server(db, data_dir, cfg)
 
     @asynccontextmanager
     async def lifespan(_app):
+        if srv.backups:
+            srv.backups.start()
         yield
         await asyncio.to_thread(srv.close)
 

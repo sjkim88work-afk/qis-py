@@ -14,13 +14,18 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
+from shiboken6 import isValid
+
 from ... import shared as S
+from ...domain.audit import fmt
 from ...remote import RemoteError
 from ...remote.client import encode
+from .. import waiting
 from ..gone import gone
 from ..login_dlg import pw_edit
 from ..widgets import Combo
 
+BACKUP_MS = 1000              # 백업이 끝났는지 다시 물을 때까지
 IDLE_MS = 600_000             # 이만큼 쓰지 않으면 로그아웃
 TRIES, WAIT_S = 5, 60         # 잇달아 틀리면 잠시 기다림
 T_FIRST = f"아직 비밀번호가 없습니다. 쓸 비밀번호를 정하세요 ({S.PW_MIN}자 이상)."
@@ -292,6 +297,10 @@ class ServerAdminPage(QWidget):
         super().__init__(objectName="page")
         self.host, self.client = host, host.client
         self.users: list[dict] | None = None              # None: 아직 열지 않음
+        self.db_id = ""                                   # users 를 읽은 DB
+        self.changed = False                              # 서버의 DB 가 그사이 바뀜 (되살림)
+        self.backup: dict | str = ""                      # 서버의 백업 상태 · 글이면 백업하지 않는 까닭
+        self.polling = False                              # 백업이 끝나기를 기다리는 중
         self.rows: dict[int, tuple[QLineEdit, QComboBox]] = {}
         self.dlg = None
         v = QVBoxLayout(self)
@@ -346,7 +355,80 @@ class ServerAdminPage(QWidget):
         g.addWidget(b, 0, Qt.AlignLeft)
         self.v.addWidget(box)
 
+    # ---- 백업 ----
+    def _backup_box(self) -> None:
+        self.v.addWidget(QLabel("<b>백업</b>"))
+        box = QFrame(objectName="panel")
+        g = QVBoxLayout(box)
+        self.v.addWidget(box)
+        self.backup_warn = QLabel(wordWrap=True, objectName="attachWarn", textFormat=Qt.PlainText)
+        if isinstance(self.backup, str):
+            self.backup_warn.setText(self.backup)
+            g.addWidget(self.backup_warn)
+            return
+        h = QHBoxLayout()
+        self.backup_last = QLabel(wordWrap=True, textFormat=Qt.PlainText)
+        h.addWidget(self.backup_last, 1)
+        h.addWidget(self._btn("backup", "지금 백업", self.backup_now))
+        g.addLayout(h)
+        g.addWidget(self.backup_warn)
+        g.addWidget(QLabel(f"매일 새벽 {self.backup['hour']}시에 저절로 백업하고 최근 {self.backup['keep']}개와 최근 {self.backup['keep']}일의 하루 하나씩을 남깁니다. "
+                           "서버가 고장 나도 남아 있도록 백업 폴더를 다른 장치에도 복사하세요.", wordWrap=True, objectName="muted"))
+        self._backup_show()
+
+    def _backup_show(self) -> None:
+        b, x = self.backup, self.backup["last"]
+        self.backup_last.setText("백업하는 중…" if b["running"] else "마지막 백업: 없음" if x is None else
+                                 f"마지막 백업: {fmt(x['at'])} · 기록 {x['records']:,} · 첨부 파일 {x['files']:,} · {x['bytes'] / 2 ** 20:,.1f}MB")
+        warn = []
+        if b["error"] and not b["running"]:
+            warn.append(f"백업하지 못했습니다 ({fmt(b['error']['at'])}): {b['error']['why']}")
+        if x is None:
+            if b["stale"] and not b["running"]:
+                warn.append("아직 백업한 적이 없습니다 — '지금 백업' 을 누르고, 되지 않으면 서버와 백업 폴더를 확인하세요.")
+        else:
+            if b["stale"]:                                # 하는 중이어도 — 백업이 멈춰 있을 수 있음
+                warn.append("마지막으로 백업한 지 이틀이 넘었습니다 — 서버와 백업 폴더를 확인하세요.")
+            if x["missing"] and not b["running"]:
+                warn.append(f"파일이 없는 첨부가 {x['missing']}개 있습니다 — 서버의 첨부 폴더를 확인하세요.")
+            if x["damaged"] and not b["running"]:
+                warn.append(f"손상된 첨부가 {x['damaged']}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).")
+            if x["repaired"] and not b["running"]:
+                warn.append(f"백업에서 손상된 첨부 {x['repaired']}개를 다시 복사했습니다 — 백업 디스크를 확인하세요.")
+            if x["replaced"] and not b["running"]:
+                warn.append(f"내용이 이상하게 바뀐 첨부가 {x['replaced']}개 있습니다 — 서버에서 백업 명령을 하면 어느 첨부인지 나옵니다 (설치 안내 6장).")
+        self.backup_warn.setText("\n".join(warn))
+        self.backup_warn.setVisible(bool(warn))
+        self.btn["backup"].setEnabled(not b["running"])
+        if b["running"] and not self.polling:
+            self.polling = True
+            QTimer.singleShot(BACKUP_MS, self, self._backup_poll)
+
+    def backup_now(self) -> None:
+        try:
+            self.backup = self._ask("POST", "backup")
+        except RemoteError as e:
+            self.msg.setText(str(e))
+            return
+        self.msg.setText("")
+        self._backup_show()
+
+    def _backup_poll(self) -> None:
+        """끝났는지 뒤에서 물음 — 비밀번호나 로그인은 묻지 않음."""
+        def done(got, err):
+            if not isValid(self):
+                return
+            self.polling = False
+            if isinstance(self.backup, str):
+                return
+            if err is not None:                           # 백업은 서버에서 이어짐 — 화면을 다시 열면 보임
+                self.msg.setText(str(err) if isinstance(err, RemoteError) else "백업이 끝났는지 확인하지 못했습니다.")
+            self.backup = got or {**self.backup, "running": False}
+            self._backup_show()
+        waiting.background(self.client, lambda: self.client.ask("GET", "/api/admin/backup"), done)
+
     def _opened(self, typed: dict, add: list | None) -> None:
+        self._backup_box()
         self.v.addWidget(QLabel("<b>사용자</b>"))
         box = QFrame(objectName="panel")
         grid = QGridLayout(box)
@@ -414,6 +496,14 @@ class ServerAdminPage(QWidget):
                 raise
         return self.client.ask(method, "/api/admin/" + path, parts)
 
+    def _ask_user(self, method: str, path: str, body: dict) -> dict:
+        """번호로 가리킨 사용자를 고침 — 목록을 본 DB 가 아니면 서버가 거부함 (같은 번호가 다른 사람일 수 있음)."""
+        try:
+            return self._ask(method, path, {**body, "db": self.db_id})
+        except RemoteError as e:
+            self.changed = getattr(e, "code", "") == "other_db"
+            raise
+
     def _password(self, title: str, text: str, label: str, do) -> bool:
         self.dlg = PasswordDialog(self.window(), title, text, label, do)
         try:
@@ -427,20 +517,26 @@ class ServerAdminPage(QWidget):
     def _load(self, note: str = "", skip: int | None = None) -> None:
         """목록을 새로 읽어 그림. 쓰던 칸은 그대로 (skip: 방금 저장한 사용자). 읽지 못하면 화면도 그대로."""
         try:
-            users = self._ask("GET", "users")["users"]
+            users = self._ask("GET", "users")
+            try:
+                backup = self._ask("GET", "backup")
+            except RemoteError as e:
+                if getattr(e, "code", "") != "not_found":
+                    raise
+                backup = str(e)
         except RemoteError as e:
             self.msg.setText(str(e))
             return
-        typed = self._typed()
+        typed = {} if self.db_id not in ("", users["db"]) else self._typed()        # 다른 DB 의 사람에게 쓰던 것을 옮기지 않음
         typed.pop(skip, None)
-        self.users = users
+        self.users, self.db_id, self.backup, self.changed = users["users"], users["db"], backup, False
         self._draw(typed, note)
 
     def _do(self, fn, note: str, skip: int | None = None) -> bool:
         try:
             fn()
         except RemoteError as e:
-            self.msg.setText(str(e))
+            self._load(str(e)) if self.changed else self.msg.setText(str(e))
             return False
         self._load(note, skip)
         return True
@@ -452,7 +548,7 @@ class ServerAdminPage(QWidget):
         self._do(lambda: self._unlock(pw), "")
 
     def _patch(self, u: dict, note: str, **ch) -> None:
-        self._do(lambda: self._ask("PATCH", f"users/{u['id']}", ch), note, u["id"] if "name" in ch else None)
+        self._do(lambda: self._ask_user("PATCH", f"users/{u['id']}", ch), note, u["id"] if "name" in ch else None)
 
     def save(self, u: dict) -> None:
         name, role = self.rows[u["id"]]
@@ -464,8 +560,10 @@ class ServerAdminPage(QWidget):
 
     def reset(self, u: dict) -> None:
         if self._password("비밀번호 초기화", f"{u['name']} ({u['username']}) 사용자의 새 비밀번호를 넣으세요. 지금 로그인은 모두 끝납니다.\n\n{T_FIRST_PW}", "초기화",
-                          lambda pw: self._ask("POST", f"users/{u['id']}/password", {"password": pw})):
+                          lambda pw: self._ask_user("POST", f"users/{u['id']}/password", {"password": pw})):
             self._load("비밀번호를 초기화했습니다.")
+        elif self.changed:
+            self._load()
 
     def add(self) -> None:
         body = {"username": self.add_id.text(), "name": self.add_name.text(), "role": self.add_role.currentData(), "password": self.add_pw.text()}

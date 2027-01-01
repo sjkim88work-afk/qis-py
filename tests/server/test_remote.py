@@ -140,7 +140,7 @@ class Srv:
 
     def start(self):
         app = AP.create_app(self.pg, self.dir, {})
-        self.auth, sock = app.state.server.auth, _listen()
+        self.app, self.auth, sock = app, app.state.server.auth, _listen()
         self.port = sock.getsockname()[1]
         self.uv = uvicorn.Server(uvicorn.Config(app, http="h11", ws="none", log_config=None, access_log=False))
         self.thread = threading.Thread(target=self.uv.run, kwargs={"sockets": [sock]}, daemon=True)
@@ -642,6 +642,98 @@ def test_restored_from_an_older_copy(srv, a, b):
     assert b.db.by_id("issues", "i1") and b.db.by_id("issues", "i2") is None and ("issues", "i2") not in b.db.revs and b.db.seq == old
 
 
+def restored(srv, seq: int, *gone) -> None:
+    """서버의 DB 를 백업에서 되살린 것으로: 순번은 seq, gone 은 그 백업에 없던 기록."""
+    with srv.pg.tx() as c:
+        for i in gone:
+            c.execute("DELETE FROM records WHERE id=?", (i,))
+        c.execute("UPDATE meta SET v=? WHERE k='seq'", (str(seq),))
+        srv.pg.new_id(c)
+
+
+@pytest.mark.parametrize("more", [-1, 0, 5])
+def test_restored_db_is_read_from_the_start(srv, a, b, more):
+    """되살린 서버의 순번이 낮든 같든 높든 — 백업에 없던 기록이 남지 않음."""
+    a.save("issues", issue("i1"))
+    a.save("issues", issue("i2"))
+    b.pull()
+    was = b.db.db_id
+    assert was == srv.pg.db_id() and b.store.mark() == (was, b.db.seq)
+    seq = b.db.seq + more
+    restored(srv, seq, "i2")
+    assert b.store.mark() == (srv.pg.db_id(), seq)
+    b.pull()
+    assert b.db.by_id("issues", "i1") and b.db.by_id("issues", "i2") is None and ("issues", "i2") not in b.db.revs
+    assert (b.db.seq, b.db.db_id) == (seq, srv.pg.db_id()) and b.db.db_id != was
+
+
+def test_restored_between_two_pages(srv, a, monkeypatch):
+    """나눠 받는 도중에 바뀌어도 두 DB 의 기록이 섞이지 않음."""
+    for i in range(6):
+        a.save("issues", issue(f"i{i}"))
+    monkeypatch.setattr(R, "CHANGES_MAX", 1500)
+    c = PC(srv, "kim")
+    seen = []
+
+    def act(forward):
+        out = forward()
+        if not seen:
+            seen.append(1)
+            restored(srv, srv.pg.seq() + 3, "i5")
+        return out
+    srv.gate.plan = [("/api/changes", act)]
+    d = Db.from_store(RemoteStore(c.client))
+    assert seen and d.by_id("issues", "i5") is None and d.by_id("issues", "i4") and d.db_id == srv.pg.db_id()
+
+
+def test_save_built_on_the_old_db_is_not_done(srv, a):
+    """되살린 뒤 새로 읽기 전에 저장 — 거부되고 아무것도 바뀌지 않음. 새로 읽으면 됨."""
+    a.save("issues", issue())
+    restored(srv, srv.pg.seq())
+    asked, before = [], snap(a.db)
+    a.db.on_conflict = lambda: asked.append(1)
+    ok, err, _ = a.save("issues", issue(title="고침"), files=FileOps(put=[att("fa1")]))
+    assert not ok and "다른 것으로 바뀌어 저장하지 않았습니다" in err and "확인하지 못했습니다" not in err
+    assert snap(a.db) == before and asked and srv.rec("issues", "new1")["title"] == "처음" and not (srv.dir / "files" / "fa").exists()
+    a.pull()
+    assert a.save("issues", issue(title="고침"))[0]
+
+
+@pytest.mark.parametrize("read", [False, True])
+def test_unknown_save_is_forgotten_after_a_restore(srv, a, read):
+    """저장됐는지 모르던 것은 옛 DB 의 일 — 새 DB 에서 '이미 들어갔을 수 있음' 으로 보지 않음."""
+    srv.gate.plan = [("/api/sync", lose()), ("/api/sync", lose())]
+    assert "확인하지 못했습니다" in a.save("issues", issue())[1]
+    restored(srv, srv.pg.seq() - 1, "new1")
+    srv.restart()
+    if not read:
+        ok, err, _ = a.save("issues", issue())
+        assert not ok and "저장하지 않았습니다" in err and "확인하지 못했습니다" not in err
+    a.pull()
+    a.w.seen(a.db.revs, a.db.db_id)
+    assert a.w._kept is None and not a.w._doubt
+    srv.gate.seen.clear()
+    assert a.save("issues", issue())[0]
+    assert json.loads(srv.gate.paths()[0][3])["db"] == srv.pg.db_id() and a.db.revs["issues", "new1"] == 1
+
+
+def test_attempt_of_the_old_db_is_not_repeated(srv, a):
+    """적어 둔 번호 (again) 도 버림."""
+    from qis.domain import again
+    from qis.domain.defect_form import uid
+
+    def make():
+        i = uid()
+        return [("issues", i, issue(i))]
+    one = again.build(a.db, a.db, "k", make)
+    srv.gate.plan = [("/api/sync", lose()), ("/api/sync", lose())]
+    assert "확인하지 못했습니다" in save_changes(a.db, a.w, one)[1]
+    assert again.build(a.db, a.db, "k", make)[0][1] == one[0][1]
+    restored(srv, srv.pg.seq() - 1, one[0][1])
+    a.pull()
+    assert again.build(a.db, a.db, "k", make)[0][1] != one[0][1]
+
+
 def test_deleted_by_someone_then_restored(srv, a, b):
     a.save("issues", issue())
     b.pull()
@@ -756,6 +848,63 @@ def test_document_cache_is_bounded(srv, a, monkeypatch):
     assert not srv.gate.seen
     f.get("d0")
     assert len(srv.gate.seen) == 1
+
+
+def test_unchanged_photo_is_not_sent_again(srv, a):
+    """사진은 볼 때마다 물어보지만, 그대로면 내용은 다시 받지 않음."""
+    pic = {**att("ph1", secrets.token_hex(10000)), "kind": "photo"}
+    a.save("issues", issue(photos=["ph1"]), files=FileOps(put=[pic, att("ph2")]))
+    sizes = []
+    srv.gate.rule = lambda path: (lambda forward: (sizes.append(len(out := forward())), out)[1])
+    one = a.db.files.get("ph1")
+    one["name"] = "바꿈"
+    assert a.db.files.get("ph1") == {**one, "name": "ph1.txt"} and a.db.files.get_many(["ph2", "ph1"])[1]["data"] == pic["data"]
+    assert len(sizes) == 3 and max(sizes[1:]) < 1000
+    with srv.pg.tx() as c:                                          # 지운 사진은 들고 있어도 없는 것
+        c.execute("UPDATE files SET deleted=1 WHERE id='ph1'")
+    assert a.db.files.get("ph1") is None
+
+
+def test_photos_do_not_fill_the_memory(srv, a, monkeypatch):
+    a.save("issues", issue(), files=FileOps(put=[att(f"p{i}", "YQ==" * 250) for i in range(5)]))
+    monkeypatch.setattr(RF, "CACHE_MAX", 3500)
+    f = RemoteFiles(a.client)
+    assert len(f.get_many([f"p{i}" for i in range(5)])) == 5 and f._size <= 3500 and 0 < len(f._cache) < 5
+    assert len(f.get_many([f"p{i}" for i in range(5)])) == 5
+
+
+@pytest.mark.parametrize("wrong", [{"same": ["ph1"]}, {"same": "x"}, {"tags": []}, {"tags": {"ph1": 3}, "files": [{}]}])
+def test_wrong_answer_about_photos(srv, a, wrong):
+    body = {"files": [], "rest": [], "missing": [], "unreadable": [], "same": [], "tags": {}, **wrong}
+    srv.gate.plan = [("/api/files/get", say(200, json.dumps(body).encode()))]
+    with pytest.raises(Refused, match="읽을 수 없습니다"):
+        a.db.files.get("ph1")
+
+
+def test_files_are_forgotten_after_a_restore(srv, a):
+    """되살린 DB 의 같은 번호에 다른 문서 — 들고 있던 것을 보이지 않음."""
+    a.save("issues", issue(), files=FileOps(put=[{**att("d1"), "kind": "doc"}]))
+    a.pull()
+    assert a.db.files.get("d1")["name"] == "d1.txt"
+    p = srv.dir / "files" / "d1" / "d1.json"
+    p.write_text(json.dumps({**att("d1"), "kind": "doc", "name": "다른 것"}), encoding="utf-8")
+    restored(srv, srv.pg.seq() + 1)
+    held = threading.Event()
+
+    def late(forward):                                              # 옛 DB 의 답이 새로 읽은 뒤에 옴
+        out = forward()
+        held.wait(10)
+        return out
+    a.store.files.forget()
+    srv.gate.plan = [("/api/files/get", late)]
+    t = threading.Thread(target=lambda: a.db.files.get("d1"))
+    t.start()
+    while srv.gate.plan:
+        time.sleep(0.01)
+    a.pull()
+    held.set()
+    t.join()
+    assert not a.store.files._cache and a.db.files.get("d1")["name"] == "다른 것"
 
 
 def test_files_while_down(srv, a):
@@ -1862,7 +2011,7 @@ def test_kept_request_is_dropped_after_a_refresh(srv, a, arrived):
     assert not a.save("issues", issue(), files=big)[0]
     assert a.w._kept.request is not None
     fresh = Db.from_store(a.store)
-    a.w.seen(fresh.revs)                                            # 창은 그대로인데 뒤에서 새로 읽음
+    a.w.seen(fresh.revs, fresh.db_id)                                            # 창은 그대로인데 뒤에서 새로 읽음
     assert a.w._kept is None if arrived else a.w._kept.request is None
     n = len(srv.gate.paths())
     assert a.save("issues", later(issue()), files=big)[0]            # 같은 내용 → 저장됨으로

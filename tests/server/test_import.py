@@ -421,14 +421,24 @@ def test_missing_attachment_reported(pg, src, data):
     w.sync([drop("defects", "m2", 1)])                              # 지운 기록의 첨부는 알리지 않음
     w.close()
     edit(src, "INSERT INTO files(id,name) VALUES('row1','a.pdf')", "INSERT INTO files(id,deleted) VALUES('row2',1)")
-    assert import_db(src, None, pg, data)["missing"] == ["lost1", "lost2", "lost3", "lost4", "row1"]
+    with pytest.raises(importdb.MissingFiles, match="5개") as e:       # 아무것도 쓰기 전에, 어느 기록의 것인지
+        import_db(src, None, pg, data)
+    assert e.value.items == [(f"lost{i}", "불량 (m1)") for i in (1, 2, 3, 4)] + [("row1", "첨부 목록에만 있음")]
+    assert_empty(pg, data)
+    assert import_db(src, None, pg, data, missing_ok=True)["missing"] == ["lost1", "lost2", "lost3", "lost4", "row1"]
+
+
+def test_import_makes_a_new_id(pg, src, data):
+    was = pg.db_id()
+    import_db(src, None, pg, data)
+    assert pg.db_id() != was
 
 
 def test_no_files_folder(pg, src, data, tmp_path):
     only = tmp_path / "only"
     only.mkdir()
     shutil.copy2(src, only)
-    r = import_db(only / "qis.db", None, pg, data)
+    r = import_db(only / "qis.db", None, pg, data, missing_ok=True)
     assert (r["copied"], r["missing"]) == (0, ["fa1"]) and r["records"]
 
 
@@ -444,7 +454,7 @@ def test_links_are_not_followed(pg, src, data, tmp_path):
     (f / "zz").symlink_to(out)
     (f / "fa/fa1.json").unlink()
     (f / "fa/fa1.json").symlink_to(out / "zz1.json")
-    r = import_db(src, None, pg, data)
+    r = import_db(src, None, pg, data, missing_ok=True)
     assert (r["skipped"], r["missing"], r["copied"]) == (["fa/fa1.json", "zz"], ["fa1"], 2)
     assert "비밀".encode() not in snap(data).values() and not (data / "files/zz").exists()
 
@@ -627,6 +637,9 @@ def run(*args, url="", data="") -> subprocess.CompletedProcess:
 def test_command(pg, pg_url, src, data):
     edit(src, "INSERT INTO files(id,name) VALUES('row1','a.pdf')")
     r = run("import", src, url=pg_url, data=data)
+    assert (r.returncode, r.stdout) == (1, "") and "row1 ← 첨부 목록에만 있음" in r.stderr and "--allow-missing" in r.stderr
+    assert_empty(pg, data)
+    r = run("import", src, "--allow-missing", url=pg_url, data=data)
     assert (r.returncode, r.stderr) == (0, "")
     n = len(of(src)["records"])
     assert str(n) in r.stdout and "row1" in r.stdout and len(pg.q("SELECT 1 FROM records")) == n

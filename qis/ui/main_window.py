@@ -322,6 +322,10 @@ class MainWindow(QMainWindow):
         """기록 창이 열려 있음 — 그 창은 읽은 때의 판을 기준으로 저장해야 하므로 새로 읽지 않음 (읽으면 남의 수정을 덮게 됨)."""
         return any(w.isVisible() and isinstance(w, QDialog) and not isinstance(w, (HistWindow, HelpWindow)) for w in QApplication.topLevelWidgets())
 
+    def _mark(self) -> tuple:
+        """저장된 기록의 지금 (DB 의 번호, 순번) — self.db 의 것과 다르면 새로 읽음."""
+        return ("", self.store.seq()) if self.client is None else self.store.mark()
+
     def _pull_soon(self) -> None:
         """다른 사람이 먼저 고쳐 거부됨 → 새로 읽음. 새로 읽는 중에 난 것이면 그 읽기가 된 뒤에만 한 번 더 —
         읽지 못하면 다음 확인 (PULL_EVERY_MS) 까지 기다림 (저장과 읽기를 쉬지 않고 되풀이하지 않게)."""
@@ -366,10 +370,10 @@ class MainWindow(QMainWindow):
         self.built("report").rev_send(person=False, then=lambda: self._put(self._read_behind))
 
     def _read_behind(self) -> None:
-        store, mine, n = self.store, None if self._stale else self.db.seq, waiting.count()
+        store, mine, n = self.store, None if self._stale else (self.db.db_id, self.db.seq), waiting.count()
 
         def read():
-            now = store.seq()
+            now = self._mark()
             if now != mine:
                 with store.snapshot():
                     pass
@@ -424,7 +428,7 @@ class MainWindow(QMainWindow):
         if hasattr(rep, "rev_flush"):
             rep.rev_flush()                                # 쓰던 검토 의견은 읽은 때의 판으로 먼저 저장
         try:
-            if self.store.seq() == self.db.seq and not self._stale:
+            if self._mark() == (self.db.db_id, self.db.seq) and not self._stale:
                 self._title()
                 self.db.read_no += 1
                 self._seen()
@@ -443,6 +447,9 @@ class MainWindow(QMainWindow):
 
     def _take(self, new: Db) -> None:
         """새로 읽은 기록을 넣음."""
+        if new.db_id != self.db.db_id:                     # 서버를 되살림 — 옛 DB 의 되돌리기는 쓰지 않음
+            self.undo_bar.clear()
+            undo.LAST.clear()
         self.db.adopt(new)
         self._seen()
         lang.refresh(self.db)
@@ -461,7 +468,7 @@ class MainWindow(QMainWindow):
     def _seen(self) -> None:
         """저장하는 쪽 (서버에 저장할 때만) 에 새로 읽은 판을 알림 — 저장됐는지 모르던 저장을 정리함."""
         if hasattr(self.writer, "seen"):
-            self.writer.seen(self.db.revs)
+            self.writer.seen(self.db.revs, self.db.db_id)
 
     def changeEvent(self, e) -> None:  # noqa: N802
         super().changeEvent(e)

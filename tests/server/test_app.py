@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import gc
 import gzip
+import hashlib
 import http.client
 import io
 import json
@@ -143,6 +144,7 @@ def test_addresses(env):
         ("GET", "/api/health"), ("POST", "/api/login"), ("POST", "/api/logout"), ("POST", "/api/password"), ("GET", "/api/seq"),
         ("GET", "/api/changes"), ("POST", "/api/sync"), ("POST", "/api/files/get"), ("GET", "/api/audit"), ("GET", "/api/v1"),
         ("GET", "/api/v1/{path:path}"), ("POST", "/api/admin/unlock"), ("GET", "/api/admin/users"), ("POST", "/api/admin/users"),
+        ("GET", "/api/admin/backup"), ("POST", "/api/admin/backup"),
         ("PATCH", "/api/admin/users/{uid}"), ("POST", "/api/admin/users/{uid}/password")])
 
 
@@ -154,7 +156,7 @@ def test_everything_needs_login(env):
         checked += 1
         for auth in ({}, {"Authorization": "Bearer x"}, {"Authorization": env.token["boss"]}, {"Authorization": f"Basic {env.token['boss']}"}):
             refused(env.ask(None, m, real(p), headers=auth), 401, "login")
-    assert checked == 14
+    assert checked == 16
 
 
 def test_order_of_checks(env):
@@ -239,7 +241,7 @@ def test_must_change_opens_only_password_and_logout(env):
     refused(env.sync("fresh", put("issues", "i1", 0)), 403, "must_change")
     fresh = new_pw()
     assert env.ask("fresh", "POST", "/api/password", {"old": env.pw["fresh"], "new": fresh}).status_code == 200
-    assert env.get("fresh", "/api/seq") == {"seq": 0}
+    assert env.get("fresh", "/api/seq") == {"seq": 0, "db": env.db.db_id()}
 
 
 @pytest.mark.parametrize("body", [b"", b"[]", b"{", b'"x"', b"\xff", b'{"username":"\\ud800","password":"x"}', b"[" * 5000 + b"]" * 5000])
@@ -571,14 +573,14 @@ def test_every_collection_is_known(env):
 # ---------------------------------------------------------------- 바뀐 것
 def test_changes_since(env):
     env.saved("kim", put("issues", "i1", 0, title="가"), put("issues", "i2", 0, title="나"))
-    all_ = env.get("view", "/api/changes?since=0")
-    assert all_ == {"seq": 2, "records": [
+    all_, me = env.get("view", "/api/changes?since=0"), {"db": env.db.db_id()}
+    assert all_ == {"seq": 2, **me, "records": [
         {"coll": "issues", "id": "i1", "rev": 1, "seq": 1, "data": {"id": "i1", "title": "가"}, "deleted": False},
         {"coll": "issues", "id": "i2", "rev": 1, "seq": 2, "data": {"id": "i2", "title": "나"}, "deleted": False}]}
     env.saved("kim", drop("issues", "i1", 1))
-    assert env.get("view", "/api/changes?since=2") == {"seq": 3, "records": [
+    assert env.get("view", "/api/changes?since=2") == {"seq": 3, **me, "records": [
         {"coll": "issues", "id": "i1", "rev": 2, "seq": 3, "data": None, "deleted": True}]}
-    assert env.get("view", "/api/changes?since=3") == {"seq": 3, "records": []} and env.get("view", "/api/seq") == {"seq": 3}
+    assert env.get("view", "/api/changes?since=3") == {"seq": 3, **me, "records": []} and env.get("view", "/api/seq") == {"seq": 3, **me}
     for bad in ("-1", "x", "1.0", "", "9" * 30, "%EF%BC%91"):
         refused(env.ask("view", "GET", f"/api/changes?since={bad}"), 400, "invalid")
 
@@ -628,15 +630,84 @@ def test_files_get(env, monkeypatch):
     p = env.dir / "files" / "fo" / "fo3.json"
     p.write_text(json.dumps(att("fo3")), encoding="utf-8")                  # _trash 로 옮기지 못한 파일
     (p.parent / "fo8.json").write_text("{", encoding="utf-8")
-    ask = lambda *ids: env.ask("view", "POST", "/api/files/get", {"ids": list(ids)})  # noqa: E731
+    ask = lambda *ids, **kw: env.ask("view", "POST", "/api/files/get", {"ids": list(ids), **kw})  # noqa: E731
     r = ask("fo1", "fo3", "none", "fo0", "fo1", "fo8").json()
-    assert r == {"files": [att("fo1", "1" * 400), att("fo0", "0" * 400)], "rest": [], "missing": ["fo3", "none"], "unreadable": ["fo8"]}
+    assert r == {"files": [att("fo1", "1" * 400), att("fo0", "0" * 400)], "rest": [], "missing": ["fo3", "none"], "unreadable": ["fo8"],
+                 "same": [], "tags": {i: tag_of(env, i) for i in ("fo1", "fo0")}}
     monkeypatch.setattr(R, "FILES_MAX", 1100)
     r = ask("fo2", "fo1", "fo0").json()
     assert [f["id"] for f in r["files"]] == ["fo2", "fo1"] and r["rest"] == ["fo0"]
     monkeypatch.setattr(R, "FILES_MAX", 1)
     r = ask("fo2", "fo1").json()
     assert [f["id"] for f in r["files"]] == ["fo2"] and r["rest"] == ["fo1"]                # 하나는 늘 줌
+
+
+def tag_of(env, i) -> str:
+    return hashlib.sha256((env.dir / "files" / i[:2] / f"{i}.json").read_bytes()).hexdigest()[:32]
+
+
+def test_files_get_skips_what_the_client_has(env):
+    """가진 것과 같으면 내용 없이 — 바뀐 것만 보냄."""
+    env.saved("kim", files={"put": [att("fo1"), att("fo2")]})
+    ask = lambda have, *ids: env.ask("view", "POST", "/api/files/get", {"ids": list(ids), "have": have}).json()  # noqa: E731
+    tags = ask({}, "fo1", "fo2")["tags"]
+    r = ask(tags, "fo1", "fo2", "none")
+    assert (r["files"], r["same"], r["tags"], r["missing"]) == ([], ["fo1", "fo2"], {}, ["none"])
+    env.saved("kim", files={"put": [att("fo1", "Yg==")], "replace": ["fo1"]})
+    r = ask(tags, "fo1", "fo2")
+    assert (r["files"], r["same"], list(r["tags"])) == ([att("fo1", "Yg==")], ["fo2"], ["fo1"]) and r["tags"]["fo1"] != tags["fo1"]
+    for bad in ([], "x", {"fo1": 1}, {f"f{i}": "x" for i in range(21)}):
+        refused(env.ask("view", "POST", "/api/files/get", {"ids": ["fo1"], "have": bad}), 400, "invalid")
+
+
+# ---------------------------------------------------------------- 다른 DB
+def test_save_for_another_db_is_refused(env):
+    """되살린 DB 에 옛 DB 의 기록을 보고 만든 저장이 들어가지 않음."""
+    me = env.db.db_id()
+    env.saved("kim", put("issues", "i1", 0, title="가"), db=me)
+    with env.db.tx() as c:
+        env.db.new_id(c)
+    refused(env.sync("kim", put("issues", "i1", 1, title="나"), files={"put": [att("fo1")]}, db=me), 409, "other_db")
+    assert env.db.seq() == 1 and not (env.dir / "files" / "fo").exists()
+    env.saved("kim", put("issues", "i1", 1, title="나"), db=env.db.db_id())
+    env.saved("kim", put("issues", "i1", 2, title="다"))                        # 적지 않으면 보지 않음
+    for bad in (1, "", "x" * 101):
+        refused(env.sync("kim", put("issues", "i1", 3), db=bad), 400, "invalid")
+
+
+# ---------------------------------------------------------------- 백업
+def test_backup_from_the_admin_page(pg, tmp_path):
+    (tmp_path / "backup").mkdir()
+    app = serve_app(pg, tmp_path / "data", server_backup=tmp_path / "backup")
+    with TestClient(app, client=("10.0.0.5", 5000)) as c:
+        env = Env(pg, tmp_path / "data", c, app)
+        for who, code in (("kim", "forbidden"), ("boss", "locked")):
+            for m in ("GET", "POST"):
+                refused(env.ask(who, m, "/api/admin/backup"), 403, code)
+        env.unlock()
+        s = env.get("boss", "/api/admin/backup")
+        assert (s["last"], s["error"], s["stale"], s["keep"], s["hour"]) == (None, None, True, 30, 2)
+        assert env.ask("boss", "POST", "/api/admin/backup").json()["running"]
+        end = time.monotonic() + 20
+        while (s := env.get("boss", "/api/admin/backup"))["running"]:
+            assert time.monotonic() < end
+            time.sleep(0.02)
+        assert s["last"]["reason"] == "manual" and s["error"] is None and not s["stale"]
+        assert [p.name for p in (tmp_path / "backup").iterdir()] == [s["last"]["name"]]
+        x = env.get("boss", "/api/audit")["items"][0]
+        assert (x["action"], x["username"]) == ("backup", "boss")
+        (tmp_path / "backup").rename(tmp_path / "gone")
+        env.ask("boss", "POST", "/api/admin/backup")
+        while (s := env.get("boss", "/api/admin/backup"))["running"]:
+            assert time.monotonic() < end
+            time.sleep(0.02)
+        assert s["last"] and s["error"]["why"] == "백업 폴더가 없습니다" and str(tmp_path) not in json.dumps(s)
+
+
+def test_backup_without_a_folder(env):
+    env.unlock()
+    for m in ("GET", "POST"):
+        refused(env.ask("boss", m, "/api/admin/backup"), 404, "not_found")
 
 
 def test_unreadable_file_does_not_stop_the_others(env, monkeypatch, caplog):
@@ -649,7 +720,8 @@ def test_unreadable_file_does_not_stop_the_others(env, monkeypatch, caplog):
         return real_read(self)
     monkeypatch.setattr(Path, "read_bytes", read)
     r = env.ask("view", "POST", "/api/files/get", {"ids": ["fo0", "fo1", "fo2"]})
-    assert r.json() == {"files": [att("fo0", SECRET), att("fo2", SECRET)], "rest": [], "missing": [], "unreadable": ["fo1"]}
+    assert {k: v for k, v in r.json().items() if k != "tags"} == {"files": [att("fo0", SECRET), att("fo2", SECRET)], "rest": [], "missing": [],
+                                                                 "unreadable": ["fo1"], "same": []}
     assert "fo1" in caplog.text and "PermissionError" in caplog.text and SECRET not in caplog.text
 
 
@@ -657,7 +729,7 @@ def test_lost_file_and_lost_folder_are_unreadable(env):
     """목록에 있는데 파일이 없음 · 첨부 폴더에 닿지 못함 — '없는 첨부' 로 답하지 않음."""
     env.saved("kim", files={"put": [att(f"fo{i}") for i in range(3)]})
     env.saved("kim", files={"drop": ["fo2"]})
-    ask = lambda *ids: {k: v for k, v in env.ask("view", "POST", "/api/files/get", {"ids": list(ids)}).json().items() if k != "files"}  # noqa: E731
+    ask = lambda *ids: {k: v for k, v in env.ask("view", "POST", "/api/files/get", {"ids": list(ids)}).json().items() if k in ("rest", "missing", "unreadable")}  # noqa: E731
     (env.dir / "files" / "fo" / "fo1.json").unlink()
     assert ask("fo0", "fo1", "fo2", "none") == {"rest": [], "missing": ["fo2", "none"], "unreadable": ["fo1"]}
     (env.dir / "files").rename(env.dir / "gone")
@@ -666,7 +738,8 @@ def test_lost_file_and_lost_folder_are_unreadable(env):
 
 def test_no_attachment_yet_is_only_missing(env):
     assert not (env.dir / "files").exists()
-    assert env.ask("view", "POST", "/api/files/get", {"ids": ["none"]}).json() == {"files": [], "rest": [], "missing": ["none"], "unreadable": []}
+    assert env.ask("view", "POST", "/api/files/get", {"ids": ["none"]}).json() == {
+        "files": [], "rest": [], "missing": ["none"], "unreadable": [], "same": [], "tags": {}}
 
 
 @pytest.mark.parametrize("ids", [None, "fo1", [], ["a"] * 21, [1], ["../x"], ["a/b"], ["ab\n"], [""], ["_trash"], ["a\0"]])
@@ -750,6 +823,23 @@ def test_admin_needs_unlock(env):
     with env.db.tx() as c:
         c.execute("UPDATE sessions SET admin_until='2026-01-01T00:00:00.000Z'")
     refused(env.ask("boss", "GET", "/api/admin/users"), 403, "locked")
+
+
+def test_admin_changes_after_a_restore(env):
+    """되살린 DB 에서는 같은 번호가 다른 사람일 수 있음 — 목록을 본 DB 와 다르면 고치지 않음."""
+    env.unlock()
+    got, kim = env.get("boss", "/api/admin/users"), env.id["kim"]
+    assert got["db"] == env.db.db_id()
+    ok, old = {"db": got["db"]}, env.db.q1("SELECT pw_hash, name FROM users WHERE id=?", (kim,))
+    with env.db.tx() as c:
+        env.db.new_id(c)
+    refused(env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {**ok, "name": "다른"}), 409, "other_db")
+    refused(env.ask("boss", "POST", f"/api/admin/users/{kim}/password", {**ok, "password": new_pw()}), 409, "other_db")
+    assert env.db.q1("SELECT pw_hash, name FROM users WHERE id=?", (kim,)) == old
+    refused(env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {"db": 3, "name": "다른"}), 400, "invalid")
+    ok = {"db": env.db.db_id()}
+    assert env.ask("boss", "PATCH", f"/api/admin/users/{kim}", {**ok, "name": "다른"}).json()["user"]["name"] == "다른"
+    assert env.ask("boss", "POST", f"/api/admin/users/{kim}/password", {**ok, "password": new_pw()}).json() == {"ok": True}
 
 
 def test_admin_users(env):
@@ -1169,7 +1259,7 @@ def test_slow_saves_block_nothing_else(env, monkeypatch, where):
             assert held.wait(10)
             t = time.monotonic()
             assert env.c.get("/api/health").status_code == 200
-            assert env.get("lee", "/api/changes") == {"seq": 0, "records": []}
+            assert env.get("lee", "/api/changes") == {"seq": 0, "db": env.db.db_id(), "records": []}
             r = ex.submit(env.ask, None, "POST", "/api/login", {"username": "view", "password": env.pw["view"]}).result(10)
             assert r.status_code == 200 and time.monotonic() - t < 5
         finally:

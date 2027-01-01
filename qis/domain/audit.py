@@ -13,7 +13,7 @@ from ..shared import ROLES, STATES
 
 ACT = {"create": "등록", "update": "수정", "delete": "삭제", "restore": "복원", "file.add": "첨부 추가", "file.delete": "첨부 삭제",
        "login": "로그인", "login.fail": "로그인 실패", "logout": "로그아웃", "user.create": "사용자 추가", "user.update": "사용자 변경",
-       "user.reset_password": "비밀번호 초기화", "user.change_password": "비밀번호 변경", "backup": "백업", "export": "내보내기",
+       "user.reset_password": "비밀번호 초기화", "user.change_password": "비밀번호 변경", "backup": "백업", "backup.restore": "백업에서 되살리기", "export": "내보내기",
        "import": "가져오기", "telegram": "텔레그램 요약 전송", "telegram.update": "알림 설정 변경"}
 COLL = {"defects": "불량", "ncrs": "NCR", "suppliers": "협력사", "parts": "부품", "receipts": "입고", "reviews": "월간 검토",
         "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "saudits": "협력사 심사", "sapicks": "점검 대상 선정", "cases": "RCA", "actions": "RCA 조치", "doc": "설정·BOM",

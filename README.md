@@ -71,6 +71,7 @@ qis/
     main_window.py 좌측 메뉴 + 본문
     pages/         화면별
 qis_server/        서버 (FastAPI) — 만드는 중 (설치 목록은 requirements-server.txt)
+deploy/server/     서버의 컨테이너 설정 — 설치 안내: docs/서버_설치.md
 packaging/         PyInstaller 묶음 설정
 tests/             시험 (fixtures/sample_v6.json = v6 시험 데이터)
 ```
@@ -84,7 +85,7 @@ pip install -r requirements-dev.txt
 QT_QPA_PLATFORM=offscreen python -m pytest -q
 ```
 
-CI: PR · main 마다 시험(우분투) + 윈도우 빌드 · 실행 점검. main 에서는 맥 빌드도 함.
+CI: PR · main 마다 시험(우분투) + 윈도우 빌드 · 실행 점검 + 서버 설치 점검 (`tools/server_smoke.sh`). main 에서는 맥 빌드도 함.
 
 ## 저작권
 
