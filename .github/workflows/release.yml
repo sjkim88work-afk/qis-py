@@ -87,8 +87,8 @@ jobs:
     permissions:
       contents: write        # 빌드한 파일을 릴리스에 바로 올림
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: 버전 넣기 (입력한 태그 → qis/__init__.py)
@@ -150,8 +150,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: 버전 넣기 (입력한 태그 → qis/__init__.py)
